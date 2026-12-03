@@ -36,7 +36,7 @@ The app must look modern, be easy to use, and put data security first.
 | F2 | **Public HTTPS on the owner's domains** through the owner's existing **Nginx Proxy Manager** (NPM). Only port 443 is exposed. | Port forwarding already works for other apps, so CGNAT isn't an issue. WebSocket support must be enabled on the NPM proxy host. |
 | F3 | **Host-agnostic.** The app must work on any hostname(s) NPM routes to it (e.g. `desert.domain1.com` *and* `desert.domain2.gg`). No domain is hardcoded unless absolutely necessary. | Logins, passkeys, home-screen installs and push subscriptions are each tied to one address. The future native apps will ask for the server address on first launch. |
 | F4 | **Mobile-first installable web app (PWA) now**, wrapped with Capacitor for the App Store and Play Store later. | |
-| F5 | **Good signal at camp; the drive there can be spotty** (owner, Dec 3). | Trip info and directions are saved for offline use on the drive; chat retries sends and uploads resume automatically. Whether to keep the other offline features (offline voting, saved photo previews, offline "I paid") is being re-confirmed. |
+| F5 | **Good signal at camp; the drive there can be spotty** (owner, Dec 3). | Trip info and directions are saved for offline use on the drive; chat retries sends and uploads resume automatically. Offline voting, saved photo previews and offline "I paid" are dropped (owner, Dec 3). |
 | F6 | **Timeline:** the next trip is about **8 weeks** out (late Jan 2027). **All five pages and the chosen extra launch to the group at once** before the trip, then get iterated on. | |
 | F7 | **The maintainer** (the owner) is comfortable with TrueNAS and Docker but does not write code. | Updates are one click, the tech stays mainstream, and the ops docs are written for a non-developer. |
 | F8 | **Phones are a good mix of iPhone and Android.** Laptops, tablets, a TV for the ceremony, and computers for big uploads are also used. | Test iPhone and Android equally. Real desktop and tablet layouts are needed. |
@@ -79,14 +79,12 @@ The app must look modern, be easy to use, and put data security first.
 
 ## 4. Cross-cutting rules
 
-- **Offline at camp.** These work with no signal:
+- **Offline (for the drive).** Camp has good signal, so only these work with no signal (owner, Dec 3):
   - trip info, the last-loaded weather, and directions to the off-ramp
-  - queued chat messages
-  - **recent chat history and pins**
-  - **previews of this trip's photos**
-  - **Money: viewing balances and tapping "I paid"** (queued)
-  - **Prizes: voting** (queued)
-- **Queued actions** send whenever the app is open with signal. iPhone web apps can't send in the background.
+  - chat messages written without signal, which send automatically later
+  - uploads, which pause and pick up where they left off
+  - **Dropped:** offline voting, saved photo previews, offline "I paid", and offline chat history and pins. These need signal.
+- **Queued messages and uploads** send whenever the app is open with signal. iPhone web apps can't send in the background.
 - **Deleting:** deleted items disappear for everyone, sit in a **30-day trash** (restorable), then are **permanently erased**. NAS snapshots may keep copies until they expire.
 - **Items used in several places:** an item used somewhere else (trip cover, prize evidence, Money receipt) **can't be deleted** until it's removed from those places.
 - **Search:** **one app-wide search** covering chat, media captions and tags, pools, and prize evidence.
@@ -160,7 +158,7 @@ The app must look modern, be easy to use, and put data security first.
   - quoted replies, **threads**, emoji reactions, edit and unsend, @mentions and **@everyone**
   - read receipts, typing indicators, link previews (fetched by the server), polls, search
   - photo and video attachments, GIFs, voice notes
-  - **pins** (anyone can pin; the 3 newest show in a banner, with the full list one tap away; saved offline)
+  - **pins** (anyone can pin; the 3 newest show in a banner, with the full list one tap away)
   - **custom emoji and stickers**
   - **live location sharing** (in the web app it only updates while the sharer has the app open)
 - **Edit and unsend:** **anytime, leaving a trace** ("edited" / "message deleted"). Unsent messages go to the trash.
@@ -178,16 +176,16 @@ The app must look modern, be easy to use, and put data security first.
 - **Who can be nominated:** members, **teams of members**, **write-ins** (pets, objects, "the wind"), **trip photos and videos**, and **chat messages** ("Quote of the Trip").
 - **Voting:** **pick one per category**, and the most votes wins.
 - **Rules:** **no voting for yourself**, **skipping categories is allowed**, **guests can vote and win**, and **votes can be changed until voting closes.**
-- **Nominating:** **anyone going can add nominees until voting closes**, but **nobody can nominate themselves.**
+- **Nominating:** **anyone going can add nominees until voting closes**, but **nobody can nominate themselves**, including **their own photos, videos and chat messages** (owner, Dec 3) and teams they're on.
 - **Ceremony screen:** the group has a **projector with Google TV** that can show the app.
-- **Voting window:** opens on the **trip's start date** and closes at **10 PM camp time the night before the trip ends**. Organizers can change the close time per trip.
-- **Offline ballots** count if they were **cast before the close**, as long as they arrive before the ceremony starts.
+- **Voting window:** opens on the **trip's start date** and closes at **10 PM camp time the night before the trip ends**. Organizers and admins can change the close time per trip (owner, Dec 3).
+- **Voting needs signal** (no offline ballots; owner, Dec 3).
 - **Ballots** are **secret while voting is open** and are **all revealed with the results at the ceremony.**
-- **Ceremony:** **host-led**, one category at a time (drumroll, then the winner, then the ballots). It runs on any screen, including a TV, and phones with signal follow along live.
-- **Evidence:** anyone can attach photos, videos or chat messages to a nominee in a category.
+- **Ceremony:** **host-led**, one category at a time (drumroll, then the winner, then the ballots). It runs on any screen, including a TV, and everyone's phones follow along live.
+- **Evidence:** anyone can attach photos, videos or chat messages to a nominee in a category, **except to a nominee they're part of** (owner, Dec 3).
 - **Ties** produce **co-winners**.
 - **History:** a **Hall of Fame**, trophies on profiles, and an all-time leaderboard.
-- **Categories carry over** from year to year. Members suggest or add categories, organizers finalize the list, and it **locks when voting opens.**
+- **Categories carry over** from year to year. Members suggest or add categories, organizers or admins finalize (lock) the list (owner, Dec 3), and it **locks when voting opens.**
 
 ## 10. Look, feel & UX
 
@@ -385,7 +383,9 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Question | Proposed default |
 |---|---|
 | **Who can add nominees, and until when?** | **Decided:** anyone going to the trip, until voting closes. |
-| Can people nominate themselves? | **Decided:** no. |
+| Can people nominate themselves? | **Decided:** no, including their own photos, videos and chat messages. |
+| Can you add evidence to a nominee you're part of? | **Decided:** no. |
+| Can admins who aren't organizers move the close time and lock the category list? | **Decided:** yes. |
 | Can a category limit nominee types (Quote of the Trip = chat messages, Photo of the Trip = media)? | Yes, a per-category setting. |
 | Are skipped categories revealed by name at the ceremony? | Yes, since ballots are all revealed (the mockups show "Skipped: Mojave Mo"). |
 | Does the category order set the ceremony order? | Yes; organizers can reorder. |
