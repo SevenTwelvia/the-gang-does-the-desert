@@ -18,7 +18,7 @@ It starts as an installable web app built to become iOS/Android apps later, and 
 
 | Page | Purpose |
 |---|---|
-| **Home** | The current and past trips, weather for the trip dates, distance and directions to camp |
+| **Home** | The current and past trips, weather for the trip dates, distance and directions to the paved-road off-ramp nearest camp |
 | **Money** | Money pools ("already bought" pools cover expenses). People pledge, pay and confirm; receipts and notes are attached |
 | **Media** | Photos and videos with descriptions, organized per trip |
 | **Chat** | One group chat with GIFs, modern chat features, voice notes and pins |
@@ -53,7 +53,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Roles:**
   - **2–3 admins** manage members and the server.
   - Each trip has **1–3 trip organizers**, who edit its details, run its Desert Olympics and can manage any of its pools.
-  - **Members** create things (pools, uploads, pins, category suggestions). Their items are edited or deleted by the creator, a trip organizer or an admin.
+  - **Members** create things (pools, uploads, pins, category suggestions). Their items are edited or deleted by the creator, a trip organizer or an admin, except uploads: only the uploader or an admin edits, hides or deletes those (section 7).
 - **Attendance:** each trip has an RSVP of **going / not going** (no arrival or departure days).
 - **Visibility:** members see **all trips**, including years they skipped. Pledging and voting are limited to **that trip's attendees**.
 - **Guests (one-time partners and friends):**
@@ -80,7 +80,7 @@ The app must look modern, be easy to use, and put data security first.
 ## 4. Cross-cutting rules
 
 - **Offline (for the drive).** Camp has good signal, so only these work with no signal (owner, Dec 3):
-  - trip info, the last-loaded weather, and directions to the off-ramp
+  - trip info, the last-loaded weather, and directions to the off-ramp (its location, the straight-line distance and the hand-off to your maps app; the in-app map and route preview need signal)
   - chat messages written without signal, which send automatically later
   - uploads, which pause and pick up where they left off
   - **Dropped:** offline voting, saved photo previews, offline "I paid", and offline chat history and pins. These need signal.
@@ -120,7 +120,7 @@ The app must look modern, be easy to use, and put data security first.
 
 ## 6. Money
 
-- **Pools** collect money for something. An **"already bought" pool** records an expense someone has already paid; the receipt is attached and everyone pays the buyer back.
+- **Pools** collect money for something. An **"already bought" pool** records an expense someone has already paid; a receipt can be attached, and everyone going (or only those who opt in) pays the buyer back.
 - **Chipping in:** each pool uses **pledge any amount**, **even split among attendees**, or **opt-in split** (only people who tap "I'm in"). There are no custom per-person amounts.
 - **Pool fields:** name, goal, notes and photos, **pay-by deadline**, **itemized list**, **comment thread**, and **store/product link**.
 - **Collector:** the creator picks who collects (themselves by default) and can hand it off later.
@@ -185,7 +185,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Evidence:** anyone can attach photos, videos or chat messages to a nominee in a category, **except to a nominee they're part of** (owner, Dec 3).
 - **Ties** produce **co-winners**.
 - **History:** a **Hall of Fame**, trophies on profiles, and an all-time leaderboard.
-- **Categories carry over** from year to year. Members suggest or add categories, organizers or admins finalize (lock) the list (owner, Dec 3), and it **locks when voting opens.**
+- **Categories carry over** from year to year. Members suggest or add categories, organizers or admins (owner, Dec 3) finalize the list, which closes suggestions, and it **locks when voting opens.**
 
 ## 10. Look, feel & UX
 
@@ -372,6 +372,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Who pays the extra cent in uneven splits? | The people who RSVP'd first. |
 | Is a pay-by date required? | No, optional. |
 | Show pay buttons only for apps the collector has set up? | Yes. |
+| **Zelle and Apple Cash handles are a phone number or email, which the app otherwise never stores. Allow one as an optional pay handle?** | Yes, only if the person adds it: shown masked with a Copy button on Pay screens, never used for sign-in or alerts. |
 
 **Media**
 | Question | Proposed default |
@@ -389,9 +390,10 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | **Who can add nominees, and until when?** | **Decided:** anyone going to the trip, until voting closes. |
 | Can people nominate themselves? | **Decided:** no, including their own photos, videos and chat messages. |
 | Can you add evidence to a nominee you're part of? | **Decided:** no. |
-| Can admins who aren't organizers move the close time and lock the category list? | **Decided:** yes. |
+| Can admins who aren't organizers move the close time and finalize the category list? | **Decided:** yes. |
 | Can a category limit nominee types (Quote of the Trip = chat messages, Photo of the Trip = media)? | Yes, a per-category setting. |
 | Are skipped categories revealed by name at the ceremony? | Yes, since ballots are all revealed (the mockups show "Skipped: Mojave Mo"). |
+| **Can members add a category straight onto the list, or only suggest it? (Section 9 says they suggest or add.)** | Only suggest, as in the mockups: others +1 it, and organizers or admins add it to the list. |
 | Does the category order set the ceremony order? | Yes; organizers can reorder. |
 | What does "Finalize list" do before the lock? | It closes suggestions; the list still locks when voting opens. |
 | After the ceremony, do counts and ballots stay viewable? | Yes, in the Hall of Fame. |
@@ -405,7 +407,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Can each person dismiss an NWS warning banner? | Yes; it comes back if the alert is upgraded. |
 | During the trip, does Home keep the Money to-do card? | No; the Money tab badge covers it (as in the mockups). |
 | Desert Wrapped "Share to chat" posts what? | A card that opens each person's own recap. |
-| Wrapped stats: automatic or written? | Automatic, plus one line organizers can add (e.g. "1 dust storm"). |
+| Wrapped stats: automatic or written? | Automatic only (section 5: the recap is automatic, with nothing written in). |
 | Search: include voice-note transcripts and GIF titles, and all trips? | Yes to all. |
 | Desktop: Media and Chat layouts next? | Yes, in the next mockup round. |
 | Desktop drag-and-drop uploads go to which trip? | The current trip, with a picker for past trips. |
@@ -417,7 +419,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 - **Passkeys are bound to the address** they were created on, and on iPhone the **name and icon are fixed at install.** Finalize the hostnames, name and icon before friends install.
 - **Snapshots only, and no monitoring:** a dead or stolen NAS loses everything, and outages go unnoticed until someone complains. The key recovery sheet is essential even for snapshots.
 - **GIPHY:** limited free searches; phones contact GIPHY directly, and its GIFs can't be saved on the NAS. A removed GIF shows a placeholder, and the house library is the permanent option.
-- **Always loading everything** at camp can make chat slow on one bar of signal (the owner's choice).
+- **Always loading everything** (no data-saver mode, the owner's choice) is fine with camp's good signal, but chat can load slowly on spotty stretches of the drive.
 - **No signal, no map:** the map and route preview need signal. Directions should be opened, or the native maps app's offline area downloaded, before losing coverage.
 - **Future App Store requirements:** Apple requires in-app account deletion, tools for reporting and blocking user content, and 90-day TestFlight rebuilds. Android's developer verification goes worldwide in 2027.
 - **Fireworks on BLM land** are banned year-round in Southern California and Arizona, and under fire orders in Nevada and Utah. FYI only; it depends on where camp is.
