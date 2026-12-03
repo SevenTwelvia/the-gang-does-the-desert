@@ -258,7 +258,8 @@ The app must look modern, be easy to use, and put data security first.
   - Cheating is handled on the honor system.
 - **Records:**
   - Trips aren't tied to a calendar year, so two trips in one year would work.
-  - Past trips stay editable (description, cover, recap), with changes logged.
+  - Past trips stay editable (description and cover), with changes logged. The recap itself is automatic.
+- **Wording:** text the app writes itself (history, activity, notices) never uses he/she, since the app stores no pronouns: "Sandy changed a pledge", "Chef says they paid $13.31".
 - **Snapshots:** a TrueNAS snapshot schedule with about 30 days' retention (aligned with the 30-day trash).
 
 ---
