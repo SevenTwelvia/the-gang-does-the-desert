@@ -125,7 +125,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Pool fields:** name, goal, notes and photos, **pay-by deadline**, **itemized list**, **comment thread**, and **store/product link**.
 - **Collector:** the creator picks who collects (themselves by default) and can hand it off later.
 - **Pledges:** people can **change** or **withdraw** a pledge until the purchase, **pay in installments**, and **pay for someone else**.
-- **Payment confirmation:** the payer taps **"I paid"**, then the collector taps **"Got it"** (each installment is confirmed). **A payment only counts as paid once the collector taps "Got it"**; until then it shows as waiting.
+- **Payment confirmation:** the payer taps **"I paid"**, then the collector taps **"Got it"** (each installment is confirmed). **A payment only counts as paid once the collector taps "Got it"**; until then it shows as waiting. The collector can instead tap **"Didn't get it"**, which privately asks the payer to check (owner, Dec 3).
 - **Pay buttons:**
   - **Venmo, Cash App and PayPal** open with the amount prefilled where supported. These links must be tested on real phones, with a copy fallback.
   - **Zelle and Apple Cash** show the person's handle partly hidden, with a copy button. Adding one is optional, and it is never used for sign-in or alerts (owner, Dec 3).
@@ -167,7 +167,7 @@ The app must look modern, be easy to use, and put data security first.
 - **History:** kept **forever**. There are no disappearing messages.
 - **GIFs:** **GIPHY search** (with GIPHY's required attribution) plus a **house GIF library** stored on the NAS. The rating allows **everything up to R**.
 - **Voice notes:** up to **5 minutes**, with **listen before sending** and **private transcripts made on the NAS** (Whisper).
-- **Mute tools:** mute for a while (1 h, 8 h, until tomorrow, or for good), **mentions-only mode**, and **@everyone breaks through mutes.** There are no in-app quiet hours.
+- **Mute tools:** mute for a while (1 h, 8 h, until tomorrow, or for good), **mentions-only mode**, and **@mentions and @everyone break through mutes** (owner, Dec 3). There are no in-app quiet hours.
 - **Automatic chat posts:** **money updates**, **prize alerts** (spoiler-free: winners are never named before the ceremony), and **countdown and reminders.**
 
 ## 9. Prizes — Desert Olympics
@@ -350,21 +350,21 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 **Chat**
 | Question | Proposed default |
 |---|---|
-| Do personal @mentions get through a mute? | Yes, like @everyone (section 4: @mentions always notify). |
-| Who can add custom emoji, stickers and House GIFs? | Any member adds; admins can remove. |
+| Do personal @mentions get through a mute? | **Decided:** yes, like @everyone (section 4: @mentions always notify). |
+| Who can add custom emoji, stickers and House GIFs? | **Decided:** any member adds; admins can remove. |
 | Polls: one pick or several, and are voters shown? | One pick, changeable until the creator closes it; counts only. |
 | "Mute until tomorrow" ends when? | 8 AM the next morning. |
 | How long does live location last? | Choose 15 min, 1 hour or until stopped; guests in their chat window can see it. |
 | Read receipts: who saw it, and can people turn them off? | Tap "Seen by 9" to see who; always on. |
 | Do thread replies notify everyone? | Only people in the thread and the original poster. |
 | Voice-note transcripts: visible to all? | Yes, collapsed; the sender can delete theirs. |
-| Smokey's crown shows next to his name in chat, not just on his profile. Keep? | Keep it. |
+| Smokey's crown shows next to his name in chat, not just on his profile. Keep? | **Decided:** keep it. |
 
 **Money**
 | Question | Proposed default |
 |---|---|
 | **Does a payment count as paid before the collector taps "Got it"?** | **Decided:** no; it counts only after "Got it". |
-| Can a collector say "Didn't get it"? | Yes; it privately nudges the payer. |
+| Can a collector say "Didn't get it"? | **Decided:** yes; it privately nudges the payer. |
 | A part-payment to someone who collects two pools goes where first? | The pool with the earliest pay-by date; the payer can change it. |
 | Can organizers or admins tap "Got it" for a collector? | No; collecting can be handed off instead. |
 | Paying for someone else: are they told, and must they approve? | They're told; no approval needed. |
@@ -378,7 +378,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Question | Proposed default |
 |---|---|
 | **Can guests upload, comment, favorite and download their trip's media?** | **Decided:** yes. |
-| Who receives a take-down request, and what's "Hide" vs "Delete"? | The uploader and admins. Hide = only they still see it; Delete = 30-day trash. |
+| Who receives a take-down request, and what's "Hide" vs "Delete"? | **Decided:** the uploader and admins. Hide = only they still see it; Delete = 30-day trash. |
 | How big is the Best of album? | Top 24 by favorites (at least 2 favorites). |
 | Hashtags: free-form or a fixed list? | Free-form, with suggestions from tags already used. |
 | Favorites use a star; the heart stays a reaction. OK? | Yes. |
@@ -392,7 +392,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Can you add evidence to a nominee you're part of? | **Decided:** no. |
 | Can admins who aren't organizers move the close time and finalize the category list? | **Decided:** yes. |
 | Can a category limit nominee types (Quote of the Trip = chat messages, Photo of the Trip = media)? | Yes, a per-category setting. |
-| Are skipped categories revealed by name at the ceremony? | Yes, since ballots are all revealed (the mockups show "Skipped: Mojave Mo"). |
+| Are skipped categories revealed by name at the ceremony? | **Decided:** yes, since ballots are all revealed ("Skipped: Mojave Mo"). |
 | Can members add a category straight onto the list, or only suggest it? | **Decided:** suggest only; others +1 it, and organizers and admins add it to the list. |
 | Does the category order set the ceremony order? | Yes; organizers can reorder. |
 | What does "Finalize list" do before the lock? | It closes suggestions; the list still locks when voting opens. |
@@ -406,10 +406,10 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 |---|---|
 | Can each person dismiss an NWS warning banner? | Yes; it comes back if the alert is upgraded. |
 | During the trip, does Home keep the Money to-do card? | No; the Money tab badge covers it (as in the mockups). |
-| Desert Wrapped "Share to chat" posts what? | A card that opens each person's own recap. |
+| Desert Wrapped "Share to chat" posts what? | **Decided:** a card that opens each person's own recap. |
 | Wrapped stats: automatic or written? | Automatic only (section 5: the recap is automatic, with nothing written in). |
 | Search: include voice-note transcripts and GIF titles, and all trips? | Yes to all. |
-| Desktop: Media and Chat layouts next? | Yes, in the next mockup round. |
+| Desktop: Media and Chat layouts next? | **Decided:** yes, in the next mockup round. |
 | Desktop drag-and-drop uploads go to which trip? | The current trip, with a picker for past trips. |
 
 ## 15. Risks & gotchas
