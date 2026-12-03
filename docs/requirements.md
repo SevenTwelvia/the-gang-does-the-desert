@@ -158,7 +158,7 @@ The app must look modern, be easy to use, and put data security first.
   - quoted replies, **threads**, emoji reactions, edit and unsend, @mentions and **@everyone**
   - read receipts, typing indicators, link previews (fetched by the server), polls, search
   - photo and video attachments, GIFs, voice notes
-  - **pins** (anyone can pin; the 3 newest show in a banner, with the full list one tap away)
+  - **pins** (anyone can pin; the 3 newest rotate in a one-line banner, one at a time, with the full list one tap away; owner, Dec 3)
   - **custom emoji and stickers**
   - **live location sharing** (in the web app it only updates while the sharer has the app open)
 - **Edit and unsend:** **anytime, leaving a trace** ("edited" / "message deleted"). Unsent messages go to the trash.
