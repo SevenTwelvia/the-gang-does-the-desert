@@ -65,7 +65,7 @@ The app must look modern, be easy to use, and put data security first.
   - Everyone enters their own name at setup. There is also a **nickname that anyone in the group can change**; a chat note announces each change and the history is kept.
   - The **nickname is shown first** everywhere; tap a person to see their real name.
 - **Profiles** show a photo, name and nickname, payment handles (Money), a **trophy case**, **years-attended badges**, **uploads and stats**, and **reigning-champion flair** (e.g. a crown and "Drunk King 2027" until the next ceremony).
-  - No private details are stored (phone, medical, vehicle and food were all left out).
+  - No private details are stored (phone, medical, vehicle and food were all left out). The one exception: a Zelle or Apple Cash handle, which is a phone number or email, if someone chooses to add one as a pay handle (owner, Dec 3).
 - **Security:**
   - Rate-limited sign-in.
   - **Alerts when an account signs in on a new device.**
@@ -128,7 +128,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Payment confirmation:** the payer taps **"I paid"**, then the collector taps **"Got it"** (each installment is confirmed). **A payment only counts as paid once the collector taps "Got it"**; until then it shows as waiting.
 - **Pay buttons:**
   - **Venmo, Cash App and PayPal** open with the amount prefilled where supported. These links must be tested on real phones, with a copy fallback.
-  - **Zelle and Apple Cash** show the person's handle with a copy button.
+  - **Zelle and Apple Cash** show the person's handle partly hidden, with a copy button. Adding one is optional, and it is never used for sign-in or alerts (owner, Dec 3).
   - The app never moves money.
 - **Summary:** **per-person totals**, e.g. "You owe Mike $40 (firewood $25 + ice $15)". There is no cross-person netting.
 - **Visibility:** **everyone sees everything**, and a **change history is visible to everyone**.
@@ -185,7 +185,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Evidence:** anyone can attach photos, videos or chat messages to a nominee in a category, **except to a nominee they're part of** (owner, Dec 3).
 - **Ties** produce **co-winners**.
 - **History:** a **Hall of Fame**, trophies on profiles, and an all-time leaderboard.
-- **Categories carry over** from year to year. Members suggest or add categories, organizers or admins (owner, Dec 3) finalize the list, which closes suggestions, and it **locks when voting opens.**
+- **Categories carry over** from year to year. Members **suggest** categories and +1 each other's suggestions; **organizers and admins add** them to the list (owner, Dec 3) and finalize it, which closes suggestions, and it **locks when voting opens.**
 
 ## 10. Look, feel & UX
 
@@ -372,7 +372,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Who pays the extra cent in uneven splits? | The people who RSVP'd first. |
 | Is a pay-by date required? | No, optional. |
 | Show pay buttons only for apps the collector has set up? | Yes. |
-| **Zelle and Apple Cash handles are a phone number or email, which the app otherwise never stores. Allow one as an optional pay handle?** | Yes, only if the person adds it: shown masked with a Copy button on Pay screens, never used for sign-in or alerts. |
+| Zelle and Apple Cash handles are a phone number or email, which the app otherwise never stores. Allow one as an optional pay handle? | **Decided:** yes, if the person adds it; shown partly hidden with a Copy button, never used for sign-in or alerts. |
 
 **Media**
 | Question | Proposed default |
@@ -393,7 +393,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Can admins who aren't organizers move the close time and finalize the category list? | **Decided:** yes. |
 | Can a category limit nominee types (Quote of the Trip = chat messages, Photo of the Trip = media)? | Yes, a per-category setting. |
 | Are skipped categories revealed by name at the ceremony? | Yes, since ballots are all revealed (the mockups show "Skipped: Mojave Mo"). |
-| **Can members add a category straight onto the list, or only suggest it? (Section 9 says they suggest or add.)** | Only suggest, as in the mockups: others +1 it, and organizers or admins add it to the list. |
+| Can members add a category straight onto the list, or only suggest it? | **Decided:** suggest only; others +1 it, and organizers and admins add it to the list. |
 | Does the category order set the ceremony order? | Yes; organizers can reorder. |
 | What does "Finalize list" do before the lock? | It closes suggestions; the list still locks when voting opens. |
 | After the ceremony, do counts and ballots stay viewable? | Yes, in the Hall of Fame. |
