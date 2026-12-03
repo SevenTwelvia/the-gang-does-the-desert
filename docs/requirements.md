@@ -332,6 +332,10 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | How long does an admin's one-time recovery code last? | 24 hours, one use, handed over privately (not in the group chat). |
 | Can people leave the group themselves? | Yes, from Settings; their content stays and their access ends. |
 | Who gets new-device sign-in alerts? | Only the account's owner. |
+| Who can see a username, and can it be changed? | Only the person and admins see it; people can change their own in Settings. |
+| Rules for the backup password? | At least 12 characters, and common passwords are blocked (a built-in list, no outside lookups). |
+| Can people switch notification types off during setup? | No; everything starts on, and each type can be muted later in Settings. |
+| Do guests get "new trip" announcements and other trips' alerts? | No; guests only get alerts about the trip they're going to. |
 
 **Roles & trips**
 | Question | Proposed default |
