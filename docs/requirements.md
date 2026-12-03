@@ -1,7 +1,7 @@
 # The Gang Does the Desert — Requirements & Decisions
 
-_Status: the requirements interview is complete except for the written answers in section 14. Nothing is built yet._
-_Last updated: 2026-12-02_
+_Status: interview complete; clickable mockups delivered for review (section 10). Waiting on the written answers (section 14) and the mockup questions (section 14a). Nothing is built yet._
+_Last updated: 2026-12-03_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
 
@@ -199,6 +199,8 @@ The app must look modern, be easy to use, and put data security first.
 - **Install:** **nudge, don't force.** A friendly install banner with steps stays until the app is installed; on iPhone it's required for notifications.
 - **Onboarding:** **photo and nickname**, then an **install guide**, **turning on notifications** (with a test), and a **quick tab tour.**
 - **Process:** **clickable mockups of the key screens come first**, for the owner to approve before building.
+  - **Delivered:** 51 screens on a private design canvas: https://claude.ai/artifact/93vxUVsGgV2mLQe3wHk8dd (one page per tab, plus onboarding, profile & admin, Desert Wrapped, desktop & TV, and look & icon). All names, amounts, dates and photos are sample data; the scenario is the app's second year (2028).
+  - **Icon:** three options (A sun over dunes, B campfire under stars, C DG monogram) for the owner to pick before invites go out.
 
 ## 11. Extras
 
@@ -311,6 +313,92 @@ The app must look modern, be easy to use, and put data security first.
 7. At setup time: the hostnames to point at the app, plus free **GIPHY** and **OpenRouteService** developer accounts (with a walkthrough).
    - The keys go into the TrueNAS app settings, never into code.
    - GIPHY's free key allows about 100 searches an hour for the whole group; apply for production access if that's not enough.
+
+## 14a. Questions from the mockups (each has a proposed default — veto any)
+
+Building the mockups surfaced decisions the interview didn't cover. Each has a proposed default that stands unless the owner changes it. **Bold** ones need the owner's input most.
+
+**Accounts & onboarding**
+| Question | Proposed default |
+|---|---|
+| **With no email or phone stored, what do people type to sign in with the backup password?** | A username picked at setup (starts as the nickname). |
+| Should a newcomer's nickname start as their first name? | Yes; they can change it right away. |
+| Is a profile photo required at setup? | No; initials show until one is added. |
+| What does an expired or used invite say? | "This invite has expired or was already used. Ask an admin for a new one." |
+| How long does an admin's one-time recovery code last? | 24 hours, one use, handed over privately (not in the group chat). |
+| Can people leave the group themselves? | Yes, from Settings; their content stays and their access ends. |
+| Who gets new-device sign-in alerts? | Only the account's owner. |
+
+**Roles & trips**
+| Question | Proposed default |
+|---|---|
+| **Who creates the next trip, and who appoints organizers?** | Admins and the current trip's organizers. |
+| **Is the "post-trip recap" in the trip record a written note?** | It's the automatic after-trip view (Desert Wrapped, winners, Best of) plus an optional short note organizers can write. |
+| Who can edit a past trip? | That trip's organizers and admins; changes are logged. |
+| How do organizers who aren't admins reach Trip setup? | "Edit trip" on Home (shown in the mockups); admins also from Settings. |
+| When does a trip count toward someone's years-attended badges? | Once it ends with their RSVP at "going". |
+| Who can restore things from the 30-day trash? | Each person restores their own; admins can restore anything. |
+
+**Chat**
+| Question | Proposed default |
+|---|---|
+| Do personal @mentions get through a mute? | Yes, like @everyone (section 4: @mentions always notify). |
+| Who can add custom emoji, stickers and House GIFs? | Any member adds; admins can remove. |
+| Polls: one pick or several, and are voters shown? | One pick, changeable until the creator closes it; counts only. |
+| "Mute until tomorrow" ends when? | 8 AM the next morning. |
+| How long does live location last? | Choose 15 min, 1 hour or until stopped; guests in their chat window can see it. |
+| Read receipts: who saw it, and can people turn them off? | Tap "Seen by 9" to see who; always on. |
+| Do thread replies notify everyone? | Only people in the thread and the original poster. |
+| Voice-note transcripts: visible to all? | Yes, collapsed; the sender can delete theirs. |
+| Smokey's crown shows next to his name in chat, not just on his profile. Keep? | Keep it. |
+
+**Money**
+| Question | Proposed default |
+|---|---|
+| **Does a payment count as paid before the collector taps "Got it"?** | Totals show it as "paid · waiting for Got it"; the debt clears only after Got it. |
+| Can a collector say "Didn't get it"? | Yes; it privately nudges the payer. |
+| A part-payment to someone who collects two pools goes where first? | The pool with the earliest pay-by date; the payer can change it. |
+| Can organizers or admins tap "Got it" for a collector? | No; collecting can be handed off instead. |
+| Paying for someone else: are they told, and must they approve? | They're told; no approval needed. |
+| Can pledges exceed the goal? | Yes; the extra is refunded in proportion after buying. |
+| Who pays the extra cent in uneven splits? | The people who RSVP'd first. |
+| Is a pay-by date required? | No, optional. |
+| Show pay buttons only for apps the collector has set up? | Yes. |
+
+**Media**
+| Question | Proposed default |
+|---|---|
+| **Can guests upload, comment, favorite and download their trip's media?** | Yes, for their own trip. |
+| Who receives a take-down request, and what's "Hide" vs "Delete"? | The uploader and admins. Hide = only they still see it; Delete = 30-day trash. |
+| How big is the Best of album? | Top 24 by favorites (at least 2 favorites). |
+| Hashtags: free-form or a fixed list? | Free-form, with suggestions from tags already used. |
+| Favorites use a star; the heart stays a reaction. OK? | Yes. |
+| Does the Media badge clear when the tab opens? | Yes (shown in the mockups). |
+
+**Prizes**
+| Question | Proposed default |
+|---|---|
+| **Who can add nominees, and until when?** | Anyone going, until voting closes; people who already voted in that category get a nudge. |
+| Can people nominate themselves? | Yes; they still can't vote for themselves. |
+| Can a category limit nominee types (Quote of the Trip = chat messages, Photo of the Trip = media)? | Yes, a per-category setting. |
+| Are skipped categories revealed by name at the ceremony? | Yes, since ballots are all revealed (the mockups show "Skipped: Mojave Mo"). |
+| Does the category order set the ceremony order? | Yes; organizers can reorder. |
+| What does "Finalize list" do before the lock? | It closes suggestions; the list still locks when voting opens. |
+| After the ceremony, do counts and ballots stay viewable? | Yes, in the Hall of Fame. |
+| Do loser awards count on the all-time leaderboard? | Yes, marked as loser awards. |
+| Who can host the ceremony? | Any organizer or admin. |
+| **How does the ceremony TV get online at camp?** | The host's laptop downloads the sealed results when voting closes, so the TV presentation needs no signal; phones with signal follow along live. Owner to confirm where signal exists at camp. |
+
+**Home, desktop & Wrapped**
+| Question | Proposed default |
+|---|---|
+| Can each person dismiss an NWS warning banner? | Yes; it comes back if the alert is upgraded. |
+| During the trip, does Home keep the Money to-do card? | No; the Money tab badge covers it (as in the mockups). |
+| Desert Wrapped "Share to chat" posts what? | A card that opens each person's own recap. |
+| Wrapped stats: automatic or written? | Automatic, plus one line organizers can add (e.g. "1 dust storm"). |
+| Search: include voice-note transcripts and GIF titles, and all trips? | Yes to all. |
+| Desktop: Media and Chat layouts next? | Yes, in the next mockup round. |
+| Desktop drag-and-drop uploads go to which trip? | The current trip, with a picker for past trips. |
 
 ## 15. Risks & gotchas
 
