@@ -36,7 +36,7 @@ The app must look modern, be easy to use, and put data security first.
 | F2 | **Public HTTPS on the owner's domains** through the owner's existing **Nginx Proxy Manager** (NPM). Only port 443 is exposed. | Port forwarding already works for other apps, so CGNAT isn't an issue. WebSocket support must be enabled on the NPM proxy host. |
 | F3 | **Host-agnostic.** The app must work on any hostname(s) NPM routes to it (e.g. `desert.domain1.com` *and* `desert.domain2.gg`). No domain is hardcoded unless absolutely necessary. | Logins, passkeys, home-screen installs and push subscriptions are each tied to one address. The future native apps will ask for the server address on first launch. |
 | F4 | **Mobile-first installable web app (PWA) now**, wrapped with Capacitor for the App Store and Play Store later. | |
-| F5 | ⚠️ **Signal at camp: being re-confirmed.** First noted as weak and spotty (no Starlink); on Dec 3 the owner said camp does not have a weak signal. | Until confirmed, uploads still resume, actions queue and retry, and the essentials are cached (section 4) as a safety net. |
+| F5 | **Good signal at camp; the drive there can be spotty** (owner, Dec 3). | Trip info and directions are saved for offline use on the drive; chat retries sends and uploads resume automatically. Whether to keep the other offline features (offline voting, saved photo previews, offline "I paid") is being re-confirmed. |
 | F6 | **Timeline:** the next trip is about **8 weeks** out (late Jan 2027). **All five pages and the chosen extra launch to the group at once** before the trip, then get iterated on. | |
 | F7 | **The maintainer** (the owner) is comfortable with TrueNAS and Docker but does not write code. | Updates are one click, the tech stays mainstream, and the ops docs are written for a non-developer. |
 | F8 | **Phones are a good mix of iPhone and Android.** Laptops, tablets, a TV for the ceremony, and computers for big uploads are also used. | Test iPhone and Android equally. Real desktop and tablet layouts are needed. |
@@ -200,12 +200,12 @@ The app must look modern, be easy to use, and put data security first.
 - **Navigation:** a bottom tab bar on phones (Home, Money, Media, Chat, Prizes) and a sidebar on desktop. The app **always opens on Home.**
 - **Badges:** **Chat** (unread count), **Money** (you owe money or need to confirm a payment), **Prizes** (a vote is waiting), **Media** (new uploads).
 - **Simplicity:** a **standard modern app** that respects the phone's text-size setting.
-- **Density (Dec 3):** **data-dense, but never a slog.** Each screen's key information should fit on about one phone screen, using compact rows, tables, tabs and tap-to-expand detail instead of long stacks of big cards. A density pilot (Weather A/B, Home · compact) is on the canvas for the owner to pick a direction.
+- **Density (Dec 3):** **data-dense, but never a slog.** Each screen's key information should fit on about one phone screen, using compact rows, tables, tabs and tap-to-expand detail instead of long stacks of big cards. Direction picked from the pilot: **"A with a little bit of B"**: compare-at-a-glance tables and rows with tap-to-expand detail, and focused tabs or big-number summaries where one thing has several facets.
 - **Install:** **nudge, don't force.** A friendly install banner with steps stays until the app is installed; on iPhone it's required for notifications.
 - **Onboarding:** **photo and nickname**, then an **install guide**, **turning on notifications** (with a test), and a **quick tab tour.**
 - **Process:** **clickable mockups of the key screens come first**, for the owner to approve before building.
   - **Delivered:** 51 screens on a private design canvas: https://claude.ai/artifact/93vxUVsGgV2mLQe3wHk8dd (one page per tab, plus onboarding, profile & admin, Desert Wrapped, desktop & TV, and look & icon). All names, amounts, dates and photos are sample data; the scenario is the app's second year (2028).
-  - **Icon:** three options (A sun over dunes, B campfire under stars, C DG monogram) for the owner to pick before invites go out.
+  - **Icon:** **A, sun over dunes** (owner's pick, Dec 3).
 
 ## 11. Extras
 
