@@ -1,7 +1,7 @@
 # The Gang Does the Desert — Requirements & Decisions
 
 _Status: interview complete; clickable mockups delivered for review (section 10). Waiting on the written answers (section 14) and the mockup questions (section 14a). Nothing is built yet._
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-03 (owner answers and density direction recorded)_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
 
@@ -36,7 +36,7 @@ The app must look modern, be easy to use, and put data security first.
 | F2 | **Public HTTPS on the owner's domains** through the owner's existing **Nginx Proxy Manager** (NPM). Only port 443 is exposed. | Port forwarding already works for other apps, so CGNAT isn't an issue. WebSocket support must be enabled on the NPM proxy host. |
 | F3 | **Host-agnostic.** The app must work on any hostname(s) NPM routes to it (e.g. `desert.domain1.com` *and* `desert.domain2.gg`). No domain is hardcoded unless absolutely necessary. | Logins, passkeys, home-screen installs and push subscriptions are each tied to one address. The future native apps will ask for the server address on first launch. |
 | F4 | **Mobile-first installable web app (PWA) now**, wrapped with Capacitor for the App Store and Play Store later. | |
-| F5 | **Weak, spotty phone signal at camp** (no Starlink). | Uploads resume, actions queue and retry, and the essentials are cached (section 4). |
+| F5 | ⚠️ **Signal at camp: being re-confirmed.** First noted as weak and spotty (no Starlink); on Dec 3 the owner said camp does not have a weak signal. | Until confirmed, uploads still resume, actions queue and retry, and the essentials are cached (section 4) as a safety net. |
 | F6 | **Timeline:** the next trip is about **8 weeks** out (late Jan 2027). **All five pages and the chosen extra launch to the group at once** before the trip, then get iterated on. | |
 | F7 | **The maintainer** (the owner) is comfortable with TrueNAS and Docker but does not write code. | Updates are one click, the tech stays mainstream, and the ops docs are written for a non-developer. |
 | F8 | **Phones are a good mix of iPhone and Android.** Laptops, tablets, a TV for the ceremony, and computers for big uploads are also used. | Test iPhone and Android equally. Real desktop and tablet layouts are needed. |
@@ -48,7 +48,7 @@ The app must look modern, be easy to use, and put data security first.
 
 ## 3. People, roles & access
 
-- **Sign-in:** passkey (Face ID / fingerprint), with a **password as backup**.
+- **Sign-in:** passkey (Face ID / fingerprint), with a **username and password as backup**. No email address is stored.
 - **Joining:** **admin-created, single-use invite links or QR codes** that expire.
 - **Roles:**
   - **2–3 admins** manage members and the server.
@@ -117,7 +117,8 @@ The app must look modern, be easy to use, and put data security first.
   - **Before:** countdown and planning.
   - **During:** today's conditions first.
   - **After:** recap until the next trip exists.
-- **Trip record:** dates, off-ramp location, description, cover image, **name/theme**, and **post-trip recap**.
+- **Trip record:** dates, off-ramp location, description, cover image, **name/theme**, and a **post-trip recap that is automatic** (Desert Wrapped, winners, Best of; no written recap).
+- **Next trip:** **admins and the current trip's organizers** create the next trip and appoint its organizers.
 
 ## 6. Money
 
@@ -126,7 +127,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Pool fields:** name, goal, notes and photos, **pay-by deadline**, **itemized list**, **comment thread**, and **store/product link**.
 - **Collector:** the creator picks who collects (themselves by default) and can hand it off later.
 - **Pledges:** people can **change** or **withdraw** a pledge until the purchase, **pay in installments**, and **pay for someone else**.
-- **Payment confirmation:** the payer taps **"I paid"**, then the collector taps **"Got it"** (each installment is confirmed).
+- **Payment confirmation:** the payer taps **"I paid"**, then the collector taps **"Got it"** (each installment is confirmed). **A payment only counts as paid once the collector taps "Got it"**; until then it shows as waiting.
 - **Pay buttons:**
   - **Venmo, Cash App and PayPal** open with the amount prefilled where supported. These links must be tested on real phones, with a copy fallback.
   - **Zelle and Apple Cash** show the person's handle with a copy button.
@@ -150,6 +151,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Extras:** **reactions and comments**; **favorites with an automatic "Best of" album.** There is no slideshow or auto highlight reel.
 - **Finding things:** **filter by uploader**, **tag people**, and **hashtags or labels.** There is no automatic face grouping.
 - **Downloads:** any member can download **originals, or zips** of a selection or a whole trip.
+- **Guests** can upload, comment on, favorite and download the media of the trips they went on.
 
 ## 8. Chat
 
@@ -176,6 +178,8 @@ The app must look modern, be easy to use, and put data security first.
 - **Who can be nominated:** members, **teams of members**, **write-ins** (pets, objects, "the wind"), **trip photos and videos**, and **chat messages** ("Quote of the Trip").
 - **Voting:** **pick one per category**, and the most votes wins.
 - **Rules:** **no voting for yourself**, **skipping categories is allowed**, **guests can vote and win**, and **votes can be changed until voting closes.**
+- **Nominating:** **anyone going can add nominees until voting closes**, but **nobody can nominate themselves.**
+- **Ceremony screen:** the group has a **projector with Google TV** that can show the app.
 - **Voting window:** opens on the **trip's start date** and closes at **10 PM camp time the night before the trip ends**. Organizers can change the close time per trip.
 - **Offline ballots** count if they were **cast before the close**, as long as they arrive before the ceremony starts.
 - **Ballots** are **secret while voting is open** and are **all revealed with the results at the ceremony.**
@@ -196,6 +200,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Navigation:** a bottom tab bar on phones (Home, Money, Media, Chat, Prizes) and a sidebar on desktop. The app **always opens on Home.**
 - **Badges:** **Chat** (unread count), **Money** (you owe money or need to confirm a payment), **Prizes** (a vote is waiting), **Media** (new uploads).
 - **Simplicity:** a **standard modern app** that respects the phone's text-size setting.
+- **Density (Dec 3):** **data-dense, but never a slog.** Each screen's key information should fit on about one phone screen, using compact rows, tables, tabs and tap-to-expand detail instead of long stacks of big cards. A density pilot (Weather A/B, Home · compact) is on the canvas for the owner to pick a direction.
 - **Install:** **nudge, don't force.** A friendly install banner with steps stays until the app is installed; on iPhone it's required for notifications.
 - **Onboarding:** **photo and nickname**, then an **install guide**, **turning on notifications** (with a test), and a **quick tab tour.**
 - **Process:** **clickable mockups of the key screens come first**, for the owner to approve before building.
@@ -321,7 +326,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 **Accounts & onboarding**
 | Question | Proposed default |
 |---|---|
-| **With no email or phone stored, what do people type to sign in with the backup password?** | A username picked at setup (starts as the nickname). |
+| **With no email or phone stored, what do people type to sign in with the backup password?** | **Decided:** a username. No emails are stored. |
 | Should a newcomer's nickname start as their first name? | Yes; they can change it right away. |
 | Is a profile photo required at setup? | No; initials show until one is added. |
 | What does an expired or used invite say? | "This invite has expired or was already used. Ask an admin for a new one." |
@@ -332,8 +337,8 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 **Roles & trips**
 | Question | Proposed default |
 |---|---|
-| **Who creates the next trip, and who appoints organizers?** | Admins and the current trip's organizers. |
-| **Is the "post-trip recap" in the trip record a written note?** | It's the automatic after-trip view (Desert Wrapped, winners, Best of) plus an optional short note organizers can write. |
+| **Who creates the next trip, and who appoints organizers?** | **Decided:** admins plus the current organizers. |
+| **Is the "post-trip recap" in the trip record a written note?** | **Decided:** no; it's the automatic Wrapped, winners and Best of. |
 | Who can edit a past trip? | That trip's organizers and admins; changes are logged. |
 | How do organizers who aren't admins reach Trip setup? | "Edit trip" on Home (shown in the mockups); admins also from Settings. |
 | When does a trip count toward someone's years-attended badges? | Once it ends with their RSVP at "going". |
@@ -355,7 +360,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 **Money**
 | Question | Proposed default |
 |---|---|
-| **Does a payment count as paid before the collector taps "Got it"?** | Totals show it as "paid · waiting for Got it"; the debt clears only after Got it. |
+| **Does a payment count as paid before the collector taps "Got it"?** | **Decided:** no; it counts only after "Got it". |
 | Can a collector say "Didn't get it"? | Yes; it privately nudges the payer. |
 | A part-payment to someone who collects two pools goes where first? | The pool with the earliest pay-by date; the payer can change it. |
 | Can organizers or admins tap "Got it" for a collector? | No; collecting can be handed off instead. |
@@ -368,7 +373,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 **Media**
 | Question | Proposed default |
 |---|---|
-| **Can guests upload, comment, favorite and download their trip's media?** | Yes, for their own trip. |
+| **Can guests upload, comment, favorite and download their trip's media?** | **Decided:** yes. |
 | Who receives a take-down request, and what's "Hide" vs "Delete"? | The uploader and admins. Hide = only they still see it; Delete = 30-day trash. |
 | How big is the Best of album? | Top 24 by favorites (at least 2 favorites). |
 | Hashtags: free-form or a fixed list? | Free-form, with suggestions from tags already used. |
@@ -378,8 +383,8 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 **Prizes**
 | Question | Proposed default |
 |---|---|
-| **Who can add nominees, and until when?** | Anyone going, until voting closes; people who already voted in that category get a nudge. |
-| Can people nominate themselves? | Yes; they still can't vote for themselves. |
+| **Who can add nominees, and until when?** | **Decided:** anyone going to the trip, until voting closes. |
+| Can people nominate themselves? | **Decided:** no. |
 | Can a category limit nominee types (Quote of the Trip = chat messages, Photo of the Trip = media)? | Yes, a per-category setting. |
 | Are skipped categories revealed by name at the ceremony? | Yes, since ballots are all revealed (the mockups show "Skipped: Mojave Mo"). |
 | Does the category order set the ceremony order? | Yes; organizers can reorder. |
@@ -387,7 +392,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | After the ceremony, do counts and ballots stay viewable? | Yes, in the Hall of Fame. |
 | Do loser awards count on the all-time leaderboard? | Yes, marked as loser awards. |
 | Who can host the ceremony? | Any organizer or admin. |
-| **How does the ceremony TV get online at camp?** | The host's laptop downloads the sealed results when voting closes, so the TV presentation needs no signal; phones with signal follow along live. Owner to confirm where signal exists at camp. |
+| **How does the ceremony TV get online at camp?** | **Decided:** camp signal isn't weak, and the group's projector has Google TV to show the app. |
 
 **Home, desktop & Wrapped**
 | Question | Proposed default |
