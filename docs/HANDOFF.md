@@ -34,7 +34,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Notifications: stored alerts, a live channel, and Web Push with mutes and lock-screen previews.
   - Encryption at rest: SQLCipher database; the master key in its own folder; a locked mode that waits for the key instead of starting over.
   - The container image (runs as TrueNAS's `apps` user, read-only), the TrueNAS compose file, the owner's console tool, GitHub Actions for checks and images, and the setup guide.
-  - Tested: server tests against the real app, unit tests, and a full walkthrough in a real browser with a virtual passkey authenticator (setup, onboarding, invites, live updates, recovery, sign-out and in, dark mode, desktop, 200% text), on both the dev server and the production container.
+  - Tested: server tests against the real app (148 tests with the unit tests), and end-to-end tests in Chromium with a virtual passkey authenticator for each person (15 tests: setup, invites, live updates, nicknames, recovery, autofill and passkey-button sign-in, passwords, admin-only screens, leaving, the largest text size and dark mode). All run on GitHub on every push. A manual walkthrough also passed against the production container.
 
 ## Next steps
 

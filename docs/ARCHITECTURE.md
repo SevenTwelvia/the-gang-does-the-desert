@@ -11,10 +11,10 @@ shared/   rules and types used by both sides (TypeScript source, no build step)
 server/   Fastify 5 on Node 24: API, live channel, push, static files
 web/      React 19 + Vite PWA: every screen people see
 deploy/   TrueNAS compose file and the in-container `desert-gang` tool
-e2e/      Playwright tests (to come)
+e2e/      end-to-end tests in a real browser (Playwright)
 ```
 
-npm workspaces tie them together. `npm run check` runs types, lint, format and unit tests.
+npm workspaces tie them together. `npm run check` runs types, lint, format and unit tests; `npm run test:e2e` runs the browser tests.
 
 ## Running it on your machine
 
@@ -66,4 +66,7 @@ The server listens on 8080 and Vite on 5173, proxying `/api` (WebSocket included
 - `server/test/`: the real app in memory against a temporary encrypted database, with a software passkey authenticator, a fake clock and fake push. Covers setup, invites, passkeys, passwords, sessions, recovery, people, push, live updates, security and the console tool.
 - `web/src/*.test.ts`: the routing gate, and the zod-free shared entry point.
 - `shared/src/shared.test.ts`: the shared rules.
-- End-to-end tests in a real browser with a virtual authenticator are next (`e2e/`).
+- `e2e/`: Playwright in Chromium, with a virtual authenticator for each person's phone. `npm run test:e2e` builds the app, then each test file starts the built server in production mode on its own temporary data, so files run side by side while the steps in a file run in order. `accounts.spec.ts` walks through setup, invites, live updates, nicknames, recovery, passkey autofill, the passkey button, passwords, admin-only screens and leaving; `layout.spec.ts` checks every screen at the largest text size and dark mode on a desktop screen. Any console error, uncaught page error or server error fails the test. On a failure, screenshots of every open screen and the server's output are attached (CI keeps them as the `e2e-results` artifact).
+  - The virtual authenticator approves every passkey prompt by itself, including the sign-in screen's autofill prompt, so tests turn that off (`approvePasskeyPrompts(false)`) for a phone that should wait on the sign-in screen.
+  - New-device alerts aren't sent in an account's first hour, so the browser tests can't see one; the server tests cover them with a fake clock.
+  - `E2E_SKIP_BUILD=1` skips the build when it's fresh.
