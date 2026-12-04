@@ -66,16 +66,20 @@ export function inviteStatus(row: InviteRow, now: number): InviteSummary['status
 export function listInvites(db: DB, now: number): InviteSummary[] {
   const rows = db
     .prepare(
-      `SELECT i.*, c.nickname AS creator_nickname, u.nickname AS used_nickname FROM invites i
+      `SELECT i.*, c.nickname AS creator_nickname, u.nickname AS used_nickname,
+              t.name AS trip_name
+       FROM invites i
        JOIN users c ON c.id = i.created_by LEFT JOIN users u ON u.id = i.used_by
+       LEFT JOIN trips t ON t.id = i.trip_id
        WHERE i.created_at > ? OR (i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?)
        ORDER BY i.created_at DESC LIMIT 100`,
     )
     .all(now - 30 * DAY, now) as (InviteRow & {
     creator_nickname: string;
     used_nickname: string | null;
+    trip_name: string | null;
   })[];
-  return rows.map((r) => toInviteSummary(r, r.creator_nickname, r.used_nickname, now));
+  return rows.map((r) => toInviteSummary(r, r.creator_nickname, r.used_nickname, now, r.trip_name));
 }
 
 export function toInviteSummary(
@@ -83,10 +87,12 @@ export function toInviteSummary(
   creatorNickname: string,
   usedNickname: string | null,
   now: number,
+  tripName: string | null = null,
 ): InviteSummary {
   return {
     id: row.id,
     kind: row.kind,
+    trip: row.trip_id && tripName !== null ? { id: row.trip_id, name: tripName } : null,
     createdBy: { id: row.created_by, nickname: creatorNickname },
     createdAt: row.created_at,
     expiresAt: row.expires_at,

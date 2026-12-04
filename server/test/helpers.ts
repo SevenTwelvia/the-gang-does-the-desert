@@ -10,6 +10,7 @@ import { loadConfig, type Config } from '../src/config';
 import type { DB } from '../src/db';
 import type { Services } from '../src/services';
 import { SoftAuthenticator } from './authenticator';
+import { FakeServices } from './fakeServices';
 
 export const SETUP_CODE = 'TEST-SETUP-CODE';
 export const GOOD_PASSWORD = 'tacos-at-sunset-42';
@@ -40,6 +41,8 @@ export interface TestApp {
   pushes: SentPush[];
   /** Set a status code for an endpoint to make its push fail (e.g. 410 Gone). */
   pushFailures: Map<string, number>;
+  /** The stand-in weather, warnings, routing and map services. */
+  fake: FakeServices;
   app: FastifyInstance;
   s: Services;
   db: DB;
@@ -67,6 +70,8 @@ export async function makeApp(
     WEB_DIR: path.join(dir, 'web'),
     SETUP_CODE,
     LOG_LEVEL: 'silent',
+    OUTSIDE_SERVICES_URL: 'http://fake.test',
+    ORS_API_KEY: 'test-ors-key',
     ...env,
   });
   if (opts.web) {
@@ -78,7 +83,15 @@ export async function makeApp(
     fs.writeFileSync(path.join(config.webDir, 'assets', 'app-1234.js'), 'console.log(1)');
   }
   const clock = new Clock();
-  const t = { config, clock, dir, pushes: [], pushFailures: new Map() } as unknown as TestApp;
+  const fake = new FakeServices(clock.now);
+  const t = {
+    config,
+    clock,
+    dir,
+    fake,
+    pushes: [],
+    pushFailures: new Map(),
+  } as unknown as TestApp;
   let running = false;
   t.start = async () => {
     const { db, masterKey } = unlock(config);
@@ -89,6 +102,7 @@ export async function makeApp(
       printSetupCode: () => undefined,
       logger: false,
       now: clock.now,
+      fetch: fake.fetch,
       pushTransport: async (sub, payload, options) => {
         const status = t.pushFailures.get(sub.endpoint);
         if (status)

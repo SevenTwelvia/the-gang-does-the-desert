@@ -4,7 +4,6 @@ import { setupBanner } from './auth/setup';
 import { unlock } from './boot';
 import { loadConfig, type Config } from './config';
 import { isKeyProblem, waitForKey } from './locked';
-import { startMaintenance } from './maintenance';
 
 /**
  * In the container, the database and the key must live on folders mounted from the NAS. A folder
@@ -62,14 +61,15 @@ async function main(): Promise<void> {
       'Created a new master key. After setup, print the recovery sheet (Settings → Recovery sheet).',
     );
   }
-  const stopMaintenance = startMaintenance(services);
+  // Weather refreshes, warning checks, reminders and tidying (see maintenance.ts).
+  const stopJobs = services.jobs.start();
 
   let stopping = false;
   const stop = async (signal: string) => {
     if (stopping) return;
     stopping = true;
     app.log.info({ signal }, 'Shutting down');
-    stopMaintenance();
+    stopJobs();
     await app.close();
     db.close();
     process.exit(0);

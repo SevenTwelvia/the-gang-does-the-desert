@@ -198,4 +198,138 @@ export const migrations: Migration[] = [
       CREATE INDEX push_subscriptions_session ON push_subscriptions(session_id);
     `,
   },
+  {
+    version: 3,
+    name: 'trips',
+    sql: /* sql */ `
+      -- Stored files (trip covers for now; Media later). Each file is encrypted with its own
+      -- key, which is kept here wrapped by the files key. The bytes live in DATA_DIR/files.
+      CREATE TABLE files (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        wrapped_key BLOB NOT NULL,
+        created_by TEXT REFERENCES users(id),
+        created_at INTEGER NOT NULL
+      ) STRICT;
+
+      -- Dates are camp-local calendar dates (YYYY-MM-DD). No campsite is stored: only the
+      -- closest paved-road off-ramp.
+      CREATE TABLE trips (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        offramp_name TEXT,
+        offramp_lat REAL,
+        offramp_lon REAL,
+        -- Camp's time zone, from the weather service once the off-ramp is set.
+        time_zone TEXT,
+        cover_file_id TEXT REFERENCES files(id),
+        accent TEXT,
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX trips_start ON trips(start_date);
+
+      CREATE TABLE trip_organizers (
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        added_by TEXT REFERENCES users(id),
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (trip_id, user_id)
+      ) STRICT;
+
+      -- Going or not going. first_at is when they first answered (used for uneven splits).
+      CREATE TABLE rsvps (
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        status TEXT NOT NULL CHECK (status IN ('going', 'not_going')),
+        first_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT REFERENCES users(id),
+        PRIMARY KEY (trip_id, user_id)
+      ) STRICT;
+      CREATE INDEX rsvps_user ON rsvps(user_id);
+
+      -- Guests belong to trips: from their guest invite, or added by an admin later.
+      CREATE TABLE trip_guests (
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        added_by TEXT REFERENCES users(id),
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (trip_id, user_id)
+      ) STRICT;
+      CREATE INDEX trip_guests_user ON trip_guests(user_id);
+
+      -- Every change to a trip's details, kept for good.
+      CREATE TABLE trip_edits (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        actor_id TEXT REFERENCES users(id),
+        changes TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX trip_edits_trip ON trip_edits(trip_id, created_at);
+
+      -- Reminders and nudges already sent, so each goes out once.
+      CREATE TABLE trip_reminders_sent (
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        sent_at INTEGER NOT NULL,
+        PRIMARY KEY (trip_id, kind, user_id)
+      ) STRICT;
+
+      -- Answers from the weather service, so screens load fast and work when it's down.
+      CREATE TABLE weather_cache (
+        key TEXT PRIMARY KEY,
+        fetched_at INTEGER NOT NULL,
+        body TEXT NOT NULL
+      ) STRICT;
+
+      -- National Weather Service alerts for camp. An update or upgrade of an alert is a new
+      -- alert that refers to the old one; chain_id follows them, so a hidden alert stays
+      -- hidden through updates and comes back when its level goes up.
+      CREATE TABLE weather_alerts (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        chain_id TEXT NOT NULL,
+        event TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        headline TEXT NOT NULL,
+        description TEXT NOT NULL,
+        instruction TEXT NOT NULL,
+        onset INTEGER,
+        ends INTEGER,
+        level INTEGER NOT NULL,
+        first_seen_at INTEGER NOT NULL,
+        last_seen_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        pushed_at INTEGER
+      ) STRICT;
+      CREATE INDEX weather_alerts_trip ON weather_alerts(trip_id, ended_at);
+
+      CREATE TABLE alert_dismissals (
+        user_id TEXT NOT NULL REFERENCES users(id),
+        chain_id TEXT NOT NULL,
+        level INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, chain_id)
+      ) STRICT;
+
+      -- The built-in job queue: recurring jobs by name, with when each runs next.
+      CREATE TABLE jobs (
+        name TEXT PRIMARY KEY,
+        next_run_at INTEGER NOT NULL,
+        last_run_at INTEGER,
+        last_ok_at INTEGER,
+        last_error TEXT,
+        failures INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+    `,
+  },
 ];

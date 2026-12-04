@@ -28,7 +28,13 @@ const EnvSchema = z.object({
   LOG_LEVEL: LogLevel.default('info'),
   APP_VERSION: z.string().default('dev'),
   GIPHY_API_KEY: z.string().optional(),
+  /** OpenRouteService key, for the in-app route preview (free account). */
   ORS_API_KEY: z.string().optional(),
+  /**
+   * Tests only: sends every outside request (weather, warnings, map tiles, routes) to this
+   * address instead of the real services, e.g. http://127.0.0.1:9999.
+   */
+  OUTSIDE_SERVICES_URL: z.url({ protocol: /^https?$/ }).optional(),
 });
 
 export interface Config {
@@ -43,6 +49,9 @@ export interface Config {
   setupCode: string | null;
   logLevel: z.infer<typeof LogLevel>;
   version: string;
+  orsApiKey: string | null;
+  /** Tests only: one address that stands in for every outside service. */
+  outsideServicesUrl: string | null;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -72,5 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     setupCode: e.SETUP_CODE?.trim() || null,
     logLevel: e.LOG_LEVEL,
     version: e.APP_VERSION,
+    orsApiKey: e.ORS_API_KEY?.trim() || null,
+    outsideServicesUrl: e.OUTSIDE_SERVICES_URL?.replace(/\/+$/, '') || null,
   };
 }

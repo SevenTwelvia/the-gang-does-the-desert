@@ -1,4 +1,5 @@
 import type { Services } from './services';
+import { sendTripReminders } from './trips/reminders';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -20,9 +21,19 @@ export function runMaintenance(s: Services): void {
   s.limits.sweep(DAY);
 }
 
-export function startMaintenance(s: Services): () => void {
-  runMaintenance(s);
-  const timer = setInterval(() => runMaintenance(s), HOUR);
-  timer.unref();
-  return () => clearInterval(timer);
+/**
+ * The recurring jobs, on the built-in job queue: tidying, the weather (forecast refresh and
+ * warning checks) and trip reminders. Call `s.jobs.start()` to run them.
+ */
+export function registerJobs(s: Services): void {
+  s.jobs.register({ name: 'maintenance', everyMs: HOUR, run: () => runMaintenance(s) });
+  // Every 15 minutes: the forecast refreshes when it's an hour old, and NWS warnings are
+  // checked from two weeks before the trip through its end.
+  s.jobs.register({
+    name: 'weather',
+    everyMs: 15 * 60 * 1000,
+    run: () => s.weather.refresh(),
+    firstDelayMs: 10_000,
+  });
+  s.jobs.register({ name: 'trip-reminders', everyMs: HOUR, run: () => sendTripReminders(s) });
 }

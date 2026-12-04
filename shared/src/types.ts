@@ -81,6 +81,8 @@ export interface Bootstrap {
 export interface InvitePreview {
   valid: boolean;
   kind?: PersonKind;
+  /** Guest invites: the trip they're invited to. */
+  trip?: { name: string; startDate: string; endDate: string };
   invitedBy?: Pick<Person, 'nickname' | 'firstName' | 'lastName' | 'color' | 'avatarUrl'>;
   expiresAt?: number;
 }
@@ -88,6 +90,8 @@ export interface InvitePreview {
 export interface InviteSummary {
   id: string;
   kind: PersonKind;
+  /** Guest invites are for one trip. */
+  trip: { id: string; name: string } | null;
   createdBy: Pick<Person, 'id' | 'nickname'>;
   createdAt: number;
   expiresAt: number;
@@ -148,7 +152,16 @@ export interface RecoverySheet {
 
 export interface AppNotification {
   id: string;
-  type: 'new_device' | 'recovery_used' | 'account_change';
+  type:
+    | 'new_device'
+    | 'recovery_used'
+    | 'account_change'
+    | 'trip_created'
+    | 'trip_changed'
+    | 'trip_organizer'
+    | 'rsvp_nudge'
+    | 'trip_reminder'
+    | 'weather_alert';
   createdAt: number;
   readAt: number | null;
   data: Record<string, unknown>;
@@ -173,6 +186,7 @@ export type ApiErrorCode =
   | 'recent_auth_required'
   | 'last_credential'
   | 'insecure_context'
+  | 'unavailable'
   | 'server_error';
 
 export interface ApiErrorBody {

@@ -19,6 +19,10 @@ import type { DB } from './db';
 import { createServices, type Services } from './services';
 import { registerSystemRoutes } from './system/routes';
 import { registerUserRoutes } from './users/routes';
+import { registerTripRoutes } from './trips/routes';
+import { registerWeatherRoutes } from './weather/routes';
+import { registerJobs } from './maintenance';
+import type { FetchFn } from './outside/http';
 
 export function loggerOptions(level: string): FastifyServerOptions['logger'] {
   return {
@@ -43,6 +47,8 @@ export interface AppDeps {
   now?: () => number;
   /** Replaces the real push sender (tests). */
   pushTransport?: PushTransport;
+  /** Replaces fetch for outside services (tests). */
+  fetch?: FetchFn;
 }
 
 export async function buildApp(
@@ -67,7 +73,9 @@ export async function buildApp(
     printSetupCode: deps.printSetupCode,
     ...(deps.now ? { now: deps.now } : {}),
     ...(deps.pushTransport ? { pushTransport: deps.pushTransport } : {}),
+    ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
+  registerJobs(s);
 
   await app.register(fastifyCookie);
   await app.register(fastifyWebsocket, { options: { maxPayload: 64 * 1024 } });
@@ -123,6 +131,8 @@ export async function buildApp(
     registerAdminRoutes(api, s);
     registerNotificationRoutes(api, s);
     registerLiveRoutes(api, s);
+    registerTripRoutes(api, s);
+    registerWeatherRoutes(api, s);
   });
 
   const webDir = s.config.webDir;
@@ -177,6 +187,9 @@ export async function buildApp(
     return reply.sendFile('index.html');
   });
 
-  app.addHook('onClose', async () => s.hub.closeAll());
+  app.addHook('onClose', async () => {
+    s.jobs.stop();
+    s.hub.closeAll();
+  });
   return { app, services: s };
 }

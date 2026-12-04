@@ -9,6 +9,10 @@ import { WebPush, loadVapidKeys, type PushTransport } from './notifications/push
 import { Blocker } from './security/blocker';
 import { SlidingWindow } from './security/limiter';
 import { SetupGate } from './auth/setup';
+import { FileStore } from './files/store';
+import { JobRunner } from './jobs/runner';
+import { Outside, type FetchFn } from './outside/http';
+import { WeatherService } from './weather/service';
 
 /** Everything the routes share. Built once at startup (and per test). */
 export interface Services {
@@ -24,6 +28,11 @@ export interface Services {
   hub: LiveHub;
   notifier: Notifier;
   push: WebPush;
+  files: FileStore;
+  /** Every request to an outside service goes through here. */
+  outside: Outside;
+  weather: WeatherService;
+  jobs: JobRunner;
   recentAuthMs: number;
   now: () => number;
 }
@@ -36,21 +45,29 @@ export function createServices(args: {
   printSetupCode: (code: string, fromEnv: boolean) => void;
   now?: () => number;
   pushTransport?: PushTransport;
+  fetch?: FetchFn;
 }): Services {
   const now = args.now ?? Date.now;
   const hub = new LiveHub();
   const push = new WebPush(args.db, loadVapidKeys(args.db), args.log, now, args.pushTransport);
+  const keys = deriveKeys(args.masterKey);
+  const notifier = new Notifier(args.db, hub, push, now);
+  const outside = new Outside(args.config, args.log, args.fetch);
   return {
     config: args.config,
     db: args.db,
-    keys: deriveKeys(args.masterKey),
+    keys,
     masterKey: args.masterKey,
     blocker: new Blocker(args.db, args.log, now),
     limits: new SlidingWindow(now),
     setup: new SetupGate(args.db, args.config.setupCode, args.printSetupCode),
     hub,
-    notifier: new Notifier(args.db, hub, push, now),
+    notifier,
     push,
+    files: new FileStore(args.db, args.config.dataDir, keys.files),
+    outside,
+    weather: new WeatherService(args.db, outside, notifier, args.log, now),
+    jobs: new JobRunner(args.db, args.log, now),
     recentAuthMs: RECENT_AUTH_MINUTES * 60_000,
     now,
   };

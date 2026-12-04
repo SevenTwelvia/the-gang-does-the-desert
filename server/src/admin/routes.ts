@@ -4,6 +4,7 @@ import {
   createInviteSchema,
   formatCode,
   setAdminSchema,
+  tripStatus,
   type AdminMember,
   type CreatedInvite,
   type IssuedRecoveryCode,
@@ -25,6 +26,7 @@ import {
 import { toRecoverySheet } from '../keys';
 import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
+import { dates, getTrip, type TripRow } from '../trips/repo';
 import { getUser, passkeyCount, toPerson, type UserRow } from '../users/repo';
 import { hmac, newId, readableCode } from '../util/crypto';
 
@@ -135,17 +137,22 @@ export function registerAdminRoutes(app: FastifyInstance, s: Services): void {
   app.post('/api/admin/invites', async (req): Promise<CreatedInvite> => {
     const auth = requireAdmin(req);
     const input = parse(createInviteSchema, req.body);
-    if (input.kind === 'guest') {
-      // Guest invites belong to a trip; trips arrive with Home in the next build step.
-      throw badRequest('Guest invites need a trip. Create the trip first.', 'kind');
-    }
     const now = s.now();
+    // Guest invites are for one trip that hasn't ended; member invites aren't tied to one.
+    let trip: TripRow | undefined;
+    if (input.kind === 'guest') {
+      trip = input.tripId ? getTrip(s.db, input.tripId) : undefined;
+      if (!trip) throw badRequest('Pick the trip this guest is coming on.', 'tripId');
+      if (tripStatus(dates(trip), now) === 'past') {
+        throw badRequest('That trip is over. Pick an upcoming trip.', 'tripId');
+      }
+    }
     const { row, token } = createInvite(
       s.db,
       s.keys,
       {
         kind: input.kind,
-        tripId: input.tripId ?? null,
+        tripId: trip?.id ?? null,
         createdBy: auth.user.id,
         ...(input.days ? { days: input.days } : {}),
       },
@@ -157,7 +164,7 @@ export function registerAdminRoutes(app: FastifyInstance, s: Services): void {
       now,
     );
     return {
-      invite: toInviteSummary(row, auth.user.nickname, null, now),
+      invite: toInviteSummary(row, auth.user.nickname, null, now, trip?.name ?? null),
       url: `${requestOrigin(req).origin}/i/${token}`,
     };
   });

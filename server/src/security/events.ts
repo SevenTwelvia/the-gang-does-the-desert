@@ -25,7 +25,8 @@ export type SecurityEventType =
   | 'member_left'
   | 'address_blocked'
   | 'address_unblocked'
-  | 'recovery_sheet_viewed';
+  | 'recovery_sheet_viewed'
+  | 'trip_deleted';
 
 export interface SecurityEventInput {
   type: SecurityEventType;

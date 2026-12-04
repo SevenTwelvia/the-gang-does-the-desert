@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | Design and requirements: `claude/focused-hypatia-rtghmv` (the repository's default branch; there's no `main`). The build: `claude/admiring-johnson-uzylc1`, not merged yet. |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). |
 
 ## What's done
 
@@ -55,7 +55,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **Real push delivery is untested.** The server's push code is tested against a fake push service; the build container couldn't reach Apple's or Google's.
 - **TrueNAS menu names in `docs/SETUP.md` are unverified.** TrueNAS's docs site wasn't reachable from the build container; the guide follows 24.10+ as best known and tells the owner to look for the closest label.
 - **The repository is public.** Anyone can read the code and docs. Nothing secret is in it (keys and data stay on the NAS), but if that wasn't intended, make it private in GitHub's settings (private repositories get a monthly Actions allowance).
-- **The image hasn't been built on GitHub yet.** It builds when this branch is merged into the default branch (or a version is tagged). The Dockerfile built and ran here, except its `apt-get install tini` step, which this container's network blocks; a local variant downloaded `tini` instead.
+- **The image is built on GitHub.** The merge of milestone 1 published `ghcr.io/seventwelvia/the-gang-does-the-desert:edge` (also `sha-b0d46b5`). No release is tagged yet, so there's no `latest`. (In a cloud session the Dockerfile's `apt-get install tini` step is blocked by the network; a local variant can download `tini` instead.)
 
 ## Working on the mockups
 
