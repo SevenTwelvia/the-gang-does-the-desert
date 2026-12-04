@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startApp, type TestApp } from './support/app';
 import { Cast, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
+import { OFF_RAMP, addDays, campToday, makeTrip, myId } from './support/trips';
 
 // Layout checks on one install with an owner and one member.
 test.describe.configure({ mode: 'serial' });
@@ -9,6 +10,8 @@ let app: TestApp;
 let cast: Cast;
 let owner: Person;
 let memberId: string;
+let tripId: string;
+let pastId: string;
 
 test.beforeAll(async ({ browser }) => {
   app = await startApp();
@@ -23,7 +26,34 @@ test.beforeAll(async ({ browser }) => {
     return ((await res.json()) as { me: { id: string } }).me.id;
   });
   await member.close();
+  // An upcoming trip (Home's countdown) and a past one, both with the off-ramp.
+  const ownerId = await myId(owner.page);
+  const today = campToday();
+  tripId = await makeTrip(owner.page, {
+    name: 'Golden Hour',
+    startDate: addDays(today, 10),
+    endDate: addDays(today, 13),
+    description: 'Same spot, more firewood, and a ceremony worth staying up for.',
+    offRamp: OFF_RAMP,
+    organizerIds: [ownerId, memberId],
+  });
+  pastId = await makeTrip(owner.page, {
+    name: 'Mirage',
+    startDate: addDays(today, -300),
+    endDate: addDays(today, -297),
+    offRamp: OFF_RAMP,
+    organizerIds: [ownerId],
+  });
 });
+
+/** The trip screens, checked at the largest text size and on a dark desktop. */
+const tripScreens = () => [
+  `/trips/${tripId}/weather`,
+  `/trips/${tripId}/directions`,
+  `/trips/${tripId}/setup`,
+  `/trips/${pastId}`,
+  '/trips/new',
+];
 
 test.afterAll(async () => {
   await cast?.close();
@@ -78,6 +108,7 @@ test('signed-in screens fit a phone at the largest text size', async () => {
     '/settings/recovery-sheet',
     '/admin/members',
     `/people/${memberId}`,
+    ...tripScreens(),
   ]) {
     await open(owner.page, path);
     const overflow = await sidewaysOverflow(owner.page);
@@ -115,7 +146,7 @@ test('dark mode on a desktop screen', async () => {
     colorScheme: 'dark',
     signedInLike: owner,
   });
-  for (const path of ['/', '/settings', '/admin/members']) {
+  for (const path of ['/', '/settings', ...tripScreens(), '/admin/members']) {
     await open(desk.page, path);
     expect(await sidewaysOverflow(desk.page), path).toBeLessThanOrEqual(1);
     // The page itself is dark.

@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { keys, signedOut } from '../api/queries';
+import { keys, signedOut, tripsChanged } from '../api/queries';
 
 type LiveEvent =
   | { type: 'hello'; userId: string; serverTime: number }
   | { type: 'notification'; id: string }
   | { type: 'signed-out' }
   | { type: 'me-changed' }
-  | { type: 'people-changed' };
+  | { type: 'people-changed' }
+  | { type: 'trips-changed' };
 
 function handle(client: QueryClient, event: LiveEvent): void {
   switch (event.type) {
@@ -22,6 +23,9 @@ function handle(client: QueryClient, event: LiveEvent): void {
       void client.invalidateQueries({ queryKey: keys.people });
       void client.invalidateQueries({ queryKey: keys.admin });
       void client.invalidateQueries({ queryKey: keys.bootstrap });
+      break;
+    case 'trips-changed':
+      tripsChanged(client);
       break;
     case 'signed-out':
       signedOut(client);
@@ -57,6 +61,7 @@ export function useLiveUpdates(userId: string): void {
             if (attempts > 0) {
               void client.invalidateQueries({ queryKey: keys.bootstrap });
               void client.invalidateQueries({ queryKey: keys.notifications });
+              tripsChanged(client);
             }
             attempts = 0;
           }

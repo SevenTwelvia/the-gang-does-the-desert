@@ -18,6 +18,8 @@ export default defineConfig({
       manifest: false,
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // The map needs signal anyway, so MapLibre (about 1.5 MB) isn't saved for offline.
+        globIgnores: ['**/MapView-*', '**/maplibre-gl-*'],
       },
       devOptions: { enabled: false },
     }),
@@ -25,6 +27,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // MapLibre is one big chunk, loaded only when a map is first shown.
+    chunkSizeWarningLimit: 1200,
   },
   server: {
     port: 5173,

@@ -12,9 +12,10 @@
   --sep-strong: #e7e2db;
   --text: #1c1917;
   --text-2: #625a52;
-  --accent: #bf5522;
-  --accent-ink: #8a3d18;
-  --accent-soft: #f7ebe4;
+  /* A trip's cover photo sets --trip-* (lib/accent.ts); these are the app's own colours. */
+  --accent: var(--trip-accent, #bf5522);
+  --accent-ink: var(--trip-ink, #8a3d18);
+  --accent-soft: var(--trip-soft, #f7ebe4);
   --on-accent: #ffffff;
   --warning-bg: #fdf0d5;
   --warning: #8a4b08;
@@ -68,8 +69,8 @@
     --sep-strong: #3a3430;
     --text: #fafaf9;
     --text-2: #b5ada5;
-    --accent-ink: #fb923c;
-    --accent-soft: #402619;
+    --accent-ink: var(--trip-ink-dark, #fb923c);
+    --accent-soft: var(--trip-soft-dark, #402619);
     --warning-bg: #3a2a10;
     --warning: #f7c77a;
     --danger-bg: #3a1714;
@@ -97,8 +98,8 @@
   --sep-strong: #3a3430;
   --text: #fafaf9;
   --text-2: #b5ada5;
-  --accent-ink: #fb923c;
-  --accent-soft: #402619;
+  --accent-ink: var(--trip-ink-dark, #fb923c);
+  --accent-soft: var(--trip-soft-dark, #402619);
   --warning-bg: #3a2a10;
   --warning: #f7c77a;
   --danger-bg: #3a1714;

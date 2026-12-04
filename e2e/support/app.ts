@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import type { FakeServices } from '../../server/test/fakeServices';
+import { startFakeServices } from './fakeServer';
 
 export const repoRoot = path.resolve(import.meta.dirname, '../..');
 
@@ -13,6 +15,8 @@ export const SETUP_CODE = 'DESERT-SETUP-1234';
 export interface TestApp {
   /** Where the browser opens the app. Passkeys need a host name, so this is localhost. */
   url: string;
+  /** The stand-ins for the weather, warning, routing and map services. */
+  fake: FakeServices;
   /** Everything the server printed. */
   logs(): string;
   stop(): Promise<void>;
@@ -37,6 +41,7 @@ function freePort(): Promise<number> {
 export async function startApp(): Promise<TestApp> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dg-e2e-'));
   const port = await freePort();
+  const fake = await startFakeServices();
   const output: string[] = [];
   const child = spawn(process.execPath, ['server/dist/index.mjs'], {
     cwd: repoRoot,
@@ -52,6 +57,9 @@ export async function startApp(): Promise<TestApp> {
       SETUP_CODE,
       LOG_LEVEL: 'warn',
       APP_VERSION: 'e2e',
+      // Every outside service goes to the fakes; nothing leaves this machine.
+      OUTSIDE_SERVICES_URL: fake.url,
+      ORS_API_KEY: 'e2e-ors-key',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -66,6 +74,7 @@ export async function startApp(): Promise<TestApp> {
       await once(child, 'exit');
       clearTimeout(timer);
     }
+    await fake.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   };
 
@@ -87,5 +96,5 @@ export async function startApp(): Promise<TestApp> {
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  return { url: `http://localhost:${port}`, logs, stop };
+  return { url: `http://localhost:${port}`, fake: fake.services, logs, stop };
 }

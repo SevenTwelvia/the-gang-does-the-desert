@@ -33,7 +33,7 @@ export function fakeDay(date: string) {
 export interface FakeResponse {
   status: number;
   type: string;
-  body: string | Uint8Array;
+  body: string | Uint8Array<ArrayBuffer>;
 }
 
 export interface NwsFeature {

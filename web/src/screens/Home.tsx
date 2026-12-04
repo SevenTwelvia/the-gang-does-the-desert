@@ -1,17 +1,55 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { APP_NAME, type AppNotification } from '@dg/shared/client';
-import { BellRing, ShieldCheck, SquarePlus, UserPlus, X } from 'lucide-react';
-import { api } from '../api/client';
-import { keys, useNotifications, usePeople } from '../api/queries';
-import { Avatar, CoverArt } from '../components/art';
-import { Banner, Button, ButtonLink, RowLink, Section, Spinner } from '../components/ui';
-import { formatDateTime } from '../lib/format';
+import {
+  addDays,
+  dateRange,
+  dayLabel,
+  formatMiles,
+  formatDuration,
+  todayIn,
+  tripDates,
+  weekdayShort,
+  type AppNotification,
+  type HomeData,
+  type RoutePreview,
+  type Trip,
+  type WeatherReport,
+} from '@dg/shared/client';
+import {
+  BellRing,
+  CalendarPlus,
+  Car,
+  ChevronRight,
+  Moon,
+  Pencil,
+  ShieldCheck,
+  SquarePlus,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { api, errorMessage } from '../api/client';
+import { keys, useHome, useNotifications, usePeople, useWeather } from '../api/queries';
+import { Avatar } from '../components/art';
+import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
+import { alertText, isAccountAlert } from '../lib/alerts';
+import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
+import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
 import { usePushControls } from './pushControls';
 import { roleLine } from './shared';
+import {
+  AlertBanners,
+  ForecastStrip,
+  OfflineNote,
+  PastTripCard,
+  RsvpCard,
+  TripCover,
+  WEATHER_CREDIT,
+  tripYear,
+  weatherLine,
+} from './trip/parts';
 
 const INSTALL_DISMISSED = 'dg-install-dismissed';
 
@@ -20,28 +58,6 @@ function readDismissed(): boolean {
     return localStorage.getItem(INSTALL_DISMISSED) === '1';
   } catch {
     return false;
-  }
-}
-
-/** Account alerts in words (the same ones arrive as notifications). */
-export function alertText(n: AppNotification, now: number): { title: string; body: string } {
-  const at = typeof n.data.at === 'number' ? formatDateTime(n.data.at, now) : '';
-  switch (n.type) {
-    case 'new_device':
-      return {
-        title: 'New sign-in to your account',
-        body: `${String(n.data.device ?? 'A new device')}${at ? `, ${at}` : ''}. Not you? Ask an admin for help.`,
-      };
-    case 'recovery_used':
-      return {
-        title: 'Recovery code used',
-        body: `Your account was opened with a recovery code${at ? ` (${at})` : ''}. Other devices were signed out. If a phone was lost, remove its passkey: You & settings, then Passkeys.`,
-      };
-    default:
-      return {
-        title: 'Recovery code made for your account',
-        body: `${String(n.data.by ?? 'An admin')} made a one-time recovery code for your account. Not expecting it? Tell an admin.`,
-      };
   }
 }
 
@@ -62,10 +78,346 @@ function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone
   );
 }
 
+function organizedBy(trip: Trip): string {
+  const names = trip.organizers.map((o) => o.nickname);
+  return names.length ? `organized by ${listNames(names).replace(' and ', ' & ')}` : '';
+}
+
+/** The headline over the cover photo, by mode. */
+function CoverText({ home, now }: { home: HomeData; now: number }) {
+  const me = useMe();
+  const trip = home.current;
+  if (!trip || home.mode === 'none') {
+    return (
+      <>
+        <h1 className="title">Hi, {me.nickname}</h1>
+        <p className="callout">The next trip shows here once it’s created.</p>
+      </>
+    );
+  }
+  if (home.mode === 'during') {
+    const day = trip.dayNumber ?? 1;
+    const nights = trip.dayCount - day;
+    return (
+      <>
+        <p className="cover-eyebrow">
+          {tripYear(trip)} · {trip.name}
+        </p>
+        <h1 className="large-title">
+          Day {day} of {trip.dayCount}
+        </h1>
+        <p className="callout">
+          {nights > 0 ? `${plural(nights, 'night')} to go` : 'Last day. Drive safe.'}
+        </p>
+        <DayStrip trip={trip} now={now} />
+      </>
+    );
+  }
+  if (home.mode === 'after') {
+    return (
+      <>
+        <p className="cover-eyebrow">
+          {tripYear(trip)} · {trip.name}
+        </p>
+        <h1 className="large-title">That’s a wrap</h1>
+        <p className="callout">{tripDates(trip.startDate, trip.endDate, { year: true })}</p>
+        <p className="footnote">{plural(trip.rsvp.going.length, 'person', 'people')} went</p>
+      </>
+    );
+  }
+  const days = Math.max(
+    0,
+    Math.round(
+      (Date.parse(`${trip.startDate}T00:00:00Z`) -
+        Date.parse(`${todayIn(trip.timeZone, now)}T00:00:00Z`)) /
+        86_400_000,
+    ),
+  );
+  return (
+    <>
+      <p className="cover-eyebrow">{tripYear(trip)} trip</p>
+      <h1 className="large-title">{trip.name}</h1>
+      <p className="title">
+        {days === 1 ? 'Tomorrow' : days === 0 ? 'Today' : `${days} days to go`}
+      </p>
+      <p className="footnote">
+        {tripDates(trip.startDate, trip.endDate)}
+        {organizedBy(trip) ? ` · ${organizedBy(trip)}` : ''}
+      </p>
+      {trip.description ? <p className="callout cover-description">{trip.description}</p> : null}
+      {trip.canEdit ? (
+        <Link to={`/trips/${trip.id}/setup`} className="cover-chip">
+          <Pencil size={16} aria-hidden="true" /> Edit trip
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
+/** Thu 27 · Fri 28 (today) · Sat 29 · Sun 30. */
+function DayStrip({ trip, now }: { trip: Trip; now: number }) {
+  const today = todayIn(trip.timeZone, now);
+  const days = dateRange(trip.startDate, trip.endDate);
+  const label = days
+    .map((d) =>
+      d < today
+        ? `${weekdayShort(d)} done`
+        : d === today
+          ? `today is ${dayLabel(d)}`
+          : weekdayShort(d),
+    )
+    .join(', ');
+  return (
+    <ol className="day-strip" aria-label={`Day ${trip.dayNumber} of ${trip.dayCount}: ${label}`}>
+      {days.map((d) => (
+        <li
+          key={d}
+          className={cx(d < today && 'is-done', d === today && 'is-today')}
+          aria-hidden="true"
+        >
+          {weekdayShort(d)} {Number(d.slice(8))}
+          {d === today ? ' · today' : ''}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The forecast card, or why there isn't one yet. */
+function TripForecast({ trip }: { trip: Trip }) {
+  const weather = useWeather(trip.offRamp ? trip.id : undefined);
+  if (!trip.offRamp) {
+    return (
+      <div className="card stack-sm">
+        <strong>Trip forecast</strong>
+        <p className="callout muted">
+          Weather shows here once the organizers add the off-ramp location.
+        </p>
+      </div>
+    );
+  }
+  if (weather.isPending) return <Spinner label="Loading the forecast" />;
+  if (!weather.data) {
+    return (
+      <Banner tone="info" title="Weather isn’t loading">
+        {errorMessage(weather.error)}
+      </Banner>
+    );
+  }
+  return <ForecastStrip report={weather.data} to={`/trips/${trip.id}/weather`} />;
+}
+
+/** Getting there: the off-ramp, and the drive time if it was worked out on Directions. */
+function GettingThere({ trip }: { trip: Trip }) {
+  if (!trip.offRamp) return null;
+  const route = readSaved<RoutePreview>(`route:${trip.id}`)?.data;
+  return (
+    <Link
+      to={`/trips/${trip.id}/directions`}
+      className="card getting-there"
+      aria-label="Getting there"
+    >
+      <span className="row-icon">
+        <Car size={20} aria-hidden="true" />
+      </span>
+      <span className="row-main">
+        <strong>Getting there</strong>
+        <span className="row-sub">
+          {route
+            ? `${formatMiles(route.miles)} · ${formatDuration(route.minutes)} to ${trip.offRamp.name}`
+            : `${trip.offRamp.name}, the paved off-ramp · saved for the drive`}
+        </span>
+      </span>
+      <span className="card-link">
+        Directions <ChevronRight size={16} aria-hidden="true" />
+      </span>
+    </Link>
+  );
+}
+
+/** During the trip: conditions at camp first. */
+function RightNow({ trip, now }: { trip: Trip; now: number }) {
+  const weather = useWeather(trip.offRamp ? trip.id : undefined);
+  const r = weather.data;
+  if (!trip.offRamp) return <TripForecast trip={trip} />;
+  if (!r)
+    return weather.isPending ? (
+      <Spinner label="Loading the weather" />
+    ) : (
+      <TripForecast trip={trip} />
+    );
+  const today = todayIn(trip.timeZone, now);
+  const day = r.days.find((d) => d.date === today);
+  const tomorrow = r.days.find((d) => d.date === addDays(today, 1));
+  const c = r.current;
+  const sunset = day?.sun.sunset;
+  return (
+    <>
+      <Link to={`/trips/${trip.id}/weather`} className="card now-card">
+        <span className="now-top">
+          <span className="now-temp">{deg(c?.temp ?? day?.high)}</span>
+          <span className="row-main">
+            <span className="footnote muted">
+              Right now at camp{c ? ` · ${campTime(c.time, trip.timeZone)}` : ''}
+            </span>
+            <strong>{c?.summary ?? day?.summary}</strong>
+            <span className="footnote">
+              High {deg(day?.high)} · low tonight {deg(tomorrow?.low ?? day?.low)}
+            </span>
+          </span>
+          <span className="card-link">
+            Details <ChevronRight size={16} aria-hidden="true" />
+          </span>
+        </span>
+        <span className="now-grid">
+          <span>
+            <span className="footnote muted">Wind</span>
+            <span>
+              {c?.wind ?? day?.wind ?? '–'} mph
+              {(c?.gust ?? day?.gust) ? ` gusts ${Math.round((c?.gust ?? day?.gust)!)}` : ''}
+            </span>
+          </span>
+          {(c?.aqi ?? day?.aqi) !== null && (c?.aqi ?? day?.aqi) !== undefined ? (
+            <span>
+              <span className="footnote muted">Dust · AQI</span>
+              <span>{Math.round((c?.aqi ?? day?.aqi)!)}</span>
+            </span>
+          ) : null}
+          {(c?.uv ?? day?.uv) !== null && (c?.uv ?? day?.uv) !== undefined ? (
+            <span>
+              <span className="footnote muted">UV</span>
+              <span>{Math.round((c?.uv ?? day?.uv)!)}</span>
+            </span>
+          ) : null}
+          {sunset ? (
+            <span>
+              <span className="footnote muted">Sunset</span>
+              <span>
+                {campTime(sunset, trip.timeZone)}
+                {sunset > now ? ` in ${formatSpan(sunset - now)}` : ''}
+              </span>
+            </span>
+          ) : null}
+        </span>
+      </Link>
+      {day ? (
+        <div className="list" aria-label="Tonight and tomorrow">
+          <RowLink
+            to={`/trips/${trip.id}/weather`}
+            icon={<Moon size={18} aria-hidden="true" />}
+            title="Tonight"
+            sub={tonightText(day, trip.timeZone)}
+            value={deg(tomorrow?.low ?? day.low)}
+          />
+          {tomorrow ? (
+            <RowLink
+              to={`/trips/${trip.id}/weather`}
+              title={`Tomorrow · ${dayLabel(tomorrow.date)}`}
+              sub={tomorrow.summary}
+              value={`${deg(tomorrow.high)} ${deg(tomorrow.low)}`}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      <p className="footnote muted center">{WEATHER_CREDIT}</p>
+    </>
+  );
+}
+
+function tonightText(day: WeatherReport['days'][number], tz: string): string {
+  const parts = [];
+  if (day.sun.astroDusk) parts.push(`dark sky after ${campTime(day.sun.astroDusk, tz)}`);
+  const moon = `moon ${Math.round(day.moon.illumination * 100)}%`;
+  // Only what the moon does after dark matters for the night sky.
+  const dusk = day.sun.sunset ?? 0;
+  if (day.moon.set && day.moon.set > dusk)
+    parts.push(`${moon}, sets ${campTime(day.moon.set, tz)}`);
+  else if (day.moon.rise && day.moon.rise > dusk)
+    parts.push(`${moon}, rises ${campTime(day.moon.rise, tz)}`);
+  else parts.push(moon);
+  return parts.join(' · ');
+}
+
+/** After the trip: the recap, until the next trip is created. */
+function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
+  const weather = useWeather(trip.offRamp ? trip.id : undefined);
+  const line = weather.data ? weatherLine(weather.data) : '';
+  return (
+    <>
+      <Link to={`/trips/${trip.id}`} className="card stack-sm recap-card">
+        <span className="card-head">
+          <strong>{tripYear(trip)} recap</strong>
+          <span className="card-link">
+            Open <ChevronRight size={16} aria-hidden="true" />
+          </span>
+        </span>
+        <span className="callout">
+          {plural(trip.rsvp.going.length, 'person', 'people')} went
+          {line ? ` · ${line}` : ''}
+        </span>
+        <span className="footnote muted">
+          Photos, winners, money and Desert Wrapped arrive with those parts of the app.
+        </span>
+      </Link>
+      <NextTrip home={home} />
+    </>
+  );
+}
+
+function NextTrip({ home }: { home: HomeData }) {
+  const trip = home.current;
+  const year = trip ? Number(tripYear(trip)) + 1 : new Date().getFullYear();
+  return (
+    <div className="card stack-sm">
+      <strong>Next trip: not announced yet</strong>
+      <p className="callout muted">
+        {trip
+          ? `Home keeps this recap until the next trip is created; then Home counts down to it.`
+          : 'Once a trip is created, Home counts down to it with the forecast and directions.'}
+      </p>
+      {home.canCreateTrip ? (
+        <>
+          <ButtonLink to="/trips/new" icon={<CalendarPlus size={20} aria-hidden="true" />}>
+            Create the {year} trip
+          </ButtonLink>
+          <p className="footnote muted">
+            {trip ? `Admins and ${tripYear(trip)} organizers see this.` : 'Admins see this.'}
+          </p>
+        </>
+      ) : (
+        <p className="footnote muted">An admin or this trip’s organizers create it.</p>
+      )}
+    </div>
+  );
+}
+
+function TripContent({ home, now }: { home: HomeData; now: number }) {
+  const trip = home.current;
+  if (!trip || home.mode === 'none') return <NextTrip home={home} />;
+  if (home.mode === 'during') {
+    return (
+      <>
+        <RightNow trip={trip} now={now} />
+        <GettingThere trip={trip} />
+        <RsvpCard trip={trip} />
+      </>
+    );
+  }
+  if (home.mode === 'after') return <Recap home={home} trip={trip} />;
+  return (
+    <>
+      <RsvpCard trip={trip} />
+      <TripForecast trip={trip} />
+      <GettingThere trip={trip} />
+    </>
+  );
+}
+
 export function Home() {
   const me = useMe();
   const client = useQueryClient();
   const now = useNow();
+  const home = useHome();
   const people = usePeople();
   const notes = useNotifications();
   const push = usePushControls();
@@ -76,30 +428,24 @@ export function Home() {
     onSuccess: (r) => client.setQueryData(keys.notifications, r.notifications),
   });
 
-  const unread = (notes.data ?? []).filter((n) => !n.readAt);
+  const unread = (notes.data ?? []).filter((n) => !n.readAt && isAccountAlert(n));
   const gang = (people.data ?? []).filter((p) => p.status === 'active');
   const showInstall = isPhoneOrTablet() && !isStandalone() && !installDismissed;
   const showPush = !showInstall && push.state === 'off';
+  const data = home.data;
+  const trip = data?.current ?? null;
 
   return (
     <>
-      <header className="cover">
-        <CoverArt />
-        <div className="cover-bar">
-          <span className="cover-name">{APP_NAME}</span>
-          <Link to="/settings" className="cover-me" aria-label="You and settings">
-            <Avatar person={me} size={40} />
-          </Link>
-        </div>
-        <div className="cover-text">
-          <h1 className="title">Hi, {me.nickname}</h1>
-          <p className="callout">Trip plans, the countdown and weather land here soon.</p>
-        </div>
-      </header>
+      <TripCover trip={data?.mode === 'none' ? null : trip}>
+        {data ? <CoverText home={data} now={now} /> : <h1 className="title">Hi, {me.nickname}</h1>}
+      </TripCover>
       <div className="page page-after-cover">
+        <OfflineNote />
         {unread.map((n) => (
           <AlertCard key={n.id} n={n} now={now} onDone={() => markRead.mutate([n.id])} />
         ))}
+        {data ? <AlertBanners home={data} /> : null}
 
         {showInstall ? (
           <div className="card install-card">
@@ -139,7 +485,7 @@ export function Home() {
               <strong>Turn on notifications?</strong>
             </div>
             <p className="callout muted">
-              So you hear about new sign-ins now, and chat and money later.
+              So you hear about trip changes and weather warnings, and chat and money later.
             </p>
             <Button small variant="secondary" busy={push.busy} onClick={push.turnOn}>
               Turn on
@@ -152,37 +498,63 @@ export function Home() {
           </div>
         ) : null}
 
-        <Section
-          title="The gang"
-          aside={gang.length ? <span className="footnote">{gang.length} so far</span> : null}
-          foot="Tap someone to see their profile or give them a new nickname."
-        >
-          {people.isPending ? (
-            <Spinner label="Loading the gang" />
-          ) : (
-            <div className="list">
-              {gang.map((p) => (
-                <RowLink
-                  key={p.id}
-                  to={`/people/${p.id}`}
-                  leading={<Avatar person={p} size={40} />}
-                  title={p.id === me.id ? `${p.nickname} (you)` : p.nickname}
-                  sub={roleLine(p)}
-                />
-              ))}
-            </div>
-          )}
-        </Section>
+        <div className="home-grid">
+          <div className="home-main">
+            {data ? (
+              <TripContent home={data} now={now} />
+            ) : home.isPending ? (
+              <Spinner label="Loading the trip" />
+            ) : (
+              <Banner tone="info" title="The trip isn’t loading">
+                {errorMessage(home.error)}
+              </Banner>
+            )}
+          </div>
 
-        {me.isAdmin ? (
-          <ButtonLink
-            to="/admin/members"
-            variant="secondary"
-            icon={<UserPlus size={20} aria-hidden="true" />}
-          >
-            Invite someone
-          </ButtonLink>
-        ) : null}
+          <div className="home-side">
+            {data?.past.length ? (
+              <Section title="Past trips">
+                <div className="stack-sm">
+                  {data.past.map((t) => (
+                    <PastTripCard key={t.id} trip={t} />
+                  ))}
+                </div>
+              </Section>
+            ) : null}
+
+            <Section
+              title="The gang"
+              aside={gang.length ? <span className="footnote">{gang.length} so far</span> : null}
+              foot="Tap someone to see their profile or give them a new nickname."
+            >
+              {people.isPending ? (
+                <Spinner label="Loading the gang" />
+              ) : (
+                <div className="list">
+                  {gang.map((p) => (
+                    <RowLink
+                      key={p.id}
+                      to={`/people/${p.id}`}
+                      leading={<Avatar person={p} size={40} />}
+                      title={p.id === me.id ? `${p.nickname} (you)` : p.nickname}
+                      sub={roleLine(p)}
+                    />
+                  ))}
+                </div>
+              )}
+            </Section>
+
+            {me.isAdmin ? (
+              <ButtonLink
+                to="/admin/members"
+                variant="secondary"
+                icon={<UserPlus size={20} aria-hidden="true" />}
+              >
+                Invite someone
+              </ButtonLink>
+            ) : null}
+          </div>
+        </div>
 
         <p className="footnote center home-note">
           <ShieldCheck size={14} aria-hidden="true" className="inline-icon" /> Private to the gang.
