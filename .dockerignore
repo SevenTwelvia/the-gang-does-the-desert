@@ -1,0 +1,17 @@
+# Only what the image build needs.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.github
+.data
+.keys
+design
+docs
+e2e
+coverage
+test-results
+playwright-report
+*.log
+.env
+.env.*

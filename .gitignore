@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+# Local dev data: database, files and keys. Never commit these.
+.data/
+.keys/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store

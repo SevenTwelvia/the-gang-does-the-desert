@@ -1,7 +1,7 @@
 # The Gang Does the Desert — Requirements & Decisions
 
-_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Ready to build; see docs/HANDOFF.md._
-_Last updated: 2026-12-03 (owner answers and density direction recorded)_
+_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Build under way: accounts, invites and passkeys are done; see docs/HANDOFF.md._
+_Last updated: 2026-12-04 (defaults set while building accounts added to section 12)_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
 
@@ -262,6 +262,24 @@ The app must look modern, be easy to use, and put data security first.
   - Past trips stay editable (description and cover), with changes logged. The recap itself is automatic.
 - **Wording:** text the app writes itself (history, activity, notices) never uses he/she, since the app stores no pronouns: "Sandy changed a pledge", "Chef says they paid $13.31".
 - **Snapshots:** a TrueNAS snapshot schedule with about 30 days' retention (aligned with the 30-day trash).
+
+**Set while building accounts (Dec 4):**
+
+- **Invite links** last 7 days.
+- **The owner** is always an admin, can't be removed and can't leave (handing the app over is a job for the developer, for now). Admins can make other members admins, remove people, and let removed people back in. Only the owner can open the recovery sheet.
+- **"Confirm it's you":** changing your username, password or passkeys, leaving the group, making someone an admin, issuing a recovery code and opening the recovery sheet need a sign-in within the last 10 minutes. If it's been longer, the app asks for a passkey or password on the spot.
+- **Sign-in limits:**
+  - 5 wrong passwords or recovery codes for one username in 15 minutes, then a wait of up to 15 minutes (passkeys still work).
+  - An address with 10 failed sign-ins in 15 minutes is blocked for an hour. Scanners are blocked for a day, and so is anyone blocked twice in a week.
+  - Addresses on the home network are never blocked.
+- **Recovery codes** stop working after 5 wrong tries; an admin issues a new one.
+- **After a recovery,** the person's old passkeys stay, so a phone that turns up again still works. The alert about the recovery says how to remove a lost phone's passkey.
+- **Signing out** turns off notifications on that device, so the next person on a shared browser doesn't get them.
+- **New versions** of the app wait for a tap on "Reload" instead of reloading by themselves, so nobody loses what they were typing.
+- **Where the master key lives:** on its own small encrypted dataset next to the data (`desert-gang-keys`), not on the boot drive itself, which TrueNAS keeps for the system. TrueNAS keeps both datasets' unlock keys on its boot drive and unlocks them by itself after a reboot, so unlocking stays automatic and a copy of the data alone can't be read (section 3).
+- **Missing or wrong key:** the app stays locked ("Desert Gang is unavailable") until the owner restores the key from the recovery sheet. It never makes a new key while data exists, because that data could never be opened again.
+- **Updates:** TrueNAS installs follow the newest release. The private test install can follow `edge` instead, to get each change as it's merged.
+- **The container** runs as TrueNAS's `apps` user (568), read-only and with no extra privileges.
 
 ---
 

@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+package-lock.json
+design/
+docs/
+test-results
+playwright-report
+.data
+.keys

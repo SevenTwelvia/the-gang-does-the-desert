@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E3170"/><stop offset="0.42" stop-color="#9E5A8C"/><stop offset="0.66" stop-color="#F59A62"/><stop offset="0.8" stop-color="#FFC27A"/></linearGradient>
+<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFE7B8" stop-opacity="0.9"/><stop offset="1" stop-color="#FFB46E" stop-opacity="0"/></radialGradient>
+<clipPath id="round"><rect width="100" height="100" rx="22"/></clipPath>
+</defs><rect width="100" height="100" fill="url(#sky)"/><circle cx="50" cy="60" r="30" fill="url(#glow)"/><circle cx="50" cy="60" r="17" fill="#FFF3DA"/><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"/><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"/><path d="M0 79 C 22 67, 40 66, 58 75" fill="none" stroke="#FFD39A" stroke-width="1.3" stroke-linecap="round"/></svg>

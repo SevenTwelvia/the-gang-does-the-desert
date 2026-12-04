@@ -1,0 +1,3 @@
+#!/bin/sh
+# Owner tools inside the container (TrueNAS: Apps, the app, Shell). Try: desert-gang help
+exec node --enable-source-maps /app/server/dist/cli.mjs "$@"

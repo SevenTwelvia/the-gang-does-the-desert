@@ -1,0 +1,173 @@
+# Setting up Desert Gang on TrueNAS
+
+This guide takes you from nothing to the gang signing in. It's written for someone comfortable with TrueNAS and Docker who doesn't write code. Plan on about 45 minutes.
+
+When you're done you'll have:
+
+- the app running as one TrueNAS app, with its data on an encrypted dataset;
+- your own web address for it, with HTTPS, through Nginx Proxy Manager;
+- yourself as the owner and first admin;
+- a printed recovery sheet for the master key, and daily snapshots.
+
+> **Menu names:** TrueNAS renames screens between versions. Where a label here doesn't match yours exactly, look for the closest one. The steps were written for TrueNAS 24.10 ("Electric Eel") and newer, where apps run on Docker.
+
+## What you need first
+
+- **TrueNAS 24.10 or newer**, with Apps set up (a pool chosen for apps).
+- **Nginx Proxy Manager** (NPM), installed as a TrueNAS app and already receiving ports 80 and 443 from your router.
+- **A web address for the app**, like `desert.yourdomain.com`, whose DNS points at your home internet address.
+- **Your GitHub account**, the one with the app's repository. The app's image lives in GitHub's private registry.
+
+Below, `tank` stands for your pool's name. Use your own wherever you see it.
+
+## 1. Make two datasets
+
+The app keeps everyone's data in one dataset and its master key in another, so a copy of the data on its own can't be read.
+
+In **Datasets**, select your pool, then **Add Dataset**, twice:
+
+| Name | What it holds | Settings |
+|---|---|---|
+| `desert-gang` | The database and everyone's photos and files | **Encryption** on, type **Key** (not passphrase). **Dataset Preset: Apps**. |
+| `desert-gang-keys` | Only the master key | The same settings. Make it next to `desert-gang`, not inside it. |
+
+- **Key, not passphrase:** TrueNAS then unlocks both datasets by itself after a reboot or power cut, and keeps their keys on its boot drive, apart from the data. Download the key file when TrueNAS offers it and keep it with the recovery sheet (step 6).
+- **Apps preset:** the app runs as TrueNAS's `apps` user (number 568). If your version doesn't offer the preset, use **Edit Permissions** on each dataset to give the `apps` user and group full control.
+
+## 2. Let TrueNAS download the app
+
+The app's image is private, so TrueNAS needs a read-only key to your GitHub packages.
+
+1. On GitHub: your picture, **Settings**, **Developer settings**, **Personal access tokens**, **Tokens (classic)**, **Generate new token (classic)**.
+   - Note: `TrueNAS Desert Gang`
+   - Expiration: **No expiration** (or a year, with a calendar reminder to replace it)
+   - Scopes: tick only **read:packages**
+   - Copy the token. GitHub shows it once.
+2. In TrueNAS: **Apps**, **Configuration**, **Docker Registries**, **Add**.
+   - Registry: GitHub's, `https://ghcr.io` (choose "other registry" if it's not listed)
+   - Username: your GitHub username
+   - Password: the token
+
+## 3. Install the app
+
+1. Copy the text of [`deploy/compose.yaml`](../deploy/compose.yaml) into a text editor and change:
+   - the two paths under `volumes` to your datasets (replace `tank`);
+   - `TZ` to your time zone, if it isn't `America/Los_Angeles`;
+   - while the app is still being built (before the first release), `:latest` at the end of the `image` line to `:edge`. That's the test version, updated with every change.
+2. In TrueNAS: **Apps**, **Discover Apps**, **Custom App**, **Install via YAML**.
+   - Name: `desert-gang`
+   - Paste your edited text into the YAML box and **Save**.
+3. Wait until the app shows **Running**. The first download takes a minute or two.
+
+If it can't download the image, check step 2. Some versions also have a **Pull Image** screen (under Apps, Configuration) where you can enter `ghcr.io/seventwelvia/the-gang-does-the-desert`, the tag (`latest` or `edge`), and the same username and token. Then try the install again.
+
+## 4. Give it its web address (Nginx Proxy Manager)
+
+In NPM: **Hosts**, **Proxy Hosts**, **Add Proxy Host**.
+
+- **Details** tab:
+  - Domain Names: `desert.yourdomain.com`
+  - Scheme: `http`
+  - Forward Hostname / IP: your NAS's address on your home network (like `192.168.1.10`)
+  - Forward Port: `30080`
+  - **Websockets Support: on.** Without it, new alerts and changes only show up after a refresh.
+  - Block Common Exploits: on
+- **SSL** tab:
+  - SSL Certificate: **Request a new SSL Certificate**
+  - **Force SSL**, **HTTP/2 Support** and **HSTS Enabled**: on
+  - Agree to the Let's Encrypt terms, then **Save**.
+
+You can point more addresses at the app later (add them to this proxy host, or make another one). Nothing in the app needs changing. But each person should stick to one address: passkeys, the Home Screen app and notifications all belong to the address they were set up on.
+
+## 5. Become the owner
+
+1. In TrueNAS, open the app's **Logs**. Look for the box titled **first-run setup** and its setup code.
+2. On your phone, open `https://desert.yourdomain.com`. Enter the code.
+3. Create your account: your name, a username, and a passkey (Face ID or fingerprint). A password is an optional backup.
+4. Follow the four short steps (profile, install, notifications, tour).
+
+Whoever enters the code first becomes the owner and only admin, so do this right after installing. The code changes each time the app restarts, until it's used.
+
+## 6. Print the recovery sheet (today)
+
+Everything in the app is encrypted with a master key. If the key is lost, the data can never be read again, not even by the developer.
+
+1. In the app: **You & settings**, **Recovery sheet**. Confirm it's you, then **Print**.
+2. Keep one copy somewhere safe at home. Give a second, in a sealed envelope, to one trusted friend.
+3. Anyone with the sheet *and* a copy of the data can read everything, so never store it next to the NAS or on it.
+
+Also download a TrueNAS configuration backup (**System**, **General Settings**, **Manage Configuration**, **Download File**, including the secret seed), and keep it with the dataset key from step 1.
+
+## 7. Turn on snapshots (your backup)
+
+Snapshots are the app's only backup (requirements §3). In **Data Protection**, **Periodic Snapshot Tasks**, **Add**:
+
+- Dataset: `tank/desert-gang`
+- Snapshot Lifetime: **30 days** (it matches the app's 30-day trash)
+- Schedule: **Daily** (or hourly, if you like)
+
+Add a second task the same way for `tank/desert-gang-keys`. If you ever copy snapshots off the NAS, copy only `desert-gang`: the key stays home.
+
+Losing the NAS itself still means losing the data. An off-site copy can be added later.
+
+## 8. Invite the gang
+
+On Home, tap **Invite someone**, then **Create invite link**. Share the link, or let them scan the QR code. Each link works once, for one person, for 7 days.
+
+iPhone people should open the link in Safari, sign up, then add the app to their Home Screen when it asks. They sign in once more inside the Home Screen app (iPhone keeps the two apart); the app tells them so.
+
+## Updating
+
+- When a new version is out, TrueNAS shows an update for the app on the **Apps** screen. Click **Update**. Your data stays where it is.
+- Before updating, take a manual snapshot: **Datasets**, `desert-gang`, **Create Snapshot**.
+- **No updates during trip week** (the release freeze).
+- To stay on a particular version, edit the app and change `:latest` at the end of the image line to a version number like `:1.2.0`. To move a test install over to releases, change `:edge` to `:latest` the same way. Going back to an *older* version after an update can fail if the update changed the database; restore the snapshot from before the update instead, and tell the developer.
+
+## Owner tools
+
+For the rare jobs the app's screens can't do, open the app's **Shell** in TrueNAS (from the app's details) and type one of these:
+
+| Command | What it does |
+|---|---|
+| `desert-gang help` | Lists the commands. |
+| `desert-gang recovery-code <username>` | Makes a one-time sign-in code for someone, for example when you're the only admin and lost your phone. It works once, for 24 hours. |
+| `desert-gang recovery-sheet` | Shows the master key recovery sheet as text. |
+| `desert-gang blocked` | Lists addresses the app has blocked for scanning or failed sign-ins. |
+| `desert-gang unblock <address>` | Unblocks one address. `desert-gang unblock --all` unblocks every one. |
+| `desert-gang restore-key "<sheet>"` | Puts the master key back from the recovery sheet (next section). |
+
+## Restoring the master key
+
+You'll need this if the `desert-gang-keys` dataset is lost or replaced, for example after rebuilding the NAS from snapshots of the data.
+
+Without its key the app stays **locked**: visitors see "Desert Gang is unavailable", and the logs say what's wrong. It never makes a new key while data exists, because that data could never be opened again.
+
+1. Open the app's **Shell** in TrueNAS.
+2. Type `desert-gang restore-key "` followed by all 14 groups from the sheet, in order, then `"`. Spaces and dashes are fine, and so are lower-case letters.
+3. The app unlocks by itself a few seconds later.
+
+If it says a key already exists but the app is still locked, the key it has is the wrong one: add `--force` at the end to replace it.
+
+## Optional settings
+
+Add these under `environment:` in the app's YAML (edit the app, then save):
+
+| Setting | What it's for |
+|---|---|
+| `GIPHY_API_KEY` | GIF search in chat (arrives with Chat). A free key from developers.giphy.com. It allows about 100 searches an hour for the whole group. |
+| `ORS_API_KEY` | The route preview on Home (arrives with trips). A free key from openrouteservice.org. |
+| `ALLOWED_HOSTS` | Only answer on these addresses, comma-separated, like `desert.yourdomain.com,desert.other.gg`. Empty means any. |
+| `TRUSTED_PROXIES` | Only if NPM runs somewhere other than your home network. By default the app trusts proxies on private addresses. |
+| `SETUP_CODE` | Your own first-run setup code, instead of the one in the logs. |
+| `LOG_LEVEL` | `info` (the default), `warn`, or `debug` when chasing a problem. |
+
+## When something's wrong
+
+| What you see | What to do |
+|---|---|
+| New alerts and changes only appear after a refresh | Turn on **Websockets Support** for the proxy host in NPM. |
+| The app says the connection isn't secure, or passkeys won't start | Open it at its `https://` address, not the NAS's IP address. Passkeys and notifications need HTTPS and a name. |
+| Someone can't sign in (lost phone, forgotten password) | An admin opens **Members & invites**, taps the person, then **Issue recovery code**, and hands the code over privately. |
+| Someone is told they're blocked | **Members & invites**, **Automatic blocking**, then **Unblock**. Or `desert-gang unblock --all` in the Shell. |
+| The logs say `/data is inside the container` | The `volumes` paths in the YAML don't point at your datasets. Fix them, then restart the app. |
+| "Desert Gang is unavailable" | The app is locked: see [Restoring the master key](#restoring-the-master-key). The logs say exactly what's missing. |

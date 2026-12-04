@@ -1,48 +1,61 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 4, 2026: **ready to build.** Mockups are approved, every open question is answered, and the architecture is signed off.
+Status as of Dec 4, 2026: **building.** Milestone 1 (accounts, invites and passkeys) is done, along with the container image, the TrueNAS setup guide and GitHub Actions. Next: trips, Home and weather.
 
-Start the next session with: *"Read docs/HANDOFF.md and docs/requirements.md on branch claude/focused-hypatia-rtghmv, then start the build: project setup first, then accounts, invites and passkeys."*
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on branch claude/admiring-johnson-uzylc1, then build the next milestone: trips, Home and weather."* (Use the default branch instead once this work is merged into it.)
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| Requirements and every decision (the source of truth) | `docs/requirements.md`. Owner answers are marked **Decided** or "(owner, Dec 3/4)". Section 14a lists mockup questions with their answers or defaults. |
+| Requirements and every decision (the source of truth) | `docs/requirements.md`. Owner answers are marked **Decided** or "(owner, Dec 3/4)". Section 12 lists defaults, including those set while building; section 14a lists mockup questions with their answers or defaults. |
+| How the code fits together, running it locally, testing, releasing | `docs/ARCHITECTURE.md` |
+| Installing on TrueNAS, for the owner | `docs/SETUP.md` |
+| Code | `shared/`, `server/`, `web/`, `deploy/` (npm workspaces) |
 | Clickable mockups (53 screens, 10 pages) | https://claude.ai/artifact/93vxUVsGgV2mLQe3wHk8dd (version 50, shared with anyone who has the link) |
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branch | `claude/focused-hypatia-rtghmv` |
+| Branches | Design and requirements: `claude/focused-hypatia-rtghmv` (the repository's default branch; there's no `main`). The build: `claude/admiring-johnson-uzylc1`, not merged yet. |
 
 ## What's done
 
 - Requirements doc, fact-checked and updated with all owner answers through Dec 4.
 - Mockups: phone screens for all five tabs, onboarding, profile & admin, Desert Wrapped, desktop Home / Media / Chat, the TV ceremony, the design language, dark mode, and the app icon (A, sun over dunes, chosen).
 - Density pass ("data dense, but not a slog") on every long screen, a cross-screen audit (67 findings, adversarially verified, fixes applied), and every open mockup question answered or defaulted by the owner.
+- **Milestone 1: accounts, invites and passkeys** (Dec 4):
+  - First-run setup code; the owner becomes the sole admin.
+  - Admin invite links and QR codes (single use, 7 days); sign-up with name, username and passkey, plus an optional backup password.
+  - Sign-in with passkey (including autofill) or username and password; year-long sessions; "Confirm it's you" before sensitive changes.
+  - Recovery codes from admins (or the owner's console tool), then a new passkey or password.
+  - Onboarding (profile, install guide, notifications, tour), Settings, passkeys, password, username, leaving, nicknames anyone can change (with history), people's profiles.
+  - Admin: members, admins, removal and return, invites, recovery codes, security events, automatic blocking with unblock, and the owner's printable master-key recovery sheet.
+  - Security: rate limits, automatic blocking, new-device alerts, strict security headers.
+  - Notifications: stored alerts, a live channel, and Web Push with mutes and lock-screen previews.
+  - Encryption at rest: SQLCipher database; the master key in its own folder; a locked mode that waits for the key instead of starting over.
+  - The container image (runs as TrueNAS's `apps` user, read-only), the TrueNAS compose file, the owner's console tool, GitHub Actions for checks and images, and the setup guide.
+  - Tested: server tests against the real app (148 tests with the unit tests), and end-to-end tests in Chromium with a virtual passkey authenticator for each person (15 tests: setup, invites, live updates, nicknames, recovery, autofill and passkey-button sign-in, passwords, admin-only screens, leaving, the largest text size and dark mode). All run on GitHub on every push. A manual walkthrough also passed against the production container.
 
 ## Next steps
 
-1. **Owner inputs: none needed up front.**
-   - Trip dates, the off-ramp pin, categories, admins and organizers are all entered in the app.
-   - The owner is the sole admin to start, via the first-run setup code (requirements §12).
-   - No hostnames are configured.
-   - The GIPHY and OpenRouteService keys are environment variables set at install.
-   - Hardware: i9-14900K, 128 GB RAM, 100+ TB RAIDZ2.
-2. **Architecture: approved by the owner (Dec 4)** (requirements §13): one TrueNAS Docker Compose app with a **single container**.
-   - The web app, API and WebSocket run alongside a built-in job queue for media conversion, Whisper transcripts, weather, notifications and Wrapped.
-   - Heavy jobs run as low-priority, unprivileged child processes.
-   - Storage: SQLite + SQLCipher, and per-file AES-256-GCM with wrapped keys.
-   - Releases: GitHub Actions builds images into a private registry.
-3. **Build**, in the order from §13, with a private test install on the NAS early:
-   1. accounts, invites and passkeys
-   2. trips, Home and weather
+1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`). Until the first release, use the `edge` image, which GitHub publishes when this branch is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Note anything in the guide whose TrueNAS menu names don't match.
+2. **Build**, in the order from requirements §13:
+   1. ~~accounts, invites and passkeys~~ (done)
+   2. trips, Home and weather (with guests, whose invites the data model already has)
    3. Money
-   4. Chat
+   4. Chat (including the chat note for nickname changes)
    5. Media
    6. Prizes and the ceremony
    7. Desert Wrapped
-4. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
+3. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
+
+## Known risks from milestone 1
+
+- **Real phones haven't been tried yet.** Everything ran in desktop Chromium with a virtual authenticator. iPhone needs the passkey prompt to follow a tap closely (handled, but unproven on a device), and push only works from the Home Screen app.
+- **Real push delivery is untested.** The server's push code is tested against a fake push service; the build container couldn't reach Apple's or Google's.
+- **TrueNAS menu names in `docs/SETUP.md` are unverified.** TrueNAS's docs site wasn't reachable from the build container; the guide follows 24.10+ as best known and tells the owner to look for the closest label.
+- **The repository is public.** Anyone can read the code and docs. Nothing secret is in it (keys and data stay on the NAS), but if that wasn't intended, make it private in GitHub's settings (private repositories get a monthly Actions allowance).
+- **The image hasn't been built on GitHub yet.** It builds when this branch is merged into the default branch (or a version is tagged). The Dockerfile built and ran here, except its `apt-get install tini` step, which this container's network blocks; a local variant downloaded `tini` instead.
 
 ## Working on the mockups
 
@@ -85,3 +98,10 @@ Start the next session with: *"Read docs/HANDOFF.md and docs/requirements.md on 
   - The container has 4 CPUs, so run at most 2 agents at once.
   - A container restart kills background workflows; resume them with `resumeFromRunId`.
   - The scratchpad is temporary, so commit anything worth keeping.
+- Building (learned in milestone 1):
+  - **Install scripts are off** (`.npmrc`): npm 11 would compile SQLCipher from source. Native packages must ship prebuilt binaries; if a new one needs its install script, run it on purpose (`npm rebuild <package> --ignore-scripts=false`) and in the Dockerfile.
+  - **The CSP allows no inline styles or scripts.** Set styles from code with CSSOM (`el.style.x = …`), and do the same in tests (Playwright's `addStyleTag` is blocked).
+  - **Chromium's virtual authenticator** answers autofill (conditional) passkey requests by itself, so a test that opens the sign-in screen can be signed in without a tap.
+  - **The web app must not import zod:** use `@dg/shared/client`. Lint and a test enforce it.
+  - **Docker in a cloud session:** start `dockerd` by hand; build with `--network host`, the proxy as build args and the proxy's CA (`/root/.ccr`) added as a build context. The proxy refuses plain HTTP and Debian's mirrors, so `apt-get` fails there; a local variant can download `tini` from GitHub instead. The real Dockerfile builds fine on GitHub.
+  - `GROUPS` is a reserved Bash variable; pick another name in scripts.
