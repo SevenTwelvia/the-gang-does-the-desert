@@ -1,6 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 4, 2026. Start a new session with: *"Read docs/HANDOFF.md and docs/requirements.md, then let's start the build."*
+Status as of Dec 4, 2026: **ready to build.** Mockups are approved, every open question is answered, and the architecture is signed off.
+
+Start the next session with: *"Read docs/HANDOFF.md and docs/requirements.md on branch claude/focused-hypatia-rtghmv, then start the build: project setup first, then accounts, invites and passkeys."*
 
 ## Where things are
 
@@ -27,7 +29,7 @@ Status as of Dec 4, 2026. Start a new session with: *"Read docs/HANDOFF.md and d
    - No hostnames are configured.
    - The GIPHY and OpenRouteService keys are environment variables set at install.
    - Hardware: i9-14900K, 128 GB RAM, 100+ TB RAIDZ2.
-2. **Architecture sign-off** (requirements §13): one TrueNAS Docker Compose app with a **single container**.
+2. **Architecture: approved by the owner (Dec 4)** (requirements §13): one TrueNAS Docker Compose app with a **single container**.
    - The web app, API and WebSocket run alongside a built-in job queue for media conversion, Whisper transcripts, weather, notifications and Wrapped.
    - Heavy jobs run as low-priority, unprivileged child processes.
    - Storage: SQLite + SQLCipher, and per-file AES-256-GCM with wrapped keys.

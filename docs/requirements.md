@@ -1,6 +1,6 @@
 # The Gang Does the Desert — Requirements & Decisions
 
-_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a). Nothing is needed from the owner before the build (section 14). Waiting on the architecture sign-off (section 13, now a single container). Nothing is built yet._
+_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Ready to build; see docs/HANDOFF.md._
 _Last updated: 2026-12-03 (owner answers and density direction recorded)_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
@@ -265,7 +265,7 @@ The app must look modern, be easy to use, and put data security first.
 
 ---
 
-## 13. Proposed architecture & plan (needs the owner's OK)
+## 13. Architecture & plan (approved by the owner, Dec 4)
 
 **The pieces.** One TrueNAS **custom app (Docker Compose) with a single container** on one encrypted dataset (owner, Dec 4: one container unless there's a hard reason for more).
 
@@ -303,7 +303,7 @@ The app must look modern, be easy to use, and put data security first.
 
 | Week | Work |
 |---|---|
-| 1 | Clickable mockups of the key screens, plus the app icon, for approval. Architecture sign-off. |
+| 1 | Clickable mockups of the key screens, plus the app icon, for approval. Architecture sign-off. **Done (Dec 4).** |
 | 2–5 | Build: accounts, invites and passkeys → trips, Home and weather → Money → Chat → Media → Prizes and ceremony → Desert Wrapped. A **private test install on the NAS** starts early so the owner can try each piece; the group gets everything at once. |
 | 6 | Offline and notification hardening, real-device testing on iPhone and Android, a security review, and a key-recovery and snapshot-restore drill. |
 | 7 | Invite the group: installs, passkeys and notification checks; fixes. |
