@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 4, 2026: **building.** Milestone 1 (accounts, invites and passkeys) is done, along with the container image, the TrueNAS setup guide and GitHub Actions. Next: trips, Home and weather.
+Status as of Dec 4, 2026: **building.** Milestones 1 (accounts, invites and passkeys) and 2 (trips, Home and weather) are done, along with the container image, the TrueNAS setup guide and GitHub Actions. Next: Money.
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on branch claude/admiring-johnson-uzylc1, then build the next milestone: trips, Home and weather."* (Use the default branch instead once this work is merged into it.)
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on branch claude/hopeful-carson-3bekr3, then build the next milestone: Money."* (Use the default branch instead once this work is merged into it.)
 
 ## Where things are
 
@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2 is on `claude/hopeful-carson-3bekr3`, not merged yet. |
 
 ## What's done
 
@@ -36,18 +36,38 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - The container image (runs as TrueNAS's `apps` user, read-only), the TrueNAS compose file, the owner's console tool, GitHub Actions for checks and images, and the setup guide.
   - Tested: server tests against the real app (148 tests with the unit tests), and end-to-end tests in Chromium with a virtual passkey authenticator for each person (15 tests: setup, invites, live updates, nicknames, recovery, autofill and passkey-button sign-in, passwords, admin-only screens, leaving, the largest text size and dark mode). All run on GitHub on every push. A manual walkthrough also passed against the production container.
 
+- **Milestone 2: trips, Home and weather** (Dec 4):
+  - Trips with a name, dates, description, off-ramp and cover; admins and the current trip's organizers create the next one and appoint 1–3 organizers; Trip setup from "Edit trip" (or Settings) with a change log; only upcoming trips can be deleted.
+  - RSVP going or not going; organizers and admins can fix anyone's answer. RSVP nudges and a "starts soon" reminder.
+  - Guest invites for one trip; guests see only their trips and keep the ones they went to; admins can add a guest to another trip.
+  - Home's modes: none, before (countdown, RSVP, forecast, getting there), during (conditions at camp first, tonight and tomorrow) and after (the recap and "Create the next trip"); past trips as cards; a two-column desktop layout.
+  - Weather from the server: forecast, typical weather (10 years) and what actually happened; highs and lows, wind and gusts, rain, dust and air quality, UV and heat, sun, twilight and moon; expandable days and a date picker.
+  - NWS warnings: a Home banner each person can hide (back if upgraded) and a push to people going from 2 weeks before through the trip.
+  - Directions: hand-off to Google Maps, Apple Maps and Waze, an OpenRouteService route preview (`ORS_API_KEY`), the straight-line distance, and an OpenFreeMap map loaded through the server.
+  - The cover's colour becomes the app's accent. Trip info, the last weather and the last route stay readable with no signal.
+  - A built-in job queue for weather refreshes, warning checks and reminders.
+  - Tested: 188 unit and server tests, and 28 end-to-end tests (13 new trip steps, plus the trip screens in the layout checks). Tests never call the real weather, map or routing services.
+  - New defaults are listed in requirements §12 ("Set while building trips") for the owner to veto.
+
 ## Next steps
 
-1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`). Until the first release, use the `edge` image, which GitHub publishes when this branch is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** review and merge `claude/hopeful-carson-3bekr3`, then try a private test install on the NAS (`docs/SETUP.md`, now with step 9, the first trip). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
-   2. trips, Home and weather (with guests, whose invites the data model already has)
+   2. ~~trips, Home and weather~~ (done)
    3. Money
    4. Chat (including the chat note for nickname changes)
    5. Media
    6. Prizes and the ceremony
    7. Desert Wrapped
 3. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
+
+## Known risks from milestone 2
+
+- **The real weather, warning, routing and map services haven't been called from the app.** The build container blocks them, and tests use fakes shaped like their documented answers. The first test install should open Weather and Directions to confirm (the server logs any service it couldn't reach).
+- **The map needs WebGL.** Very old phones without it show "The map isn't loading"; the rest of Directions still works.
+- **Trip covers come from uploads only** until Media exists; "Pick from Media" and the most-favorited-photo fallback arrive with Media.
+- **Guest chat windows** (in the Trip setup mockup) arrive with Chat.
 
 ## Known risks from milestone 1
 
@@ -105,3 +125,9 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **The web app must not import zod:** use `@dg/shared/client`. Lint and a test enforce it.
   - **Docker in a cloud session:** start `dockerd` by hand; build with `--network host`, the proxy as build args and the proxy's CA (`/root/.ccr`) added as a build context. The proxy refuses plain HTTP and Debian's mirrors, so `apt-get` fails there; a local variant can download `tini` from GitHub instead. The real Dockerfile builds fine on GitHub.
   - `GROUPS` is a reserved Bash variable; pick another name in scripts.
+- Building (learned in milestone 2):
+  - **Outside services only through `Outside`** (`server/src/outside/http.ts`), so `OUTSIDE_SERVICES_URL` can send them to the fakes. A new service needs a name there and a fake in `server/test/fakeServices.ts`.
+  - **Calendar dates are strings** (`YYYY-MM-DD`) in camp's time zone; use `shared/src/dates.ts` (`todayIn`, `zonedTime`, `addDays`), never `new Date('2027-01-28')`, which is midnight UTC.
+  - **Segmented controls are radio buttons with hidden inputs:** in tests, click the label (`pick()` in `e2e/support/trips.ts`).
+  - **MapLibre:** import named exports (`Map`, `LngLatBounds`, `setWorkerUrl`); the worker file comes in with `?url`. Keep it out of the precache.
+  - **Playwright's offline mode works with the service worker:** load the pages once online and wait for `navigator.serviceWorker.ready` before going offline.
