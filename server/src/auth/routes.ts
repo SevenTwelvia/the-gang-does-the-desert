@@ -18,6 +18,7 @@ import { tx } from '../db';
 import { HttpError, badRequest, parse, tooMany } from '../http/errors';
 import { requestOrigin } from '../http/origin';
 import { findInviteByToken, inviteStatus, type InviteRow } from '../invites/service';
+import { addressKey } from '../security/addresses';
 import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
 import {
@@ -55,6 +56,11 @@ import {
 const MIN = 60_000;
 /** Password and recovery-code tries per username before a pause (passkeys aren't limited). */
 const USER_LIMIT = { tries: 5, windowMs: 15 * MIN };
+/**
+ * Passkey ceremonies started without a session, per network address. Each one stores a
+ * challenge for a few minutes, so a flood shouldn't be able to fill the database.
+ */
+const CEREMONY_LIMIT = { tries: 60, windowMs: 10 * MIN };
 
 const EXPIRED_INVITE = 'This invite has expired or was already used. Ask an admin for a new one.';
 
@@ -209,6 +215,18 @@ function checkUserLimit(s: Services, key: string): void {
   }
 }
 
+function checkCeremonyLimit(s: Services, req: FastifyRequest): void {
+  const key = `ceremony:${addressKey(req.ip)}`;
+  if (s.limits.count(key, CEREMONY_LIMIT.windowMs) >= CEREMONY_LIMIT.tries) {
+    const wait = Math.ceil(s.limits.retryAfter(key, CEREMONY_LIMIT.windowMs) / 1000);
+    throw tooMany(
+      'Too many sign-in attempts from this network. Wait a few minutes and try again.',
+      wait,
+    );
+  }
+  s.limits.hit(key, CEREMONY_LIMIT.windowMs);
+}
+
 const challengeBody = z.object({ challengeId: z.string().min(1).max(64), response: z.unknown() });
 
 export function registerAuthRoutes(app: FastifyInstance, s: Services): void {
@@ -265,6 +283,7 @@ export function registerAuthRoutes(app: FastifyInstance, s: Services): void {
     requireSecure(req);
     const input = parse(newAccountSchema, req.body);
     checkTicket(s, req, input.ticket);
+    checkCeremonyLimit(s, req);
     if (usernameTaken(s.db, input.username)) {
       throw new HttpError(409, 'username_taken', 'That username is taken. Try another.', {
         field: 'username',
@@ -320,6 +339,7 @@ export function registerAuthRoutes(app: FastifyInstance, s: Services): void {
     requireSecure(req);
     if (s.setup.required)
       throw new HttpError(409, 'setup_required', 'This app is still being set up.');
+    checkCeremonyLimit(s, req);
     return startAuthentication(s.db, { origin: requestOrigin(req), purpose: 'signin' }, s.now());
   });
 

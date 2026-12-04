@@ -96,7 +96,7 @@ export class SoftAuthenticator {
   get(
     options: PublicKeyCredentialRequestOptionsJSON,
     origin: string,
-    opts: { credentialId?: string; rpIdOverride?: string } = {},
+    opts: { credentialId?: string; rpIdOverride?: string; skipUserVerification?: boolean } = {},
   ): AuthenticationResponseJSON {
     const allowed = options.allowCredentials?.map((c) => c.id);
     const cred = this.creds.find(
@@ -109,7 +109,9 @@ export class SoftAuthenticator {
     if (!this.synced) cred.counter++;
     const authData = Buffer.concat([
       sha(opts.rpIdOverride ?? cred.rpId),
-      Buffer.from([FLAG_UP | FLAG_UV | (this.synced ? FLAG_BE | FLAG_BS : 0)]),
+      Buffer.from([
+        FLAG_UP | (opts.skipUserVerification ? 0 : FLAG_UV) | (this.synced ? FLAG_BE | FLAG_BS : 0),
+      ]),
       u32(cred.counter),
     ]);
     const clientDataJSON = Buffer.from(

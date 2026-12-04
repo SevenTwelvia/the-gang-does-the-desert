@@ -128,6 +128,8 @@ export async function buildApp(
       root: webDir,
       prefix: '/',
       index: false,
+      // Folders (including "/") are app screens: they fall through to the app shell below.
+      allowedPath: (pathName) => !pathName.endsWith('/'),
       cacheControl: false,
       setHeaders(reply, filePath) {
         // Hashed build assets never change; everything else is checked each time.

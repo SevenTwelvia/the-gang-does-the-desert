@@ -6,12 +6,20 @@ import type { FastifyInstance } from 'fastify';
 import type { Me } from '@dg/shared';
 import { buildApp } from '../src/app';
 import { unlock } from '../src/boot';
-import { loadConfig } from '../src/config';
+import { loadConfig, type Config } from '../src/config';
+import type { DB } from '../src/db';
 import type { Services } from '../src/services';
 import { SoftAuthenticator } from './authenticator';
 
 export const SETUP_CODE = 'TEST-SETUP-CODE';
 export const GOOD_PASSWORD = 'tacos-at-sunset-42';
+export const OWNER = { firstName: 'Dustin', lastName: 'Hale', username: 'dustin.hale' };
+export const MARISOL = { firstName: 'Marisol', lastName: 'Vega', username: 'mari' };
+export const THEO = { firstName: 'Theo', lastName: 'Park', username: 'theo.p' };
+
+export const MIN = 60_000;
+export const HOUR = 60 * MIN;
+export const DAY = 24 * HOUR;
 
 export class Clock {
   constructor(public t = Date.UTC(2027, 0, 5, 18, 0, 0)) {}
@@ -24,12 +32,23 @@ export class Clock {
 export interface TestApp {
   app: FastifyInstance;
   s: Services;
+  db: DB;
+  config: Config;
   clock: Clock;
   dir: string;
+  /** Stops the server (and closes the database), keeping the data. */
+  stop: () => Promise<void>;
+  start: () => Promise<void>;
+  /** Stops the server and starts it again on the same data, like a container restart. */
+  restart: () => Promise<void>;
   close: () => Promise<void>;
 }
 
-export async function makeApp(env: Record<string, string> = {}): Promise<TestApp> {
+/** A server on throwaway encrypted data, with a clock the test controls. */
+export async function makeApp(
+  env: Record<string, string> = {},
+  opts: { web?: boolean } = {},
+): Promise<TestApp> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dg-test-'));
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -40,44 +59,82 @@ export async function makeApp(env: Record<string, string> = {}): Promise<TestApp
     LOG_LEVEL: 'silent',
     ...env,
   });
-  const { db, masterKey } = unlock(config);
+  if (opts.web) {
+    fs.mkdirSync(path.join(config.webDir, 'assets'), { recursive: true });
+    fs.writeFileSync(
+      path.join(config.webDir, 'index.html'),
+      '<!doctype html><title>Desert Gang</title>',
+    );
+    fs.writeFileSync(path.join(config.webDir, 'assets', 'app-1234.js'), 'console.log(1)');
+  }
   const clock = new Clock();
-  const { app, services } = await buildApp({
-    config,
-    db,
-    masterKey,
-    printSetupCode: () => undefined,
-    logger: false,
-    now: clock.now,
-  });
-  await app.ready();
-  return {
-    app,
-    s: services,
-    clock,
-    dir,
-    close: async () => {
-      await app.close();
-      db.close();
-      fs.rmSync(dir, { recursive: true, force: true });
-    },
+  const t = { config, clock, dir } as TestApp;
+  let running = false;
+  t.start = async () => {
+    const { db, masterKey } = unlock(config);
+    const { app, services } = await buildApp({
+      config,
+      db,
+      masterKey,
+      printSetupCode: () => undefined,
+      logger: false,
+      now: clock.now,
+    });
+    await app.ready();
+    Object.assign(t, { app, s: services, db });
+    running = true;
   };
+  t.stop = async () => {
+    if (!running) return;
+    running = false;
+    await t.app.close();
+    t.db.close();
+  };
+  t.restart = async () => {
+    await t.stop();
+    await t.start();
+  };
+  t.close = async () => {
+    await t.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  await t.start();
+  return t;
 }
 
 export interface Res<T = Record<string, unknown>> {
   status: number;
   body: T;
+  text: string;
   headers: OutgoingHttpHeaders;
 }
 
-/** A browser-like client: keeps cookies, sends Origin, can pretend to be on https or an outside address. */
+export interface ClientOpts {
+  host?: string;
+  /** Plain http instead of https (as told by the proxy). */
+  https?: boolean;
+  /** The visitor's address, as Nginx Proxy Manager would pass it on. */
+  ip?: string;
+  /** The address the connection itself comes from (default: the proxy, on loopback). */
+  remoteAddress?: string;
+  userAgent?: string;
+}
+
+export const IPHONE_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+export const MAC_CHROME =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+
+type HeaderOverrides = Record<string, string | null>;
+
+/** A browser-like client: keeps cookies, sends Origin, can pretend to be on http or an outside address. */
 export class Client {
   readonly cookies = new Map<string, string>();
-  readonly passkeys: SoftAuthenticator;
+  passkeys: SoftAuthenticator;
 
   constructor(
-    private readonly app: FastifyInstance,
-    readonly opts: { host?: string; https?: boolean; ip?: string; userAgent?: string } = {},
+    private readonly t: { app: FastifyInstance },
+    readonly opts: ClientOpts = {},
     passkeys?: SoftAuthenticator,
   ) {
     this.passkeys = passkeys ?? new SoftAuthenticator();
@@ -90,34 +147,47 @@ export class Client {
     return `${this.opts.https === false ? 'http' : 'https'}://${this.host}`;
   }
 
-  /** A second device for the same person: same passkeys, no cookies. */
-  newDevice(opts: Partial<Client['opts']> = {}): Client {
-    return new Client(this.app, { ...this.opts, ...opts }, this.passkeys);
+  /** Another device of the same person: the same (synced) passkeys, but no cookies. */
+  newDevice(opts: ClientOpts = {}): Client {
+    return new Client(this.t, { ...this.opts, ...opts }, this.passkeys);
+  }
+
+  /** The same browser (same cookies), changed in some way: another address or authenticator. */
+  fork(opts: ClientOpts = {}, passkeys: SoftAuthenticator = this.passkeys): Client {
+    const c = new Client(this.t, { ...this.opts, ...opts }, passkeys);
+    for (const [k, v] of this.cookies) c.cookies.set(k, v);
+    return c;
+  }
+
+  /** Request headers as a browser on this page would send them (null removes one). */
+  headers(extra: HeaderOverrides = {}): Record<string, string> {
+    const h: Record<string, string> = {
+      host: this.host,
+      'x-forwarded-proto': this.opts.https === false ? 'http' : 'https',
+      origin: this.origin,
+      'user-agent': this.opts.userAgent ?? IPHONE_SAFARI,
+    };
+    if (this.opts.ip) h['x-forwarded-for'] = this.opts.ip;
+    if (this.cookies.size) h.cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+    for (const [k, v] of Object.entries(extra)) {
+      if (v === null) delete h[k];
+      else h[k] = v;
+    }
+    return h;
   }
 
   async req<T = Record<string, unknown>>(
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     body?: unknown,
-    headers: Record<string, string> = {},
+    headers: HeaderOverrides = {},
   ): Promise<Res<T>> {
-    const res = await this.app.inject({
+    const res = await this.t.app.inject({
       method,
       url,
       ...(body !== undefined ? { payload: body as object } : {}),
-      headers: {
-        host: this.host,
-        'x-forwarded-proto': this.opts.https === false ? 'http' : 'https',
-        ...(this.opts.ip ? { 'x-forwarded-for': this.opts.ip } : {}),
-        origin: this.origin,
-        'user-agent':
-          this.opts.userAgent ??
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
-        ...(this.cookies.size
-          ? { cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ') }
-          : {}),
-        ...headers,
-      },
+      headers: this.headers(headers),
+      ...(this.opts.remoteAddress ? { remoteAddress: this.opts.remoteAddress } : {}),
     });
     for (const c of res.cookies as {
       name: string;
@@ -125,40 +195,46 @@ export class Client {
       maxAge?: number;
       expires?: Date;
     }[]) {
-      const expired =
-        c.maxAge === 0 || (c.expires && c.expires.getTime() < Date.now() - 1000) || c.value === '';
-      if (expired) this.cookies.delete(c.name);
+      const cleared =
+        c.value === '' || c.maxAge === 0 || (c.expires && c.expires.getTime() < Date.now());
+      if (cleared) this.cookies.delete(c.name);
       else this.cookies.set(c.name, c.value);
     }
     let parsed: unknown = res.body;
     try {
       parsed = JSON.parse(res.body);
     } catch {
-      /* text */
+      /* plain text */
     }
-    return { status: res.statusCode, body: parsed as T, headers: res.headers };
+    return { status: res.statusCode, body: parsed as T, text: res.body, headers: res.headers };
   }
 
-  get = <T = Record<string, unknown>>(url: string) => this.req<T>('GET', url);
-  post = <T = Record<string, unknown>>(url: string, body: unknown = {}) =>
-    this.req<T>('POST', url, body);
+  get = <T = Record<string, unknown>>(url: string, headers?: HeaderOverrides) =>
+    this.req<T>('GET', url, undefined, headers);
+  post = <T = Record<string, unknown>>(
+    url: string,
+    body: unknown = {},
+    headers?: HeaderOverrides,
+  ) => this.req<T>('POST', url, body, headers);
   put = <T = Record<string, unknown>>(url: string, body: unknown = {}) =>
     this.req<T>('PUT', url, body);
   patch = <T = Record<string, unknown>>(url: string, body: unknown = {}) =>
     this.req<T>('PATCH', url, body);
   del = <T = Record<string, unknown>>(url: string) => this.req<T>('DELETE', url);
 
-  /** Signs up with a ticket using a new passkey. */
+  async me(): Promise<Me | null> {
+    const r = await this.get<{ me: Me }>('/api/me');
+    return r.status === 200 ? r.body.me : null;
+  }
+
+  /** Creates an account with a new passkey, using a setup code or invite. */
   async registerWithPasskey(
     ticket: unknown,
     who: { firstName: string; lastName: string; username: string },
-  ) {
+  ): Promise<Res<{ me: Me }>> {
     const opt = await this.post<{ challengeId: string; options: never }>(
       '/api/register/passkey/options',
-      {
-        ticket,
-        ...who,
-      },
+      { ticket, ...who },
     );
     if (opt.status !== 200) return opt as unknown as Res<{ me: Me }>;
     const response = this.passkeys.create(opt.body.options, this.origin);
@@ -168,21 +244,27 @@ export class Client {
     });
   }
 
-  async signInWithPasskey(opts: { credentialId?: string; rpIdOverride?: string } = {}) {
-    const opt = await this.post<{ challengeId: string; options: never }>(
-      '/api/auth/passkey/options',
-    );
+  passkeyOptions(url = '/api/auth/passkey/options') {
+    return this.post<{ challengeId: string; options: never }>(url);
+  }
+
+  async signInWithPasskey(opts: Parameters<SoftAuthenticator['get']>[2] = {}) {
+    const opt = await this.passkeyOptions();
+    if (opt.status !== 200) return opt as unknown as Res<{ me: Me }>;
     const response = this.passkeys.get(opt.body.options, this.origin, opts);
-    return this.post<{ me: Me; error?: { code: string } }>('/api/auth/passkey/verify', {
+    return this.post<{ me: Me }>('/api/auth/passkey/verify', {
       challengeId: opt.body.challengeId,
       response,
     });
   }
 
+  signInWithPassword(username: string, password = GOOD_PASSWORD) {
+    return this.post<{ me: Me }>('/api/auth/password', { username, password });
+  }
+
   async reauthWithPasskey() {
-    const opt = await this.post<{ challengeId: string; options: never }>(
-      '/api/auth/reauth/passkey/options',
-    );
+    const opt = await this.passkeyOptions('/api/auth/reauth/passkey/options');
+    if (opt.status !== 200) return opt as unknown as Res<{ me: Me }>;
     const response = this.passkeys.get(opt.body.options, this.origin);
     return this.post<{ me: Me }>('/api/auth/reauth/passkey/verify', {
       challengeId: opt.body.challengeId,
@@ -191,48 +273,56 @@ export class Client {
   }
 
   async addPasskey() {
-    const opt = await this.post<{ challengeId: string; options: never }>(
-      '/api/me/passkeys/options',
-    );
-    if (opt.status !== 200) return opt;
+    const opt = await this.passkeyOptions('/api/me/passkeys/options');
+    if (opt.status !== 200) return opt as unknown as Res<{ me: Me; passkeys: PasskeyListItem[] }>;
     const response = this.passkeys.create(opt.body.options, this.origin);
-    return this.post('/api/me/passkeys/verify', { challengeId: opt.body.challengeId, response });
+    return this.post<{ me: Me; passkeys: PasskeyListItem[] }>('/api/me/passkeys/verify', {
+      challengeId: opt.body.challengeId,
+      response,
+    });
   }
 }
 
-/** Sets up the owner (with a password) and returns their client. */
+interface PasskeyListItem {
+  id: string;
+  name: string;
+}
+
+/** The first person: sets up the app with the setup code (password by default). */
 export async function setupOwner(t: TestApp, opts: { passkey?: boolean } = {}): Promise<Client> {
-  const owner = new Client(t.app);
-  const who = { firstName: 'Dustin', lastName: 'Hale', username: 'dustin.hale' };
+  const owner = new Client(t);
+  const ticket = { type: 'setup', code: SETUP_CODE };
   const res = opts.passkey
-    ? await owner.registerWithPasskey({ type: 'setup', code: SETUP_CODE }, who)
-    : await owner.post('/api/register/password', {
-        ticket: { type: 'setup', code: SETUP_CODE },
-        ...who,
-        password: GOOD_PASSWORD,
-      });
+    ? await owner.registerWithPasskey(ticket, OWNER)
+    : await owner.post('/api/register/password', { ticket, ...OWNER, password: GOOD_PASSWORD });
   if (res.status !== 200) throw new Error(`owner setup failed: ${JSON.stringify(res.body)}`);
   return owner;
 }
 
-/** An admin invites someone, who signs up with a password. */
+/** Makes a single-use invite link and returns its token. */
+export async function invite(admin: Client, body: Record<string, unknown> = {}): Promise<string> {
+  const res = await admin.post<{ url: string }>('/api/admin/invites', { kind: 'member', ...body });
+  if (res.status !== 200) throw new Error(`invite failed: ${JSON.stringify(res.body)}`);
+  return res.body.url.split('/i/')[1]!;
+}
+
+/** An admin invites someone, who signs up (with a password unless passkey is set). */
 export async function addMember(
   t: TestApp,
   admin: Client,
   who: { firstName: string; lastName: string; username: string },
-  opts: { passkey?: boolean } = {},
+  opts: { passkey?: boolean; client?: Client } = {},
 ): Promise<{ client: Client; me: Me }> {
-  const inv = await admin.post<{ url: string }>('/api/admin/invites', { kind: 'member' });
-  if (inv.status !== 200) throw new Error(`invite failed: ${JSON.stringify(inv.body)}`);
-  const token = inv.body.url.split('/i/')[1]!;
-  const client = new Client(t.app);
+  const token = await invite(admin);
+  const client = opts.client ?? new Client(t);
+  const ticket = { type: 'invite', token };
   const res = opts.passkey
-    ? await client.registerWithPasskey({ type: 'invite', token }, who)
+    ? await client.registerWithPasskey(ticket, who)
     : await client.post<{ me: Me }>('/api/register/password', {
-        ticket: { type: 'invite', token },
+        ticket,
         ...who,
         password: GOOD_PASSWORD,
       });
   if (res.status !== 200) throw new Error(`sign-up failed: ${JSON.stringify(res.body)}`);
-  return { client, me: (res.body as { me: Me }).me };
+  return { client, me: res.body.me };
 }
