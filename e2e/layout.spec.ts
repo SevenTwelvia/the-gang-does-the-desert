@@ -36,10 +36,17 @@ test.afterEach(async ({}, testInfo) => {
   expect(cast.takeProblems(), 'console errors, page errors or server errors').toEqual([]);
 });
 
-/** The phone's largest text setting: twice the app's base size of 106.25%. */
+/**
+ * The phone's largest text setting: twice the app's base size of 106.25%. It also uses DejaVu
+ * Sans where it's installed (it is on GitHub's runners): a wide font, so layouts that only just
+ * fit with the phone's own font are caught, and every machine measures the same.
+ */
 function largestText() {
   const apply = () => {
-    if (document.documentElement) document.documentElement.style.fontSize = '212.5%';
+    const root = document.documentElement;
+    if (!root) return;
+    root.style.fontSize = '212.5%';
+    root.style.setProperty('--font', '"DejaVu Sans", system-ui, sans-serif');
   };
   apply();
   document.addEventListener('readystatechange', apply);

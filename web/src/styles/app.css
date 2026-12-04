@@ -507,8 +507,9 @@ svg.lucide {
 .row {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   width: 100%;
   min-height: 52px;
   padding: 10px 16px;
@@ -539,6 +540,20 @@ button.row:active {
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+/* The title keeps room for a few words. With large text, the end of the row (value, buttons,
+   chevron) moves below it instead of squeezing it until words break in the middle. */
+.row > .row-main {
+  min-width: min(100%, 6em);
+}
+
+.row-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .row-title {
@@ -587,6 +602,7 @@ button.row:active {
 
 .section-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;

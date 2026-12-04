@@ -273,15 +273,17 @@ export function SwitchRow({
         <span className="row-title">{title}</span>
         {sub ? <span className="row-sub">{sub}</span> : null}
       </label>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        className="switch"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
+      <span className="row-end">
+        <input
+          id={id}
+          type="checkbox"
+          role="switch"
+          className="switch"
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+      </span>
     </div>
   );
 }
@@ -313,9 +315,14 @@ function RowContent({
         <span className="row-title">{title}</span>
         {sub ? <span className="row-sub">{sub}</span> : null}
       </span>
-      {value ? <span className="row-value">{value}</span> : null}
-      {trailing}
-      {chevron ? <ChevronRight className="row-chevron" size={18} aria-hidden="true" /> : null}
+      {value || (trailing != null && trailing !== false) || chevron ? (
+        // Value, buttons and chevron stay together, and move below the title when text is large.
+        <span className="row-end">
+          {value ? <span className="row-value">{value}</span> : null}
+          {trailing}
+          {chevron ? <ChevronRight className="row-chevron" size={18} aria-hidden="true" /> : null}
+        </span>
+      ) : null}
     </>
   );
 }
