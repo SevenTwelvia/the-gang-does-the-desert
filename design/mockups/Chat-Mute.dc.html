@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mute and alerts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #8C8987; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<div aria-hidden="true" style="position: relative; height: 180px; flex-shrink: 0; overflow: hidden; background: #F5F3F0">
+<div style="height: 52px; background: #FFFFFF; border-bottom: 1px solid #E7E2DB"></div>
+<div style="height: 105px; background: #FFFFFF; border-bottom: 1px solid #E7E2DB"></div>
+<div style="position: absolute; left: 16px; top: 168px; width: 32px; height: 32px; border-radius: 16px; background: #D6CFC6"></div>
+<div style="position: absolute; left: 56px; top: 168px; width: 210px; height: 40px; border-radius: 6px 18px 18px 18px; background: #FFFFFF"></div>
+<div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(12,8,6,0.45)"></div>
+</div>
+
+<section role="dialog" aria-labelledby="mute-title" style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 32px; background: #FFFFFF; border-radius: 22px 22px 0 0">
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span aria-hidden="true" style="align-self: center; width: 36px; height: 5px; border-radius: 3px; background: #D6CFC6"></span>
+<div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<a href="Chat.dc.html" style="width: 72px; min-height: 44px; display: flex; align-items: center; font-size: 17px; color: {{ accent }}; text-decoration: none">Cancel</a>
+<h1 id="mute-title" style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 600">Chat notifications</h1>
+<a href="Chat.dc.html" style="width: 72px; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; font-size: 17px; font-weight: 600; color: {{ accent }}; text-decoration: none">Done</a>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: #E6F4EA">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F7A3F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Notifications are on for this device</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">This iPhone · Home Screen app</span>
+</span>
+</div>
+
+<section aria-labelledby="mute-h" style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="mute-h" style="margin: 0; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #625A52">Mute this chat</h2>
+<div role="radiogroup" aria-labelledby="mute-h" style="display: flex; flex-direction: column; gap: 1px; border-radius: 14px; overflow: hidden; border: 1px solid #E7E2DB; background: #EFEAE4">
+<sc-for list="{{ muteOptions }}" as="m" hint-placeholder-count="4">
+<button type="button" role="radio" aria-checked="{{ m.on }}" onClick="{{ m.pick }}" style="min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; background: #FFFFFF; color: #1C1917; font-size: 17px; line-height: 22px; text-align: left">
+<span style="flex: 1">{{ m.label }}</span>
+<span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 12px; border: 2px solid {{ m.ring }}; background: {{ m.fill }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ m.on }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+</span>
+</button>
+</sc-for>
+</div>
+<div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52">{{ muteStatus }}</span>
+<sc-if value="{{ isMuted }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ unmute }}" style="min-height: 44px; flex-shrink: 0; padding: 0 4px; border: 0; background: transparent; color: {{ accent }}; font-size: 15px; font-weight: 600">Unmute</button></sc-if>
+</div>
+</section>
+
+<button type="button" role="switch" aria-checked="{{ mentionsOnly }}" onClick="{{ toggleMentions }}" style="min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 14px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #1C1917; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 0">
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">Mentions only</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Only @mentions of you notify you</span>
+</span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ mentionsTrack }}; display: flex; justify-content: {{ mentionsKnob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; padding: 0 4px; font-size: 13px; line-height: 18px; color: #625A52"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"></path></svg><span><span style="font-weight: 600; color: #1C1917">@mentions</span> and <span style="font-weight: 600; color: #1C1917">@everyone</span> still break through</span></p>
+
+<a href="Settings.dc.html" style="min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 14px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #1C1917; text-decoration: none">
+<span style="flex: 1; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px">Lock-screen previews</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Name and text · change in You &amp; settings</span>
+</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { mute: null, mentionsOnly: false };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const s = this.state;
+    const options = [
+      { id: '1h', label: 'For 1 hour', status: 'Muted until 3:15 PM' },
+      { id: '8h', label: 'For 8 hours', status: 'Muted until 10:15 PM' },
+      { id: 'tomorrow', label: 'Until tomorrow', status: 'Muted until 8 AM tomorrow' },
+      { id: 'forever', label: 'Until I turn it back on', status: 'Muted until you turn it back on' },
+    ];
+    const picked = options.find((o) => o.id === s.mute);
+    const muteOptions = options.map((o) => {
+      const on = s.mute === o.id;
+      return {
+        label: o.label,
+        on,
+        ring: on ? accent : '#8C8279',
+        fill: on ? accent : 'transparent',
+        pick: () => this.setState({ mute: o.id }),
+      };
+    });
+    let muteStatus = s.mentionsOnly ? 'Not muted · only @mentions of you notify you' : 'Not muted · every message notifies you';
+    if (picked) muteStatus = picked.status;
+    return {
+      accent,
+      muteOptions,
+      muteStatus,
+      isMuted: !!picked,
+      unmute: () => this.setState({ mute: null }),
+      mentionsOnly: s.mentionsOnly,
+      mentionsTrack: s.mentionsOnly ? accent : '#8C8279',
+      mentionsKnob: s.mentionsOnly ? 'flex-end' : 'flex-start',
+      toggleMentions: () => this.setState({ mentionsOnly: !s.mentionsOnly }),
+    };
+  }
+}
+</script>
+</body>
+</html>

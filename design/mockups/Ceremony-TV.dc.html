@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ceremony · TV presenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0;background:#0C0A09}
+*{box-sizing:border-box}
+a{color:#D99A7A}a:hover{color:#F2C3A8}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; display: flex; flex-direction: column; padding: 48px 80px 40px; background: #0C0A09; color: #FAFAF9; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+<div style="display: flex; align-items: center; gap: 14px">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 28px; line-height: 34px; font-weight: 800">Desert Olympics 2028</span>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">Golden Hour · the ceremony</span>
+</div>
+<div style="display: flex; align-items: center; gap: 20px">
+<span style="font-size: 22px; line-height: 28px; font-weight: 600; color: #B5ADA5">Award 1 of 10</span>
+<span aria-hidden="true" style="display: flex; align-items: center; gap: 8px">
+<span style="width: 44px; height: 14px; border-radius: 7px; background: {{ accentInk }}"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+<span style="width: 14px; height: 14px; border-radius: 7px; background: #3A3430"></span>
+</span>
+</div>
+</header>
+
+<section aria-labelledby="cat-h" style="margin-top: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 32px">
+<span aria-hidden="true" style="width: 112px; height: 112px; flex-shrink: 0; border-radius: 30px; background: #1C1917; font-size: 64px; line-height: 1; display: flex; align-items: center; justify-content: center">🏕️</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #B5ADA5">Now presenting</span>
+<h1 id="cat-h" style="margin: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 80px; line-height: 88px; font-weight: 900; letter-spacing: -0.01em">Best Camp Addition</h1>
+<p style="margin: 0; font-size: 28px; line-height: 36px; color: #B5ADA5">The upgrade we didn’t know we needed.</p>
+</div>
+</section>
+
+<div aria-live="polite" style="flex: 1; min-height: 0; display: flex; align-items: center">
+
+<sc-if value="{{ isDrum }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 40px">
+<svg aria-hidden="true" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 8 8"></path><path d="m22 2-8 8"></path><ellipse cx="12" cy="9" rx="10" ry="5"></ellipse><path d="M7 13.4v7.9"></path><path d="M12 14v8"></path><path d="M17 13.4v7.9"></path><path d="M2 9v8a10 5 0 0 0 20 0V9"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 120px; line-height: 128px; font-weight: 900; letter-spacing: -0.01em">Drumroll…</span>
+<span style="font-size: 28px; line-height: 36px; color: #B5ADA5">5 nominees. 14 ballots. One winner.</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showWinner }}" hint-placeholder-val="{{ true }}">
+<div style="width: 100%; display: flex; align-items: center; gap: 48px">
+<span aria-hidden="true" style="display: flex; flex-shrink: 0">
+<span style="width: 184px; height: 184px; border-radius: 92px; background: #1E40AF; color: #FFFFFF; border: 6px solid #0C0A09; font-size: 60px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="width: 184px; height: 184px; border-radius: 92px; background: #15803D; color: #FFFFFF; border: 6px solid #0C0A09; font-size: 60px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -44px">KS</span>
+</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; align-items: center; gap: 12px; font-family: Nunito, ui-rounded, sans-serif; font-size: 34px; line-height: 42px; font-weight: 800; color: {{ accentInk }}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 11.3 2 22l10.7-3.79"></path><path d="M4 3h.01"></path><path d="M22 8h.01"></path><path d="M15 2h.01"></path><path d="M22 20h.01"></path><path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"></path><path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17"></path><path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7"></path><path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z"></path></svg>And the winner is…</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 120px; line-height: 128px; font-weight: 900; letter-spacing: -0.015em">Big Mike + Chef</span>
+<span style="font-size: 40px; line-height: 48px; color: #D6CFC6">the taco bar</span>
+</div>
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 24px 32px; border-radius: 32px; background: {{ accentSoft }}">
+<svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 64px; line-height: 72px; font-weight: 900">7 votes</span>
+</div>
+</div>
+</sc-if>
+
+</div>
+
+<section aria-labelledby="band-h" style="height: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px">
+
+<sc-if value="{{ isBallots }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h2 id="band-h" style="margin: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 36px; font-weight: 800">Ballots revealed</h2>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">Who voted for whom · 14 ballots · no self-votes</span>
+</div>
+<div style="flex: 1; min-height: 0; display: flex; gap: 16px">
+
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 22px; background: {{ accentSoft }}">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span style="flex: 1; min-width: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 26px; line-height: 32px; font-weight: 800">Big Mike + Chef</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 32px; font-weight: 900">7</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px">
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #9A3412; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Dusty</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #9D174D; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Sandy</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #166534; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">PN</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Cactus Pete</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #155E75; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">The Professor</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #7C2D12; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">RK</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Rattler</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #A16207; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">HB</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Sunny</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #6D28D9; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">JP</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Jess</span></span>
+</div>
+</div>
+
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 22px; background: #1C1917">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="flex: 1; min-width: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 26px; line-height: 32px; font-weight: 800">Tumbleweed</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 32px; font-weight: 900">3</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #6B21A8; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">JE</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Sparky</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #44403C; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Smokey</span></span>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #15803D; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Chef</span></span>
+</div>
+</div>
+
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 22px; background: #1C1917">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="flex: 1; min-width: 0; max-width: 200px; font-family: Nunito, ui-rounded, sans-serif; font-size: 26px; line-height: 32px; font-weight: 800">The new shade canopy</span>
+<span style="margin-left: auto; font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 32px; font-weight: 900">1</span>
+</div>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #0F766E; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">LF</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Scout</span></span>
+</div>
+
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 22px; background: #1C1917">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="flex: 1; min-width: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 26px; line-height: 32px; font-weight: 800">Sandy</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 32px; font-weight: 900">1</span>
+</div>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #854D0E; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Tumbleweed</span></span>
+</div>
+
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 22px; background: #1C1917">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="flex: 1; min-width: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 26px; line-height: 32px; font-weight: 800">Dusty + Sparky</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 32px; font-weight: 900">1</span>
+</div>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #1E40AF; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Big Mike</span></span>
+</div>
+
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 22px; border: 2px dashed #3A3430">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="flex: 1; min-width: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 26px; line-height: 32px; font-weight: 800; color: #B5ADA5">Skipped</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 32px; font-weight: 900; color: #B5ADA5">1</span>
+</div>
+<span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 18px; background: #3F3F46; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">MO</span><span style="font-size: 22px; line-height: 28px; font-weight: 600">Mojave Mo</span></span>
+</div>
+
+</div>
+</sc-if>
+
+<sc-if value="{{ isDrum }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: baseline; gap: 16px">
+<h2 id="band-h" style="margin: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 36px; font-weight: 800">The nominees</h2>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">The ballots are revealed right after the winner</span>
+</div>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: #1C1917">
+<span aria-hidden="true" style="display: flex"><span style="width: 48px; height: 48px; border-radius: 24px; background: #854D0E; color: #FFFFFF; border: 3px solid #1C1917; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span></span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 28px; line-height: 34px; font-weight: 800">Tumbleweed</span>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">the hot tub made of a stock tank</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: #1C1917">
+<span aria-hidden="true" style="display: flex"><span style="width: 48px; height: 48px; border-radius: 24px; background: #1E40AF; color: #FFFFFF; border: 3px solid #1C1917; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span><span style="width: 48px; height: 48px; border-radius: 24px; background: #15803D; color: #FFFFFF; border: 3px solid #1C1917; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -12px">KS</span></span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 28px; line-height: 34px; font-weight: 800">Big Mike + Chef</span>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">the taco bar</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: #1C1917">
+<span aria-hidden="true" style="width: 48px; height: 48px; border-radius: 24px; background: #292524; color: #FAFAF9; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21 14 3"></path><path d="M20.5 21 10 3"></path><path d="M15.5 21 12 15l-3.5 6"></path><path d="M2 21h20"></path></svg></span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 28px; line-height: 34px; font-weight: 800">The new shade canopy</span>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">a write-in</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: #1C1917">
+<span aria-hidden="true" style="display: flex"><span style="width: 48px; height: 48px; border-radius: 24px; background: #9D174D; color: #FFFFFF; border: 3px solid #1C1917; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span></span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 28px; line-height: 34px; font-weight: 800">Sandy</span>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">solar fairy lights</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: #1C1917">
+<span aria-hidden="true" style="display: flex"><span style="width: 48px; height: 48px; border-radius: 24px; background: #9A3412; color: #FFFFFF; border: 3px solid #1C1917; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span><span style="width: 48px; height: 48px; border-radius: 24px; background: #6B21A8; color: #FFFFFF; border: 3px solid #1C1917; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -12px">JE</span></span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 28px; line-height: 34px; font-weight: 800">Dusty + Sparky</span>
+<span style="font-size: 22px; line-height: 28px; color: #B5ADA5">the hammock tower</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isWinnerOnly }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; border: 2px dashed #3A3430; border-radius: 22px; color: #B5ADA5">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 12 2 2 4-4"></path><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"></path><path d="M22 19H2"></path></svg>
+<h2 id="band-h" style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 600">Next: the ballots, so everyone sees who voted for whom</h2>
+</div>
+</sc-if>
+
+</section>
+
+<footer style="height: 44px; margin-top: 24px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+<span style="display: flex; align-items: center; gap: 10px; font-size: 20px; line-height: 26px; color: #B5ADA5"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>Everyone’s phones follow along live</span>
+<div style="display: flex; align-items: center; gap: 20px">
+<span aria-hidden="true" style="display: flex; align-items: center; gap: 6px; font-size: 18px; line-height: 24px; font-weight: 600">
+<span style="padding: 4px 12px; border-radius: 999px; background: {{ drumBg }}; color: {{ drumFg }}">Drumroll</span>
+<span style="padding: 4px 12px; border-radius: 999px; background: {{ winBg }}; color: {{ winFg }}">Winner</span>
+<span style="padding: 4px 12px; border-radius: 999px; background: {{ ballotBg }}; color: {{ ballotFg }}">Ballots</span>
+</span>
+<button type="button" onClick="{{ advance }}" aria-label="{{ nextLabel }}" style="height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border: 1px solid #3A3430; border-radius: 12px; background: transparent; color: #B5ADA5; font-size: 20px; line-height: 26px">Host: press<span aria-hidden="true" style="min-width: 34px; height: 28px; padding: 0 8px; border-radius: 7px; background: #292524; color: #FAFAF9; font-size: 18px; line-height: 28px; font-weight: 700; text-align: center">→</span>for next</button>
+<a href="Prizes.dc.html" style="min-height: 44px; display: flex; align-items: center; padding: 0 4px; font-size: 18px; line-height: 24px; font-weight: 600; color: #B5ADA5; text-decoration: none">Exit presenter mode</a>
+</div>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { step: 2 };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const accentSoft = this.mix(accent, 0.3, '#1C1917');
+    const accentInk = this.mix(accent, 0.6, '#FFFFFF');
+    const step = this.state.step;
+    const chip = (i) => (step === i ? { bg: '#292524', fg: '#FAFAF9' } : { bg: 'transparent', fg: '#B5ADA5' });
+    const labels = ['reveal the winner', 'show the ballots', 'next award'];
+    return {
+      accent,
+      accentSoft,
+      accentInk,
+      isDrum: step === 0,
+      showWinner: step > 0,
+      isWinnerOnly: step === 1,
+      isBallots: step === 2,
+      drumBg: chip(0).bg,
+      drumFg: chip(0).fg,
+      winBg: chip(1).bg,
+      winFg: chip(1).fg,
+      ballotBg: chip(2).bg,
+      ballotFg: chip(2).fg,
+      nextLabel: 'Host: press for next, ' + labels[step],
+      advance: () => this.setState({ step: (step + 1) % 3 }),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weather</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 880px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Main.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Home</a>
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">Weather</h1>
+<button type="button" aria-label="Check other dates" style="justify-self: end; width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg></button>
+</header>
+
+<main style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 2px 16px 12px; min-height: 0">
+
+<div role="group" aria-label="Forecast or typical weather" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: #E9E3DB">
+<button type="button" onClick="{{ showForecast }}" aria-pressed="{{ isForecast }}" style="height: 34px; border: 0; border-radius: 9px; background: {{ fcBg }}; color: {{ fcFg }}; font-size: 15px; font-weight: 600">Forecast</button>
+<button type="button" onClick="{{ showTypical }}" aria-pressed="{{ isTypical }}" style="height: 34px; border: 0; border-radius: 9px; background: {{ tyBg }}; color: {{ tyFg }}; font-size: 15px; font-weight: 600">Typical weather</button>
+</div>
+
+<sc-if value="{{ isForecast }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="fc-h" style="background: #FFFFFF; border-radius: 18px; padding: 12px 14px 8px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 6px">
+<h2 id="fc-h" style="margin: 0; font-size: 17px; font-weight: 700">Thu, Jan 27 – Sun, Jan 30</h2>
+<span style="font-size: 12px; color: #625A52">6:10 AM · offline ✓</span>
+</div>
+<div aria-hidden="true" style="display: grid; grid-template-columns: 54px 24px 30px minmax(0, 1fr) 30px 44px 34px; gap: 6px; align-items: center; font-size: 12px; color: #625A52; padding: 2px 0 4px; border-bottom: 1px solid #EFEAE4">
+<span></span><span></span><span style="text-align: right">Low</span><span></span><span>High</span><span style="text-align: right">Gust</span><span style="text-align: right">Rain</span>
+</div>
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; border-bottom: {{ d.sep }}">
+<button type="button" onClick="{{ d.toggle }}" aria-expanded="{{ d.open }}" aria-label="{{ d.label }}" style="display: grid; grid-template-columns: 54px 24px 30px minmax(0, 1fr) 30px 44px 34px; gap: 6px; align-items: center; min-height: 46px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span style="font-size: 15px; font-weight: 600">{{ d.day }}</span>
+<span aria-hidden="true" style="display: flex; color: {{ d.iconColor }}">
+<sc-if value="{{ d.isSun }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></sc-if>
+<sc-if value="{{ d.isWind }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"></path><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"></path><path d="M9.8 4.4A2 2 0 1 1 11 8H2"></path></svg></sc-if>
+<sc-if value="{{ d.isCloud }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="M20 12h2"></path><path d="m19.07 4.93-1.41 1.41"></path><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"></path><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"></path></svg></sc-if>
+</span>
+<span style="font-size: 15px; color: #625A52; text-align: right">{{ d.lo }}</span>
+<span aria-hidden="true" style="position: relative; height: 6px; border-radius: 3px; background: #EFEAE4"><span style="position: absolute; top: 0; bottom: 0; left: {{ d.left }}; width: {{ d.width }}; border-radius: 3px; background: linear-gradient(90deg, #7FA6D6, {{ accent }})"></span></span>
+<span style="font-size: 15px; font-weight: 700">{{ d.hi }}</span>
+<span style="justify-self: end; padding: 2px 6px; border-radius: 8px; background: {{ d.gustBg }}; color: {{ d.gustFg }}; font-size: 14px; font-weight: 600">{{ d.gust }}</span>
+<span style="font-size: 14px; color: #625A52; text-align: right">{{ d.rain }}</span>
+</button>
+<sc-if value="{{ d.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 2px 0 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: #625A52">{{ d.long }}</span>
+<span style="padding: 4px 8px; border-radius: 999px; background: {{ d.chipBg }}; color: {{ d.chipFg }}; font-size: 12px; font-weight: 600">{{ d.chip }}</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 8px 4px; border-radius: 12px; background: #F7F4F0; text-align: center">
+<sc-for list="{{ d.hours }}" as="h" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: #625A52">{{ h.t }}</span>
+<span style="font-size: 15px; font-weight: 600">{{ h.temp }}</span>
+<span style="font-size: 12px; color: #625A52">{{ h.wind }}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+<div style="display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; background: {{ d.windBg }}"><span style="font-size: 12px; font-weight: 600; color: {{ d.windLabel }}">Wind</span><span style="font-size: 15px; font-weight: 600">{{ d.windText }}</span></div>
+<div style="display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; background: #F7F4F0"><span style="font-size: 12px; font-weight: 600; color: #625A52">Rain</span><span style="font-size: 15px; font-weight: 600">{{ d.rainText }}</span></div>
+<div style="display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; background: {{ d.dustBg }}"><span style="font-size: 12px; font-weight: 600; color: {{ d.dustLabel }}">Dust · AQI</span><span style="font-size: 15px; font-weight: 600">{{ d.aqi }}</span></div>
+<div style="display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; background: #F7F4F0"><span style="font-size: 12px; font-weight: 600; color: #625A52">UV &amp; heat</span><span style="font-size: 15px; font-weight: 600">UV {{ d.uv }} · no heat risk</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding-top: 8px; border-top: 1px solid #EFEAE4">
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #625A52">Sunrise</span><span style="font-size: 15px; font-weight: 600">{{ d.rise }}</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #625A52">Sunset</span><span style="font-size: 15px; font-weight: 600">{{ d.set }}</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #625A52">Dark by</span><span style="font-size: 15px; font-weight: 600">{{ d.dark }}</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #625A52">Moon</span><span style="font-size: 15px; font-weight: 600">{{ d.moon }}</span></div>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</section>
+</sc-if>
+
+<sc-if value="{{ isTypical }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="ty-h" style="background: #FFFFFF; border-radius: 18px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="ty-h" style="margin: 0; font-size: 17px; font-weight: 700">Typical for Jan 27–30 · last 10 years</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; background: #F7F4F0"><span style="font-size: 12px; color: #625A52">High</span><span style="font-size: 17px; font-weight: 700">65°</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; background: #F7F4F0"><span style="font-size: 12px; color: #625A52">Low</span><span style="font-size: 17px; font-weight: 700">37°</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; background: #F7F4F0"><span style="font-size: 12px; color: #625A52">Rain</span><span style="font-size: 15px; font-weight: 700">1 day in 12</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; background: #F7F4F0"><span style="font-size: 12px; color: #625A52">Wind</span><span style="font-size: 15px; font-weight: 700">8 mph avg</span></div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.4; color: #625A52">2027 trip (Jan 28–31): highs 59–66°, lows 33–38°, one windy day, 0.01 in of rain.</p>
+</section>
+</sc-if>
+
+<p style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>New moon Jan 26, so dark skies all trip. Tap any day for its details.</p>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #FFFFFF">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F7A3F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
+<span style="font-size: 15px; line-height: 1.3"><strong style="font-weight: 600">No NWS alerts for camp.</strong> <span style="color: #625A52">We’ll push one if any are issued.</span></span>
+</div>
+
+<p style="margin: 0; font-size: 12px; color: #625A52">Weather: Open-Meteo (CC BY 4.0) · Warnings: National Weather Service</p>
+
+</main>
+
+<nav aria-label="Main" style="flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 4 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">4</span>
+</a>
+<a href="Media.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 8 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span>
+</a>
+<a href="Prizes.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":880}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { view: 'forecast', open: 'fri' };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const s = this.state;
+    const raw = [
+      { id: 'thu', day: 'Thu 27', long: 'Thursday, Jan 27 · day 1', sky: 'sun', lo: 38, hi: 68, wind: 6, gust: 14, rain: '0%', rainAmt: '0 in', aqi: '28 · Good', dust: 28, uv: '4', name: 'Thursday, sunny', chip: 'Sunny', rise: '6:51 AM', set: '5:17 PM', dark: '5:43 PM', moon: '1%',
+        hours: [['9a', 49, 4], ['12p', 62, 6], ['3p', 68, 8], ['6p', 58, 5], ['9p', 46, 3], ['12a', 41, 2]] },
+      { id: 'fri', day: 'Fri 28', long: 'Friday, Jan 28 · day 2', sky: 'wind', lo: 41, hi: 64, wind: 18, gust: 32, rain: '5%', rainAmt: '0 in', aqi: '64 · Moderate', dust: 64, uv: '4', name: 'Friday, windy', chip: 'Windy · gusts 32', rise: '6:50 AM', set: '5:18 PM', dark: '5:44 PM', moon: '4%',
+        hours: [['9a', 52, 12], ['12p', 61, 22], ['3p', 64, 28], ['6p', 57, 24], ['9p', 48, 16], ['12a', 44, 10]] },
+      { id: 'sat', day: 'Sat 29', long: 'Saturday, Jan 29 · day 3', sky: 'cloud', lo: 36, hi: 61, wind: 9, gust: 20, rain: '15%', rainAmt: '0.02 in', aqi: '35 · Good', dust: 35, uv: '3', name: 'Saturday, partly cloudy', chip: 'Partly cloudy', rise: '6:50 AM', set: '5:19 PM', dark: '5:45 PM', moon: '9%',
+        hours: [['9a', 47, 7], ['12p', 57, 9], ['3p', 61, 11], ['6p', 53, 8], ['9p', 43, 6], ['12a', 39, 5]] },
+      { id: 'sun', day: 'Sun 30', long: 'Sunday, Jan 30 · day 4', sky: 'sun', lo: 35, hi: 66, wind: 5, gust: 12, rain: '0%', rainAmt: '0 in', aqi: '25 · Good', dust: 25, uv: '4', name: 'Sunday, sunny', chip: 'Sunny', rise: '6:49 AM', set: '5:20 PM', dark: '5:46 PM', moon: '16%',
+        hours: [['9a', 46, 3], ['12p', 60, 5], ['3p', 66, 6], ['6p', 55, 4], ['9p', 42, 3], ['12a', 37, 2]] },
+    ];
+    const min = 35;
+    const span = 33;
+    const days = raw.map((d, i) => {
+      const open = s.open === d.id;
+      const windy = d.gust >= 25;
+      return {
+        day: d.day,
+        isSun: d.sky === 'sun',
+        isWind: d.sky === 'wind',
+        isCloud: d.sky === 'cloud',
+        iconColor: d.sky === 'sun' ? '#B45309' : d.sky === 'wind' ? '#8A4B08' : '#475569',
+        lo: d.lo + '°',
+        hi: d.hi + '°',
+        left: ((d.lo - min) / span * 100).toFixed(1) + '%',
+        width: ((d.hi - d.lo) / span * 100).toFixed(1) + '%',
+        gust: String(d.gust),
+        gustBg: windy ? '#FDF0D5' : 'transparent',
+        gustFg: windy ? '#8A4B08' : '#1C1917',
+        rain: d.rain,
+        rainAmt: d.rainAmt,
+        aqi: d.aqi,
+        uv: d.uv,
+        long: d.long,
+        chip: d.chip,
+        chipBg: windy ? '#FDF0D5' : '#F2EEE9',
+        chipFg: windy ? '#8A4B08' : '#1C1917',
+        windText: d.wind + ' mph · gusts ' + d.gust,
+        windBg: windy ? '#FDF0D5' : '#F7F4F0',
+        windLabel: windy ? '#8A4B08' : '#625A52',
+        rainText: d.rain + ' · ' + d.rainAmt,
+        dustBg: d.dust > 50 ? '#FDF0D5' : '#F7F4F0',
+        dustLabel: d.dust > 50 ? '#8A4B08' : '#625A52',
+        rise: d.rise,
+        set: d.set,
+        dark: d.dark,
+        moon: d.moon,
+        open,
+        sep: i < raw.length - 1 ? '1px solid #EFEAE4' : '0',
+        label: d.name + ', high ' + d.hi + ', low ' + d.lo + ', gusts ' + d.gust + ' miles per hour, rain ' + d.rain + (open ? '. Showing details' : '. Show details'),
+        hours: d.hours.map(([t, temp, wind]) => ({ t, temp: temp + '°', wind: wind + ' mph' })),
+        toggle: () => this.setState({ open: open ? '' : d.id }),
+      };
+    });
+    const isForecast = s.view === 'forecast';
+    return {
+      accent,
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      isForecast,
+      isTypical: !isForecast,
+      fcBg: isForecast ? '#FFFFFF' : 'transparent',
+      fcFg: isForecast ? '#1C1917' : '#625A52',
+      tyBg: isForecast ? 'transparent' : '#FFFFFF',
+      tyFg: isForecast ? '#625A52' : '#1C1917',
+      showForecast: () => this.setState({ view: 'forecast' }),
+      showTypical: () => this.setState({ view: 'typical' }),
+      days,
+    };
+  }
+}
+</script>
+</body>
+</html>

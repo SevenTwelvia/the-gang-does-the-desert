@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>You &amp; settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1190px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Main.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Home</a>
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">You &amp; settings</h1>
+<span aria-hidden="true"></span>
+</header>
+
+<main style="display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 16px">
+
+<section aria-labelledby="me-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 68px">
+<button type="button" aria-label="Change your photo" style="position: relative; width: 48px; height: 48px; flex-shrink: 0; padding: 0; border: 0; border-radius: 24px; background: #9A3412; color: #FFFFFF; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH<span aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF; color: #1C1917; border: 1px solid #E7E2DB; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg></span></button>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<h2 id="me-h" style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 700">Dusty</h2>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Dustin Hale</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: {{ accent }}">Admin · Organizer 2028</span>
+</div>
+<button type="button" aria-label="Edit your profile" style="height: 44px; padding: 0 14px; flex-shrink: 0; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600">Edit</button>
+</div>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #EFEAE4">
+<button type="button" onClick="{{ togglePay }}" aria-expanded="{{ payOpen }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Payment handles</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Venmo, Zelle</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52">
+<sc-if value="{{ payClosed }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+<sc-if value="{{ payOpen }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if>
+</span>
+</button>
+<sc-if value="{{ payOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; padding-left: 20px">
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Venmo</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">@dustin-hale</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Zelle</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">(555) •••-0118</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: {{ accent }}; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add Cash App, PayPal or Apple Cash</button>
+<p style="margin: 0; padding: 0 0 10px; font-size: 12px; line-height: 16px; color: #625A52">People paying you see these on the Pay screen.</p>
+</div>
+</sc-if>
+</div>
+</section>
+
+<section aria-labelledby="notif-h" style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
+<h2 id="notif-h" style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Notifications</h2>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: #1F7A3F"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>On for this iPhone</span>
+</div>
+<div style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+
+<button type="button" role="switch" aria-checked="{{ chat.on }}" onClick="{{ chat.flip }}" style="min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Every chat message</span><span style="font-size: 12px; line-height: 16px; color: #625A52">@mentions &amp; @everyone still get through</span></span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ chat.track }}; display: flex; justify-content: {{ chat.knob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<button type="button" role="switch" aria-checked="{{ money.on }}" onClick="{{ money.flip }}" style="min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Money</span><span style="font-size: 12px; line-height: 16px; color: #625A52">New pools and reminders</span></span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ money.track }}; display: flex; justify-content: {{ money.knob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<button type="button" role="switch" aria-checked="{{ prizes.on }}" onClick="{{ prizes.flip }}" style="min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Prizes</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Voting and results</span></span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ prizes.track }}; display: flex; justify-content: {{ prizes.knob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<button type="button" role="switch" aria-checked="{{ media.on }}" onClick="{{ media.flip }}" style="min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">New photos &amp; videos</span><span style="font-size: 12px; line-height: 16px; color: #625A52">One daily digest, at most</span></span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ media.track }}; display: flex; justify-content: {{ media.knob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<button type="button" role="switch" aria-checked="{{ trip.on }}" onClick="{{ trip.flip }}" style="min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Trip alerts</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Changes, reminders, RSVP nudges, new trip</span></span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ trip.track }}; display: flex; justify-content: {{ trip.knob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<button type="button" role="switch" aria-checked="{{ weather.on }}" onClick="{{ weather.flip }}" style="min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Weather warnings (NWS)</span><span style="font-size: 12px; line-height: 16px; color: #625A52">2 weeks before the trip through its end</span></span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ weather.track }}; display: flex; justify-content: {{ weather.knob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid #EFEAE4">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<h3 id="lock-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">Lock-screen previews</h3>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Default: Name and text</span>
+</div>
+<div role="radiogroup" aria-labelledby="lock-h" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: #F2EEE9">
+<button type="button" role="radio" aria-checked="{{ nt.on }}" onClick="{{ nt.pick }}" style="height: 34px; padding: 0; border: 0; border-radius: 9px; background: {{ nt.bg }}; color: {{ nt.fg }}; font-size: 13px; font-weight: 600; box-shadow: {{ nt.shadow }}">Name and text</button>
+<button type="button" role="radio" aria-checked="{{ nm.on }}" onClick="{{ nm.pick }}" style="height: 34px; padding: 0; border: 0; border-radius: 9px; background: {{ nm.bg }}; color: {{ nm.fg }}; font-size: 13px; font-weight: 600; box-shadow: {{ nm.shadow }}">Name only</button>
+<button type="button" role="radio" aria-checked="{{ gn.on }}" onClick="{{ gn.pick }}" style="height: 34px; padding: 0; border: 0; border-radius: 9px; background: {{ gn.bg }}; color: {{ gn.fg }}; font-size: 13px; font-weight: 600; box-shadow: {{ gn.shadow }}">Generic</button>
+</div>
+<p aria-live="polite" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: #625A52"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><strong style="font-weight: 600; color: #1C1917">{{ pvTitle }}</strong> {{ pvBody }}</span></p>
+</div>
+
+<button type="button" onClick="{{ sendTest }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: {{ testColor }}; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left">
+<sc-if value="{{ notTested }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path><path d="M4 2C2.8 3.7 2 5.7 2 8"></path><path d="M22 8c0-2.3-.8-4.3-2-6"></path></svg></sc-if>
+<sc-if value="{{ tested }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+<span role="status">{{ testLabel }}</span>
+</button>
+
+</div>
+</section>
+
+<section aria-label="General" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+
+<div style="min-height: 52px; display: flex; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+<span id="look-l" style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Appearance</span>
+<div role="radiogroup" aria-labelledby="look-l" style="flex-shrink: 0; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: #F2EEE9">
+<button type="button" role="radio" aria-checked="{{ lkSys.on }}" onClick="{{ lkSys.pick }}" style="height: 34px; padding: 0 8px; border: 0; border-radius: 9px; background: {{ lkSys.bg }}; color: {{ lkSys.fg }}; font-size: 13px; font-weight: 600; box-shadow: {{ lkSys.shadow }}">Match phone</button>
+<button type="button" role="radio" aria-checked="{{ lkLight.on }}" onClick="{{ lkLight.pick }}" style="height: 34px; padding: 0 8px; border: 0; border-radius: 9px; background: {{ lkLight.bg }}; color: {{ lkLight.fg }}; font-size: 13px; font-weight: 600; box-shadow: {{ lkLight.shadow }}">Light</button>
+<button type="button" role="radio" aria-checked="{{ lkDark.on }}" onClick="{{ lkDark.pick }}" style="height: 34px; padding: 0 8px; border: 0; border-radius: 9px; background: {{ lkDark.bg }}; color: {{ lkDark.fg }}; font-size: 13px; font-weight: 600; box-shadow: {{ lkDark.shadow }}">Dark</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; border-top: 1px solid #EFEAE4">
+<button type="button" onClick="{{ toggleSign }}" aria-expanded="{{ signOpen }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="16" r="1"></circle><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V7a5 5 0 0 1 10 0v3"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Sign-in</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Passkey + password</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52">
+<sc-if value="{{ signClosed }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+<sc-if value="{{ signOpen }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if>
+</span>
+</button>
+<sc-if value="{{ signOpen }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; padding-left: 20px">
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><path d="M9 9h.01"></path><path d="M15 9h.01"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Passkey</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Face ID on this iPhone</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Username &amp; password</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">dustin.hale</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+</div>
+</sc-if>
+</div>
+
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Trash</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Everyone’s · kept 30 days</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+
+</section>
+
+<section aria-labelledby="admin-h" style="display: flex; flex-direction: column; gap: 6px">
+<h2 id="admin-h" style="margin: 0; padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Admin · you and The Professor</h2>
+<div style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<a href="Admin-Members.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 10px; color: #1C1917; text-decoration: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Members &amp; invites</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">17 people</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+<a href="Trip-Setup.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M3.5 21 14 3"></path><path d="M20.5 21 10 3"></path><path d="M15.5 21 12 15l-3.5 6"></path><path d="M2 21h20"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Trip setup</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Golden Hour 2028</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+</div>
+</section>
+
+<section aria-label="Account" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<button type="button" style="min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #B42318; text-align: left">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sign out</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Otherwise this iPhone stays signed in about a year</span></span>
+</button>
+<button type="button" style="min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #B42318; text-align: left">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="22" x2="16" y1="11" y2="11"></line></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Leave the group</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Your posts and photos stay; your access ends</span></span>
+</button>
+</section>
+
+</main>
+
+<nav aria-label="Main" style="margin-top: auto; flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 4 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">4</span>
+</a>
+<a href="Media.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 8 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span>
+</a>
+<a href="Prizes.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":1190}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { chat: true, money: true, prizes: true, media: true, trip: true, weather: true, preview: 'nt', look: 'system', tested: false, payOpen: false, signOpen: true };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const s = this.state;
+    const sw = (id) => {
+      const on = s[id];
+      return {
+        on,
+        track: on ? accent : '#8C8279',
+        knob: on ? 'flex-end' : 'flex-start',
+        flip: () => this.setState({ [id]: !on }),
+      };
+    };
+    const seg = (key, id) => {
+      const on = s[key] === id;
+      return {
+        on,
+        bg: on ? '#FFFFFF' : 'transparent',
+        fg: on ? '#1C1917' : '#625A52',
+        shadow: on ? '0 1px 2px rgba(28,25,23,0.16)' : 'none',
+        pick: () => this.setState({ [key]: id }),
+      };
+    };
+    const previews = {
+      nt: ['Big Mike', 'Meet at the Exit 42 gas station, 10 AM Thu'],
+      nm: ['Big Mike', 'New message'],
+      gn: ['Desert Gang', 'New notification'],
+    };
+    const pv = previews[s.preview];
+    return {
+      accent,
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      chat: sw('chat'),
+      money: sw('money'),
+      prizes: sw('prizes'),
+      media: sw('media'),
+      trip: sw('trip'),
+      weather: sw('weather'),
+      nt: seg('preview', 'nt'),
+      nm: seg('preview', 'nm'),
+      gn: seg('preview', 'gn'),
+      lkSys: seg('look', 'system'),
+      lkLight: seg('look', 'light'),
+      lkDark: seg('look', 'dark'),
+      pvTitle: pv[0],
+      pvBody: pv[1],
+      tested: s.tested,
+      notTested: !s.tested,
+      testLabel: s.tested ? 'Sent! It should pop up in a few seconds.' : 'Send a test notification',
+      testColor: s.tested ? '#1F7A3F' : accent,
+      sendTest: () => this.setState({ tested: true }),
+      payOpen: s.payOpen,
+      payClosed: !s.payOpen,
+      togglePay: () => this.setState({ payOpen: !s.payOpen }),
+      signOpen: s.signOpen,
+      signClosed: !s.signOpen,
+      toggleSign: () => this.setState({ signOpen: !s.signOpen }),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design language</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Nunito:wght@800;900&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2720px; display: flex; flex-direction: column; gap: 48px; padding: 56px 64px; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-size: 44px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em">Design language</h1>
+<p style="margin: 0; max-width: 900px; font-size: 19px; line-height: 1.45; color: #625A52">Clean and minimal, so the photos do the talking. Warm neutrals, one accent color taken from each year’s cover photo, and a playful voice saved for Prizes, empty screens, reminders and Desert Wrapped.</p>
+</header>
+
+<section aria-labelledby="s-accent" style="display: flex; flex-direction: column; gap: 20px">
+<h2 id="s-accent" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">The accent color comes from the cover photo</h2>
+<p style="margin: 0; max-width: 900px; font-size: 17px; line-height: 1.5; color: #625A52">The app picks the strongest color in each year’s cover, then darkens it until white text on it is easy to read. Change the cover and buttons, links and the active tab follow.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; gap: 28px; align-items: center">
+<img src="/_blob/59c04b2f410019a0304a3f3fc53b056d" alt="2028 cover: sunset over the dunes" style="width: 200px; height: 250px; flex-shrink: 0; border-radius: 16px; object-fit: cover">
+<div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">2028 · Golden Hour</span>
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 32px; background: #BF5522"></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 700">#BF5522</span><span style="font-size: 15px; color: #1F7A3F; font-weight: 600">White text 4.6:1 ✓</span></span>
+</div>
+<div style="display: flex; gap: 10px; align-items: center">
+<span style="height: 44px; padding: 0 16px; border-radius: 22px; background: #BF5522; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center">Pay $38.31</span>
+<span style="font-size: 15px; font-weight: 600; color: #BF5522">Details ›</span>
+</div>
+</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; gap: 28px; align-items: center">
+<img src="/_blob/a37a82ecc61c35f73607ea54b4c318c3" alt="2027 cover: blue-hour mesas and a campfire" style="width: 200px; height: 250px; flex-shrink: 0; border-radius: 16px; object-fit: cover">
+<div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">2027 · Mirage</span>
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 32px; background: #2C32F2"></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 700">#2C32F2</span><span style="font-size: 15px; color: #1F7A3F; font-weight: 600">White text 7.4:1 ✓</span></span>
+</div>
+<div style="display: flex; gap: 10px; align-items: center">
+<span style="height: 44px; padding: 0 16px; border-radius: 22px; background: #2C32F2; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center">Pay $38.31</span>
+<span style="font-size: 15px; font-weight: 600; color: #2C32F2">Details ›</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="s-color" style="display: flex; flex-direction: column; gap: 20px">
+<h2 id="s-color" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Colors</h2>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 700">Light</span>
+<div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #F5F3F0; border: 1px solid #E7E2DB"></span><span style="font-size: 13px; font-weight: 600">Background</span><span style="font-size: 12px; color: #625A52">#F5F3F0</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E7E2DB"></span><span style="font-size: 13px; font-weight: 600">Card</span><span style="font-size: 12px; color: #625A52">#FFFFFF</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #F2EEE9"></span><span style="font-size: 13px; font-weight: 600">Inset</span><span style="font-size: 12px; color: #625A52">#F2EEE9</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #E7E2DB"></span><span style="font-size: 13px; font-weight: 600">Line</span><span style="font-size: 12px; color: #625A52">#E7E2DB</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #1C1917"></span><span style="font-size: 13px; font-weight: 600">Text</span><span style="font-size: 12px; color: #625A52">#1C1917</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #625A52"></span><span style="font-size: 13px; font-weight: 600">Secondary text</span><span style="font-size: 12px; color: #625A52">#625A52</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: #FDF0D5; color: #8A4B08; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">Due Thu</span><span style="font-size: 13px; font-weight: 600">Warning</span><span style="font-size: 12px; color: #625A52">#FDF0D5 / #8A4B08</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: #FDE8E8; color: #B42318; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">Warning</span><span style="font-size: 13px; font-weight: 600">Danger</span><span style="font-size: 12px; color: #625A52">#FDE8E8 / #B42318</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: #E6F4EA; color: #1F7A3F; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">Got it ✓</span><span style="font-size: 13px; font-weight: 600">Success</span><span style="font-size: 12px; color: #625A52">#E6F4EA / #1F7A3F</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: #D92D20; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">8</span><span style="font-size: 13px; font-weight: 600">Badge</span><span style="font-size: 12px; color: #625A52">#D92D20</span></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 700">Dark (follows the phone)</span>
+<div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; padding: 14px; border-radius: 18px; background: #0C0A09">
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #0C0A09; border: 1px solid #3A3430"></span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Background</span><span style="font-size: 12px; color: #B5ADA5">#0C0A09</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #1C1917"></span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Card</span><span style="font-size: 12px; color: #B5ADA5">#1C1917</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #292524"></span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Inset</span><span style="font-size: 12px; color: #B5ADA5">#292524</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #3A3430"></span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Line</span><span style="font-size: 12px; color: #B5ADA5">#3A3430</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #FAFAF9"></span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Text</span><span style="font-size: 12px; color: #B5ADA5">#FAFAF9</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span aria-hidden="true" style="height: 64px; border-radius: 12px; background: #B5ADA5"></span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Secondary text</span><span style="font-size: 12px; color: #B5ADA5">#B5ADA5</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: #3A2A10; color: #F7C77A; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">Due Thu</span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Warning</span><span style="font-size: 12px; color: #B5ADA5">#3A2A10 / #F7C77A</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: {{ accent }}; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">Pay</span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Accent fill</span><span style="font-size: 12px; color: #B5ADA5">same as light</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: #1C1917; color: {{ accentText }}; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">Details ›</span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Accent as text</span><span style="font-size: 12px; color: #B5ADA5">lightened</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 64px; border-radius: 12px; background: #D92D20; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center">8</span><span style="font-size: 13px; font-weight: 600; color: #FAFAF9">Badge</span><span style="font-size: 12px; color: #B5ADA5">#D92D20</span></div>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="s-type" style="display: flex; flex-direction: column; gap: 20px">
+<h2 id="s-type" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Type</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="background: #FFFFFF; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 34px; line-height: 41px; font-weight: 800; letter-spacing: -0.02em">Golden Hour</span><span style="font-size: 13px; color: #625A52">Large title · 34 / 800</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 20px; line-height: 25px; font-weight: 700">Trip forecast</span><span style="font-size: 13px; color: #625A52">Section · 20 / 700</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 17px; line-height: 22px; font-weight: 600">You owe Big Mike</span><span style="font-size: 13px; color: #625A52">Headline · 17 / 600</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 17px; line-height: 24px">Same spot, more firewood.</span><span style="font-size: 13px; color: #625A52">Body · 17 / 400</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 15px; line-height: 20px; color: #625A52">To the paved-road off-ramp</span><span style="font-size: 13px; color: #625A52">Callout · 15</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 13px; line-height: 18px; color: #625A52">Firewood $25.00 + Camp kitchen run $13.31</span><span style="font-size: 13px; color: #625A52">Footnote · 13</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px"><span style="font-size: 12px; line-height: 16px; color: #625A52">Weather: Open-Meteo (CC BY 4.0)</span><span style="font-size: 13px; color: #625A52">Caption · 12</span></div>
+<p style="margin: 0; padding-top: 14px; border-top: 1px solid #EFEAE4; font-size: 15px; line-height: 1.5; color: #625A52">In the app this is the phone’s own font (San Francisco on iPhone, Roboto on Android) and it grows with the phone’s text-size setting. Inter stands in for it in these mockups.</p>
+</div>
+<div style="background: #1C1917; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 16px; color: #FAFAF9">
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 52px; line-height: 1.05; font-weight: 900; letter-spacing: -0.01em">Desert Olympics</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 30px; line-height: 1.15; font-weight: 800; color: #F2C3A8">And the winner is…</span>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 22px; font-weight: 800">Voting closes in 31 h. No pressure. Some pressure.</span>
+<p style="margin: 0; padding-top: 14px; border-top: 1px solid #3A3430; font-size: 15px; line-height: 1.5; color: #B5ADA5">A rounded display face (Nunito) for the playful moments only: Prizes, the ceremony and Desert Wrapped. Everything else stays in the plain system font.</p>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="s-comp" style="display: flex; flex-direction: column; gap: 20px">
+<h2 id="s-comp" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Components</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Buttons</span>
+<button type="button" style="height: 52px; border-radius: 14px; border: 0; background: {{ accent }}; color: #FFFFFF; font-size: 17px; font-weight: 700">Create pool</button>
+<button type="button" style="height: 48px; border-radius: 14px; border: 0; background: #F2EEE9; color: #1C1917; font-size: 17px; font-weight: 600">Google Maps</button>
+<div style="display: flex; gap: 12px; align-items: center">
+<button type="button" style="height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: {{ accent }}; color: #FFFFFF; font-size: 15px; font-weight: 700">Pay $20.00</button>
+<button type="button" style="height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: #E6F4EA; color: #1F7A3F; font-size: 15px; font-weight: 700">Got it ✓</button>
+</div>
+<div style="display: flex; gap: 20px; align-items: center">
+<span style="font-size: 17px; font-weight: 600; color: {{ accent }}">Details ›</span>
+<span style="font-size: 17px; font-weight: 600; color: #B42318">Withdraw pledge</span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Chips, tags, states</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 6px 10px; border-radius: 999px; background: #FDF0D5; color: #8A4B08; font-size: 13px; font-weight: 600">Due Thu, Jan 20</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: #1C1917; color: #FAFAF9; font-size: 13px; font-weight: 700">Loser award</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 13px; font-weight: 600">#stars</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 6px 10px; border-radius: 999px; border: 1.5px dashed {{ accent }}; color: {{ accentInk }}; font-size: 13px; font-weight: 600">Pledged</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: #FDF0D5; color: #8A4B08; font-size: 13px; font-weight: 600">Waiting for Got it</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: #E6F4EA; color: #1F7A3F; font-size: 13px; font-weight: 600">Confirmed ✓</span>
+</div>
+<div role="group" aria-label="Money view" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: #EFECE8">
+<button type="button" aria-pressed="true" style="height: 36px; border-radius: 9px; border: 0; background: #FFFFFF; color: #1C1917; font-size: 15px; font-weight: 600; box-shadow: 0 1px 2px rgba(28,25,23,0.12)">My to-do</button>
+<button type="button" aria-pressed="false" style="height: 36px; border-radius: 9px; border: 0; background: transparent; color: #625A52; font-size: 15px; font-weight: 600">All pools</button>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px">
+<span style="font-size: 17px">Every chat message</span>
+<span aria-hidden="true" style="width: 51px; height: 31px; border-radius: 16px; background: {{ accent }}; display: flex; align-items: center; justify-content: flex-end; padding: 2px"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF"></span></span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">People</span>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 56px">
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #44403C; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 600">Smokey</span><span style="font-size: 13px; color: #625A52">Nickname first · tap for real name</span></span>
+<span aria-hidden="true" style="font-size: 18px; color: #625A52">›</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<span aria-hidden="true" style="width: 72px; height: 72px; border-radius: 36px; background: #9A3412; color: #FFFFFF; font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 20px; background: #1E40AF; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span aria-hidden="true" style="display: flex">
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #9D174D; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span>
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #854D0E; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -8px">TB</span>
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #6B21A8; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -8px">JE</span>
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #EFECE8; color: #1C1917; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -8px">+9</span>
+</span>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.45; color: #625A52">Initials on each person’s color until they add a photo.</p>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Banners</span>
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #FDE8E8; color: #B42318">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 700">Wind Advisory until 10 PM</span><span style="font-size: 13px; line-height: 1.4">National Weather Service · gusts to 45 mph</span></span>
+</div>
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #F2EEE9; color: #1C1917">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+<span style="font-size: 15px; line-height: 1.4">Jess (guest) can see the chat Jan 9 – Feb 6</span>
+</div>
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #E6F4EA; color: #1F7A3F">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+<span style="font-size: 15px; line-height: 1.4; font-weight: 600">Big Mike confirmed your $38.31</span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Money progress</span>
+<div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 17px; font-weight: 600">Firewood</span><span style="font-size: 15px; color: #625A52">goal $240</span></div>
+<div aria-hidden="true" style="height: 12px; border-radius: 6px; background: #EFEAE4; display: flex; overflow: hidden">
+<span style="width: 54.2%; background: {{ accent }}"></span>
+<span style="width: 41.6%; background: {{ accentSoft }}; border-right: 2px dashed {{ accent }}"></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #625A52">
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #1C1917"></span>Bought $0</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{ accent }}"></span>Paid $130 · after Got it</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{ accentSoft }}; border: 1px dashed {{ accent }}"></span>Pledged $230</span>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.45; color: #625A52">Three states that differ in darkness, not just hue, and always carry words: bought, paid, pledged.</p>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Tab bar</span>
+<div style="display: flex; border: 1px solid #E7E2DB; border-radius: 16px; padding: 6px 4px">
+<span style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{ accent }}; font-size: 11px; font-weight: 600"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>Home</span>
+<span style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #625A52; font-size: 11px; font-weight: 600; position: relative"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>Money<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">4</span></span>
+<span style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #625A52; font-size: 11px; font-weight: 600"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>Media</span>
+<span style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #625A52; font-size: 11px; font-weight: 600; position: relative"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>Chat<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span></span>
+<span style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #625A52; font-size: 11px; font-weight: 600"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>Prizes</span>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.45; color: #625A52">Badges: Chat unread, Money to-do, Prizes vote waiting, Media new uploads. On a computer or iPad the tabs become a sidebar.</p>
+</div>
+
+</div>
+</section>
+
+<section aria-labelledby="s-icons" style="display: flex; flex-direction: column; gap: 20px">
+<h2 id="s-icons" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Icons</h2>
+<div style="background: #FFFFFF; border-radius: 24px; padding: 24px 28px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 20px 12px">
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="M20 12h2"></path><path d="m19.07 4.93-1.41 1.41"></path><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"></path><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"></path></svg>Weather</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"></path><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"></path><path d="M9.8 4.4A2 2 0 1 1 11 8H2"></path></svg>Wind</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path></svg>Moon</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"></circle><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path><circle cx="18" cy="5" r="3"></circle></svg>Route</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 17.5v-11"></path></svg>Receipt</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>Download</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>Pin</span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #625A52"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1C1917" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>Voice note</span>
+</div>
+<p style="margin: 0; font-size: 15px; color: #625A52">Lucide, an open-source icon set: thin, rounded strokes that sit well beside the system font. Emoji appear only as content (reactions, category emoji), never as interface icons.</p>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":1280,"height":2720}}'>
+class Component extends DCLogic {
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      accentText: this.mix(accent, 0.6, '#FFFFFF'),
+    };
+  }
+}
+</script>
+</body>
+</html>

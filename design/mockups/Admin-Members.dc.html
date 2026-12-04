@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Members &amp; invites</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1270px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Settings.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>You</a>
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">Members &amp; invites</h1>
+<span aria-hidden="true"></span>
+</header>
+
+<main style="display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px">
+
+<p style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: #625A52"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg><span>Admins only · Dusty and The Professor</span></p>
+
+<section aria-labelledby="inv-h" style="background: #FFFFFF; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h2 id="inv-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Invite someone</h2>
+<div role="radiogroup" aria-label="Invite as" style="flex-shrink: 0; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: #F2EEE9">
+<button type="button" role="radio" aria-checked="{{ isMember }}" onClick="{{ pickMember }}" style="height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: {{ memberBg }}; color: {{ memberFg }}; font-size: 13px; font-weight: 600; box-shadow: {{ memberShadow }}">Member</button>
+<button type="button" role="radio" aria-checked="{{ isGuest }}" onClick="{{ pickGuest }}" style="height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: {{ guestBg }}; color: {{ guestFg }}; font-size: 13px; font-weight: 600; box-shadow: {{ guestShadow }}">Guest for 2028</button>
+</div>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div role="img" aria-label="Invite QR code" style="width: 88px; height: 88px; flex-shrink: 0; padding: 6px; border-radius: 10px; border: 1px solid #E7E2DB; background: #FFFFFF; display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); grid-template-rows: repeat(17, minmax(0, 1fr))">
+<span style="grid-area: 1 / 1 / 8 / 8; border: 4px solid #1C1917; padding: 4px; display: flex"><span style="flex: 1; background: #1C1917"></span></span>
+<span style="grid-area: 1 / 11 / 8 / 18; border: 4px solid #1C1917; padding: 4px; display: flex"><span style="flex: 1; background: #1C1917"></span></span>
+<span style="grid-area: 11 / 1 / 18 / 8; border: 4px solid #1C1917; padding: 4px; display: flex"><span style="flex: 1; background: #1C1917"></span></span>
+<span style="grid-area: 12 / 12 / 17 / 17; border: 4px solid #1C1917; padding: 3px; display: flex"><span style="flex: 1; background: #1C1917"></span></span>
+<span style="grid-area: 2 / 9 / 3 / 10; background: #1C1917"></span>
+<span style="grid-area: 3 / 9 / 4 / 10; background: #1C1917"></span>
+<span style="grid-area: 4 / 9 / 5 / 10; background: #1C1917"></span>
+<span style="grid-area: 7 / 9 / 8 / 10; background: #1C1917"></span>
+<span style="grid-area: 8 / 9 / 9 / 10; background: #1C1917"></span>
+<span style="grid-area: 9 / 1 / 10 / 4; background: #1C1917"></span>
+<span style="grid-area: 9 / 5 / 10 / 8; background: #1C1917"></span>
+<span style="grid-area: 9 / 9 / 10 / 10; background: #1C1917"></span>
+<span style="grid-area: 9 / 12 / 10 / 13; background: #1C1917"></span>
+<span style="grid-area: 9 / 15 / 10 / 17; background: #1C1917"></span>
+<span style="grid-area: 10 / 9 / 11 / 12; background: #1C1917"></span>
+<span style="grid-area: 11 / 9 / 12 / 10; background: #1C1917"></span>
+<span style="grid-area: 11 / 16 / 12 / 18; background: #1C1917"></span>
+<span style="grid-area: 12 / 9 / 13 / 12; background: #1C1917"></span>
+<span style="grid-area: 12 / 17 / 13 / 18; background: #1C1917"></span>
+<span style="grid-area: 13 / 9 / 14 / 10; background: #1C1917"></span>
+<span style="grid-area: 13 / 11 / 14 / 12; background: #1C1917"></span>
+<span style="grid-area: 13 / 17 / 14 / 18; background: #1C1917"></span>
+<span style="grid-area: 14 / 9 / 15 / 11; background: #1C1917"></span>
+<span style="grid-area: 15 / 10 / 16 / 11; background: #1C1917"></span>
+<span style="grid-area: 15 / 17 / 16 / 18; background: #1C1917"></span>
+<span style="grid-area: 16 / 9 / 17 / 10; background: #1C1917"></span>
+<span style="grid-area: 17 / 12 / 18 / 17; background: #1C1917"></span>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere">desert.domain1.com/i/{{ code }}</span>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: #8A4B08"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Single-use · expires in 7 days</span>
+<p aria-live="polite" style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">{{ roleLine }}</p>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button type="button" onClick="{{ copyLink }}" style="height: 44px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg><span>{{ copyLabel }}</span></button>
+<button type="button" style="height: 44px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" x2="12" y1="2" y2="15"></line></svg>Share invite</button>
+</div>
+</section>
+
+<section aria-labelledby="ppl-h" style="display: flex; flex-direction: column; gap: 6px">
+<div style="background: #FFFFFF; border-radius: 18px; padding: 0 12px; display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; padding: 10px 0 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 id="ppl-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">People</h2>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">16 members + 1 guest</span>
+</div>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">2028 RSVP: 14 going · 2 not going · 1 no answer</span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #9A3412; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Dusty <span style="font-weight: 400; color: #625A52">(you)</span></span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="padding: 0 6px; border-radius: 999px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 12px; line-height: 16px; font-weight: 700">Admin</span><span style="padding: 0 6px; border-radius: 999px; background: #F2EEE9; color: #1C1917; font-size: 12px; line-height: 16px; font-weight: 700">Organizer 2028</span></span>
+</span>
+<button type="button" aria-label="Manage Dusty: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #155E75; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">The Professor</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="padding: 0 6px; border-radius: 999px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 12px; line-height: 16px; font-weight: 700">Admin</span></span>
+</span>
+<button type="button" aria-label="Manage The Professor: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #1E40AF; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Big Mike</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="padding: 0 6px; border-radius: 999px; background: #F2EEE9; color: #1C1917; font-size: 12px; line-height: 16px; font-weight: 700">Organizer 2028</span></span>
+</span>
+<button type="button" aria-label="Manage Big Mike: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6D28D9; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JP</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Jess</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: #625A52"><span style="padding: 0 5px; border-radius: 999px; border: 1px solid #CFC7BD; color: #1C1917; line-height: 14px; font-weight: 700">Guest · 2028 only</span><span>chat Jan 9 – Feb 6</span></span>
+</span>
+<button type="button" aria-label="Manage Jess: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #BE185D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">BL</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Biscuit</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Member · not going in 2028</span>
+</span>
+<button type="button" aria-label="Manage Biscuit: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #166534; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">PN</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Cactus Pete</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span>
+</span>
+<button type="button" aria-label="Manage Cactus Pete: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #15803D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Chef</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span>
+</span>
+<button type="button" aria-label="Manage Chef: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #B45309; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">CM</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Coyote</span>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: #625A52"><span>Member ·</span><span style="display: flex; align-items: center; gap: 3px; color: #8A4B08; font-weight: 600"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Hasn’t answered RSVP</span></span>
+</span>
+<button type="button" aria-label="Manage Coyote: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+
+<sc-if value="{{ showAll }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #1D4ED8; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">DC</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Doc</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member · not going in 2028</span></span>
+<button type="button" aria-label="Manage Doc: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #3F3F46; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MO</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Mojave Mo</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Mojave Mo: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #7C2D12; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">RK</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Rattler</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Rattler: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #9D174D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sandy</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Sandy: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #0F766E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">LF</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Scout</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Scout: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #44403C; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Smokey</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Smokey: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6B21A8; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JE</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sparky</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Sparky: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #A16207; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">HB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sunny</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Sunny: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #854D0E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Tumbleweed</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Member</span></span>
+<button type="button" aria-label="Manage Tumbleweed: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+</div>
+</div>
+</sc-if>
+
+<button type="button" onClick="{{ toggleAll }}" aria-expanded="{{ showAll }}" style="min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: {{ accent }}; font-size: 15px; font-weight: 600"><span>{{ allLabel }}</span><sc-if value="{{ showTop }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if><sc-if value="{{ showAll }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if></button>
+</div>
+<p style="margin: 0; padding: 0 4px; font-size: 12px; line-height: 16px; color: #625A52">Removed people’s posts and photos stay; their access ends.</p>
+</section>
+
+<section aria-labelledby="sec-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 12px; display: flex; flex-direction: column">
+<h2 id="sec-h" style="margin: 0; padding: 10px 0 6px; font-size: 15px; line-height: 20px; font-weight: 700">Security</h2>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #E6F4EA; color: #1F7A3F; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">New-device sign-in alerts</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Only the account’s owner gets the alert</span></span>
+<span style="flex-shrink: 0; display: flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: #E6F4EA; color: #1F7A3F; font-size: 12px; line-height: 16px; font-weight: 700"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>On</span>
+</div>
+<button type="button" style="min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #F7F4F0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Automatic blocking</span><span style="font-size: 12px; line-height: 16px; color: #625A52">3 addresses this week · scans, failed sign-ins</span></span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #F7F4F0; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Rate-limited sign-in</span><span style="font-size: 12px; line-height: 16px; color: #625A52">No country blocking · admin works from anywhere</span></span>
+</div>
+</section>
+
+<section aria-labelledby="rec-h" style="background: #FFFFFF; border-radius: 18px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: column">
+<h2 id="rec-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Account recovery</h2>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Lost passkey and password? Issue a one-time code.</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<button type="button" aria-label="Recovery code for Scout. Choose someone else" style="flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #E7E2DB; border-radius: 12px; background: #FFFFFF; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #0F766E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">LF</span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Scout</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{ notIssued }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ issue }}" style="flex-shrink: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: {{ accent }}; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>Issue code</button>
+</sc-if>
+<sc-if value="{{ issued }}" hint-placeholder-val="{{ false }}">
+<div role="status" aria-label="Code 7HQ2-K9MD is ready" style="flex-shrink: 0; height: 44px; padding: 0 12px; border-radius: 12px; background: #F7F4F0; display: flex; align-items: center; gap: 8px">
+<span style="font-size: 18px; line-height: 22px; font-weight: 800; letter-spacing: 0.06em; font-variant-numeric: tabular-nums">7HQ2-K9MD</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F7A3F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+</div>
+</sc-if>
+</div>
+<p style="margin: 0; min-height: 32px; font-size: 12px; line-height: 16px; color: #625A52">{{ recHint }}</p>
+</section>
+
+</main>
+
+<nav aria-label="Main" style="margin-top: auto; flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 4 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">4</span>
+</a>
+<a href="Media.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 8 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span>
+</a>
+<a href="Prizes.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":1270}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { role: 'member', copied: false, issued: false, showAll: false };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const { role, copied, issued, showAll } = this.state;
+    const guest = role === 'guest';
+    const on = { bg: '#FFFFFF', fg: '#1C1917', shadow: '0 1px 2px rgba(28,25,23,0.16)' };
+    const off = { bg: 'transparent', fg: '#625A52', shadow: 'none' };
+    const m = guest ? off : on;
+    const g = guest ? on : off;
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      isMember: !guest,
+      isGuest: guest,
+      memberBg: m.bg,
+      memberFg: m.fg,
+      memberShadow: m.shadow,
+      guestBg: g.bg,
+      guestFg: g.fg,
+      guestShadow: g.shadow,
+      pickMember: () => this.setState({ role: 'member', copied: false }),
+      pickGuest: () => this.setState({ role: 'guest', copied: false }),
+      roleLine: guest
+        ? 'Guests see only 2028 · Golden Hour, and chat from their RSVP to Feb 6.'
+        : 'Members see every trip and the whole chat.',
+      code: guest ? 'g4Rt8wLz' : 'k7Q2xM9p',
+      copyLabel: copied ? 'Copied' : 'Copy link',
+      copyLink: () => this.setState({ copied: true }),
+      showAll,
+      showTop: !showAll,
+      allLabel: showAll ? 'Show fewer' : 'Show all 17',
+      toggleAll: () => this.setState({ showAll: !showAll }),
+      issued,
+      notIssued: !issued,
+      issue: () => this.setState({ issued: true }),
+      recHint: issued
+        ? 'Give it to Scout privately, not in the group chat. Works once, for 24 hours.'
+        : 'Works once, for 24 hours. They type it in the installed app.',
+    };
+  }
+}
+</script>
+</body>
+</html>

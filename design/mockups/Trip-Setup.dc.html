@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trip setup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1240px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Settings.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>You</a>
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">Trip setup</h1>
+<span aria-hidden="true"></span>
+</header>
+
+<main style="display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px">
+
+<section aria-labelledby="trip-h" style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">2028 trip</span>
+<h2 id="trip-h" style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">{{ nameShown }}</h2>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Organizers and admins edit this trip. Admins set the guest chat window.</p>
+</section>
+
+<section aria-label="Trip details" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+
+<div style="display: flex; flex-direction: column">
+<button type="button" onClick="{{ rName.toggle }}" aria-expanded="{{ rName.open }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span style="flex-shrink: 0; font-size: 15px; line-height: 20px">Name or theme</span>
+<span style="flex: 1; min-width: 0; text-align: right; font-size: 15px; line-height: 20px; color: #625A52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ nameShown }}</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52"><sc-if value="{{ rName.closed }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if><sc-if value="{{ rName.open }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if></span>
+</button>
+<sc-if value="{{ rName.open }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 0 0 12px">
+<input type="text" aria-label="Name or theme" value="{{ name }}" onChange="{{ setName }}" style="width: 100%; height: 44px; padding: 0 12px; border: 1px solid #CFC7BD; border-radius: 12px; background: #FFFFFF; color: #1C1917; font: inherit; font-size: 17px">
+</div>
+</sc-if>
+</div>
+
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex-shrink: 0; font-size: 15px; line-height: 20px">Dates</span>
+<span style="flex: 1; min-width: 0; text-align: right; font-size: 15px; line-height: 20px; color: #625A52">Thu, Jan 27 – Sun, Jan 30</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+
+<div style="display: flex; flex-direction: column; border-top: 1px solid #EFEAE4">
+<button type="button" onClick="{{ rDesc.toggle }}" aria-expanded="{{ rDesc.open }}" style="min-height: 43px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span style="flex-shrink: 0; font-size: 15px; line-height: 20px">Description</span>
+<span style="flex: 1; min-width: 0; text-align: right; font-size: 15px; line-height: 20px; color: #625A52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ desc }}</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52"><sc-if value="{{ rDesc.closed }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if><sc-if value="{{ rDesc.open }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if></span>
+</button>
+<sc-if value="{{ rDesc.open }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 0 0 12px">
+<textarea aria-label="Description" rows="3" value="{{ desc }}" onChange="{{ setDesc }}" style="display: block; width: 100%; height: 84px; padding: 10px 12px; border: 1px solid #CFC7BD; border-radius: 12px; background: #FFFFFF; color: #1C1917; font: inherit; font-size: 15px; line-height: 20px; resize: none"></textarea>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; border-top: 1px solid #EFEAE4">
+<button type="button" onClick="{{ rRamp.toggle }}" aria-expanded="{{ rRamp.open }}" style="min-height: 43px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span style="flex-shrink: 0; font-size: 15px; line-height: 20px">Off-ramp location</span>
+<span style="flex: 1; min-width: 0; text-align: right; font-size: 15px; line-height: 20px; color: #625A52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Exit 42 · Old Mine Rd</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52"><sc-if value="{{ rRamp.closed }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if><sc-if value="{{ rRamp.open }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if></span>
+</button>
+<sc-if value="{{ rRamp.open }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px">
+<div style="position: relative; height: 120px; border-radius: 12px; overflow: hidden; background: #EFEAE4">
+<img src="/_blob/e539d865aa136e019219b35f0ba05dde" alt="Map around the Exit 42 off-ramp pin" style="display: block; width: 100%; height: 100%; object-fit: cover; object-position: 72% 12%">
+<span style="position: absolute; right: 6px; bottom: 6px; padding: 0 6px; border-radius: 6px; background: rgba(255,255,255,0.92); color: #625A52; font-size: 12px; line-height: 16px">© OpenStreetMap contributors · OpenFreeMap</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border-radius: 12px; background: #F7F4F0">
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums">34.8461° N, 116.3209° W</span>
+<button type="button" style="flex-shrink: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #FFFFFF; color: #1C1917; font-size: 15px; font-weight: 600">Change</button>
+</div>
+<p style="margin: 0; display: flex; gap: 6px; font-size: 12px; line-height: 16px; color: #625A52"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg><span>Only the off-ramp is saved, never the campsite. Directions stop here.</span></p>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; border-top: 1px solid #EFEAE4">
+<button type="button" onClick="{{ rCover.toggle }}" aria-expanded="{{ rCover.open }}" style="min-height: 55px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<img src="/_blob/59c04b2f410019a0304a3f3fc53b056d" alt="" style="width: 36px; height: 45px; flex-shrink: 0; border-radius: 8px; object-fit: cover">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px">Cover photo</span>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: #625A52">
+<span aria-hidden="true" style="width: 12px; height: 12px; flex-shrink: 0; border-radius: 6px; background: {{ accent }}"></span>
+<span>Color from this photo</span>
+<sc-if value="{{ readable }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 3px; margin-left: 2px; font-weight: 700; color: #1F7A3F"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Easy to read</span></sc-if>
+<sc-if value="{{ notReadable }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 3px; margin-left: 2px; font-weight: 700; color: #B42318"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>Hard to read</span></sc-if>
+</span>
+</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52"><sc-if value="{{ rCover.closed }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if><sc-if value="{{ rCover.open }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if></span>
+</button>
+<sc-if value="{{ rCover.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button type="button" style="height: 44px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600">Pick from Media</button>
+<button type="button" style="height: 44px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600">Upload</button>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">No cover? The most-favorited photo is used.</p>
+</div>
+</sc-if>
+</div>
+
+</section>
+
+<section aria-label="People" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column">
+<button type="button" onClick="{{ rOrg.toggle }}" aria-expanded="{{ rOrg.open }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="display: flex; flex-shrink: 0">
+<span style="width: 28px; height: 28px; border-radius: 14px; background: #9A3412; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="width: 28px; height: 28px; border-radius: 14px; background: #1E40AF; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -8px">MA</span>
+</span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Organizers</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Dusty, Big Mike</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52"><sc-if value="{{ rOrg.closed }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if><sc-if value="{{ rOrg.open }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if></span>
+</button>
+<sc-if value="{{ rOrg.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; padding: 0 0 10px">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #9A3412; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Dusty <span style="font-weight: 400; color: #625A52">(you)</span></span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #1E40AF; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Big Mike</span>
+<button type="button" aria-label="Remove Big Mike as organizer" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: {{ accent }}; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Add an organizer</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">1 spot left</span>
+</button>
+<p style="margin: 0; padding-top: 4px; font-size: 12px; line-height: 16px; color: #625A52">1 to 3 per trip. They edit the trip, run its Desert Olympics and can manage any of its pools.</p>
+</div>
+</sc-if>
+</div>
+<button type="button" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex-shrink: 0; font-size: 15px; line-height: 20px">RSVP list</span>
+<span style="flex: 1; min-width: 0; text-align: right; font-size: 15px; line-height: 20px; color: #625A52">14 going · 2 not · 1 no answer</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+</section>
+
+<section aria-labelledby="vote-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; padding: 10px 0 8px">
+<h2 id="vote-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Desert Olympics voting</h2>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Opens on the start date; closes the night before the end.</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Opens</span>
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Thu, Jan 27 · trip start</span>
+</span>
+<span role="img" aria-label="Fixed to the start date" style="display: flex; flex-shrink: 0; color: #625A52"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Closes · camp time</span>
+<span aria-live="polite" style="font-size: 15px; line-height: 20px; font-weight: 600">{{ closeLabel }}</span>
+</span>
+<span style="display: flex; gap: 6px; flex-shrink: 0">
+<button type="button" onClick="{{ closeEarlier }}" aria-label="Close 30 minutes earlier" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path></svg></button>
+<button type="button" onClick="{{ closeLater }}" aria-label="Close 30 minutes later" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+</span>
+</div>
+</section>
+
+<section aria-labelledby="guest-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; padding: 10px 0 8px">
+<h2 id="guest-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Guest chat window</h2>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">From each guest’s RSVP to a week after the trip</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 12px; line-height: 16px; color: #625A52">{{ guestRel }}</span>
+<span aria-live="polite" style="font-size: 15px; line-height: 20px; font-weight: 600">{{ guestEnd }}</span>
+</span>
+<span style="display: flex; gap: 6px; flex-shrink: 0">
+<button type="button" onClick="{{ guestEarlier }}" aria-label="End one day earlier" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path></svg></button>
+<button type="button" onClick="{{ guestLater }}" aria-label="End one day later" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6D28D9; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JP</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Jess <span style="font-weight: 400; color: #625A52">· guest</span></span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Sees the chat Jan 9 – {{ guestShort }}</span>
+</span>
+</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{ notSaved }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ save }}" style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: {{ accent }}; color: #FFFFFF; font-size: 17px; font-weight: 600">Save changes</button>
+</sc-if>
+<sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: #E6F4EA; color: #1F7A3F; font-size: 17px; font-weight: 600"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Saved and logged</div>
+</sc-if>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52; text-align: center">Changes are logged; attendees get a “details changed” alert.</p>
+</div>
+
+</main>
+
+<nav aria-label="Main" style="margin-top: auto; flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 4 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">4</span>
+</a>
+<a href="Media.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 8 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span>
+</a>
+<a href="Prizes.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = {
+      name: 'Golden Hour',
+      desc: 'Same spot, more firewood, and a ceremony worth staying up for.',
+      open: 'ramp',
+      closeStep: 0,
+      guestOff: 0,
+      saved: false,
+    };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  luminance(hex) {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const s = this.state;
+    const row = (id) => {
+      const open = s.open === id;
+      return { open, closed: !open, toggle: () => this.setState({ open: open ? '' : id }) };
+    };
+    const ratio = 1.05 / (this.luminance(accent) + 0.05);
+    const ratioText = (Math.floor(ratio * 10) / 10).toFixed(1) + ':1';
+    const mins = 22 * 60 + s.closeStep * 30;
+    const hh = Math.floor(mins / 60);
+    const mm = String(mins % 60).padStart(2, '0');
+    const h12 = ((hh + 11) % 12) + 1;
+    const end = new Date(2028, 1, 6 + s.guestOff);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar'];
+    const short = months[end.getMonth()] + ' ' + end.getDate();
+    const after = 7 + s.guestOff;
+    const edit = (patch) => this.setState(Object.assign({ saved: false }, patch));
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      rName: row('name'),
+      rDesc: row('desc'),
+      rRamp: row('ramp'),
+      rCover: row('cover'),
+      rOrg: row('org'),
+      name: s.name,
+      nameShown: s.name.trim() || 'Untitled trip',
+      setName: (e) => edit({ name: e.target.value }),
+      desc: s.desc,
+      setDesc: (e) => edit({ desc: e.target.value }),
+      accentHex: accent.toUpperCase(),
+      ratioLabel: ratioText,
+      readable: ratio >= 4.5,
+      notReadable: ratio < 4.5,
+      closeLabel: 'Sat, Jan 29 · ' + h12 + ':' + mm + (hh >= 12 && hh < 24 ? ' PM' : ' AM'),
+      closeEarlier: () => edit({ closeStep: Math.max(-4, s.closeStep - 1) }),
+      closeLater: () => edit({ closeStep: Math.min(3, s.closeStep + 1) }),
+      guestEnd: days[end.getDay()] + ', ' + short,
+      guestShort: short,
+      guestRel: 'Ends · ' + (after === 7 ? '1 week after the trip' : after + (after === 1 ? ' day' : ' days') + ' after the trip'),
+      guestEarlier: () => edit({ guestOff: Math.max(-6, s.guestOff - 1) }),
+      guestLater: () => edit({ guestOff: Math.min(7, s.guestOff + 1) }),
+      saved: s.saved,
+      notSaved: !s.saved,
+      save: () => this.setState({ saved: true }),
+    };
+  }
+}
+</script>
+</body>
+</html>

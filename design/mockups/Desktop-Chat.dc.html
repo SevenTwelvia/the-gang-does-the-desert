@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 100%; height: 960px; display: flex; overflow: hidden; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; position: relative" onDragOver="{{ dragOver }}" onDrop="{{ swallowDrop }}">
+
+<nav aria-label="Main" style="flex: 1 1 240px; max-width: 260px; display: flex; flex-direction: column; gap: 20px; padding: 24px 16px 32px; background: #FFFFFF; border-right: 1px solid #E7E2DB; overflow-y: auto; scrollbar-width: none">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
+<span style="font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance">The Gang Does the Desert</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">2028 · Golden Hour</span>
+</div>
+<a href="Search.dc.html" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: #F2EEE9; color: #625A52; font-size: 15px; line-height: 20px; text-decoration: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+Search
+</a>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="Desktop-Home.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 1 to do" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span style="flex: 1">Money</span>
+<span aria-hidden="true" style="min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: #D92D20; color: #FFFFFF; font-size: 12px; line-height: 22px; font-weight: 700; text-align: center">1</span>
+</a>
+<a href="Desktop-Media.dc.html" aria-label="Media, 12 new" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span style="flex: 1">Media</span>
+<span aria-hidden="true" style="min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: #D92D20; color: #FFFFFF; font-size: 12px; line-height: 22px; font-weight: 700; text-align: center">12</span>
+</a>
+<a href="Desktop-Chat.dc.html" aria-current="page" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+</a>
+<a href="Prizes.dc.html" aria-label="Prizes, vote waiting" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span style="flex: 1">Prizes</span>
+<span aria-hidden="true" style="width: 10px; height: 10px; margin-right: 6px; border-radius: 5px; background: #D92D20"></span>
+</a>
+</div>
+<a href="Settings.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 4px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 20px; background: #9A3412; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Dusty</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">You &amp; settings</span>
+</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+</nav>
+
+<main style="flex: 999 1 0; min-width: 0; position: relative; display: flex; flex-direction: column" onDragEnter="{{ dragEnter }}" onDrop="{{ dropFiles }}">
+
+<div style="position: relative; z-index: 4; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px 24px 8px">
+<header style="min-height: 44px; display: flex; align-items: center; gap: 6px">
+<h1 style="margin: 0; flex-shrink: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">The Gang</h1>
+<button type="button" onClick="{{ openMembers }}" aria-label="16 members + 1 guest. Show the member list" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="padding: 6px 10px; border-radius: 999px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #1C1917; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap">16 members + 1 guest</span></button>
+<a href="Search.dc.html" style="margin-left: auto; flex: 0 1 220px; min-width: 44px; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #625A52; font-size: 15px; line-height: 20px; text-decoration: none; overflow: hidden"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search chat</span></a>
+<div style="position: relative; flex-shrink: 0">
+<button type="button" onClick="{{ toggleMute }}" aria-expanded="{{ muteOpen }}" aria-label="{{ bellLabel }}" style="width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid {{ bellBorder }}; background: {{ bellBg }}; color: {{ bellFg }}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ notMuted }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></sc-if>
+<sc-if value="{{ isMuted }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"></path><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path><path d="m2 2 20 20"></path></svg></sc-if>
+</button>
+<sc-if value="{{ muteOpen }}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-labelledby="mute-h" style="position: absolute; top: 52px; right: 0; z-index: 5; width: 320px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 8px 24px rgba(12,8,6,0.18)">
+<h2 id="mute-h" style="margin: 0; padding: 0 4px; font-size: 15px; line-height: 20px; font-weight: 700">Chat notifications</h2>
+<span id="mute-sub" style="padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Mute this chat</span>
+<div role="radiogroup" aria-labelledby="mute-sub" style="display: flex; flex-direction: column; border-radius: 12px; border: 1px solid #E7E2DB; overflow: hidden">
+<sc-for list="{{ muteOptions }}" as="u" hint-placeholder-count="4">
+<button type="button" role="radio" aria-checked="{{ u.on }}" onClick="{{ u.pick }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 0; border-top: {{ u.sep }}; background: #FFFFFF; color: #1C1917; font-size: 15px; line-height: 20px; text-align: left">
+<span style="flex: 1">{{ u.label }}</span>
+<span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 10px; border: 2px solid {{ u.ring }}; background: {{ u.fill }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ u.on }}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+</button>
+</sc-for>
+</div>
+<div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52">{{ muteStatus }}</span>
+<sc-if value="{{ isMuted }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ unmute }}" style="min-height: 44px; flex-shrink: 0; padding: 0 4px; border: 0; background: transparent; color: {{ accent }}; font-size: 15px; font-weight: 600">Unmute</button></sc-if>
+</div>
+<button type="button" role="switch" aria-checked="{{ mentionsOnly }}" onClick="{{ toggleMentions }}" style="min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 4px; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Mentions only</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Only @mentions of you notify you</span>
+</span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ mentionsTrack }}; display: flex; justify-content: {{ mentionsKnob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+<p style="margin: 0; display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 12px; line-height: 16px; color: #625A52"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"></path></svg><span><span style="font-weight: 600; color: #1C1917">@mentions</span> and <span style="font-weight: 600; color: #1C1917">@everyone</span> still break through</span></p>
+<a href="Settings.dc.html" style="min-height: 48px; display: flex; align-items: center; gap: 8px; margin-top: 2px; padding: 4px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span style="flex: 1; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px">Lock-screen previews</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Name and text · change in You &amp; settings</span>
+</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+</div>
+</sc-if>
+</div>
+<button type="button" onClick="{{ togglePanel }}" aria-expanded="{{ panelOpen }}" aria-controls="side-panel" style="flex-shrink: 0; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #1C1917; font-size: 15px; font-weight: 600; white-space: nowrap">{{ panelBtn }}</button>
+</header>
+
+<div style="width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 2px; padding: 0 4px 0 12px; border-radius: 12px; background: #FFFFFF">
+<button type="button" onClick="{{ nextPin }}" aria-label="{{ pinLabel }}" style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: #1C1917; display: flex; align-items: center; gap: 8px; text-align: left">
+<span aria-hidden="true" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 2px"><sc-for list="{{ pinBars }}" as="b" hint-placeholder-count="3"><span style="width: 3px; height: 8px; border-radius: 2px; background: {{ b.bg }}"></span></sc-for></span>
+<span style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: {{ accentInk }}; white-space: nowrap"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg><span>{{ pinPos }}</span></span>
+<span aria-hidden="true" style="flex-shrink: 0; font-size: 13px; line-height: 18px; color: #625A52">·</span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ pinText }}</span>
+</button>
+<button type="button" onClick="{{ openPins }}" aria-label="{{ allPinsLabel }}" style="flex-shrink: 0; min-height: 44px; padding: 0 6px 0 10px; border: 0; background: transparent; color: {{ accent }}; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 2px"><span>{{ allPinsText }}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button>
+</div>
+
+<p style="width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 13px; line-height: 18px; color: #625A52"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg><span><span style="font-weight: 600; color: #1C1917">Jess (guest)</span> can see the chat Jan 9 – Feb 6</span></p>
+</div>
+
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-anchor: none; scrollbar-width: none; display: flex; flex-direction: {{ logDir }}; padding: 8px 24px">
+<div role="log" aria-label="Messages in The Gang" style="flex-shrink: 0; width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px">
+
+<div id="new-messages" style="display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">
+<span style="flex: 1; height: 1px; background: {{ accent }}"></span>
+<span>Today · Fri, Jan 28</span>
+<span style="flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 700; color: {{ accentInk }}"><span style="flex: 1; height: 1px; background: {{ accent }}"></span><span>New messages</span></span>
+</div>
+
+<div id="msg-dust" style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #7C2D12; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">RK</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Rattler</span> · 11:40 AM</span>
+<div style="width: 320px; max-width: 100%; border-radius: 4px 16px 16px 16px; overflow: hidden; background: #FFFFFF">
+<button type="button" aria-label="Play video: Dust wall incoming, 0:42" style="position: relative; display: block; width: 100%; height: 180px; padding: 0; border: 0; background: #3A2E26">
+<img src="/_blob/e67049fde892be01521b1427233d6363" alt="A wall of dust rolling over the flats toward camp" style="display: block; width: 100%; height: 100%; object-fit: cover">
+<span aria-hidden="true" style="position: absolute; top: 50%; left: 50%; margin: -22px 0 0 -22px; width: 44px; height: 44px; border-radius: 22px; background: rgba(12,8,6,0.55); color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></span>
+<span style="position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(12,8,6,0.62); color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 700">0:42</span>
+</button>
+<div style="display: flex; align-items: center; gap: 8px; padding-left: 12px">
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px">Dust wall incoming</span>
+<a href="Desktop-Media.dc.html" style="flex-shrink: 0; min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 10px; font-size: 13px; font-weight: 600; color: {{ accent }}; text-decoration: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>Also in Media</a>
+</div>
+</div>
+<p style="margin: 0; max-width: 480px; padding: 6px 12px; border-radius: 6px 16px 16px 16px; background: #FFFFFF; font-size: 15px; line-height: 20px">It’s headed straight for camp.</p>
+</div>
+</div>
+
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #A16207; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">HB</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Sunny</span> · 11:41 AM</span>
+<div style="max-width: 480px; display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 6px; border-radius: 4px 16px 16px 16px; background: #FFFFFF">
+<a href="#msg-dust" aria-label="Replying to Rattler’s video, Dust wall incoming. Jump to it" style="min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 12px; background: #F2EEE9; color: #1C1917; text-decoration: none">
+<img src="/_blob/e67049fde892be01521b1427233d6363" alt="" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 8px; object-fit: cover">
+<span style="display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600">Replying to Rattler</span>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: #625A52"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg>Video · Dust wall incoming</span>
+</span>
+</a>
+<p style="margin: 0; padding: 0 8px; font-size: 15px; line-height: 20px"><span style="padding: 0 4px; border-radius: 6px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 600">@everyone</span> zip your tents <strong style="font-weight: 700">NOW</strong></p>
+</div>
+</div>
+</div>
+
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #6B21A8; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">JE</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Sparky</span> · 11:44 AM</span>
+<div style="position: relative; width: 240px; height: 134px; border-radius: 4px 16px 16px 16px; overflow: hidden; background: #E7E2DB">
+<img src="/_blob/51392f13205a639e3b03b4210bede251" alt="GIF: a tumbleweed rolling across the sand" style="display: block; width: 100%; height: 100%; object-fit: cover">
+<span style="position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(12,8,6,0.62); color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 700">GIF · via GIPHY</span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #44403C; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Smokey</span><svg role="img" aria-label="Drunk King 2027" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A16207" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg><span>· 12:20 PM</span></span>
+<div style="width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 0 8px 8px 0; border-radius: 4px 16px 16px 16px; background: #FFFFFF">
+<div style="height: 44px; display: flex; align-items: center; gap: 6px">
+<button type="button" aria-label="Play Smokey’s voice note, 0:18" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 34px; height: 34px; border-radius: 17px; background: {{ accent }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></span></button>
+<span aria-hidden="true" style="flex: 1; height: 26px; display: flex; align-items: center; justify-content: space-between">
+<sc-for list="{{ wave }}" as="w" hint-placeholder-count="30"><span style="width: 3px; height: {{ w.h }}; border-radius: 2px; background: #9C9288"></span></sc-for>
+</span>
+<span style="flex-shrink: 0; font-size: 12px; line-height: 16px; color: #625A52">0:18</span>
+</div>
+<button type="button" onClick="{{ toggleTranscript }}" aria-expanded="{{ transcriptOpen }}" style="margin-left: 8px; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: #F7F4F0; color: #1C1917; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 2px; text-align: left">
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52"><span>{{ transcriptLabel }}</span>
+<sc-if value="{{ transcriptOpen }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if>
+<sc-if value="{{ transcriptClosed }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+</span>
+<sc-if value="{{ transcriptOpen }}" hint-placeholder-val="{{ false }}"><span style="font-size: 15px; line-height: 20px">Who moved the ice chest… I’m not mad, I just want my beer</span></sc-if>
+</button>
+</div>
+<div style="display: flex; align-items: center; gap: 4px">
+<button type="button" onClick="{{ toggleLaugh }}" aria-pressed="{{ laughOn }}" aria-label="{{ laughLabel }}" style="height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center">
+<span style="height: 30px; padding: 0 8px; border-radius: 15px; border: 1.5px solid {{ laughBorder }}; background: {{ laughBg }}; color: {{ laughFg }}; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600">😂<span>{{ laughCount }}</span></span>
+</button>
+<button type="button" aria-label="Fire, 2 reactions" style="height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center">
+<span style="height: 30px; padding: 0 8px; border-radius: 15px; border: 1.5px solid #E7E2DB; background: #FFFFFF; color: #1C1917; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600">🔥<span>2</span></span>
+</button>
+<button type="button" aria-label="Add a reaction" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; color: #625A52">
+<span style="width: 30px; height: 30px; border-radius: 15px; border: 1.5px solid #E7E2DB; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11v1a10 10 0 1 1-9-10"></path><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" x2="9.01" y1="9" y2="9"></line><line x1="15" x2="15.01" y1="9" y2="9"></line><path d="M16 5h6"></path><path d="M19 2v6"></path></svg></span>
+</button>
+</div>
+</div>
+</div>
+
+<div id="late-msg" style="display: flex; align-items: flex-start; gap: 10px; margin: 0 -8px; padding: 8px; border-radius: 16px; background: #EFEAE4">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #0F766E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">LF</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Scout</span> · 12:58 PM</span>
+<p style="margin: 0; max-width: 480px; padding: 6px 12px; border-radius: 4px 16px 16px 16px; background: #FFFFFF; font-size: 15px; line-height: 20px">Took the scenic route back from the dry lake. On purpose.</p>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: #625A52"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path><path d="M5 12.859a10 10 0 0 1 5.17-2.69"></path><path d="M19 12.859a10 10 0 0 0-2.007-1.523"></path><path d="M2 8.82a15 15 0 0 1 4.177-2.643"></path><path d="M22 8.82a15 15 0 0 0-11.288-3.764"></path><path d="m2 2 20 20"></path></svg>Written offline at 12:58 PM · arrived 2:09 PM</span>
+</div>
+</div>
+
+<a href="Prizes.dc.html" style="align-self: center; max-width: 520px; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 12px; border-radius: 14px; background: #EFEAE4; color: #1C1917; text-decoration: none">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span style="flex: 1; font-size: 13px; line-height: 18px">Voting for the Desert Olympics closes Sat at 10 PM — 6 of 14 have voted</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<div id="m-chef" style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #15803D; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Chef</span> · 1:15 PM · edited</span>
+<p style="margin: 0; max-width: 480px; padding: 6px 12px; border-radius: 4px 16px 16px 16px; background: #FFFFFF; font-size: 15px; line-height: 20px">Tacos at 6 if the wind lets me 🌮</p>
+<button type="button" onClick="{{ openChefThread }}" aria-expanded="{{ chefThreadOpen }}" aria-controls="side-panel" style="min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 6px; border: 0; border-radius: 12px; background: {{ chefThreadBg }}; color: {{ accentInk }}; text-align: left">
+<span aria-hidden="true" style="display: flex">
+<span style="width: 24px; height: 24px; border-radius: 12px; background: #1E40AF; color: #FFFFFF; border: 2px solid {{ chefRing }}; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="width: 24px; height: 24px; border-radius: 12px; background: #9D174D; color: #FFFFFF; border: 2px solid {{ chefRing }}; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -6px">AS</span>
+<span style="width: 24px; height: 24px; border-radius: 12px; background: #9A3412; color: #FFFFFF; border: 2px solid {{ chefRing }}; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -6px">DH</span>
+</span>
+<span style="font-size: 14px; font-weight: 600">3 replies</span>
+<span style="font-size: 12px; color: #625A52">Last reply 1:52 PM</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+</div>
+</div>
+
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #1E40AF; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Big Mike</span> · 1:30 PM</span>
+<div style="width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-radius: 4px 16px 16px 16px; background: #FFFFFF">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>Poll · 13 votes · you can change yours</span>
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Ceremony start time Sat?</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{ pollOptions }}" as="o" hint-placeholder-count="3">
+<button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="position: relative; overflow: hidden; height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid {{ o.border }}; background: #FFFFFF; color: #1C1917; display: flex; align-items: center; gap: 8px; text-align: left">
+<span aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; width: {{ o.pct }}; background: {{ o.fill }}"></span>
+<span style="position: relative; flex: 1; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600">
+<sc-if value="{{ o.on }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+<span>{{ o.label }}</span>
+</span>
+<span style="position: relative; font-size: 13px; color: #625A52">{{ o.votes }}</span>
+</button>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+
+<div id="m-prof" style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #155E75; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">The Professor</span> · 1:48 PM</span>
+<sc-if value="{{ profShown }}" hint-placeholder-val="{{ true }}">
+<div style="max-width: 100%; display: flex; align-items: flex-start; gap: 8px">
+<div style="flex: 0 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 10px 10px; border-radius: 4px 16px 16px 16px; background: #FFFFFF">
+<p style="margin: 0; padding: 0 2px; font-size: 15px; line-height: 20px">Advisory until 10 tonight. Stake everything down. <span style="color: {{ accent }}; text-decoration: underline">alerts.weather.gov</span></p>
+<button type="button" aria-label="Open link: Wind Advisory until 10 PM, on weather.gov" style="display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; border: 0; background: #F7F4F0; color: #1C1917; text-align: left">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">weather.gov · fetched by our server</span>
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Wind Advisory until 10 PM</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">SW winds 20–30 mph, gusts to 45 mph. Blowing dust may cut visibility.</span>
+</button>
+</div>
+<div role="toolbar" aria-label="Actions for The Professor’s message" style="position: relative; z-index: 3; flex-shrink: 0; display: flex; padding: 2px; border-radius: 12px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 4px 12px rgba(12,8,6,0.10)">
+<button type="button" onClick="{{ toggleReact }}" aria-expanded="{{ reactOpen }}" aria-label="React" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: {{ reactBtnBg }}; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11v1a10 10 0 1 1-9-10"></path><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" x2="9.01" y1="9" y2="9"></line><line x1="15" x2="15.01" y1="9" y2="9"></line><path d="M16 5h6"></path><path d="M19 2v6"></path></svg></button>
+<button type="button" onClick="{{ openProfThread }}" aria-label="Reply in thread" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"></path><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"></path></svg></button>
+<button type="button" onClick="{{ toggleMore }}" aria-expanded="{{ moreOpen }}" aria-label="More actions" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: {{ moreBtnBg }}; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+<sc-if value="{{ reactOpen }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="React to The Professor’s message" style="position: absolute; top: 52px; right: 0; display: flex; align-items: center; padding: 4px; border-radius: 26px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 8px 24px rgba(12,8,6,0.18)">
+<sc-for list="{{ quickReacts }}" as="r" hint-placeholder-count="6">
+<button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" aria-label="{{ r.label }}" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: {{ r.bg }}; font-size: 22px; line-height: 1; display: flex; align-items: center; justify-content: center">{{ r.e }}</button>
+</sc-for>
+<button type="button" aria-label="More emoji, including our custom ones" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #F2EEE9; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="More actions for The Professor’s message" style="position: absolute; top: 52px; right: 0; width: 292px; display: flex; flex-direction: column; padding: 6px 0; border-radius: 14px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 8px 24px rgba(12,8,6,0.18)">
+<button type="button" onClick="{{ replyProf }}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 0; background: transparent; color: #1C1917; font-size: 15px; line-height: 20px; text-align: left"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>Reply</button>
+<button type="button" onClick="{{ togglePinProf }}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 0; background: transparent; color: #1C1917; font-size: 15px; line-height: 20px; text-align: left"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg><span>{{ pinProfLabel }}</span></button>
+<button type="button" onClick="{{ toggleMarkProf }}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 0; background: transparent; color: #1C1917; font-size: 15px; line-height: 20px; text-align: left"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg><span>{{ markProfLabel }}</span></button>
+<button type="button" onClick="{{ closeMenus }}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 0; background: transparent; color: #1C1917; font-size: 15px; line-height: 20px; text-align: left"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>Copy text</button>
+<a href="Prizes-Nominate.dc.html" style="min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 6px 14px; color: #1C1917; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"></path><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"></path></svg><span style="display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px">Nominate for Quote of the Trip</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Sends it to Prizes</span></span></a>
+<p style="margin: 0; padding: 8px 14px; border-top: 1px solid #EFEAE4; font-size: 12px; line-height: 16px; color: #625A52">Edit and Unsend show only on your own messages.</p>
+<button type="button" onClick="{{ removeProf }}" style="min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 6px 14px; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #B42318; text-align: left"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg><span style="display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px">Remove (admin)</span><span style="font-size: 12px; line-height: 16px">Shows ‘removed by admin’ to everyone</span></span></button>
+</div>
+</sc-if>
+</div>
+</div>
+<sc-if value="{{ hasProfReact }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ clearProfReact }}" aria-pressed="{{ true }}" aria-label="{{ profReactLabel }}" style="height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center">
+<span style="height: 30px; padding: 0 8px; border-radius: 15px; border: 1.5px solid {{ accent }}; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600"><span>{{ profReactEmoji }}</span><span>1</span></span>
+</button>
+</sc-if>
+</sc-if>
+<sc-if value="{{ profRemoved }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; border-radius: 4px 16px 16px 16px; border: 1.5px dashed #CFC7BD; color: #625A52">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>
+<span style="font-size: 15px; line-height: 20px; font-style: italic">Message removed by admin</span>
+<button type="button" onClick="{{ undoRemove }}" style="min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: {{ accentInk }}; font-size: 13px; font-weight: 600">Undo</button>
+</div>
+</sc-if>
+</div>
+</div>
+
+<a href="Money.dc.html" style="align-self: center; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border-radius: 14px; background: #EFEAE4; color: #1C1917; text-decoration: none; font-size: 13px; line-height: 18px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F7A3F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+<span>Big Mike confirmed your $38.31 payment</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #3F3F46; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">MO</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Mojave Mo</span> · 2:05 PM · <span style="font-weight: 600; color: {{ accentInk }}">mentions you</span></span>
+<p style="margin: 0; max-width: 480px; padding: 6px 12px; border-radius: 4px 16px 16px 6px; background: {{ accentSoft }}; box-shadow: inset 0 0 0 1.5px {{ accent }}; font-size: 15px; line-height: 20px"><span style="font-weight: 700; color: {{ accentInk }}">@Dusty</span> save me a chair by the fire. Almost back.</p>
+<div style="width: 360px; max-width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px 16px 16px 16px; background: #FFFFFF">
+<span style="position: relative; width: 64px; height: 64px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: #E7E2DB">
+<img src="/_blob/e539d865aa136e019219b35f0ba05dde" alt="Map: Mojave Mo on the highway, 12 miles from the Exit 42 off-ramp" style="display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 45%">
+<span style="position: absolute; top: 4px; left: 4px; display: flex; align-items: center; gap: 3px; padding: 0 5px; border-radius: 999px; background: #FFFFFF; color: #1F7A3F; font-size: 12px; line-height: 16px; font-weight: 700"><span style="width: 6px; height: 6px; border-radius: 3px; background: #1F7A3F"></span>Live</span>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Sharing live location</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">12 mi out · updated 2 min ago</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Updates while Mojave Mo’s app is open</span>
+</span>
+</div>
+</div>
+</div>
+
+<div style="align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+<p style="margin: 0; max-width: 480px; padding: 6px 12px; border-radius: 16px 16px 4px 16px; background: {{ accent }}; color: #FFFFFF; font-size: 15px; line-height: 20px">Chair’s saved. Drive safe, Mo.</p>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: #625A52">2:11 PM ·<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5"></path><path d="m22 10-7.5 7.5L13 16"></path></svg>Seen by 9</span>
+</div>
+
+<a href="#late-msg" style="align-self: center; min-height: 44px; display: flex; align-items: center; text-decoration: none"><span style="height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 16px; border: 1px solid #E7E2DB; background: #FFFFFF; color: {{ accent }}; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>1 earlier message arrived</span></a>
+
+</div>
+</div>
+
+<div style="position: relative; z-index: 4; flex-shrink: 0; padding: 4px 24px 12px">
+<div style="position: relative; width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{ showJump }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ jumpLatest }}" style="position: absolute; right: 0; bottom: 100%; margin-bottom: 8px; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 16px; border-radius: 18px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 4px 12px rgba(12,8,6,0.14); color: {{ accent }}; font-size: 13px; font-weight: 600; white-space: nowrap">Jump to latest<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg></span></button>
+</sc-if>
+<sc-if value="{{ replying }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px; border-radius: 14px; border: 1px solid #E7E2DB; background: #FFFFFF">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600">Replying to The Professor</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Advisory until 10 tonight. Stake everything down.</span>
+</span>
+<button type="button" onClick="{{ clearReply }}" aria-label="Cancel the reply" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ hasDropped }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 4px 0 12px; border-radius: 14px; border: 1px solid #E7E2DB; background: #FFFFFF">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">{{ droppedLabel }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">{{ droppedNote }}</span>
+</span>
+<button type="button" onClick="{{ clearDropped }}" aria-label="Remove the attached files" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+</sc-if>
+<div style="position: relative; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 26px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #D6CFC6">
+<button type="button" onClick="{{ toggleAttach }}" aria-expanded="{{ attachOpen }}" aria-label="{{ attachLabel }}" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; border-radius: 22px; background: {{ attachBg }}; color: #1C1917; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ attachOpen }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></sc-if>
+<sc-if value="{{ attachClosed }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></sc-if>
+</button>
+<input type="text" placeholder="Message The Gang" aria-label="Message The Gang" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; padding: 0 8px; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 15px">
+<button type="button" aria-label="Emoji and stickers" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"></path><path d="M14 3v4a2 2 0 0 0 2 2h4"></path><path d="M8 13h.01"></path><path d="M16 13h.01"></path><path d="M10 16s.8 1 2 1c1.3 0 2-1 2-1"></path></svg></button>
+<a href="Chat-GIF.dc.html" aria-label="Send a GIF" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; text-decoration: none">GIF</a>
+<a href="Chat-Voice.dc.html" aria-label="Record a voice note" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; background: {{ accent }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg></a>
+<sc-if value="{{ attachOpen }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Attach" style="position: absolute; left: 0; bottom: 60px; z-index: 5; width: 336px; display: flex; flex-direction: column; padding: 6px; border-radius: 16px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 8px 24px rgba(12,8,6,0.18)">
+<button type="button" onClick="{{ closeMenus }}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>Photo or video</button>
+<button type="button" onClick="{{ closeMenus }}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>Poll</button>
+<button type="button" onClick="{{ closeMenus }}" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg>Live location</button>
+<button type="button" role="switch" aria-checked="{{ addToMedia }}" onClick="{{ toggleAddToMedia }}" style="min-height: 56px; display: flex; align-items: center; gap: 12px; margin-top: 4px; padding: 4px 10px; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Also add to Media</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Photos and videos · on during trip dates</span>
+</span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ mediaTrack }}; display: flex; justify-content: {{ mediaKnob }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+<p style="margin: 0; padding: 2px 10px 6px; font-size: 12px; line-height: 16px; color: #625A52">Or drag files onto the conversation</p>
+</div>
+</sc-if>
+</div>
+<div style="min-height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px; font-size: 12px; line-height: 16px; color: #625A52">
+<span style="display: flex; align-items: center; gap: 6px; min-width: 0">
+<span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 12px; background: #9D174D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span>
+<span aria-hidden="true" style="flex-shrink: 0; display: flex; align-items: center; gap: 3px"><span style="width: 5px; height: 5px; border-radius: 3px; background: #9C9288"></span><span style="width: 5px; height: 5px; border-radius: 3px; background: #9C9288"></span><span style="width: 5px; height: 5px; border-radius: 3px; background: #9C9288"></span></span>
+<span style="white-space: nowrap">Sandy is typing…</span>
+</span>
+<span style="min-width: 0; text-align: right">Enter to send · Shift+Enter for a new line · drop files to attach</span>
+</div>
+</div>
+</div>
+
+<sc-if value="{{ dragging }}" hint-placeholder-val="{{ false }}">
+<div onDragLeave="{{ dragLeave }}" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; padding: 16px; background: rgba(245,243,240,0.92)">
+<div style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; border: 2px dashed {{ accent }}; border-radius: 18px; background: {{ accentSoft }}; text-align: center; pointer-events: none">
+<span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 32px; background: {{ accent }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></span>
+<p style="margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">Drop to attach to your message</p>
+<p style="margin: 0; font-size: 15px; line-height: 20px; color: #625A52">{{ dropNote }}</p>
+</div>
+</div>
+</sc-if>
+
+</main>
+
+<sc-if value="{{ panelOpen }}" hint-placeholder-val="{{ true }}">
+<aside id="side-panel" aria-label="Thread, pins and members" style="flex: 0 0 380px; min-width: 0; display: flex; flex-direction: column; background: #FFFFFF; border-left: 1px solid #E7E2DB">
+
+<div style="flex-shrink: 0; padding: 16px 16px 12px; border-bottom: 1px solid #EFEAE4">
+<div role="tablist" aria-label="Side panel" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: #F2EEE9">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="min-height: 44px; padding: 0 4px; border: 0; border-radius: 10px; background: {{ t.bg }}; color: {{ t.fg }}; box-shadow: {{ t.shadow }}; font-size: 15px; font-weight: 600; white-space: nowrap">{{ t.label }}</button>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{ threadOn }}" hint-placeholder-val="{{ true }}">
+<div role="tabpanel" aria-label="Thread" style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column">
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 12px; padding: 16px">
+<sc-if value="{{ chefThread }}" hint-placeholder-val="{{ true }}">
+<article style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: #F7F4F0">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #15803D; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span>
+<div style="min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Chef</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Fri, Jan 28 · 1:15 PM · edited</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 20px">Tacos at 6 if the wind lets me 🌮</p>
+</article>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; font-weight: 600; color: #625A52">
+<span>3 replies</span>
+<span style="flex: 1; height: 1px; background: #E7E2DB"></span>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 8px">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #1E40AF; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<div style="min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Big Mike</span> · 1:22 PM</span>
+<p style="margin: 0; max-width: 280px; padding: 6px 12px; border-radius: 4px 16px 16px 16px; background: #F2EEE9; font-size: 15px; line-height: 20px">Taco bar is go. Folding table’s already up.</p>
+</div>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 8px">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #9D174D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span>
+<div style="min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52"><span style="font-weight: 600; color: #1C1917">Sandy</span> · 1:40 PM</span>
+<p style="margin: 0; max-width: 280px; padding: 6px 12px; border-radius: 4px 16px 16px 16px; background: #F2EEE9; font-size: 15px; line-height: 20px">Saving my appetite. And holding onto my hat.</p>
+</div>
+</div>
+<div style="align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+<p style="margin: 0; max-width: 280px; padding: 6px 12px; border-radius: 16px 16px 4px 16px; background: {{ accent }}; color: #FFFFFF; font-size: 15px; line-height: 20px"><span style="font-weight: 700">@Chef</span> cast iron’s in my truck if you need it</p>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">1:52 PM</span>
+</div>
+</sc-if>
+<sc-if value="{{ profThread }}" hint-placeholder-val="{{ false }}">
+<article style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: #F7F4F0">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #155E75; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span>
+<div style="min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">The Professor</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Fri, Jan 28 · 1:48 PM</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 20px">Advisory until 10 tonight. Stake everything down. <span style="color: {{ accentInk }}; text-decoration: underline">alerts.weather.gov</span></p>
+</article>
+<p style="margin: 0; padding: 24px 8px; font-size: 13px; line-height: 18px; color: #625A52; text-align: center">No replies yet. Start the thread below.</p>
+</sc-if>
+</div>
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px 14px; border-top: 1px solid #EFEAE4">
+<div style="display: flex; align-items: center; gap: 8px">
+<input type="text" placeholder="Reply in thread" aria-label="Reply in thread" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 1px solid #D6CFC6; border-radius: 22px; background: #FFFFFF; color: #1C1917; font: inherit; font-size: 15px">
+<button type="button" aria-label="Send reply" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; border-radius: 22px; background: {{ accent }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button>
+</div>
+<button type="button" role="checkbox" aria-checked="{{ alsoChat }}" onClick="{{ toggleAlsoChat }}" style="align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #1C1917; display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 20px; text-align: left">
+<span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; border: 2px solid {{ checkBorder }}; background: {{ checkBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ alsoChat }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+<span>Also send to chat</span>
+</button>
+<p style="margin: 0; padding: 0 4px; font-size: 12px; line-height: 16px; color: #625A52">{{ threadNote }}</p>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ pinsOn }}" hint-placeholder-val="{{ false }}">
+<div role="tabpanel" aria-label="Pins and bookmarks" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding: 12px 16px 16px">
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #625A52">Anyone can pin. The 3 newest show in the chat banner.</p>
+<sc-for list="{{ pinRows }}" as="p" hint-placeholder-count="6">
+<sc-if value="{{ p.isHead }}" hint-placeholder-val="{{ false }}"><h2 style="margin: 0; padding: 14px 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #625A52">{{ p.head }}</h2></sc-if>
+<sc-if value="{{ p.isPin }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 0; border-top: {{ p.sep }}">
+<sc-if value="{{ p.isPerson }}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: {{ p.color }}; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ p.initials }}</span></sc-if>
+<sc-if value="{{ p.isSystem }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg></span></sc-if>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; color: {{ p.textColor }}; text-wrap: pretty">{{ p.text }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">{{ p.meta }}</span>
+</span>
+<button type="button" onClick="{{ p.toggle }}" aria-label="{{ p.actionLabel }}" style="flex-shrink: 0; min-width: 52px; height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: {{ accent }}; font-size: 13px; font-weight: 600">{{ p.action }}</button>
+</div>
+</sc-if>
+</sc-for>
+<h2 style="margin: 0; padding: 18px 0 2px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #625A52">Your bookmarks</h2>
+<p style="margin: 0 0 4px; display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: #625A52"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>Only you see these. Click one to jump to it.</span></p>
+<sc-for list="{{ markRows }}" as="k" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 6px; border-top: {{ k.sep }}">
+<a href="{{ k.href }}" aria-label="{{ k.goLabel }}" style="flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 6px 0; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: {{ k.color }}; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ k.initials }}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; color: {{ k.textColor }}">{{ k.text }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">{{ k.meta }}</span>
+</span>
+</a>
+<button type="button" onClick="{{ k.toggle }}" aria-label="{{ k.actionLabel }}" style="flex-shrink: 0; min-width: 52px; height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: {{ accent }}; font-size: 13px; font-weight: 600">{{ k.action }}</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ membersOn }}" hint-placeholder-val="{{ false }}">
+<div role="tabpanel" aria-label="Members" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding: 12px 16px 16px">
+<p style="margin: 0 0 6px; font-size: 13px; line-height: 18px; color: #625A52">16 members + 1 guest · hover or click for the real name</p>
+<sc-for list="{{ members }}" as="m" hint-placeholder-count="17">
+<button type="button" onClick="{{ m.pick }}" aria-expanded="{{ m.open }}" title="{{ m.real }}" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: {{ m.sep }}; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: {{ m.color }}; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ m.initials }}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 4px; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap"><span>{{ m.name }}</span><sc-if value="{{ m.you }}" hint-placeholder-val="{{ false }}"><span style="font-weight: 400; color: #625A52">(you)</span></sc-if><sc-if value="{{ m.crown }}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Drunk King 2027" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A16207" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg></sc-if></span>
+<sc-if value="{{ m.open }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; line-height: 16px; color: #625A52">{{ m.real }}</span></sc-if>
+</span>
+<sc-if value="{{ m.admin }}" hint-placeholder-val="{{ false }}"><span style="flex-shrink: 0; padding: 0 6px; border-radius: 999px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 12px; line-height: 18px; font-weight: 700">Admin</span></sc-if>
+<sc-if value="{{ m.org }}" hint-placeholder-val="{{ false }}"><span style="flex-shrink: 0; padding: 0 6px; border-radius: 999px; background: #F2EEE9; color: #1C1917; font-size: 12px; line-height: 18px; font-weight: 700">Organizer 2028</span></sc-if>
+<sc-if value="{{ m.guest }}" hint-placeholder-val="{{ false }}"><span style="flex-shrink: 0; padding: 0 5px; border-radius: 999px; border: 1px solid #CFC7BD; color: #1C1917; font-size: 12px; line-height: 16px; font-weight: 700">Guest · 2028 only</span></sc-if>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+</aside>
+</sc-if>
+
+<sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" onClick="{{ closeMenus }}" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 2"></div></sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = {
+      panelOpen: true,
+      tab: 'thread',
+      thread: 'chef',
+      alsoChat: false,
+      pin: 0,
+      pinnedProf: false,
+      unpinned: {},
+      marks: { advisory: true, tacos: true, dust: true },
+      realName: null,
+      muteOpen: false,
+      mute: null,
+      mentionsOnly: false,
+      transcriptOpen: false,
+      laughOn: true,
+      poll: 'a',
+      reactOpen: false,
+      moreOpen: false,
+      profReact: null,
+      removed: false,
+      replyTo: false,
+      attachOpen: false,
+      addToMedia: true,
+      dragging: false,
+      dropped: 0,
+      latest: false,
+    };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const accentSoft = this.mix(accent, 0.12, '#FFFFFF');
+    const accentInk = this.mix(accent, 0.72, '#000000');
+    const s = this.state;
+    // Popovers close whenever another one opens or the side panel changes.
+    const shut = { muteOpen: false, attachOpen: false, reactOpen: false, moreOpen: false };
+    const show = (patch) => () => this.setState(Object.assign({}, shut, { panelOpen: true }, patch));
+    const stop = (e) => { if (e && e.preventDefault) e.preventDefault(); };
+    const files = (e) => !e || !e.dataTransfer || !e.dataTransfer.types || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0;
+
+    // Pins, newest first (Chat-Pins.dc.html). The 3 newest take turns in the banner.
+    // 'advisory' exists only after Dusty pins The Professor's message from the ⋯ menu,
+    // and drops out while an admin has removed that message.
+    const pinData = [
+      { id: 'advisory', initials: 'PR', color: '#155E75', text: 'Advisory until 10 tonight. Stake everything down.', meta: 'Pinned by you · just now' },
+      { id: 'meet', initials: 'MA', color: '#1E40AF', text: 'Meet at the Exit 42 gas station, 10 AM Thu', meta: 'Pinned by Big Mike · Jan 24' },
+      { id: 'water', initials: 'PR', color: '#155E75', text: 'Bring 2 gallons of water per person per day', meta: 'Pinned by The Professor · Jan 22' },
+      { id: 'firewood', system: true, text: 'Firewood: pay Big Mike by Thu, Jan 20', meta: 'Auto post · pinned by Big Mike · Jan 14' },
+      { id: 'quiet', initials: 'RK', color: '#7C2D12', text: 'Quiet hours? Never heard of them.', meta: 'Pinned by Rattler · Jan 10' },
+    ];
+    const listed = pinData.filter((x) => x.id !== 'advisory' || (s.pinnedProf && !s.removed));
+    const pinned = listed.filter((x) => !s.unpinned[x.id]);
+    const unpinned = listed.filter((x) => s.unpinned[x.id]);
+    const banner = pinned.slice(0, 3);
+    const older = pinned.slice(3);
+    const nb = banner.length;
+    const idx = nb ? s.pin % nb : 0;
+    const curPin = nb ? banner[idx] : null;
+    const blank = { isHead: false, isPin: false, head: '', isPerson: false, isSystem: false, initials: '', color: accent, text: '', textColor: '#1C1917', meta: '', action: '', actionLabel: '', sep: '0', toggle: () => {} };
+    const headRow = (label) => Object.assign({}, blank, { isHead: true, head: label });
+    const pinRow = (x, i, on) => Object.assign({}, blank, {
+      isPin: true,
+      isPerson: !x.system,
+      isSystem: !!x.system,
+      initials: x.initials || '',
+      color: x.color || accent,
+      text: x.text,
+      textColor: on ? '#1C1917' : '#625A52',
+      meta: on ? x.meta : 'Unpinned by you · just now',
+      action: on ? 'Unpin' : 'Undo',
+      actionLabel: (on ? 'Unpin: ' : 'Undo unpin: ') + x.text,
+      sep: i === 0 ? '0' : '1px solid #EFEAE4',
+      toggle: () => this.setState({ unpinned: Object.assign({}, this.state.unpinned, { [x.id]: on }) }),
+    });
+    const pinRows = [];
+    if (nb) pinRows.push(headRow('In the chat banner · ' + nb + ' newest'), ...banner.map((x, i) => pinRow(x, i, true)));
+    if (older.length) pinRows.push(headRow('Older'), ...older.map((x, i) => pinRow(x, i, true)));
+    if (unpinned.length) pinRows.push(headRow('Unpinned just now'), ...unpinned.map((x, i) => pinRow(x, i, false)));
+
+    // Your private bookmarks (Chat-Pins.dc.html); each jumps to its message.
+    const markData = [
+      { id: 'advisory', who: 'The Professor', initials: 'PR', color: '#155E75', when: 'Fri, Jan 28 · 1:48 PM', text: 'Advisory until 10 tonight. Stake everything down.', href: '#m-prof' },
+      { id: 'tacos', who: 'Chef', initials: 'KS', color: '#15803D', when: 'Fri, Jan 28 · 1:15 PM', text: 'Tacos at 6 if the wind lets me 🌮', href: '#m-chef' },
+      { id: 'dust', who: 'Rattler', initials: 'RK', color: '#7C2D12', when: 'Fri, Jan 28 · 11:40 AM', text: 'Video · Dust wall incoming', href: '#msg-dust' },
+    ];
+    const markRows = markData.map((x, i) => {
+      const kept = !!s.marks[x.id];
+      const text = x.id === 'advisory' && s.removed ? 'Message removed by admin' : x.text;
+      return {
+        initials: x.initials,
+        color: x.color,
+        text,
+        textColor: kept && text === x.text ? '#1C1917' : '#625A52',
+        meta: kept ? x.who + ' · ' + x.when : 'Bookmark removed',
+        href: x.href,
+        goLabel: 'Go to the message from ' + x.who + ': ' + text,
+        action: kept ? 'Remove' : 'Undo',
+        actionLabel: (kept ? 'Remove bookmark: ' : 'Undo remove: ') + text,
+        sep: i === 0 ? '0' : '1px solid #EFEAE4',
+        toggle: () => this.setState({ marks: Object.assign({}, this.state.marks, { [x.id]: !this.state.marks[x.id] }) }),
+      };
+    });
+
+    // 16 members + 1 guest. Nickname first; the real name shows on hover (title) or click.
+    const roster = [
+      ['dusty', 'Dusty', 'Dustin Hale', 'DH', '#9A3412', 'you admin org'],
+      ['mike', 'Big Mike', 'Michael Alvarez', 'MA', '#1E40AF', 'org'],
+      ['prof', 'The Professor', 'Priya Raman', 'PR', '#155E75', 'admin'],
+      ['sandy', 'Sandy', 'Alexandra Sandoval', 'AS', '#9D174D', ''],
+      ['tumble', 'Tumbleweed', 'Tom Becker', 'TB', '#854D0E', ''],
+      ['pete', 'Cactus Pete', 'Peter Nguyen', 'PN', '#166534', ''],
+      ['sparky', 'Sparky', 'Jordan Ellis', 'JE', '#6B21A8', ''],
+      ['mo', 'Mojave Mo', 'Maurice Okafor', 'MO', '#3F3F46', ''],
+      ['rattler', 'Rattler', 'Ryan Kowalski', 'RK', '#7C2D12', ''],
+      ['sunny', 'Sunny', 'Hannah Brooks', 'HB', '#A16207', ''],
+      ['scout', 'Scout', 'Lena Fischer', 'LF', '#0F766E', ''],
+      ['smokey', 'Smokey', 'Marcus Reed', 'MR', '#44403C', 'crown'],
+      ['chef', 'Chef', 'Kenji Sato', 'KS', '#15803D', ''],
+      ['coyote', 'Coyote', 'Carlos Mendez', 'CM', '#B45309', ''],
+      ['biscuit', 'Biscuit', 'Beth Larson', 'BL', '#BE185D', ''],
+      ['doc', 'Doc', 'Daniel Cho', 'DC', '#1D4ED8', ''],
+      ['jess', 'Jess', 'Jessica Park', 'JP', '#6D28D9', 'guest'],
+    ];
+    const members = roster.map(([id, name, real, initials, color, flags], i) => ({
+      name,
+      real,
+      initials,
+      color,
+      open: s.realName === id,
+      you: flags.indexOf('you') >= 0,
+      admin: flags.indexOf('admin') >= 0,
+      org: flags.indexOf('org') >= 0,
+      guest: flags.indexOf('guest') >= 0,
+      crown: flags.indexOf('crown') >= 0,
+      sep: i === 0 ? '0' : '1px solid #EFEAE4',
+      pick: () => this.setState({ realName: this.state.realName === id ? null : id }),
+    }));
+
+    const tabs = [['thread', 'Thread'], ['pins', 'Pins · ' + pinned.length], ['members', 'Members · 17']].map(([id, label]) => {
+      const on = s.tab === id;
+      return {
+        label,
+        on,
+        bg: on ? '#FFFFFF' : 'transparent',
+        fg: on ? '#1C1917' : '#625A52',
+        shadow: on ? '0 1px 3px rgba(28,25,23,0.16)' : 'none',
+        pick: () => this.setState(Object.assign({}, shut, { tab: id })),
+      };
+    });
+
+    // Mute options and wording: Chat-Mute.dc.html.
+    const muteData = [
+      { id: '1h', label: 'For 1 hour', status: 'Muted until 3:15 PM' },
+      { id: '8h', label: 'For 8 hours', status: 'Muted until 10:15 PM' },
+      { id: 'tomorrow', label: 'Until tomorrow', status: 'Muted until 8 AM tomorrow' },
+      { id: 'forever', label: 'Until I turn it back on', status: 'Muted until you turn it back on' },
+    ];
+    const muted = muteData.find((o) => o.id === s.mute) || null;
+    const muteOptions = muteData.map((o, i) => {
+      const on = s.mute === o.id;
+      return {
+        label: o.label,
+        on,
+        ring: on ? accent : '#8C8279',
+        fill: on ? accent : 'transparent',
+        sep: i === 0 ? '0' : '1px solid #EFEAE4',
+        pick: () => this.setState({ mute: o.id }),
+      };
+    });
+    let muteStatus = s.mentionsOnly ? 'Not muted · only @mentions of you notify you' : 'Not muted · every message notifies you';
+    if (muted) muteStatus = muted.status;
+
+    // Poll: Chat.dc.html (one pick, changeable; Dusty's vote is on 10:30 PM).
+    const options = [
+      { id: 'a', label: '10:30 PM', others: 7 },
+      { id: 'b', label: '11 PM', others: 3 },
+      { id: 'c', label: 'After the fire dies', others: 2 },
+    ];
+    const total = options.reduce((n, o) => n + o.others, 0) + 1;
+    const pollOptions = options.map((o) => {
+      const on = s.poll === o.id;
+      const votes = o.others + (on ? 1 : 0);
+      return {
+        label: o.label,
+        on,
+        votes: votes === 1 ? '1 vote' : votes + ' votes',
+        pct: Math.round((votes / total) * 100) + '%',
+        fill: on ? accentSoft : '#F2EEE9',
+        border: on ? accent : '#E7E2DB',
+        pick: () => this.setState({ poll: o.id }),
+      };
+    });
+    const wave = [10, 16, 22, 14, 26, 18, 12, 24, 16, 20, 10, 8, 18, 26, 22, 14, 10, 20, 16, 12, 24, 18, 8, 14, 20, 12, 16, 10, 8, 6]
+      .map((h) => ({ h: h + 'px' }));
+
+    // Hover actions, shown on The Professor's message.
+    const reactData = [
+      { id: 'up', e: '👍', name: 'thumbs up' },
+      { id: 'heart', e: '❤️', name: 'heart' },
+      { id: 'laugh', e: '😂', name: 'laughing' },
+      { id: 'fire', e: '🔥', name: 'fire' },
+      { id: 'wow', e: '😮', name: 'wow' },
+      { id: 'sad', e: '😢', name: 'sad' },
+    ];
+    const picked = reactData.find((x) => x.id === s.profReact) || null;
+    const quickReacts = reactData.map((x) => {
+      const on = s.profReact === x.id;
+      return {
+        e: x.e,
+        on,
+        bg: on ? accentSoft : 'transparent',
+        label: on ? 'Your reaction: ' + x.name + '. Click to remove it' : 'React with ' + x.name,
+        pick: () => this.setState({ profReact: on ? null : x.id, reactOpen: false }),
+      };
+    });
+    const profPinned = s.pinnedProf && !s.unpinned.advisory;
+    const chefThread = s.thread === 'chef';
+    const chefOpen = s.panelOpen && s.tab === 'thread' && chefThread;
+
+    return {
+      accent,
+      accentSoft,
+      accentInk,
+      // drag files onto the conversation to attach
+      dragging: s.dragging,
+      dragEnter: (e) => {
+        stop(e);
+        if (!this.state.dragging && files(e)) this.setState(Object.assign({}, shut, { dragging: true }));
+      },
+      dragOver: stop,
+      swallowDrop: stop,
+      dragLeave: () => this.setState({ dragging: false }),
+      dropFiles: (e) => {
+        stop(e);
+        const list = e && e.dataTransfer ? e.dataTransfer.files : null;
+        const k = list ? list.length : 1;
+        this.setState(k ? { dragging: false, dropped: this.state.dropped + k } : { dragging: false });
+      },
+      dropNote: s.addToMedia ? 'Photos and videos also go to Media · switch that off in the + menu' : 'Chat only · Also add to Media is off',
+      hasDropped: s.dropped > 0,
+      droppedLabel: s.dropped + (s.dropped === 1 ? ' file' : ' files') + ' ready to send',
+      droppedNote: s.addToMedia ? 'Photos and videos also go to Media' : 'Chat only · not added to Media',
+      clearDropped: () => this.setState({ dropped: 0 }),
+      // side panel
+      panelOpen: s.panelOpen,
+      panelBtn: s.panelOpen ? 'Hide panel' : 'Show panel',
+      togglePanel: () => this.setState(Object.assign({}, shut, { panelOpen: !this.state.panelOpen })),
+      tabs,
+      threadOn: s.tab === 'thread',
+      pinsOn: s.tab === 'pins',
+      membersOn: s.tab === 'members',
+      openMembers: show({ tab: 'members' }),
+      openPins: show({ tab: 'pins' }),
+      openChefThread: show({ tab: 'thread', thread: 'chef' }),
+      openProfThread: show({ tab: 'thread', thread: 'prof' }),
+      chefThread,
+      profThread: !chefThread,
+      chefThreadOpen: chefOpen,
+      chefThreadBg: chefOpen ? accentSoft : 'transparent',
+      chefRing: chefOpen ? accentSoft : '#F5F3F0',
+      threadNote: chefThread ? 'Replies notify Chef and people in this thread' : 'Replies notify The Professor and people in this thread',
+      alsoChat: s.alsoChat,
+      checkBg: s.alsoChat ? accent : '#FFFFFF',
+      checkBorder: s.alsoChat ? accent : '#8C8279',
+      toggleAlsoChat: () => this.setState({ alsoChat: !this.state.alsoChat }),
+      pinRows,
+      markRows,
+      members,
+      // pinned banner
+      pinPos: nb ? 'Pinned · ' + (idx + 1) + ' of ' + nb : 'No pins',
+      pinText: curPin ? curPin.text : 'Pin a message from its ⋯ menu',
+      pinLabel: curPin ? 'Pinned · ' + (idx + 1) + ' of ' + nb + ' · ' + curPin.text + '. Click for the next pin' : 'No pins. Pin a message from its ⋯ menu',
+      pinBars: (nb ? banner : [null]).map((x, i) => ({ bg: nb && i === idx ? accent : '#E7E2DB' })),
+      nextPin: () => this.setState({ pin: nb ? (idx + 1) % nb : 0 }),
+      allPinsText: pinned.length ? 'All ' + pinned.length : 'Pins',
+      allPinsLabel: pinned.length ? 'All ' + pinned.length + ' pins and your bookmarks' : 'Pins and your bookmarks',
+      // mute
+      muteOpen: s.muteOpen,
+      toggleMute: () => this.setState(Object.assign({}, shut, { muteOpen: !this.state.muteOpen })),
+      isMuted: !!muted,
+      notMuted: !muted,
+      bellLabel: 'Chat notifications: ' + (muted ? muted.status : (s.mentionsOnly ? 'mentions only' : 'on')),
+      bellBg: muted ? accentSoft : '#FFFFFF',
+      bellFg: muted ? accentInk : '#1C1917',
+      bellBorder: muted ? accent : '#E7E2DB',
+      muteOptions,
+      muteStatus,
+      unmute: () => this.setState({ mute: null }),
+      mentionsOnly: s.mentionsOnly,
+      mentionsTrack: s.mentionsOnly ? accent : '#8C8279',
+      mentionsKnob: s.mentionsOnly ? 'flex-end' : 'flex-start',
+      toggleMentions: () => this.setState({ mentionsOnly: !this.state.mentionsOnly }),
+      // conversation: opens at the first unread message, under the "New messages" line.
+      // "Jump to latest" bottom-anchors the pane (column-reverse) on the newest messages.
+      // The pill floats above the messages (the toolbar sits below it) and steps aside while a message menu is open.
+      logDir: s.latest ? 'column-reverse' : 'column',
+      showJump: !s.latest && !s.reactOpen && !s.moreOpen,
+      jumpLatest: () => this.setState(Object.assign({}, shut, { latest: true })),
+      wave,
+      transcriptOpen: s.transcriptOpen,
+      transcriptClosed: !s.transcriptOpen,
+      transcriptLabel: s.transcriptOpen ? 'Transcript · made privately on our server' : 'Show transcript',
+      toggleTranscript: () => this.setState({ transcriptOpen: !this.state.transcriptOpen }),
+      laughOn: s.laughOn,
+      laughCount: s.laughOn ? 4 : 3,
+      laughLabel: s.laughOn ? 'Laughing, 4 reactions including yours' : 'Laughing, 3 reactions',
+      laughBg: s.laughOn ? accentSoft : '#FFFFFF',
+      laughBorder: s.laughOn ? accent : '#E7E2DB',
+      laughFg: s.laughOn ? accentInk : '#1C1917',
+      toggleLaugh: () => this.setState({ laughOn: !this.state.laughOn }),
+      pollOptions,
+      // The Professor's message: hover toolbar, ⋯ menu, admin remove
+      profShown: !s.removed,
+      profRemoved: s.removed,
+      reactOpen: s.reactOpen,
+      moreOpen: s.moreOpen,
+      reactBtnBg: s.reactOpen ? accentSoft : 'transparent',
+      moreBtnBg: s.moreOpen ? accentSoft : 'transparent',
+      toggleReact: () => this.setState(Object.assign({}, shut, { reactOpen: !this.state.reactOpen })),
+      toggleMore: () => this.setState(Object.assign({}, shut, { moreOpen: !this.state.moreOpen })),
+      quickReacts,
+      hasProfReact: !!picked,
+      profReactEmoji: picked ? picked.e : '',
+      profReactLabel: picked ? 'Your reaction: ' + picked.name + ', 1. Click to remove it' : '',
+      clearProfReact: () => this.setState({ profReact: null }),
+      replyProf: () => this.setState(Object.assign({}, shut, { replyTo: true })),
+      pinProfLabel: profPinned ? 'Unpin' : 'Pin',
+      togglePinProf: () => {
+        const un = Object.assign({}, this.state.unpinned, { advisory: false });
+        this.setState(Object.assign({}, shut, profPinned ? { pinnedProf: false, unpinned: un } : { pinnedProf: true, pin: 0, unpinned: un }));
+      },
+      markProfLabel: s.marks.advisory ? 'Remove bookmark' : 'Bookmark',
+      toggleMarkProf: () => this.setState(Object.assign({}, shut, { marks: Object.assign({}, this.state.marks, { advisory: !this.state.marks.advisory }) })),
+      // While removed it drops out of the pins (Undo brings it back); its empty thread closes.
+      removeProf: () => this.setState(Object.assign({}, shut, { removed: true, replyTo: false, thread: 'chef' })),
+      undoRemove: () => this.setState({ removed: false }),
+      menuOpen: s.muteOpen || s.attachOpen || s.reactOpen || s.moreOpen,
+      closeMenus: () => this.setState(shut),
+      // composer
+      replying: s.replyTo && !s.removed,
+      clearReply: () => this.setState({ replyTo: false }),
+      attachOpen: s.attachOpen,
+      attachClosed: !s.attachOpen,
+      attachBg: s.attachOpen ? accentSoft : '#F2EEE9',
+      attachLabel: s.attachOpen ? 'Close attachments' : 'Attach a photo, video, poll or live location',
+      toggleAttach: () => this.setState(Object.assign({}, shut, { attachOpen: !this.state.attachOpen })),
+      addToMedia: s.addToMedia,
+      mediaTrack: s.addToMedia ? accent : '#8C8279',
+      mediaKnob: s.addToMedia ? 'flex-end' : 'flex-start',
+      toggleAddToMedia: () => this.setState({ addToMedia: !this.state.addToMedia }),
+    };
+  }
+}
+</script>
+</body>
+</html>

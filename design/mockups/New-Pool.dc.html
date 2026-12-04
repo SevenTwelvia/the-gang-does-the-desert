@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New pool</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 830px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 16px">
+<a href="Money.dc.html" style="justify-self: start; min-height: 44px; display: flex; align-items: center; font-size: 17px; color: {{ accentInk }}; text-decoration: none">Cancel</a>
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">New pool</h1>
+<span></span>
+</header>
+
+<main style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 12px; padding: 2px 16px 16px">
+
+<p style="flex-shrink: 0; margin: 0; font-size: 13px; line-height: 18px; color: #625A52">For 2028 · Golden Hour. Anyone in the group can start a pool; everyone sees it and its history.</p>
+
+<section aria-labelledby="kind-h" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<h2 id="kind-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">What kind?</h2>
+<div role="radiogroup" aria-labelledby="kind-h" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+
+<button type="button" role="radio" aria-checked="{{ isPledge }}" onClick="{{ pickPledge }}" style="display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 2px solid {{ pledgeRing }}; background: #FFFFFF; color: #1C1917; text-align: left">
+<span style="display: flex; align-items: center; justify-content: space-between">
+<span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 8px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"></path><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"></path><path d="m2 16 6 6"></path><circle cx="16" cy="9" r="2.9"></circle><circle cx="6" cy="5" r="3"></circle></svg></span>
+<span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 10px; border: 2px solid {{ pledgeDot }}; background: {{ pledgeFill }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+</span>
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Pledge any amount</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">People chip in what they like toward a goal</span>
+</span>
+</button>
+
+<button type="button" role="radio" aria-checked="{{ isEven }}" onClick="{{ pickEven }}" style="display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 2px solid {{ evenRing }}; background: #FFFFFF; color: #1C1917; text-align: left">
+<span style="display: flex; align-items: center; justify-content: space-between">
+<span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 8px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
+<span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 10px; border: 2px solid {{ evenDot }}; background: {{ evenFill }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+</span>
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Even split</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Split evenly across everyone going</span>
+</span>
+</button>
+
+<button type="button" role="radio" aria-checked="{{ isOptin }}" onClick="{{ pickOptin }}" style="display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 2px solid {{ optinRing }}; background: #FFFFFF; color: #1C1917; text-align: left">
+<span style="display: flex; align-items: center; justify-content: space-between">
+<span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 8px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" x2="19" y1="8" y2="14"></line><line x1="22" x2="16" y1="11" y2="11"></line></svg></span>
+<span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 10px; border: 2px solid {{ optinDot }}; background: {{ optinFill }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+</span>
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Opt-in split</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Only people who tap “I’m in” share it</span>
+</span>
+</button>
+
+<button type="button" role="radio" aria-checked="{{ isBought }}" onClick="{{ pickBought }}" style="display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 2px solid {{ boughtRing }}; background: #FFFFFF; color: #1C1917; text-align: left">
+<span style="display: flex; align-items: center; justify-content: space-between">
+<span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 8px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 17.5v-11"></path></svg></span>
+<span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 10px; border: 2px solid {{ boughtDot }}; background: {{ boughtFill }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+</span>
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Already bought</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">You paid already; people pay you back</span>
+</span>
+</button>
+
+</div>
+</section>
+
+<section aria-label="Pool details" style="flex-shrink: 0; background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 48px">
+<span style="width: 108px; flex-shrink: 0; font-size: 15px; line-height: 20px; font-weight: 600">Name</span>
+<input type="text" placeholder="e.g. Firewood" style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 17px">
+</label>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid #EFEAE4">
+<label for="amt" style="width: 108px; flex-shrink: 0; font-size: 15px; line-height: 20px; font-weight: 600">{{ amountLabel }}</label>
+<span aria-hidden="true" style="font-size: 17px; font-weight: 600; color: #625A52">$</span>
+<input id="amt" type="text" inputmode="decimal" placeholder="0.00" style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 17px">
+<span style="font-size: 13px; font-weight: 600; color: #625A52">USD</span>
+</div>
+<div style="display: flex; flex-direction: column; padding-bottom: 10px">
+<sc-if value="{{ isPledge }}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">People pledge any amount and can change it until you buy. If the final cost differs, any extra is refunded.</p></sc-if>
+<sc-if value="{{ isEven }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Split evenly among the 14 going, exact to the cent. If the final cost differs, shares are recalculated.</p></sc-if>
+<sc-if value="{{ isOptin }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Split evenly among everyone who taps “I’m in.” If the final cost differs, shares are recalculated.</p></sc-if>
+<sc-if value="{{ isBought }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">People pay you back their share, exact to the cent.</p></sc-if>
+</div>
+<sc-if value="{{ isBought }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid #EFEAE4">
+<span id="split-l" style="font-size: 15px; line-height: 20px; font-weight: 600">Who pays you back</span>
+<div role="radiogroup" aria-labelledby="split-l" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: #F2EEE9">
+<button type="button" role="radio" aria-checked="{{ splitEven }}" onClick="{{ pickSplitEven }}" style="height: 38px; border: 0; border-radius: 9px; background: {{ splitEvenBg }}; color: {{ splitEvenFg }}; font-size: 15px; font-weight: 600">Everyone going</button>
+<button type="button" role="radio" aria-checked="{{ splitOptin }}" onClick="{{ pickSplitOptin }}" style="height: 38px; border: 0; border-radius: 9px; background: {{ splitOptinBg }}; color: {{ splitOptinFg }}; font-size: 15px; font-weight: 600">Opt-in</button>
+</div>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Even split among the 14 going, or opt-in: only people who tap “I’m in” share it.</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #F2EEE9; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Receipt photo</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Optional</span></span>
+<button type="button" aria-label="Attach receipt photo" style="height: 44px; padding: 0 16px; flex-shrink: 0; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600">Attach</button>
+</div>
+</div>
+</sc-if>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span style="width: 108px; flex-shrink: 0; font-size: 15px; line-height: 20px; font-weight: 600">Collector</span>
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #9A3412; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px">You (Dusty)</span><span style="font-size: 12px; line-height: 16px; color: #625A52">You by default</span></span>
+<button type="button" aria-label="Change collector" style="min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: {{ accent }}; font-size: 15px; font-weight: 600">Change</button>
+</div>
+<button type="button" aria-label="Pay-by deadline: optional, choose a date" style="min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span style="width: 108px; flex-shrink: 0; font-size: 15px; line-height: 20px; font-weight: 600">Pay by</span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; color: #625A52">Optional · choose a date</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>
+</button>
+</section>
+
+<section aria-labelledby="more-h" style="flex-shrink: 0; background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<button type="button" onClick="{{ toggleMore }}" aria-expanded="{{ moreOpen }}" style="min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #F2EEE9; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h.01"></path><path d="M3 18h.01"></path><path d="M3 6h.01"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M8 6h13"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span id="more-h" style="font-size: 15px; line-height: 20px; font-weight: 600">More details</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Itemized list, notes &amp; photos, store link</span>
+</span>
+<sc-if value="{{ moreClosed }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+<sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if>
+</button>
+<sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 12px 0 14px; border-top: 1px solid #EFEAE4">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600; color: #625A52">Itemized list</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">What it buys, with quantities and prices</span>
+<button type="button" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add item</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="notes" style="font-size: 13px; line-height: 18px; font-weight: 600; color: #625A52">Notes &amp; photos</label>
+<textarea id="notes" rows="3" style="height: 72px; padding: 10px 12px; border: 1px solid #CFC7BD; border-radius: 12px; background: #FFFFFF; color: #1C1917; font: inherit; font-size: 15px; line-height: 20px; resize: none"></textarea>
+<button type="button" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>Add photos</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="link" style="font-size: 13px; line-height: 18px; font-weight: 600; color: #625A52">Store or product link</label>
+<div style="height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid #CFC7BD; border-radius: 12px; background: #FFFFFF">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+<input id="link" type="url" placeholder="https://" style="flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 15px">
+</div>
+</div>
+</div>
+</sc-if>
+</section>
+
+<button type="button" role="switch" aria-checked="{{ post }}" onClick="{{ togglePost }}" style="flex-shrink: 0; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 0; border-radius: 18px; background: #FFFFFF; color: #1C1917; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Post in chat when created</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">An automatic post tells the group</span>
+</span>
+<span aria-hidden="true" style="width: 51px; height: 31px; flex-shrink: 0; padding: 2px; border-radius: 16px; background: {{ postTrack }}; display: flex; justify-content: {{ postJustify }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></span>
+</button>
+
+<a href="Money-Pools.dc.html" style="flex-shrink: 0; height: 50px; border-radius: 14px; background: {{ accent }}; color: #FFFFFF; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Create pool</a>
+
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":830}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { kind: 'pledge', split: 'even', post: true, more: false };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const s = this.state;
+    const kind = s.kind;
+    const ring = (on) => (on ? accent : '#FFFFFF');
+    const dot = (on) => (on ? accent : '#CFC7BD');
+    const fill = (on) => (on ? accent : '#FFFFFF');
+    const seg = (on) => (on ? { bg: '#FFFFFF', fg: '#1C1917' } : { bg: 'transparent', fg: '#625A52' });
+    const labels = { pledge: 'Goal', even: 'Total to split', optin: 'Total to split', bought: 'What you paid' };
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      isPledge: kind === 'pledge',
+      isEven: kind === 'even',
+      isOptin: kind === 'optin',
+      isBought: kind === 'bought',
+      pledgeRing: ring(kind === 'pledge'),
+      evenRing: ring(kind === 'even'),
+      optinRing: ring(kind === 'optin'),
+      boughtRing: ring(kind === 'bought'),
+      pledgeDot: dot(kind === 'pledge'),
+      evenDot: dot(kind === 'even'),
+      optinDot: dot(kind === 'optin'),
+      boughtDot: dot(kind === 'bought'),
+      pledgeFill: fill(kind === 'pledge'),
+      evenFill: fill(kind === 'even'),
+      optinFill: fill(kind === 'optin'),
+      boughtFill: fill(kind === 'bought'),
+      pickPledge: () => this.setState({ kind: 'pledge' }),
+      pickEven: () => this.setState({ kind: 'even' }),
+      pickOptin: () => this.setState({ kind: 'optin' }),
+      pickBought: () => this.setState({ kind: 'bought' }),
+      amountLabel: labels[kind],
+      splitEven: s.split === 'even',
+      splitOptin: s.split === 'optin',
+      splitEvenBg: seg(s.split === 'even').bg,
+      splitEvenFg: seg(s.split === 'even').fg,
+      splitOptinBg: seg(s.split === 'optin').bg,
+      splitOptinFg: seg(s.split === 'optin').fg,
+      pickSplitEven: () => this.setState({ split: 'even' }),
+      pickSplitOptin: () => this.setState({ split: 'optin' }),
+      moreOpen: s.more,
+      moreClosed: !s.more,
+      toggleMore: () => this.setState({ more: !s.more }),
+      post: s.post,
+      postTrack: s.post ? accent : '#8C847C',
+      postJustify: s.post ? 'flex-end' : 'flex-start',
+      togglePost: () => this.setState({ post: !s.post }),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,760 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-02T20:53:31Z"
+ },
+ "title": "Desert Gang Mockups",
+ "launch": {
+  "view": "canvas",
+  "page": "home"
+ },
+ "pages": [
+  {
+   "id": "home",
+   "name": "Home"
+  },
+  {
+   "id": "money",
+   "name": "Money"
+  },
+  {
+   "id": "media",
+   "name": "Media"
+  },
+  {
+   "id": "chat",
+   "name": "Chat"
+  },
+  {
+   "id": "prizes",
+   "name": "Prizes"
+  },
+  {
+   "id": "start",
+   "name": "Getting started"
+  },
+  {
+   "id": "you",
+   "name": "Profile & admin"
+  },
+  {
+   "id": "wrapped",
+   "name": "Desert Wrapped"
+  },
+  {
+   "id": "big",
+   "name": "Desktop & TV"
+  },
+  {
+   "id": "look",
+   "name": "Look & icon"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1010,
+   "title": "Home · 10 days before",
+   "page": "home",
+   "is_interactive": true
+  },
+  "Home-During.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 960,
+   "title": "Home · During the trip",
+   "page": "home",
+   "is_interactive": true
+  },
+  "Home-After.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1070,
+   "title": "Home · After the trip",
+   "page": "home",
+   "is_interactive": true
+  },
+  "Weather.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 880,
+   "title": "Weather",
+   "page": "home",
+   "is_interactive": true
+  },
+  "Directions.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 940,
+   "title": "Getting there",
+   "page": "home",
+   "is_interactive": true
+  },
+  "Past-Trip.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 880,
+   "title": "Past trip · 2027",
+   "page": "home",
+   "is_interactive": true
+  },
+  "Money.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1070,
+   "title": "Money · My to-do",
+   "page": "money",
+   "is_interactive": true
+  },
+  "Money-Pools.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 810,
+   "title": "Money · All pools",
+   "page": "money",
+   "is_interactive": true
+  },
+  "Pool-Firewood.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1050,
+   "title": "Pool · Firewood",
+   "page": "money",
+   "is_interactive": true
+  },
+  "Pay-Sheet.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pay Big Mike",
+   "page": "money",
+   "is_interactive": true
+  },
+  "Expense-Kitchen.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1180,
+   "title": "Already bought · Camp kitchen run",
+   "page": "money",
+   "is_interactive": true
+  },
+  "New-Pool.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 830,
+   "title": "New pool",
+   "page": "money",
+   "is_interactive": true
+  },
+  "Money-History.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 1040,
+   "title": "Money · Change history",
+   "page": "money",
+   "is_interactive": true
+  },
+  "Media.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1080,
+   "title": "Media · Trip timeline",
+   "page": "media",
+   "is_interactive": true
+  },
+  "Media-Viewer.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Photo viewer",
+   "page": "media",
+   "is_interactive": true
+  },
+  "Media-Upload.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Uploading",
+   "page": "media",
+   "is_interactive": true
+  },
+  "Media-BestOf.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1030,
+   "title": "Best of, filters & download",
+   "page": "media",
+   "is_interactive": true
+  },
+  "Chat.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 2004,
+   "title": "Chat",
+   "page": "chat",
+   "is_interactive": true
+  },
+  "Chat-GIF.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "GIF picker",
+   "page": "chat",
+   "is_interactive": true
+  },
+  "Chat-Voice.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Voice note",
+   "page": "chat",
+   "is_interactive": true
+  },
+  "Chat-Thread.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Thread",
+   "page": "chat",
+   "is_interactive": true
+  },
+  "Chat-Actions.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Message actions",
+   "page": "chat",
+   "is_interactive": true
+  },
+  "Chat-Pins.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pinned messages",
+   "page": "chat",
+   "is_interactive": true
+  },
+  "Chat-Mute.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Mute & alerts",
+   "page": "chat",
+   "is_interactive": true
+  },
+  "Prizes.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1090,
+   "title": "Desert Olympics · Ballot",
+   "page": "prizes",
+   "is_interactive": true
+  },
+  "Prizes-Vote.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1030,
+   "title": "Vote · Best Camp Addition",
+   "page": "prizes",
+   "is_interactive": true
+  },
+  "Prizes-Nominate.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Add a nominee",
+   "page": "prizes",
+   "is_interactive": true
+  },
+  "Prizes-Categories.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1180,
+   "title": "Categories · before voting",
+   "page": "prizes",
+   "is_interactive": true
+  },
+  "Prizes-Live.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ceremony · following along",
+   "page": "prizes",
+   "is_interactive": true
+  },
+  "Hall-of-Fame.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1190,
+   "title": "Hall of Fame",
+   "page": "prizes",
+   "is_interactive": true
+  },
+  "Invite.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 830,
+   "title": "Invite link · opens in the browser",
+   "page": "start",
+   "is_interactive": true
+  },
+  "Create-Account.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 800,
+   "title": "Create your account",
+   "page": "start",
+   "is_interactive": true
+  },
+  "Install-Guide.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 720,
+   "title": "Add to Home Screen",
+   "page": "start",
+   "is_interactive": true
+  },
+  "Setup-Profile.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 870,
+   "title": "Photo & nickname",
+   "page": "start",
+   "is_interactive": true
+  },
+  "Setup-Notifications.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 960,
+   "title": "Turn on notifications",
+   "page": "start",
+   "is_interactive": true
+  },
+  "Tour.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Quick tour",
+   "page": "start",
+   "is_interactive": true
+  },
+  "Profile.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 920,
+   "title": "Profile · Smokey",
+   "page": "you",
+   "is_interactive": true
+  },
+  "Nickname.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Change nickname",
+   "page": "you",
+   "is_interactive": true
+  },
+  "Settings.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1190,
+   "title": "You & settings",
+   "page": "you",
+   "is_interactive": true
+  },
+  "Admin-Members.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1270,
+   "title": "Members & invites",
+   "page": "you",
+   "is_interactive": true
+  },
+  "Trip-Setup.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1240,
+   "title": "Trip setup",
+   "page": "you",
+   "is_interactive": true
+  },
+  "Search.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 960,
+   "title": "Search",
+   "page": "you",
+   "is_interactive": true
+  },
+  "Wrapped-1.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Desert Wrapped · 1",
+   "page": "wrapped",
+   "is_interactive": true
+  },
+  "Wrapped-2.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Desert Wrapped · 2",
+   "page": "wrapped",
+   "is_interactive": true
+  },
+  "Wrapped-3.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Desert Wrapped · 3",
+   "page": "wrapped",
+   "is_interactive": true
+  },
+  "Desktop-Home.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1510,
+   "title": "Desktop · Home",
+   "page": "big",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Ceremony-TV.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "title": "Ceremony · TV",
+   "page": "big",
+   "is_interactive": true
+  },
+  "Style.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 2720,
+   "title": "Design language",
+   "page": "look"
+  },
+  "Icon.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 920,
+   "title": "App icon options",
+   "page": "look"
+  },
+  "Dark-Home.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 390,
+   "h": 1010,
+   "title": "Dark mode · Home",
+   "page": "look",
+   "is_interactive": true
+  },
+  "Dark-Chat.dc.html": {
+   "x": 3190,
+   "y": 0,
+   "w": 390,
+   "h": 2004,
+   "title": "Dark mode · Chat",
+   "page": "look",
+   "is_interactive": true
+  },
+  "Desktop-Media.dc.html": {
+   "x": 0,
+   "y": 1700,
+   "w": 1440,
+   "h": 960,
+   "title": "Desktop · Media",
+   "page": "big",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Desktop-Chat.dc.html": {
+   "x": 1520,
+   "y": 1700,
+   "w": 1440,
+   "h": 960,
+   "title": "Desktop · Chat",
+   "page": "big",
+   "is_interactive": true,
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Home-During.dc.html",
+  "Home-After.dc.html",
+  "Weather.dc.html",
+  "Directions.dc.html",
+  "Past-Trip.dc.html",
+  "Money.dc.html",
+  "Money-Pools.dc.html",
+  "Pool-Firewood.dc.html",
+  "Pay-Sheet.dc.html",
+  "Expense-Kitchen.dc.html",
+  "New-Pool.dc.html",
+  "Money-History.dc.html",
+  "Media.dc.html",
+  "Media-Viewer.dc.html",
+  "Media-Upload.dc.html",
+  "Media-BestOf.dc.html",
+  "Chat.dc.html",
+  "Chat-GIF.dc.html",
+  "Chat-Voice.dc.html",
+  "Chat-Thread.dc.html",
+  "Chat-Actions.dc.html",
+  "Chat-Pins.dc.html",
+  "Chat-Mute.dc.html",
+  "Prizes.dc.html",
+  "Prizes-Vote.dc.html",
+  "Prizes-Nominate.dc.html",
+  "Prizes-Categories.dc.html",
+  "Prizes-Live.dc.html",
+  "Hall-of-Fame.dc.html",
+  "Invite.dc.html",
+  "Create-Account.dc.html",
+  "Setup-Profile.dc.html",
+  "Install-Guide.dc.html",
+  "Setup-Notifications.dc.html",
+  "Tour.dc.html",
+  "Profile.dc.html",
+  "Nickname.dc.html",
+  "Settings.dc.html",
+  "Admin-Members.dc.html",
+  "Trip-Setup.dc.html",
+  "Search.dc.html",
+  "Wrapped-1.dc.html",
+  "Wrapped-2.dc.html",
+  "Wrapped-3.dc.html",
+  "Desktop-Home.dc.html",
+  "Ceremony-TV.dc.html",
+  "Desktop-Media.dc.html",
+  "Desktop-Chat.dc.html",
+  "Style.dc.html",
+  "Icon.dc.html",
+  "Dark-Home.dc.html",
+  "Dark-Chat.dc.html"
+ ],
+ "notes": {
+  "t-home": {
+   "x": 0,
+   "y": -300,
+   "text": "Home",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "home"
+  },
+  "n-sample": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "orange",
+   "page": "home",
+   "text": "Sample data. Every name, date, amount and photo here is made up so the screens feel real. The photos are generated illustrations; your real trip photos replace them.\n\nThe scenario is set in 2028, the app's second year, so past trips, the Hall of Fame and trophies have something to show. The screens show three moments: Mon, Jan 17, 10 days before the trip (Home, Weather, Getting there, Money, Prizes categories); Fri, Jan 28, day 2 of the trip (Home · During, Media, Chat, the Prizes ballot); and after the Sat, Jan 29 ceremony (Home · After, Hall of Fame, Desert Wrapped). Amounts, badges and votes differ between them on purpose. You are 'Dusty', an admin and a 2028 organizer."
+  },
+  "n-play": {
+   "x": -560,
+   "y": 700,
+   "w": 460,
+   "fill": "blue",
+   "page": "home",
+   "text": "Click through: press Play on any screen. The tab bar, cards and buttons link between screens, and some controls work in place (try Going / Not going).\n\nMore pages (Money, Media, Chat, Prizes, Getting started, Profile & admin, Desert Wrapped, Desktop & TV, and Look & icon with the three app-icon options) are in the page menu at the top left."
+  },
+  "t-money": {
+   "x": 0,
+   "y": -300,
+   "text": "Money",
+   "kind": "title1",
+   "maxW": 3210,
+   "page": "money"
+  },
+  "t-media": {
+   "x": 0,
+   "y": -300,
+   "text": "Media",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "media"
+  },
+  "t-chat": {
+   "x": 0,
+   "y": -300,
+   "text": "Chat",
+   "kind": "title1",
+   "maxW": 3210,
+   "page": "chat"
+  },
+  "t-prizes": {
+   "x": 0,
+   "y": -300,
+   "text": "Prizes · Desert Olympics",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "prizes"
+  },
+  "t-start": {
+   "x": 0,
+   "y": -300,
+   "text": "Getting started",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "start"
+  },
+  "t-you": {
+   "x": 0,
+   "y": -300,
+   "text": "Profile & admin",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "you"
+  },
+  "t-wrapped": {
+   "x": 0,
+   "y": -300,
+   "text": "Desert Wrapped",
+   "kind": "title1",
+   "maxW": 1330,
+   "page": "wrapped"
+  },
+  "t-big": {
+   "x": 0,
+   "y": -300,
+   "text": "Desktop & TV",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "big"
+  },
+  "t-look": {
+   "x": 0,
+   "y": -300,
+   "text": "Look & icon",
+   "kind": "title1",
+   "maxW": 3580,
+   "page": "look"
+  },
+  "n-money": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "money",
+   "text": "Money opens on My to-do. Pay opens Venmo, Cash App or PayPal with the amount filled in, or copies a Zelle / Apple Cash handle (shown partly hidden), showing only the apps the collector has set up; the app never moves money. A payment only counts as paid once the collector taps 'Got it' (your call). Collectors can also tap 'Didn't get it', which privately asks the payer to check."
+  },
+  "n-media": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "media",
+   "text": "Full-quality, resumable uploads; location is removed on upload, so there's no photo map. Favorites (a star) build the Best of album; the heart stays a reaction. Guests can upload, comment, favorite and download for their own trip. Take-down requests go to the uploader and admins."
+  },
+  "n-chat": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "chat",
+   "text": "One group chat: no DMs, channels or calls. GIF search goes straight from phones to GIPHY (their rule); House GIFs live on your server. Personal @mentions and @everyone get through a mute. Any member can add custom emoji, stickers and House GIFs; admins can remove them. Smokey's crown shows in chat too."
+  },
+  "n-prizes": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "prizes",
+   "text": "Categories are samples. Send your real list: a name and one line each, with the loser awards marked. Anyone going can add nominees until voting closes, but not themselves, their own photos, videos or chat messages, or a team they're on. You can't add evidence to a nominee you're part of. Members suggest categories and +1 them; organizers and admins add them, move the close time and finalize the list, which locks when voting opens. The ceremony runs on your projector's Google TV. The Hall of Fame keeps every award's votes and ballots; the sample fills them in for Best Camp Addition only. At the ceremony, skipped categories are revealed by name along with the ballots."
+  },
+  "n-start": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "start",
+   "text": "Follows your decided order: account → photo & nickname → Add to Home Screen → notifications (with a test) → quick tour. Invite links open in the phone's browser; on iPhone, notifications need the Home Screen install. Sign-in is a passkey, with a username and password as backup (no email stored)."
+  },
+  "n-you": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "you",
+   "text": "Nickname first everywhere; tap for the real name. Anyone can change anyone's nickname, and chat announces it. Organizers reach Trip setup from 'Edit trip' on Home; admins also from Settings. Admins and the current organizers create the next trip and appoint organizers; the after-trip recap is automatic (Wrapped, winners, Best of)."
+  },
+  "n-wrapped": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "wrapped",
+   "text": "Desert Wrapped, the one extra you picked, built before the trip. Sharing it to chat posts a card that opens each person's own recap."
+  },
+  "n-big": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "big",
+   "text": "On a computer or iPad the five tabs become a sidebar. The ceremony has a presenter mode for the projector's Google TV; everyone's phones follow along live. Desktop Media (second row, left): a photo grid by day with a detail panel for the selected photo; drag files anywhere to upload. Desktop Chat (second row, right): the conversation plus a side panel for threads, pins and members."
+  },
+  "n-look": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "teal",
+   "page": "look",
+   "text": "Icon A (sun over dunes) is your pick. On iPhone the icon and name are fixed once someone adds the app to their Home Screen. The accent color comes from each year's cover photo."
+  }
+ },
+ "designSystems": []
+}

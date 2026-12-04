@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dark mode · Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#0C0A09}
+*{box-sizing:border-box}
+a{color:#D99A7A}a:hover{color:#F2C3A8}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1010px; display: flex; flex-direction: column; background: #0C0A09; color: #FAFAF9; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="position: relative; height: 300px; flex-shrink: 0; overflow: hidden; background: #3B2A55">
+<img src="/_blob/59c04b2f410019a0304a3f3fc53b056d" alt="This year's cover photo: sunset over the dunes, three tents with string lights" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%">
+<div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(16,10,30,0.4) 0%, rgba(16,10,30,0) 26%, rgba(24,10,4,0) 42%, rgba(24,10,4,0.62) 62%, rgba(24,10,4,0.84) 100%)"></div>
+<div style="position: absolute; top: 10px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between">
+<span style="color: #FFFFFF; font-size: 17px; font-weight: 700; letter-spacing: -0.01em">The Gang Does the Desert</span>
+<div style="display: flex; gap: 10px">
+<a href="Search.dc.html" aria-label="Search" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: rgba(20,12,24,0.42); color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a>
+<a href="Settings.dc.html" aria-label="You and settings" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: #9A3412; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 15px; font-weight: 700; text-decoration: none">DH</a>
+</div>
+</div>
+<div style="position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; flex-direction: column; gap: 4px; color: #FFFFFF">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #FFEBDC">2028 trip</span>
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+<h1 style="margin: 0; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em">Golden Hour</h1>
+<span style="flex-shrink: 0; padding: 6px 10px; border-radius: 12px; background: rgba(28,14,8,0.55); border: 1px solid rgba(255,255,255,0.22); font-size: 15px; font-weight: 700">10 days to go</span>
+</div>
+<span style="font-size: 15px; font-weight: 500">Thu, Jan 27 – Sun, Jan 30 · organized by Dusty &amp; Big Mike</span>
+</div>
+</header>
+
+<main style="display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px">
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<p style="margin: 0; font-size: 15px; line-height: 1.35; color: #B5ADA5; text-wrap: pretty">Same spot, more firewood, and a ceremony worth staying up for.</p>
+<a href="Trip-Setup.dc.html" style="flex-shrink: 0; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: {{ accentInk }}; text-decoration: none">Edit trip</a>
+</div>
+
+<section aria-label="Your RSVP" style="background: #1C1917; border-radius: 18px; padding: 10px 12px; display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="display: flex; flex-shrink: 0">
+<span style="width: 30px; height: 30px; border-radius: 15px; background: #1E40AF; color: #FFFFFF; border: 2px solid #1C1917; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="width: 30px; height: 30px; border-radius: 15px; background: #9D174D; color: #FFFFFF; border: 2px solid #1C1917; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -8px">AS</span>
+<span style="width: 30px; height: 30px; border-radius: 15px; background: #44403C; color: #FFFFFF; border: 2px solid #1C1917; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -8px">MR</span>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; font-weight: 600">{{ goingCount }} going</span>
+<span style="font-size: 12px; color: #B5ADA5">incl. 1 guest · {{ notCount }} not · 1 no answer</span>
+</span>
+<button type="button" onClick="{{ toggleGoing }}" aria-pressed="{{ going }}" style="flex-shrink: 0; height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid {{ rsvpBorder }}; background: {{ rsvpBg }}; color: {{ rsvpFg }}; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px">
+<sc-if value="{{ going }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+{{ rsvpText }}
+</button>
+</section>
+
+<a href="Weather.dc.html" aria-label="Trip forecast, open weather details" style="background: #1C1917; border-radius: 18px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; color: #FAFAF9; text-decoration: none">
+<span style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 15px; font-weight: 700">Trip forecast</span>
+<span style="display: flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 600; color: {{ accentText }}">Details<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span>
+</span>
+<span style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center">
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px"><span style="font-size: 12px; font-weight: 600; color: #B5ADA5">Thu</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><span style="font-size: 15px; font-weight: 700">68° <span style="font-weight: 400; color: #B5ADA5">38°</span></span></span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 10px; background: #3A2A10"><span style="font-size: 12px; font-weight: 600; color: #F7C77A">Fri</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F7C77A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"></path><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"></path><path d="M9.8 4.4A2 2 0 1 1 11 8H2"></path></svg><span style="font-size: 15px; font-weight: 700">64° <span style="font-weight: 400; color: #E8C9A0">41°</span></span><span style="font-size: 11px; font-weight: 700; color: #F7C77A">gusts 32</span></span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px"><span style="font-size: 12px; font-weight: 600; color: #B5ADA5">Sat</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A8B3C4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="M20 12h2"></path><path d="m19.07 4.93-1.41 1.41"></path><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"></path><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"></path></svg><span style="font-size: 15px; font-weight: 700">61° <span style="font-weight: 400; color: #B5ADA5">36°</span></span><span style="font-size: 11px; font-weight: 600; color: #B5ADA5">rain 15%</span></span>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px"><span style="font-size: 12px; font-weight: 600; color: #B5ADA5">Sun</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><span style="font-size: 15px; font-weight: 700">66° <span style="font-weight: 400; color: #B5ADA5">35°</span></span></span>
+</span>
+<span style="font-size: 12px; color: #B5ADA5">Dust moderate Fri · UV 4 · new moon, dark skies · Open-Meteo, NWS</span>
+</a>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<section aria-labelledby="go-h" style="background: #1C1917; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+<h2 id="go-h" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #B5ADA5"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>Getting there</h2>
+<span style="font-size: 22px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">287 mi</span>
+<span style="font-size: 12px; line-height: 1.35; color: #B5ADA5">4 h 40 min to Exit 42, the paved off-ramp</span>
+<a href="Directions.dc.html" style="margin-top: 2px; height: 44px; border-radius: 12px; background: #292524; color: #FAFAF9; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Directions</a>
+</section>
+<section aria-labelledby="money-h" style="background: #1C1917; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+<h2 id="money-h" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #B5ADA5"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>Money to-do</h2>
+<span style="font-size: 22px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">$58.31</span>
+<span style="font-size: 12px; line-height: 1.35; color: #B5ADA5">you owe 2 people · 2 payments to confirm</span>
+<a href="Money.dc.html" style="margin-top: 2px; height: 44px; border-radius: 12px; background: {{ accent }}; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Open Money</a>
+</section>
+</div>
+
+<span style="align-self: flex-start; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #3A2A10; color: #F7C77A; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Firewood pledges are due Thu, Jan 20</span>
+
+<a href="Past-Trip.dc.html" style="display: flex; gap: 12px; align-items: center; background: #1C1917; border-radius: 18px; padding: 10px; text-decoration: none; color: #FAFAF9">
+<img src="/_blob/a37a82ecc61c35f73607ea54b4c318c3" alt="" style="width: 56px; height: 56px; flex-shrink: 0; border-radius: 12px; object-fit: cover">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #B5ADA5">Past trip · 2027</span>
+<span style="font-size: 17px; font-weight: 700">Mirage <span style="font-size: 13px; font-weight: 400; color: #B5ADA5">Jan 28 – 31 · 13 went · 10 awards</span></span>
+</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B5ADA5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+</main>
+
+<nav aria-label="Main" style="margin-top: auto; flex-shrink: 0; display: flex; background: #1C1917; border-top: 1px solid #3A3430; padding: 6px 6px 24px">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accentText }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 4 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #B5ADA5; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">4</span>
+</a>
+<a href="Media.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #B5ADA5; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 8 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #B5ADA5; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span>
+</a>
+<a href="Prizes.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #B5ADA5; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":1010}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { going: true };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const going = this.state.going;
+    return {
+      accent,
+      accentInk: this.mix(accent, 0.6, '#FFFFFF'),
+      accentText: this.mix(accent, 0.6, '#FFFFFF'),
+      going,
+      goingCount: going ? 14 : 13,
+      notCount: going ? 2 : 3,
+      rsvpText: going ? 'Going' : 'Not going',
+      rsvpBg: going ? accent : '#1C1917',
+      rsvpFg: going ? '#FFFFFF' : '#FAFAF9',
+      rsvpBorder: going ? accent : '#57534E',
+      toggleGoing: () => this.setState({ going: !going }),
+    };
+  }
+}
+</script>
+</body>
+</html>

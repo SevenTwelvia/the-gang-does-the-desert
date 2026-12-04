@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 960px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Main.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Home</a>
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">Search</h1>
+<span aria-hidden="true"></span>
+</header>
+
+<main style="display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 16px">
+
+<div role="search" style="height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px; border-radius: 14px; border: 2px solid {{ accent }}; background: #FFFFFF">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input type="text" value="{{ q }}" onChange="{{ setQ }}" aria-label="Search the whole app" placeholder="Chat, photos, pools, people…" autocomplete="off" style="flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 17px">
+<sc-if value="{{ hasQ }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ clear }}" aria-label="Clear search" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 12px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg></button>
+</sc-if>
+</div>
+
+<sc-if value="{{ match }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Show results from" style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; border: 1px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap"><span>{{ c.label }}</span><span style="font-weight: 400">{{ c.count }}</span></span></button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 0 4px; font-size: 13px; line-height: 18px; color: #625A52">Searches chat (including voice-note transcripts and GIF titles), photo captions and tags, pools, prize evidence and people, across all trips.</p>
+</sc-if>
+
+<sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 16px; text-align: center">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">No matches for “{{ qShown }}”</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Not even a tumbleweed. Try a name, a #hashtag or a pool.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ showChat }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="g-chat" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 0 4px">
+<h2 id="g-chat" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>Chat<span style="font-size: 13px; font-weight: 400; color: #625A52">3</span></h2>
+<sc-if value="{{ chatSeeAll }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ seeChat }}" style="min-height: 44px; margin: -6px 0; padding: 0 0 0 8px; border: 0; background: transparent; color: {{ accentInk }}; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 2px">See all<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button>
+</sc-if>
+</div>
+<div style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<a href="Chat.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 52px; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #A16207; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">HB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">Tumbleweed</mark>, your tent is making a run for it</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Sunny · Thu 5:12 PM</span>
+</span>
+</a>
+<a href="Chat.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #15803D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Shoutout to <mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">Tumbleweed</mark> for the shade canopy. Best $20 I ever spent.</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Chef · Thu 6:31 PM</span>
+</span>
+</a>
+<sc-if value="{{ chatAll }}" hint-placeholder-val="{{ false }}">
+<a href="Chat.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6B21A8; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JE</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">GIF · <mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">tumbleweed</mark> rolling</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Sparky · Fri 11:44 AM · GIF title</span>
+</span>
+<img src="/_blob/51392f13205a639e3b03b4210bede251" alt="" style="width: 50px; height: 28px; flex-shrink: 0; border-radius: 6px; object-fit: cover">
+</a>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ showMedia }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="g-media" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; min-height: 32px; padding: 0 4px">
+<h2 id="g-media" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>Media<span style="font-size: 13px; font-weight: 400; color: #625A52">2 · captions and tags</span></h2>
+</div>
+<div style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<a href="Media-Viewer.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 56px; color: #1C1917; text-decoration: none">
+<img src="/_blob/321d2a1356bcb2837b6954104a30842a" alt="Seven friends silhouetted on a ridge at sunset" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; object-fit: cover">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Golden hour from the ridge</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Sandy · Thu, Jan 27 · tagged <mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">Tumbleweed</mark></span>
+</span>
+</a>
+<a href="Media-Viewer.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 56px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<img src="/_blob/6e6bb38a6cab22d99e87e7df74ba9dc0" alt="Lantern and two mugs on the camp table at night" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; object-fit: cover">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Last ones up</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Smokey · Fri, Jan 28 · tagged <mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">Tumbleweed</mark></span>
+</span>
+</a>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ showMoney }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="g-money" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; min-height: 32px; padding: 0 4px">
+<h2 id="g-money" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>Money<span style="font-size: 13px; font-weight: 400; color: #625A52">1 pool</span></h2>
+</div>
+<a href="Money-Pools.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 18px; background: #FFFFFF; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Shade canopy</span><span style="font-size: 15px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums">$20.00</span></span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52"><mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">Tumbleweed</mark> collects · opt-in · you’re in, not paid</span>
+</span>
+</a>
+</section>
+</sc-if>
+
+<sc-if value="{{ showPrizes }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="g-prizes" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; min-height: 32px; padding: 0 4px">
+<h2 id="g-prizes" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>Prizes evidence<span style="font-size: 13px; font-weight: 400; color: #625A52">1</span></h2>
+</div>
+<a href="Prizes-Vote.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 0 14px; border-radius: 18px; background: #FFFFFF; color: #1C1917; text-decoration: none">
+<span style="position: relative; width: 44px; height: 44px; flex-shrink: 0">
+<img src="/_blob/795ae9fff41eb3760675aae3a2816ee0" alt="" style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover">
+<span aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #1C1917; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center">2</span>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Evidence for <mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">Tumbleweed</mark></span>
+<span style="font-size: 12px; line-height: 16px; color: #1C1917">“the hot tub made of a stock tank”</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">🏕️ Best Camp Addition · 2 photos by Sparky</span>
+</span>
+</a>
+</section>
+</sc-if>
+
+<sc-if value="{{ showPeople }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="g-people" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; min-height: 32px; padding: 0 4px">
+<h2 id="g-people" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>People<span style="font-size: 13px; font-weight: 400; color: #625A52">1</span></h2>
+</div>
+<button type="button" style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 0; border-radius: 18px; background: #FFFFFF; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #854D0E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600"><mark style="padding: 0 2px; border-radius: 4px; background: {{ accentSoft }}; color: {{ accentInk }}; font-weight: 700">Tumbleweed</mark></span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Member · going in 2028</span>
+</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</button>
+</section>
+</sc-if>
+
+<section aria-labelledby="recent-h" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 0 4px">
+<h2 id="recent-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Recent searches</h2>
+<button type="button" style="min-height: 44px; margin: -6px 0; padding: 0 0 0 8px; border: 0; background: transparent; color: {{ accentInk }}; font-size: 15px; font-weight: 600">Clear</button>
+</div>
+<div role="group" aria-label="Recent searches" style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px">
+<button type="button" onClick="{{ useTumble }}" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #FFFFFF; color: #1C1917; font-size: 15px; line-height: 20px; white-space: nowrap"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>tumbleweed</span></button>
+<button type="button" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #FFFFFF; color: #1C1917; font-size: 15px; line-height: 20px; white-space: nowrap"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>firewood</span></button>
+<button type="button" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #FFFFFF; color: #1C1917; font-size: 15px; line-height: 20px; white-space: nowrap"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>#stars</span></button>
+<button type="button" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #FFFFFF; color: #1C1917; font-size: 15px; line-height: 20px; white-space: nowrap"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>Exit 42</span></button>
+</div>
+</section>
+
+</main>
+
+<nav aria-label="Main" style="margin-top: auto; flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 1 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">1</span>
+</a>
+<a href="Media.dc.html" aria-label="Media, 12 new" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">12</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 13 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">13</span>
+</a>
+<a href="Prizes.dc.html" aria-label="Prizes, vote waiting" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+<span aria-hidden="true" style="position: absolute; top: 3px; left: 50%; margin-left: 7px; width: 10px; height: 10px; border-radius: 5px; background: #D92D20"></span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":960}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { q: 'tumbleweed', filter: 'all' };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const q = this.state.q;
+    const f = this.state.filter;
+    const t = q.trim().toLowerCase();
+    const hasQ = t.length > 0;
+    const match = hasQ && 'tumbleweed'.includes(t);
+    const show = (id) => match && (f === 'all' || f === id);
+    const groups = [['all', 'All', 8], ['chat', 'Chat', 3], ['media', 'Media', 2], ['money', 'Money', 1], ['prizes', 'Prizes', 1], ['people', 'People', 1]];
+    const chips = groups.map(([id, label, count]) => {
+      const on = f === id;
+      return {
+        label,
+        count: String(count),
+        on,
+        bg: on ? accent : '#FFFFFF',
+        fg: on ? '#FFFFFF' : '#1C1917',
+        border: on ? accent : '#E7E2DB',
+        pick: () => this.setState({ filter: id }),
+      };
+    });
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      q,
+      qShown: q.trim(),
+      setQ: (e) => this.setState({ q: e.target.value }),
+      clear: () => this.setState({ q: '', filter: 'all' }),
+      useTumble: () => this.setState({ q: 'tumbleweed', filter: 'all' }),
+      hasQ,
+      match,
+      empty: !hasQ,
+      noResults: hasQ && !match,
+      chips,
+      showChat: show('chat'),
+      chatAll: match && f === 'chat',
+      chatSeeAll: match && f === 'all',
+      seeChat: () => this.setState({ filter: 'chat' }),
+      showMedia: show('media'),
+      showMoney: show('money'),
+      showPrizes: show('prizes'),
+      showPeople: show('people'),
+    };
+  }
+}
+</script>
+</body>
+</html>

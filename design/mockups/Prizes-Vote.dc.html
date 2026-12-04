@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vote · Best Camp Addition</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1030px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Prizes.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Prizes</a>
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">Vote</span>
+<span></span>
+</header>
+
+<main style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px">
+
+<section aria-labelledby="cat-title" style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span aria-hidden="true" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 14px; background: #FFFFFF; font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center">🏕️</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Category 1 of 10</span>
+<h1 id="cat-title" style="margin: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 24px; line-height: 28px; font-weight: 900; letter-spacing: -0.01em">Best Camp Addition</h1>
+</div>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 20px; color: #625A52">The upgrade we didn’t know we needed.</p>
+</section>
+
+<section aria-labelledby="nom-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0">
+<h2 id="nom-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Pick one</h2>
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: #8A4B08"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Closes Sat 10 PM · 31 h 45 m left</span>
+</div>
+
+<div role="radiogroup" aria-labelledby="nom-h" style="display: flex; flex-direction: column">
+
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<button type="button" role="radio" aria-checked="{{ tumble.on }}" onClick="{{ tumble.pick }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 12px; border: 2px solid {{ tumble.dotBorder }}; background: {{ tumble.dotBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ tumble.on }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #854D0E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Tumbleweed</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">the hot tub made of a stock tank</span>
+</span>
+</button>
+<div style="display: flex; align-items: center; gap: 4px; padding-left: 34px">
+<a href="Media-Viewer.dc.html" aria-label="Evidence photo 1 of 2: star trails over a glowing tent" style="display: block; width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; overflow: hidden"><img src="/_blob/795ae9fff41eb3760675aae3a2816ee0" alt="" style="display: block; width: 44px; height: 44px; object-fit: cover"></a>
+<a href="Media-Viewer.dc.html" aria-label="Evidence photo 2 of 2: lantern and mugs on the camp table" style="display: block; width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; overflow: hidden"><img src="/_blob/6e6bb38a6cab22d99e87e7df74ba9dc0" alt="" style="display: block; width: 44px; height: 44px; object-fit: cover"></a>
+<span style="flex: 1; min-width: 0; padding-left: 4px; font-size: 12px; line-height: 16px; color: #625A52">by Sparky</span>
+<button type="button" aria-label="Add evidence for Tumbleweed" style="flex-shrink: 0; min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: {{ accent }}; font-size: 13px; line-height: 16px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add evidence</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<button type="button" role="radio" aria-checked="{{ team.on }}" onClick="{{ team.pick }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 12px; border: 2px solid {{ team.dotBorder }}; background: {{ team.dotBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ team.on }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0">
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #1E40AF; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #15803D; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -10px">KS</span>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Big Mike + Chef</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">the taco bar · Team</span>
+</span>
+</button>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-left: 34px">
+<p style="margin: 0; display: flex; gap: 6px; font-size: 13px; line-height: 18px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg><span>“Tacos at 6 if the wind lets me 🌮”</span></p>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Chef in chat · Fri 1:15 PM</span>
+<button type="button" aria-label="Add evidence for Big Mike + Chef" style="flex-shrink: 0; min-height: 44px; margin: -14px 0; display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: {{ accent }}; font-size: 13px; line-height: 16px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add evidence</button>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<button type="button" role="radio" aria-checked="{{ canopy.on }}" onClick="{{ canopy.pick }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 12px; border: 2px solid {{ canopy.dotBorder }}; background: {{ canopy.dotBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ canopy.on }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #F2EEE9; color: #625A52; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">The new shade canopy</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">the canopy itself · Write-in, an object</span>
+</span>
+</button>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-left: 34px">
+<p style="margin: 0; display: flex; gap: 6px; font-size: 13px; line-height: 18px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"></path><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"></path></svg><span>“Day 1, noon: nine of us under one patch of shade. It earned this.”</span></p>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Reason from Scout</span>
+<button type="button" aria-label="Add evidence for The new shade canopy" style="flex-shrink: 0; min-height: 44px; margin: -14px 0; display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: {{ accent }}; font-size: 13px; line-height: 16px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add evidence</button>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<button type="button" role="radio" aria-checked="{{ sandy.on }}" onClick="{{ sandy.pick }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 12px; border: 2px solid {{ sandy.dotBorder }}; background: {{ sandy.dotBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ sandy.on }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: #9D174D; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Sandy</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">solar fairy lights</span>
+</span>
+</button>
+<div style="display: flex; align-items: center; gap: 8px; padding-left: 34px">
+<a href="Media-Viewer.dc.html" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: #1C1917; text-decoration: none">
+<img src="/_blob/e4546f0e0114ee068c23a028bd914bce" alt="" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; object-fit: cover">
+<span style="min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 16px; font-weight: 600">Tent city is up</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Media · Tumbleweed</span></span>
+</a>
+<button type="button" aria-label="Add evidence for Sandy" style="flex-shrink: 0; min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: {{ accent }}; font-size: 13px; line-height: 16px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add evidence</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<div role="radio" aria-checked="false" aria-disabled="true" aria-label="Dusty + Sparky, the hammock tower. You’re on this team, so you can’t vote for it." style="min-height: 44px; display: flex; align-items: center; gap: 10px; color: #625A52">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; opacity: 0.55">
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #9A3412; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #6B21A8; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -10px">JE</span>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Dusty + Sparky</span>
+<span style="font-size: 13px; line-height: 18px">the hammock tower · Team</span>
+</span>
+</div>
+<p style="margin: 0; padding-left: 34px; font-size: 12px; line-height: 16px; color: #625A52"><strong style="font-weight: 600; color: #1C1917">You’re on this team,</strong> so you can’t vote for it. Added by Big Mike.</p>
+</div>
+
+</div>
+
+<a href="Prizes-Nominate.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Add a nominee</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Anyone going, until close · not yourself</span></span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+</section>
+
+<section aria-label="Your vote" style="display: flex; flex-direction: column; gap: 4px">
+<div aria-live="polite" style="display: flex; flex-direction: column">
+<sc-if value="{{ showSave }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ save }}" style="height: 52px; width: 100%; border: 0; border-radius: 14px; background: {{ accent }}; color: #FFFFFF; font-size: 17px; font-weight: 600">Save vote</button>
+</sc-if>
+<sc-if value="{{ showSaved }}" hint-placeholder-val="{{ false }}">
+<div style="height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: #E6F4EA; color: #1F7A3F; font-size: 17px; font-weight: 600"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Saved: {{ pickName }}</div>
+</sc-if>
+<sc-if value="{{ showSkipped }}" hint-placeholder-val="{{ false }}">
+<div style="height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: #FFFFFF; color: #625A52; font-size: 17px; font-weight: 600"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 17 20 12 15 7"></polyline><path d="M4 18v-2a4 4 0 0 1 4-4h12"></path></svg>Skipped this category</div>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Change it until Sat 10:00 PM</span>
+<button type="button" onClick="{{ toggleSkip }}" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: {{ accentInk }}; font-size: 15px; font-weight: 600">{{ skipLabel }}</button>
+</div>
+</section>
+
+<p style="margin: 0; display: flex; gap: 8px; font-size: 13px; line-height: 18px; color: #625A52"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>Your vote stays secret until the ceremony. Then every ballot is revealed with the results.</span></p>
+
+</main>
+
+<nav aria-label="Main" style="flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 1 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">1</span>
+</a>
+<a href="Media.dc.html" aria-label="Media, 12 new" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">12</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 13 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">13</span>
+</a>
+<a href="Prizes.dc.html" aria-current="page" aria-label="Prizes, vote waiting" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+<span aria-hidden="true" style="position: absolute; top: 3px; left: 50%; margin-left: 7px; width: 10px; height: 10px; border-radius: 5px; background: #D92D20"></span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":1030}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { pick: 'team', saved: false, skipped: false };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const { pick, saved, skipped } = this.state;
+    const names = { tumble: 'Tumbleweed', team: 'Big Mike + Chef', canopy: 'The new shade canopy', sandy: 'Sandy' };
+    // Skipping keeps the last pick in state, so "Undo skip" brings back whatever was picked before.
+    const nominee = (id) => {
+      const on = !skipped && pick === id;
+      return {
+        on,
+        dotBg: on ? accent : '#FFFFFF',
+        dotBorder: on ? accent : '#CFC7BD',
+        pick: () => this.setState({ pick: id, saved: false, skipped: false }),
+      };
+    };
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      tumble: nominee('tumble'),
+      team: nominee('team'),
+      canopy: nominee('canopy'),
+      sandy: nominee('sandy'),
+      showSave: !saved && !skipped,
+      showSaved: saved && !skipped,
+      showSkipped: skipped,
+      pickName: names[pick],
+      save: () => this.setState({ saved: true }),
+      skipLabel: skipped ? 'Undo skip' : 'Skip this category',
+      toggleSkip: () => this.setState({ skipped: !skipped, saved: false }),
+    };
+  }
+}
+</script>
+</body>
+</html>

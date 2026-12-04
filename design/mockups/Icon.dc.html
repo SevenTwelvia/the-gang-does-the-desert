@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App icon options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Nunito:wght@800;900&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1280px; height: 920px; display: flex; flex-direction: column; gap: 40px; padding: 56px 64px; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<svg aria-hidden="true" width="0" height="0" style="position: absolute">
+<defs>
+<linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E3170"></stop><stop offset="0.42" stop-color="#9E5A8C"></stop><stop offset="0.66" stop-color="#F59A62"></stop><stop offset="0.8" stop-color="#FFC27A"></stop></linearGradient>
+<radialGradient id="sunA" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFE7B8" stop-opacity="0.9"></stop><stop offset="1" stop-color="#FFB46E" stop-opacity="0"></stop></radialGradient>
+<linearGradient id="skyB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0F30"></stop><stop offset="1" stop-color="#2B2F6E"></stop></linearGradient>
+<radialGradient id="fireB" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FF8A3A" stop-opacity="0.55"></stop><stop offset="1" stop-color="#FF8A3A" stop-opacity="0"></stop></radialGradient>
+</defs>
+</svg>
+
+<header style="display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-size: 44px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em">App icon: three options</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.45; color: #625A52">Under the icon on a phone: <strong style="color: #1C1917">Desert Gang</strong>. Inside the app: <strong style="color: #1C1917">The Gang Does the Desert</strong>. Each option is shown big, on a home screen, as a round Android icon, and at the small sizes phones use in Settings and search.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+
+<section aria-labelledby="ia" style="background: #FFFFFF; border-radius: 24px; padding: 28px; box-shadow: inset 0 0 0 2px #1F7A3F; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><h2 id="ia" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">A · Sun over dunes</h2><span style="padding: 6px 10px; border-radius: 999px; background: #E6F4EA; color: #1F7A3F; font-size: 13px; font-weight: 700">Your pick ✓</span></div>
+<div style="width: 180px; height: 180px; border-radius: 40px; overflow: hidden; align-self: center">
+<svg role="img" aria-label="Option A: a sun setting behind two dunes under a purple-to-orange sky" width="180" height="180" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyA)"></rect><circle cx="50" cy="60" r="30" fill="url(#sunA)"></circle><circle cx="50" cy="60" r="17" fill="#FFF3DA"></circle><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"></path><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"></path><path d="M0 79 C 22 67, 40 66, 58 75" fill="none" stroke="#FFD39A" stroke-width="1.3" stroke-linecap="round"></path></svg>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="height: 132px; border-radius: 18px; background: #1E1B2E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="width: 60px; height: 60px; border-radius: 14px; overflow: hidden"><svg aria-hidden="true" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyA)"></rect><circle cx="50" cy="60" r="30" fill="url(#sunA)"></circle><circle cx="50" cy="60" r="17" fill="#FFF3DA"></circle><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"></path><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"></path></svg></div>
+<span style="font-size: 12px; font-weight: 500; color: #FFFFFF">Desert Gang</span>
+</div>
+<div style="height: 132px; border-radius: 18px; background: #E3DDD5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="width: 60px; height: 60px; border-radius: 50%; overflow: hidden"><svg aria-hidden="true" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyA)"></rect><circle cx="50" cy="60" r="30" fill="url(#sunA)"></circle><circle cx="50" cy="60" r="17" fill="#FFF3DA"></circle><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"></path><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"></path></svg></div>
+<span style="font-size: 12px; font-weight: 500; color: #1C1917">Desert Gang</span>
+</div>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 40px; height: 40px; border-radius: 9px; overflow: hidden"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyA)"></rect><circle cx="50" cy="60" r="17" fill="#FFF3DA"></circle><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"></path><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"></path></svg></div><span style="font-size: 12px; color: #625A52">40 px</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 29px; height: 29px; border-radius: 7px; overflow: hidden"><svg aria-hidden="true" width="29" height="29" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyA)"></rect><circle cx="50" cy="60" r="17" fill="#FFF3DA"></circle><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"></path><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"></path></svg></div><span style="font-size: 12px; color: #625A52">29 px</span></div>
+</div>
+</section>
+
+<section aria-labelledby="ib" style="background: #FFFFFF; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 24px">
+<h2 id="ib" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">B · Campfire under stars</h2>
+<div style="width: 180px; height: 180px; border-radius: 40px; overflow: hidden; align-self: center">
+<svg role="img" aria-label="Option B: a small campfire under a crescent moon and stars on deep indigo" width="180" height="180" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyB)"></rect><circle cx="29" cy="27" r="11" fill="#F6F1E2"></circle><circle cx="34.5" cy="23" r="10" fill="#0F1438"></circle><path d="M71 18 l1.5 4.2 4.2 1.5 -4.2 1.5 -1.5 4.2 -1.5 -4.2 -4.2 -1.5 4.2 -1.5 Z" fill="#FFF3D6"></path><path d="M83 38 l1 2.8 2.8 1 -2.8 1 -1 2.8 -1 -2.8 -2.8 -1 2.8 -1 Z" fill="#FFF3D6"></path><circle cx="58" cy="34" r="1.2" fill="#FFF3D6"></circle><circle cx="50" cy="78" r="26" fill="url(#fireB)"></circle><path d="M50 47 C 61 60, 65 69, 59 80 C 56 85, 44 85, 41 80 C 35 69, 41 59, 50 47 Z" fill="#E4501B"></path><path d="M50 58 C 57 66, 59 73, 55 80 C 53 83, 47 83, 45 80 C 42 73, 44 66, 50 58 Z" fill="#FF9A2E"></path><path d="M50 67 C 53 71, 54 75, 52.5 79 C 51.5 81, 48.5 81, 47.5 79 C 46 75, 47 71, 50 67 Z" fill="#FFE49A"></path><path d="M33 87 L 67 80" stroke="#7A4322" stroke-width="5" stroke-linecap="round"></path><path d="M33 80 L 67 87" stroke="#5E321A" stroke-width="5" stroke-linecap="round"></path></svg>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="height: 132px; border-radius: 18px; background: #1E1B2E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="width: 60px; height: 60px; border-radius: 14px; overflow: hidden"><svg aria-hidden="true" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyB)"></rect><circle cx="29" cy="27" r="11" fill="#F6F1E2"></circle><circle cx="34.5" cy="23" r="10" fill="#0F1438"></circle><path d="M71 18 l1.5 4.2 4.2 1.5 -4.2 1.5 -1.5 4.2 -1.5 -4.2 -4.2 -1.5 4.2 -1.5 Z" fill="#FFF3D6"></path><circle cx="50" cy="78" r="26" fill="url(#fireB)"></circle><path d="M50 47 C 61 60, 65 69, 59 80 C 56 85, 44 85, 41 80 C 35 69, 41 59, 50 47 Z" fill="#E4501B"></path><path d="M50 58 C 57 66, 59 73, 55 80 C 53 83, 47 83, 45 80 C 42 73, 44 66, 50 58 Z" fill="#FF9A2E"></path><path d="M50 67 C 53 71, 54 75, 52.5 79 C 51.5 81, 48.5 81, 47.5 79 C 46 75, 47 71, 50 67 Z" fill="#FFE49A"></path><path d="M33 87 L 67 80" stroke="#7A4322" stroke-width="5" stroke-linecap="round"></path><path d="M33 80 L 67 87" stroke="#5E321A" stroke-width="5" stroke-linecap="round"></path></svg></div>
+<span style="font-size: 12px; font-weight: 500; color: #FFFFFF">Desert Gang</span>
+</div>
+<div style="height: 132px; border-radius: 18px; background: #E3DDD5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="width: 60px; height: 60px; border-radius: 50%; overflow: hidden"><svg aria-hidden="true" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyB)"></rect><circle cx="29" cy="27" r="11" fill="#F6F1E2"></circle><circle cx="34.5" cy="23" r="10" fill="#0F1438"></circle><circle cx="50" cy="78" r="26" fill="url(#fireB)"></circle><path d="M50 47 C 61 60, 65 69, 59 80 C 56 85, 44 85, 41 80 C 35 69, 41 59, 50 47 Z" fill="#E4501B"></path><path d="M50 58 C 57 66, 59 73, 55 80 C 53 83, 47 83, 45 80 C 42 73, 44 66, 50 58 Z" fill="#FF9A2E"></path><path d="M50 67 C 53 71, 54 75, 52.5 79 C 51.5 81, 48.5 81, 47.5 79 C 46 75, 47 71, 50 67 Z" fill="#FFE49A"></path><path d="M33 87 L 67 80" stroke="#7A4322" stroke-width="5" stroke-linecap="round"></path><path d="M33 80 L 67 87" stroke="#5E321A" stroke-width="5" stroke-linecap="round"></path></svg></div>
+<span style="font-size: 12px; font-weight: 500; color: #1C1917">Desert Gang</span>
+</div>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 40px; height: 40px; border-radius: 9px; overflow: hidden"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyB)"></rect><circle cx="29" cy="27" r="11" fill="#F6F1E2"></circle><circle cx="34.5" cy="23" r="10" fill="#0F1438"></circle><path d="M50 47 C 61 60, 65 69, 59 80 C 56 85, 44 85, 41 80 C 35 69, 41 59, 50 47 Z" fill="#E4501B"></path><path d="M50 58 C 57 66, 59 73, 55 80 C 53 83, 47 83, 45 80 C 42 73, 44 66, 50 58 Z" fill="#FF9A2E"></path><path d="M50 67 C 53 71, 54 75, 52.5 79 C 51.5 81, 48.5 81, 47.5 79 C 46 75, 47 71, 50 67 Z" fill="#FFE49A"></path></svg></div><span style="font-size: 12px; color: #625A52">40 px</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 29px; height: 29px; border-radius: 7px; overflow: hidden"><svg aria-hidden="true" width="29" height="29" viewBox="0 0 100 100"><rect width="100" height="100" fill="url(#skyB)"></rect><path d="M50 47 C 61 60, 65 69, 59 80 C 56 85, 44 85, 41 80 C 35 69, 41 59, 50 47 Z" fill="#E4501B"></path><path d="M50 58 C 57 66, 59 73, 55 80 C 53 83, 47 83, 45 80 C 42 73, 44 66, 50 58 Z" fill="#FF9A2E"></path><path d="M50 67 C 53 71, 54 75, 52.5 79 C 51.5 81, 48.5 81, 47.5 79 C 46 75, 47 71, 50 67 Z" fill="#FFE49A"></path></svg></div><span style="font-size: 12px; color: #625A52">29 px</span></div>
+</div>
+</section>
+
+<section aria-labelledby="ic" style="background: #FFFFFF; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 24px">
+<h2 id="ic" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">C · DG monogram</h2>
+<div style="width: 180px; height: 180px; border-radius: 40px; overflow: hidden; align-self: center">
+<svg role="img" aria-label="Option C: the letters DG in a bold rounded face, cream on the accent orange, over a low dune line" width="180" height="180" viewBox="0 0 100 100"><rect width="100" height="100" fill="{{ accent }}"></rect><path d="M0 78 C 24 70, 44 71, 62 77 S 88 83, 100 76 L 100 100 L 0 100 Z" fill="#000000" fill-opacity="0.16"></path><circle cx="76" cy="24" r="6.5" fill="#FFE3C4"></circle><text x="50" y="64" text-anchor="middle" font-family="Nunito, ui-rounded, sans-serif" font-weight="900" font-size="42" letter-spacing="-1.5" fill="#FFF4E8">DG</text></svg>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="height: 132px; border-radius: 18px; background: #1E1B2E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="width: 60px; height: 60px; border-radius: 14px; overflow: hidden"><svg aria-hidden="true" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" fill="{{ accent }}"></rect><path d="M0 78 C 24 70, 44 71, 62 77 S 88 83, 100 76 L 100 100 L 0 100 Z" fill="#000000" fill-opacity="0.16"></path><circle cx="76" cy="24" r="6.5" fill="#FFE3C4"></circle><text x="50" y="64" text-anchor="middle" font-family="Nunito, ui-rounded, sans-serif" font-weight="900" font-size="42" letter-spacing="-1.5" fill="#FFF4E8">DG</text></svg></div>
+<span style="font-size: 12px; font-weight: 500; color: #FFFFFF">Desert Gang</span>
+</div>
+<div style="height: 132px; border-radius: 18px; background: #E3DDD5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<div style="width: 60px; height: 60px; border-radius: 50%; overflow: hidden"><svg aria-hidden="true" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" fill="{{ accent }}"></rect><path d="M0 78 C 24 70, 44 71, 62 77 S 88 83, 100 76 L 100 100 L 0 100 Z" fill="#000000" fill-opacity="0.16"></path><text x="50" y="64" text-anchor="middle" font-family="Nunito, ui-rounded, sans-serif" font-weight="900" font-size="40" letter-spacing="-1.5" fill="#FFF4E8">DG</text></svg></div>
+<span style="font-size: 12px; font-weight: 500; color: #1C1917">Desert Gang</span>
+</div>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 40px; height: 40px; border-radius: 9px; overflow: hidden"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 100 100"><rect width="100" height="100" fill="{{ accent }}"></rect><text x="50" y="64" text-anchor="middle" font-family="Nunito, ui-rounded, sans-serif" font-weight="900" font-size="44" letter-spacing="-1.5" fill="#FFF4E8">DG</text></svg></div><span style="font-size: 12px; color: #625A52">40 px</span></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 29px; height: 29px; border-radius: 7px; overflow: hidden"><svg aria-hidden="true" width="29" height="29" viewBox="0 0 100 100"><rect width="100" height="100" fill="{{ accent }}"></rect><text x="50" y="66" text-anchor="middle" font-family="Nunito, ui-rounded, sans-serif" font-weight="900" font-size="48" letter-spacing="-2" fill="#FFF4E8">DG</text></svg></div><span style="font-size: 12px; color: #625A52">29 px</span></div>
+</div>
+</section>
+
+</div>
+
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #625A52">On iPhone the icon and name are fixed when someone adds the app to their Home Screen, so the pick should be final before invites go out. The chosen icon gets redrawn at full resolution, including Android’s adaptive icon layers.</p>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":1280,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    return { accent };
+  }
+}
+</script>
+</body>
+</html>

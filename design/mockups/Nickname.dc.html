@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Change Smokey’s nickname</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; display: flex; flex-direction: column; justify-content: flex-end; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<div aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 60px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<div style="width: 96px; height: 96px; border-radius: 48px; background: #44403C"></div>
+<div style="width: 150px; height: 30px; border-radius: 8px; background: #E7E2DB"></div>
+<div style="width: 260px; height: 26px; border-radius: 13px; background: #FDF0D5"></div>
+<div style="align-self: stretch; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px">
+<div style="height: 72px; border-radius: 18px; background: #FFFFFF"></div>
+<div style="height: 72px; border-radius: 18px; background: #FFFFFF"></div>
+</div>
+</div>
+<div aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(12,8,6,0.45)"></div>
+
+<section role="dialog" aria-modal="true" aria-labelledby="nick-h" style="position: relative; min-height: 634px; background: #FFFFFF; border-radius: 22px 22px 0 0; padding: 8px 16px 32px; display: flex; flex-direction: column; gap: 16px">
+<div aria-hidden="true" style="align-self: center; width: 36px; height: 5px; border-radius: 3px; background: #D6CFC6"></div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 44px">
+<a href="Profile.dc.html" style="justify-self: start; min-height: 44px; display: flex; align-items: center; font-size: 17px; color: {{ accent }}; text-decoration: none">Cancel</a>
+<h1 id="nick-h" style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 600">Change nickname</h1>
+<div style="justify-self: end; display: flex">
+<sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
+<a href="Profile.dc.html" style="min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; font-size: 17px; font-weight: 600; color: {{ accent }}; text-decoration: none">Done</a>
+</sc-if>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px">
+<span aria-hidden="true" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 24px; background: #44403C; color: #FFFFFF; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">Smokey</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Current nickname · set by Rattler, Jan 2027</span>
+</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="nick" style="font-size: 15px; line-height: 20px; font-weight: 600">New nickname</label>
+<input id="nick" type="text" value="{{ nick }}" onChange="{{ setNick }}" autocomplete="off" style="height: 48px; padding: 0 14px; border: 2px solid {{ accent }}; border-radius: 12px; background: #FFFFFF; color: #1C1917; font: inherit; font-size: 17px">
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Was “Smokey”</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">Posted in chat</span>
+<div style="padding: 16px 12px; border-radius: 14px; background: #F5F3F0; display: flex; justify-content: center">
+<div aria-live="polite" style="max-width: 320px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #EFEAE4; color: #1C1917">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M2 21a8 8 0 0 1 10.821-7.487"></path><path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"></path><circle cx="10" cy="8" r="5"></circle></svg>
+<span style="font-size: 13px; line-height: 18px">Dusty changed Smokey’s nickname to <span style="font-weight: 700">{{ nickShown }}</span></span>
+</div>
+</div>
+</div>
+
+<p style="margin: 0; display: flex; gap: 8px; font-size: 13px; line-height: 18px; color: #625A52"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg><span>Anyone can change anyone’s nickname. Everyone sees it in chat and the history is kept.</span></p>
+
+<div style="display: flex; flex-direction: column">
+<sc-if value="{{ notSaved }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ save }}" disabled="{{ cantSave }}" style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: {{ saveBg }}; color: #FFFFFF; font-size: 17px; font-weight: 600">Save</button>
+</sc-if>
+<sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #E6F4EA; color: #1F7A3F">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px; font-weight: 700">Saved.</span>
+<span style="font-size: 15px; line-height: 20px">Smokey is now {{ nickShown }}. Posted in chat.</span>
+</span>
+</div>
+</sc-if>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { nick: 'Smokey the Bear', saved: false };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const nick = this.state.nick;
+    const saved = this.state.saved;
+    const clean = nick.trim();
+    const ok = clean.length > 0 && clean !== 'Smokey';
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      nick,
+      nickShown: clean || '…',
+      setNick: (e) => this.setState({ nick: e.target.value, saved: false }),
+      cantSave: !ok,
+      saveBg: ok ? accent : '#CFC7BD',
+      save: () => { if (ok) this.setState({ saved: true }); },
+      saved,
+      notSaved: !saved,
+    };
+  }
+}
+</script>
+</body>
+</html>

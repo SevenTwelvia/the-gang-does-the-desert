@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create your account</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 800px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Invite.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; line-height: 22px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Invite</a>
+<span style="font-size: 15px; line-height: 20px; font-weight: 600; color: #625A52">Step 1 of 4</span>
+<span aria-hidden="true"></span>
+</header>
+
+<main style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 20px">
+
+<div aria-hidden="true" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+<span style="height: 4px; border-radius: 2px; background: {{ accent }}"></span>
+<span style="height: 4px; border-radius: 2px; background: #E2DCD4"></span>
+<span style="height: 4px; border-radius: 2px; background: #E2DCD4"></span>
+<span style="height: 4px; border-radius: 2px; background: #E2DCD4"></span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">Create your account</h1>
+<p style="margin: 0; font-size: 15px; line-height: 20px; color: #625A52">No email or phone number needed.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<section aria-label="About you" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+<label style="min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 8px 0">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">First name</span>
+<input type="text" value="{{ first }}" onChange="{{ setFirst }}" autocomplete="given-name" style="width: 100%; height: 24px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 17px; line-height: 24px">
+</label>
+<label style="min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 0 8px 12px; border-left: 1px solid #EFEAE4">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Last name</span>
+<input type="text" value="{{ last }}" onChange="{{ setLast }}" autocomplete="family-name" style="width: 100%; height: 24px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 17px; line-height: 24px">
+</label>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; border-top: 1px solid #EFEAE4">
+<label style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 0">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Username</span>
+<input type="text" value="{{ username }}" onChange="{{ setUsername }}" autocomplete="username" style="width: 100%; height: 24px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 17px; line-height: 24px">
+</label>
+<sc-if value="{{ userOk }}" hint-placeholder-val="{{ true }}">
+<span style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: #1F7A3F"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Available</span>
+</sc-if>
+</div>
+</section>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">People see your nickname first and tap it for your real name. Your username is for signing in with a password.</p>
+</div>
+
+<section aria-labelledby="pk-h" style="background: #FFFFFF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 id="pk-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Sign in with a passkey</h2>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #625A52">Face ID or your fingerprint. Nothing to remember.</p>
+</div>
+<a href="Setup-Profile.dc.html" style="height: 50px; border-radius: 14px; background: {{ accent }}; color: #FFFFFF; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><path d="M9 9h.01"></path><path d="M15 9h.01"></path></svg>Create a passkey</a>
+<button type="button" onClick="{{ togglePw }}" aria-expanded="{{ pwOpen }}" style="min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 0; background: transparent; color: {{ accent }}; font-size: 15px; font-weight: 600">Use a password instead<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({{ chevRot }}deg)"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{ pwOpen }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #EFEAE4">
+<label for="pw" style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">{{ pwLabel }}</label>
+<div style="height: 48px; display: flex; align-items: center; gap: 4px; padding: 0 2px 0 14px; border: 1px solid #CFC7BD; border-radius: 12px; background: #FFFFFF">
+<input id="pw" type="{{ pwType }}" value="{{ pw }}" onChange="{{ setPw }}" autocomplete="new-password" style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 17px">
+<button type="button" onClick="{{ toggleShow }}" aria-label="Show password" aria-pressed="{{ showPw }}" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 10px; background: transparent; color: #625A52">
+<sc-if value="{{ hidePw }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg></sc-if>
+<sc-if value="{{ showPw }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path d="m2 2 20 20"></path></svg></sc-if>
+</button>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">A backup for phones that can’t use passkeys. Pick one you don’t use anywhere else.</p>
+<a href="Setup-Profile.dc.html" style="height: 48px; border-radius: 14px; background: #F2EEE9; color: #1C1917; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Create account with password</a>
+</div>
+</sc-if>
+</section>
+
+<ul role="list" aria-label="Your privacy" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+<li style="display: flex; gap: 10px; font-size: 13px; line-height: 18px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px; color: {{ accentInk }}"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span>We’ll never share anything outside the group.</span></li>
+<li style="display: flex; gap: 10px; font-size: 13px; line-height: 18px; color: #625A52"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span>A new-device sign-in to your account alerts you.</span></li>
+<li style="display: flex; gap: 10px; font-size: 13px; line-height: 18px; color: #625A52"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg><span>Lost your phone? An admin can give you a one-time recovery code.</span></li>
+</ul>
+
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":800}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { first: 'Jessica', last: 'Park', username: 'jess.park', pw: 'tacos-at-sunset', pwOpen: true, showPw: false };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const s = this.state;
+    const user = s.username.trim();
+    return {
+      accent,
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      first: s.first,
+      last: s.last,
+      username: s.username,
+      setFirst: (e) => this.setState({ first: e.target.value }),
+      setLast: (e) => this.setState({ last: e.target.value }),
+      setUsername: (e) => this.setState({ username: e.target.value }),
+      userOk: user.length >= 3,
+      pwOpen: s.pwOpen,
+      chevRot: s.pwOpen ? 180 : 0,
+      togglePw: () => this.setState({ pwOpen: !s.pwOpen }),
+      pwLabel: user ? 'Password for ' + user : 'Password',
+      pw: s.pw,
+      setPw: (e) => this.setState({ pw: e.target.value }),
+      showPw: s.showPw,
+      hidePw: !s.showPw,
+      pwType: s.showPw ? 'text' : 'password',
+      toggleShow: () => this.setState({ showPw: !s.showPw }),
+    };
+  }
+}
+</script>
+</body>
+</html>

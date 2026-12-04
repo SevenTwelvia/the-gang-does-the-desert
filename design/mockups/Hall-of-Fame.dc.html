@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hall of Fame</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1190px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Prizes.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Prizes</a>
+<h1 style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 600">Hall of Fame</h1>
+<span></span>
+</header>
+
+<main style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px">
+
+<div role="group" aria-label="Year" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: #E9E3DB">
+<button type="button" onClick="{{ pick28 }}" aria-pressed="{{ is28 }}" style="height: 34px; border: 0; border-radius: 9px; background: {{ tab28Bg }}; color: {{ tab28Fg }}; font-size: 15px; font-weight: 600">2028 · Golden Hour</button>
+<button type="button" onClick="{{ pick27 }}" aria-pressed="{{ is27 }}" style="height: 34px; border: 0; border-radius: 9px; background: {{ tab27Bg }}; color: {{ tab27Fg }}; font-size: 15px; font-weight: 600">2027 · Mirage</button>
+</div>
+
+<sc-if value="{{ is28 }}" hint-placeholder-val="{{ true }}">
+<section aria-label="2028 winners, Sat, Jan 29" style="background: #FFFFFF; border-radius: 18px; padding: 2px 14px; display: flex; flex-direction: column">
+
+<div style="display: flex; flex-direction: column">
+<button type="button" onClick="{{ toggleBca }}" aria-expanded="{{ bcaOpen }}" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🏕️</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Best Camp Addition</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Big Mike + Chef <span style="font-size: 13px; font-weight: 400; color: #625A52">· the taco bar</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #1E40AF; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span><span style="width: 28px; height: 28px; border-radius: 14px; background: #15803D; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -10px">KS</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0; display: flex; color: #625A52">
+<sc-if value="{{ bcaOpen }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if>
+<sc-if value="{{ bcaClosed }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+</span>
+</button>
+<sc-if value="{{ bcaOpen }}" hint-placeholder-val="{{ true }}">
+<div style="margin: 0 0 8px 34px; padding: 10px 12px; border-radius: 12px; background: #F7F4F0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 16px">
+<div style="display: flex; gap: 8px"><span style="flex: 1; min-width: 0"><strong style="font-weight: 700">Big Mike + Chef</strong> <span style="color: #625A52">Dusty, Sandy, Cactus Pete, The Professor, Rattler, Sunny, Jess</span></span><span style="font-weight: 800; color: {{ accentInk }}">7</span></div>
+<div style="display: flex; gap: 8px"><span style="flex: 1; min-width: 0"><strong style="font-weight: 600">Tumbleweed</strong> <span style="color: #625A52">Sparky, Smokey, Chef</span></span><span style="font-weight: 700">3</span></div>
+<div style="display: flex; gap: 8px"><span style="flex: 1; min-width: 0"><strong style="font-weight: 600">The new shade canopy</strong> <span style="color: #625A52">Scout</span></span><span style="font-weight: 700">1</span></div>
+<div style="display: flex; gap: 8px"><span style="flex: 1; min-width: 0"><strong style="font-weight: 600">Sandy</strong> <span style="color: #625A52">Tumbleweed</span></span><span style="font-weight: 700">1</span></div>
+<div style="display: flex; gap: 8px"><span style="flex: 1; min-width: 0"><strong style="font-weight: 600">Dusty + Sparky</strong> <span style="color: #625A52">Big Mike</span></span><span style="font-weight: 700">1</span></div>
+<div style="display: flex; gap: 8px"><span style="flex: 1; min-width: 0"><strong style="font-weight: 600; color: #625A52">Skipped</strong> <span style="color: #625A52">Mojave Mo</span></span><span style="font-weight: 700; color: #625A52">1</span></div>
+<span style="margin-top: 4px; color: #625A52">14 ballots, no self-votes · revealed Sat, Jan 29</span>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">👑</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Drunk King</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Rattler <span style="font-size: 13px; font-weight: 400; color: #625A52">· takes Smokey’s crown</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #7C2D12; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">RK</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">😂</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Funniest</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sunny <span style="font-size: 13px; font-weight: 400; color: #625A52">· solo this year</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #A16207; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">HB</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">💥</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Best Explosion</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sparky <span style="font-size: 13px; font-weight: 400; color: #625A52">· again</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #6B21A8; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JE</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🍳</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Camp Chef</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Chef <span style="font-size: 13px; font-weight: 400; color: #625A52">· again</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #15803D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<a href="Profile.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">💬</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Quote of the Trip</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Smokey</span><span style="font-size: 13px; line-height: 18px; color: #625A52">“I’m not mad, I just want my beer”</span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #44403C; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span></span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<a href="Media-Viewer.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">📸</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Photo of the Trip</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Mojave Mo <span style="font-size: 13px; font-weight: 400; color: #625A52">· Star trails, 2 hrs</span></span></span>
+<span style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><img src="/_blob/795ae9fff41eb3760675aae3a2816ee0" alt="Star trails over a glowing tent" style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover"></span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🧭</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Most Likely to Get Lost</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Jess <span style="font-size: 13px; font-weight: 400; color: #625A52">· a guest, guests can win</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #6D28D9; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JP</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🙈</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Worst Tent Setup</span><span style="padding: 0 5px; border-radius: 999px; border: 1px solid #CFC7BD; color: #625A52; font-size: 12px; line-height: 14px; font-weight: 700">Loser award</span></span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Tumbleweed <span style="font-size: 13px; font-weight: 400; color: #625A52">· the wind took it</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #854D0E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🥱</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">First to Bed</span><span style="padding: 0 5px; border-radius: 999px; border: 1px solid #CFC7BD; color: #625A52; font-size: 12px; line-height: 14px; font-weight: 700">Loser award</span></span><span style="font-size: 15px; line-height: 20px; font-weight: 600">The Professor <span style="font-size: 13px; font-weight: 400; color: #625A52">· back to back</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #155E75; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+</section>
+</sc-if>
+
+<sc-if value="{{ is27 }}" hint-placeholder-val="{{ false }}">
+<section aria-label="2027 winners, Sat, Jan 30, 2027" style="background: #FFFFFF; border-radius: 18px; padding: 2px 14px; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🏕️</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Best Camp Addition</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Tumbleweed <span style="font-size: 13px; font-weight: 400; color: #625A52">· the solar shower</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #854D0E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<a href="Profile.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">👑</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Drunk King</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Smokey <span style="font-size: 13px; font-weight: 400; color: #625A52">· reigned until 2028</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #44403C; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span></span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">😂</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Funniest · co-winners</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Rattler &amp; Sunny <span style="font-size: 13px; font-weight: 400; color: #625A52">· a tie</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #7C2D12; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">RK</span><span style="width: 28px; height: 28px; border-radius: 14px; background: #A16207; color: #FFFFFF; border: 2px solid #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -10px">HB</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">💥</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Best Explosion</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sparky <span style="font-size: 13px; font-weight: 400; color: #625A52">· the Jiffy Pop volcano</span></span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #6B21A8; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JE</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🍳</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Camp Chef</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Chef</span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #15803D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">💬</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Quote of the Trip</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sandy</span><span style="font-size: 13px; line-height: 18px; color: #625A52">“It’s not lost, it’s camping.”</span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #9D174D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<a href="Media-Viewer.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">📸</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Photo of the Trip</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Mojave Mo <span style="font-size: 13px; font-weight: 400; color: #625A52">· the Milky Way</span></span></span>
+<span style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><img src="/_blob/db9f96ad1ea2131f07625d979e081b7b" alt="The Milky Way over Joshua trees" style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover"></span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🧭</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Most Likely to Get Lost</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Scout</span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #0F766E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">LF</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🙈</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Worst Tent Setup</span><span style="padding: 0 5px; border-radius: 999px; border: 1px solid #CFC7BD; color: #625A52; font-size: 12px; line-height: 14px; font-weight: 700">Loser award</span></span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Cactus Pete</span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #166534; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">PN</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 24px; flex-shrink: 0; font-size: 18px; line-height: 1; text-align: center">🥱</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">First to Bed</span><span style="padding: 0 5px; border-radius: 999px; border: 1px solid #CFC7BD; color: #625A52; font-size: 12px; line-height: 14px; font-weight: 700">Loser award</span></span><span style="font-size: 15px; line-height: 20px; font-weight: 600">The Professor</span></span>
+<span aria-hidden="true" style="width: 46px; flex-shrink: 0; display: flex; justify-content: flex-end"><span style="width: 28px; height: 28px; border-radius: 14px; background: #155E75; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span></span>
+<span aria-hidden="true" style="width: 16px; flex-shrink: 0"></span>
+</div>
+
+</section>
+</sc-if>
+
+<section aria-labelledby="lb-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 0 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 id="lb-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">All-time leaderboard</h2>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">since 2027</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Loser awards count too. Team wins and ties: one each.</p>
+</div>
+
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #15803D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">KS</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Chef</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Camp Chef ×2 · Best Camp Addition 2028</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">3</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #3F3F46; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MO</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Mojave Mo</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Photo of the Trip 2027, 2028</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">2</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #7C2D12; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">RK</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="display: flex; align-items: center; gap: 4px; font-size: 15px; line-height: 20px; font-weight: 600">Rattler<span role="img" aria-label="reigning Drunk King" style="display: flex; color: #A16207"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg></span></span><span style="font-size: 12px; line-height: 16px; color: #625A52">Funniest 2027 · Drunk King 2028</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">2</span>
+</button>
+<a href="Profile.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #44403C; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Smokey</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Drunk King 2027 · Quote of the Trip 2028</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">2</span>
+</a>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6B21A8; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JE</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sparky</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Best Explosion 2027, 2028</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">2</span>
+</button>
+
+<sc-if value="{{ showAll }}" hint-placeholder-val="{{ false }}">
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #A16207; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">HB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sunny</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Funniest 2027 (tie), 2028</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">2</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #155E75; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">The Professor</span><span style="font-size: 12px; line-height: 16px; color: #625A52">First to Bed ×2 · both Loser awards</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">2</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #854D0E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Tumbleweed</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Best Camp Addition 2027 · Worst Tent Setup 2028 (Loser award)</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">2</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #1E40AF; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Big Mike</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Best Camp Addition 2028, with Chef</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">1</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #166534; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">PN</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Cactus Pete</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Worst Tent Setup 2027 (Loser award)</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">1</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6D28D9; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JP</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Jess</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Most Likely to Get Lost 2028 · guest</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">1</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #9D174D; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">AS</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Sandy</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Quote of the Trip 2027</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">1</span>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #0F766E; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">LF</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Scout</span><span style="font-size: 12px; line-height: 16px; color: #625A52">Most Likely to Get Lost 2027</span></span>
+<span style="width: 32px; flex-shrink: 0; text-align: right; font-size: 17px; line-height: 22px; font-weight: 800">1</span>
+</button>
+</sc-if>
+
+<button type="button" onClick="{{ toggleAll }}" aria-expanded="{{ showAll }}" style="min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: {{ accent }}; font-size: 15px; font-weight: 600">{{ allLabel }}<sc-if value="{{ showAll }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if><sc-if value="{{ showTop }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if></button>
+</section>
+
+</main>
+
+<nav aria-label="Main" style="flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+</a>
+<a href="Media.dc.html" aria-label="Media, 6 new" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">6</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 3 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">3</span>
+</a>
+<a href="Prizes.dc.html" aria-current="page" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":1190}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { year: 2028, bca: true, all: false };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const { year, bca, all } = this.state;
+    const is28 = year === 2028;
+    return {
+      accent,
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      is28,
+      is27: !is28,
+      tab28Bg: is28 ? '#FFFFFF' : 'transparent',
+      tab28Fg: is28 ? '#1C1917' : '#625A52',
+      tab27Bg: is28 ? 'transparent' : '#FFFFFF',
+      tab27Fg: is28 ? '#625A52' : '#1C1917',
+      pick28: () => this.setState({ year: 2028 }),
+      pick27: () => this.setState({ year: 2027 }),
+      bcaOpen: bca,
+      bcaClosed: !bca,
+      toggleBca: () => this.setState({ bca: !bca }),
+      showAll: all,
+      allLabel: all ? 'Show top 5' : 'Show all 13',
+      showTop: !all,
+      toggleAll: () => this.setState({ all: !all }),
+    };
+  }
+}
+</script>
+</body>
+</html>

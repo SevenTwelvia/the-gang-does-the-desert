@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile · Smokey</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 920px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Hall-of-Fame.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Hall of Fame</a>
+<span style="font-size: 17px; font-weight: 600">Profile</span>
+<span aria-hidden="true"></span>
+</header>
+
+<main style="display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px">
+
+<section aria-labelledby="who-h" style="background: #FFFFFF; border-radius: 18px; padding: 14px 14px 0; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 14px; padding-bottom: 12px">
+<div style="position: relative; width: 72px; height: 72px; flex-shrink: 0">
+<span aria-hidden="true" style="width: 72px; height: 72px; border-radius: 36px; background: #44403C; color: #FFFFFF; font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span>
+<span aria-hidden="true" style="position: absolute; top: -4px; right: -6px; width: 30px; height: 30px; border-radius: 15px; background: #FDF0D5; color: #8A4B08; border: 2px solid #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg></span>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<h1 id="who-h" style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">Smokey</h1>
+<span style="display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: #FDF0D5; color: #8A4B08; font-size: 13px; line-height: 18px; font-weight: 600"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg>Drunk King 2027</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Reigning until the 2028 ceremony</span>
+</div>
+</div>
+<button type="button" onClick="{{ toggleReal }}" style="min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-top: 1px solid #EFEAE4; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52">
+<sc-if value="{{ realHidden }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg></sc-if>
+<sc-if value="{{ showReal }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path d="m2 2 20 20"></path></svg></sc-if>
+</span>
+<span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; color: #625A52">Real name</span>
+<span aria-live="polite" style="display: flex; flex-shrink: 0">
+<sc-if value="{{ realHidden }}" hint-placeholder-val="{{ true }}"><span style="font-size: 15px; line-height: 20px; font-weight: 600; color: {{ accent }}">Tap to show</span></sc-if>
+<sc-if value="{{ showReal }}" hint-placeholder-val="{{ false }}"><span style="font-size: 15px; line-height: 20px; font-weight: 700">Marcus Reed</span></sc-if>
+</span>
+</button>
+<div role="group" aria-label="Stats across all trips in the app" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 0 12px; border-top: 1px solid #EFEAE4">
+<div style="display: flex; flex-direction: column"><span style="font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.01em">48</span><span style="font-size: 12px; line-height: 16px; color: #625A52">uploads</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.01em">1,203</span><span style="font-size: 12px; line-height: 16px; color: #625A52">messages</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.01em">9</span><span style="font-size: 12px; line-height: 16px; color: #625A52">votes cast</span></div>
+</div>
+</section>
+
+<section aria-labelledby="tro-h" style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px">
+<h2 id="tro-h" style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 700">Trophies &amp; years</h2>
+<a href="Hall-of-Fame.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 600; color: {{ accentInk }}; text-decoration: none">Hall of Fame<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+</div>
+<div role="group" aria-label="Trophy case and years attended" style="display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px">
+<a href="Hall-of-Fame.dc.html" aria-label="Trophy: Drunk King 2027, Mirage. Reigning until the 2028 ceremony" style="flex-shrink: 0; width: 156px; height: 96px; padding: 10px 12px; border-radius: 14px; background: #FFFFFF; color: #1C1917; text-decoration: none; display: flex; flex-direction: column; justify-content: space-between">
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 6px">
+<span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 10px; background: #FDF0D5; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center">👑</span>
+<span style="padding: 2px 8px; border-radius: 999px; background: #FDF0D5; color: #8A4B08; font-size: 12px; line-height: 16px; font-weight: 700">Reigning</span>
+</span>
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Drunk King</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">2027 · Mirage</span>
+</span>
+</a>
+<a href="Past-Trip.dc.html" aria-label="Went in 2027: Mirage" style="flex-shrink: 0; position: relative; width: 120px; height: 96px; border-radius: 14px; overflow: hidden; background: #2B2C55; color: #FFFFFF; text-decoration: none">
+<img src="/_blob/a37a82ecc61c35f73607ea54b4c318c3" alt="" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover">
+<span aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(12,10,30,0) 30%, rgba(12,10,30,0.8) 100%)"></span>
+<span style="position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; flex-direction: column">
+<span style="font-size: 17px; line-height: 22px; font-weight: 800">2027</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 600">Mirage · went</span>
+</span>
+</a>
+<a href="Home-During.dc.html" aria-label="2028, Golden Hour: going now. The badge counts once the trip ends" style="flex-shrink: 0; width: 148px; height: 96px; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed #CFC7BD; background: #FFFFFF; color: #1C1917; text-decoration: none; display: flex; flex-direction: column; justify-content: space-between">
+<span style="display: flex; align-items: center; gap: 8px">
+<img src="/_blob/59c04b2f410019a0304a3f3fc53b056d" alt="" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; object-fit: cover">
+<span style="font-size: 17px; line-height: 22px; font-weight: 800">2028</span>
+</span>
+<span style="display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Golden Hour</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Counts when it ends</span>
+</span>
+</a>
+</div>
+</section>
+
+<section aria-labelledby="pay-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px">
+<h2 id="pay-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Payment handles</h2>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Pay buttons in Money use these</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #F2EEE9; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">V</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Venmo</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">@smokeyreed</span>
+</span>
+<button type="button" onClick="{{ copyVenmo }}" aria-label="{{ venmoAria }}" style="height: 44px; min-width: 80px; padding: 0 12px; flex-shrink: 0; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600">{{ venmoLabel }}</button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #F2EEE9; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">C</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Cash App</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">$SmokeyReed</span>
+</span>
+<button type="button" onClick="{{ copyCash }}" aria-label="{{ cashAria }}" style="height: 44px; min-width: 80px; padding: 0 12px; flex-shrink: 0; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600">{{ cashLabel }}</button>
+</div>
+<p style="margin: 0; padding: 8px 0 12px; border-top: 1px solid #EFEAE4; font-size: 12px; line-height: 16px; color: #625A52">No PayPal, Zelle or Apple Cash added</p>
+</section>
+
+<section aria-labelledby="nick-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px">
+<h2 id="nick-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Nickname history</h2>
+<a href="Nickname.dc.html" aria-label="Change Smokey’s nickname" style="min-height: 44px; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; color: {{ accent }}; text-decoration: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>Change</a>
+</div>
+<ol role="list" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+<li style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #7C2D12; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">RK</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 15px; line-height: 20px; font-weight: 600">Smokey</span><span style="padding: 0 6px; border-radius: 999px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 12px; line-height: 16px; font-weight: 700">Now</span></span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Set by Rattler · Jan 2027</span>
+</span>
+</li>
+<li style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #44403C; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">MR</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Marcus</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">At setup</span>
+</span>
+</li>
+</ol>
+<p style="margin: 0; padding: 8px 0 12px; border-top: 1px solid #EFEAE4; font-size: 12px; line-height: 16px; color: #625A52">Anyone can change it; each change is posted in chat.</p>
+</section>
+
+</main>
+
+<nav aria-label="Main" style="margin-top: auto; flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 1 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">1</span>
+</a>
+<a href="Media.dc.html" aria-label="Media, 12 new" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">12</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 13 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">13</span>
+</a>
+<a href="Prizes.dc.html" aria-current="page" aria-label="Prizes, vote waiting" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+<span aria-hidden="true" style="position: absolute; top: 3px; left: 50%; margin-left: 7px; width: 10px; height: 10px; border-radius: 5px; background: #D92D20"></span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":920}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { showReal: false, copied: '' };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const showReal = this.state.showReal;
+    const copied = this.state.copied;
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      showReal,
+      realHidden: !showReal,
+      toggleReal: () => this.setState({ showReal: !showReal }),
+      venmoLabel: copied === 'venmo' ? 'Copied' : 'Copy',
+      venmoAria: copied === 'venmo' ? 'Copied Venmo handle @smokeyreed' : 'Copy Venmo handle @smokeyreed',
+      cashLabel: copied === 'cash' ? 'Copied' : 'Copy',
+      cashAria: copied === 'cash' ? 'Copied Cash App handle $SmokeyReed' : 'Copy Cash App handle $SmokeyReed',
+      copyVenmo: () => this.setState({ copied: 'venmo' }),
+      copyCash: () => this.setState({ copied: 'cash' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

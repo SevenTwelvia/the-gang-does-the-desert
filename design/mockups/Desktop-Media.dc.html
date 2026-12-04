@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Media</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 100%; height: 960px; display: flex; overflow: hidden; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; position: relative" onDragOver="{{ dragOver }}" onDrop="{{ swallowDrop }}">
+
+<nav aria-label="Main" style="flex: 1 1 240px; max-width: 260px; display: flex; flex-direction: column; gap: 20px; padding: 24px 16px 32px; background: #FFFFFF; border-right: 1px solid #E7E2DB; overflow-y: auto; scrollbar-width: none">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
+<span style="font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance">The Gang Does the Desert</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">2028 · Golden Hour</span>
+</div>
+<a href="Search.dc.html" style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: #F2EEE9; color: #625A52; font-size: 15px; line-height: 20px; text-decoration: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+Search
+</a>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<a href="Desktop-Home.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-label="Money, 1 to do" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span style="flex: 1">Money</span>
+<span aria-hidden="true" style="min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: #D92D20; color: #FFFFFF; font-size: 12px; line-height: 22px; font-weight: 700; text-align: center">1</span>
+</a>
+<a href="Desktop-Media.dc.html" aria-current="page" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+</a>
+<a href="Desktop-Chat.dc.html" aria-label="Chat, 13 unread" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span style="flex: 1">Chat</span>
+<span aria-hidden="true" style="min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: #D92D20; color: #FFFFFF; font-size: 12px; line-height: 22px; font-weight: 700; text-align: center">13</span>
+</a>
+<a href="Prizes.dc.html" aria-label="Prizes, vote waiting" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 12px; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span style="flex: 1">Prizes</span>
+<span aria-hidden="true" style="width: 10px; height: 10px; margin-right: 6px; border-radius: 5px; background: #D92D20"></span>
+</a>
+</div>
+<a href="Settings.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 4px 0; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 20px; background: #9A3412; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Dusty</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">You &amp; settings</span>
+</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+</nav>
+
+<main style="flex: 999 1 0; min-width: 0; position: relative; display: flex; flex-direction: column" onDragEnter="{{ dragEnter }}" onDrop="{{ dropFiles }}">
+
+<div style="position: relative; z-index: 3; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; padding: 16px 24px 8px">
+<header style="min-height: 44px; display: flex; align-items: center; gap: 8px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">Media</h1>
+<button type="button" aria-label="Switch trip. Showing 2028 · Golden Hour" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center">
+<span style="display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 10px; border-radius: 999px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #1C1917; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap">2028 · Golden Hour<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span>
+</button>
+<div style="margin-left: auto; flex: 0 1 240px; min-width: 120px; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px; border-radius: 12px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #625A52">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input type="text" value="{{ q }}" onChange="{{ setQ }}" placeholder="Search media" aria-label="Search media by caption, person or hashtag" autocomplete="off" style="flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; background: transparent; color: #1C1917; font: inherit; font-size: 15px">
+<sc-if value="{{ hasQ }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ clearQ }}" aria-label="Clear search" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></sc-if>
+</div>
+<button type="button" onClick="{{ toggleSelecting }}" style="height: 44px; flex-shrink: 0; padding: 0 12px; border: 1px solid {{ selectBorder }}; border-radius: 12px; background: {{ selectBg }}; color: {{ selectFg }}; font-size: 15px; font-weight: 600">{{ selectLabel }}</button>
+<a href="Media-Upload.dc.html" style="height: 44px; flex-shrink: 0; padding: 0 14px; border-radius: 12px; background: {{ accent }}; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line></svg>Upload</a>
+</header>
+
+<div role="group" aria-label="Upload status and filters" style="display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px">
+<a href="Media-Upload.dc.html" aria-label="{{ waitingAria }}" style="flex-shrink: 0; min-height: 44px; display: flex; align-items: center; text-decoration: none"><span style="display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 8px; border-radius: 999px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #1C1917; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ accent }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"></path><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path><path d="m8 17 4-4 4 4"></path></svg><span>{{ waitingLabel }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+<span aria-hidden="true" style="flex-shrink: 0; width: 1px; height: 20px; background: #E7E2DB"></span>
+
+<div style="position: relative; flex-shrink: 0">
+<button type="button" onClick="{{ togglePeople }}" aria-expanded="{{ peopleOpen }}" aria-label="{{ peopleAria }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 10px; border-radius: 999px; border: 1px solid {{ peopleBorder }}; background: {{ peopleBg }}; color: {{ peopleFg }}; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><span>{{ peopleLabel }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<sc-if value="{{ peopleOpen }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Filter by person" style="position: absolute; top: 46px; left: 0; z-index: 5; width: 460px; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 6px; border-radius: 16px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 8px 24px rgba(12,8,6,0.18)">
+<span id="by-h" style="font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">Uploaded by</span>
+<div role="radiogroup" aria-labelledby="by-h" style="display: flex; flex-wrap: wrap; column-gap: 6px">
+<sc-for list="{{ byChips }}" as="pb" hint-placeholder-count="13">
+<button type="button" role="radio" aria-checked="{{ pb.on }}" onClick="{{ pb.pick }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; border: 1.5px solid {{ pb.border }}; background: {{ pb.bg }}; color: {{ pb.fg }}; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><span aria-hidden="true" style="width: 24px; height: 24px; border-radius: 12px; background: {{ pb.dot }}; color: {{ pb.dotFg }}; font-size: 10px; line-height: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center"><sc-if value="{{ pb.isAll }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></sc-if><sc-if value="{{ pb.isPerson }}" hint-placeholder-val="{{ true }}">{{ pb.initials }}</sc-if></span><span>{{ pb.name }}</span></span></button>
+</sc-for>
+</div>
+<span id="who-h" style="padding-top: 6px; font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52">People in it</span>
+<div role="group" aria-labelledby="who-h" style="display: flex; flex-wrap: wrap; column-gap: 6px">
+<sc-for list="{{ whoChips }}" as="pw" hint-placeholder-count="10">
+<button type="button" aria-pressed="{{ pw.on }}" onClick="{{ pw.pick }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; border: 1.5px solid {{ pw.border }}; background: {{ pw.bg }}; color: {{ pw.fg }}; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><span aria-hidden="true" style="width: 24px; height: 24px; border-radius: 12px; background: {{ pw.dot }}; color: #FFFFFF; font-size: 10px; line-height: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ pw.initials }}</span><span>{{ pw.name }}</span></span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+
+<div style="position: relative; flex-shrink: 0">
+<button type="button" onClick="{{ toggleTags }}" aria-expanded="{{ tagsOpen }}" aria-label="{{ tagAria }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 10px; border-radius: 999px; border: 1px solid {{ tagBorder }}; background: {{ tagBg }}; color: {{ tagFg }}; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><span>{{ tagLabel }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></button>
+<sc-if value="{{ tagsOpen }}" hint-placeholder-val="{{ false }}">
+<div role="radiogroup" aria-label="Filter by hashtag" style="position: absolute; top: 46px; left: 0; z-index: 5; width: 320px; display: flex; flex-wrap: wrap; column-gap: 6px; padding: 6px 12px; border-radius: 16px; border: 1px solid #E7E2DB; background: #FFFFFF; box-shadow: 0 8px 24px rgba(12,8,6,0.18)">
+<sc-for list="{{ tagChips }}" as="hc" hint-placeholder-count="6">
+<button type="button" role="radio" aria-checked="{{ hc.on }}" onClick="{{ hc.pick }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1.5px solid {{ hc.border }}; background: {{ hc.bg }}; color: {{ hc.fg }}; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap">{{ hc.name }}</span></button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+
+<button type="button" onClick="{{ toggleFavOnly }}" aria-pressed="{{ favOnly }}" style="flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 4px; padding: 6px 10px 6px 8px; border-radius: 999px; border: 1px solid {{ favChipBorder }}; background: {{ favChipBg }}; color: {{ favChipFg }}; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="{{ favChipStar }}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg>Favorites</span></button>
+
+<div role="radiogroup" aria-label="Photos or videos" style="flex-shrink: 0; height: 32px; display: flex; align-items: center; padding: 0 2px; border-radius: 999px; background: #E9E3DB">
+<sc-for list="{{ types }}" as="ty" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{ ty.on }}" onClick="{{ ty.pick }}" style="height: 44px; margin: -6px 0; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="height: 28px; min-width: 44px; display: flex; align-items: center; justify-content: center; padding: 0 12px; border-radius: 999px; background: {{ ty.bg }}; box-shadow: {{ ty.shadow }}; color: {{ ty.fg }}; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap">{{ ty.label }}</span></button>
+</sc-for>
+</div>
+
+<sc-if value="{{ filtered }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ clearFilters }}" style="flex-shrink: 0; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: {{ accentInk }}; font-size: 13px; line-height: 18px; font-weight: 600">Clear filters</button></sc-if>
+</div>
+</div>
+
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 20px; padding: 6px 24px 16px">
+
+<a href="Media-BestOf.dc.html" style="flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 6px; border-radius: 14px; background: #FFFFFF; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; border-radius: 10px; overflow: hidden; background: #1C1917">
+<img src="/_blob/795ae9fff41eb3760675aae3a2816ee0" alt="" draggable="false" style="display: block; width: 100%; height: 21px; object-fit: cover">
+<img src="/_blob/321d2a1356bcb2837b6954104a30842a" alt="" draggable="false" style="display: block; width: 100%; height: 21px; object-fit: cover">
+<img src="/_blob/e67049fde892be01521b1427233d6363" alt="" draggable="false" style="display: block; width: 100%; height: 21px; object-fit: cover">
+<img src="/_blob/db9f96ad1ea2131f07625d979e081b7b" alt="" draggable="false" style="display: block; width: 100%; height: 21px; object-fit: cover">
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 5px; font-size: 15px; line-height: 20px; font-weight: 600"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="{{ accent }}" stroke="{{ accent }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg>Best of 2028</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Top 24 by favorites · <span>{{ bestCount }}</span> so far · updates automatically</span>
+</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<sc-if value="{{ showDay1 }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="d1-h" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; gap: 6px">
+<h2 id="d1-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Day 1 · Thu, Jan 27</h2>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">· <span>{{ day1Count }}</span></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{ day1Tiles }}" as="ta" hint-placeholder-count="9">
+<sc-if value="{{ ta.show }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ ta.pick }}" aria-pressed="{{ ta.pressed }}" aria-current="{{ ta.current }}" aria-label="{{ ta.label }}" style="position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #E7E2DB">
+<img src="{{ ta.src }}" alt="" draggable="false" style="display: block; width: 100%; height: 100%; object-fit: cover">
+<span aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 8px; box-shadow: inset 0 0 0 3px {{ ta.ring }}"></span>
+<span aria-hidden="true" style="position: absolute; left: 6px; bottom: 6px; display: flex; gap: 4px">
+<sc-if value="{{ ta.fav }}" hint-placeholder-val="{{ false }}"><span style="width: 22px; height: 22px; border-radius: 11px; background: rgba(12,8,6,0.62); color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg></span></sc-if>
+<sc-if value="{{ ta.hasComments }}" hint-placeholder-val="{{ false }}"><span style="height: 22px; display: flex; align-items: center; gap: 3px; padding: 0 7px 0 6px; border-radius: 11px; background: rgba(12,8,6,0.62); color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg><span>{{ ta.comments }}</span></span></sc-if>
+</span>
+<sc-if value="{{ ta.video }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px; background: rgba(12,8,6,0.62); color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg><span>{{ ta.dur }}</span></span></sc-if>
+<sc-if value="{{ ta.selecting }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 12px; border: 2px solid #FFFFFF; background: {{ ta.checkBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ ta.sel }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span></sc-if>
+</button>
+</sc-if>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ showDay2 }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="d2-h" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; gap: 6px">
+<h2 id="d2-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Day 2 · Fri, Jan 28 · today</h2>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">· <span>{{ day2Count }}</span></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{ day2Tiles }}" as="tb" hint-placeholder-count="7">
+<sc-if value="{{ tb.show }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ tb.pick }}" aria-pressed="{{ tb.pressed }}" aria-current="{{ tb.current }}" aria-label="{{ tb.label }}" style="position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #E7E2DB">
+<img src="{{ tb.src }}" alt="" draggable="false" style="display: block; width: 100%; height: 100%; object-fit: cover">
+<span aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 8px; box-shadow: inset 0 0 0 3px {{ tb.ring }}"></span>
+<span aria-hidden="true" style="position: absolute; left: 6px; bottom: 6px; display: flex; gap: 4px">
+<sc-if value="{{ tb.fav }}" hint-placeholder-val="{{ false }}"><span style="width: 22px; height: 22px; border-radius: 11px; background: rgba(12,8,6,0.62); color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg></span></sc-if>
+<sc-if value="{{ tb.hasComments }}" hint-placeholder-val="{{ false }}"><span style="height: 22px; display: flex; align-items: center; gap: 3px; padding: 0 7px 0 6px; border-radius: 11px; background: rgba(12,8,6,0.62); color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg><span>{{ tb.comments }}</span></span></sc-if>
+</span>
+<sc-if value="{{ tb.video }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px; background: rgba(12,8,6,0.62); color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg><span>{{ tb.dur }}</span></span></sc-if>
+<sc-if value="{{ tb.selecting }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 12px; border: 2px solid #FFFFFF; background: {{ tb.checkBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><sc-if value="{{ tb.sel }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span></sc-if>
+</button>
+</sc-if>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ noneShown }}" hint-placeholder-val="{{ false }}">
+<div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; border-radius: 18px; background: #FFFFFF; text-align: center">
+<span style="font-size: 17px; line-height: 22px; font-weight: 600">No photos or videos match</span>
+<span style="font-size: 15px; line-height: 20px; color: #625A52">Try fewer filters. Or blame the wind.</span>
+<button type="button" onClick="{{ clearFilters }}" style="margin-top: 4px; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600">Clear filters</button>
+</div>
+</sc-if>
+
+<p style="flex-shrink: 0; margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Sorted by time taken · location is removed on upload</p>
+
+</div>
+
+<div style="flex-shrink: 0; padding: 0 24px 16px">
+<sc-if value="{{ showHint }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border: 1.5px dashed #CFC7BD; border-radius: 14px; color: #625A52; font-size: 13px; line-height: 18px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ accent }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M12 13v8"></path><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path><path d="m8 17 4-4 4 4"></path></svg><span>Drag photos and videos here to upload · full quality · location removed</span></p>
+</sc-if>
+<sc-if value="{{ showDropped }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 14px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28,25,23,0.12)">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F7A3F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px">{{ droppedLabel }}</span>
+<button type="button" style="flex-shrink: 0; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: {{ accentInk }}; font-size: 13px; line-height: 18px; font-weight: 600">Change trip</button>
+<button type="button" onClick="{{ dismissDrop }}" aria-label="Dismiss" style="width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ selecting }}" hint-placeholder-val="{{ false }}">
+<div role="toolbar" aria-label="Download selected photos and videos" style="min-height: 56px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 8px 24px rgba(12,8,6,0.18)">
+<span aria-live="polite" style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 700">{{ selLabel }}</span>
+<sc-if value="{{ hasSelNote }}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; line-height: 16px; color: #625A52">{{ selNote }}</span></sc-if>
+</span>
+<button type="button" onClick="{{ dlOriginals }}" disabled="{{ noneSelected }}" style="height: 44px; flex-shrink: 0; padding: 0 14px; border: 0; border-radius: 12px; background: {{ accent }}; color: #FFFFFF; opacity: {{ actionOpacity }}; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>Download originals</button>
+<button type="button" onClick="{{ dlZip }}" disabled="{{ noneSelected }}" style="height: 44px; flex-shrink: 0; padding: 0 14px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; opacity: {{ actionOpacity }}; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"></rect><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path><path d="M10 12h4"></path></svg>Download as zip</button>
+<button type="button" onClick="{{ clearSel }}" disabled="{{ noneSelected }}" style="height: 44px; flex-shrink: 0; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: {{ accentInk }}; opacity: {{ actionOpacity }}; font-size: 15px; font-weight: 600">Clear</button>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ dragging }}" hint-placeholder-val="{{ false }}">
+<div onDragLeave="{{ dragLeave }}" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; padding: 16px; background: rgba(245,243,240,0.92)">
+<div style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; border: 2px dashed {{ accent }}; border-radius: 18px; background: {{ accentSoft }}; text-align: center; pointer-events: none">
+<span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 32px; background: {{ accent }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"></path><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path><path d="m8 17 4-4 4 4"></path></svg></span>
+<p style="margin: 0; font-size: 20px; line-height: 25px; font-weight: 700">Drop to upload to 2028 · Golden Hour</p>
+<p style="margin: 0; font-size: 15px; line-height: 20px; color: #625A52">Full quality · location removed · you can change the trip after dropping</p>
+</div>
+</div>
+</sc-if>
+
+</main>
+
+<aside aria-label="Selected photo or video" style="flex: 0 0 400px; min-width: 0; display: flex; flex-direction: column; background: #FFFFFF; border-left: 1px solid #E7E2DB">
+
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 20px; border-bottom: 1px solid #EFEAE4">
+<span aria-live="polite" style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">{{ cur.pos }}</span>
+<button type="button" onClick="{{ prev }}" disabled="{{ prevOff }}" aria-label="Previous photo or video" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: #F7F4F0; color: #1C1917; opacity: {{ prevOpacity }}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></button>
+<button type="button" onClick="{{ next }}" disabled="{{ nextOff }}" aria-label="Next photo or video" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: #F7F4F0; color: #1C1917; opacity: {{ nextOpacity }}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button>
+</div>
+
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 12px; padding: 16px">
+
+<div style="position: relative; flex-shrink: 0; height: 256px; border-radius: 14px; overflow: hidden; background: #1C1917">
+<img src="{{ cur.src }}" alt="{{ cur.alt }}" draggable="false" style="display: block; width: 100%; height: 100%; object-fit: contain">
+<sc-if value="{{ cur.video }}" hint-placeholder-val="{{ false }}">
+<button type="button" aria-label="{{ cur.playLabel }}" style="position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; border: 0; border-radius: 28px; background: rgba(12,8,6,0.62); color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></button>
+<span aria-hidden="true" style="position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(12,8,6,0.62); color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 600">{{ cur.dur }}</span>
+</sc-if>
+</div>
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 16px; background: {{ cur.color }}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ cur.initials }}</span>
+<p style="margin: 0; min-width: 0; font-size: 15px; line-height: 20px"><span style="font-weight: 600">{{ cur.by }}</span><span style="color: #625A52"> · {{ cur.when }}</span></p>
+</div>
+<h2 style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 600">{{ cur.caption }}</h2>
+<sc-if value="{{ cur.hasTags }}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: {{ accentInk }}">{{ cur.tagLine }}</p></sc-if>
+</div>
+
+<sc-if value="{{ cur.hasPeople }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="{{ cur.peopleAria }}" style="flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"></path><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>
+<sc-for list="{{ cur.people }}" as="pp" hint-placeholder-count="3">
+<sc-if value="{{ pp.show }}" hint-placeholder-val="{{ true }}"><span style="min-height: 44px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 999px; background: #F2EEE9; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 11px; background: {{ pp.color }}; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ pp.initials }}</span><span>{{ pp.name }}</span></span></span></sc-if>
+</sc-for>
+<sc-if value="{{ cur.hasMore }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ toggleAllTagged }}" aria-expanded="{{ allTagged }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="height: 28px; display: flex; align-items: center; padding: 0 8px; border-radius: 999px; border: 1px solid #E7E2DB; background: #FFFFFF; color: #1C1917; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap">{{ cur.moreLabel }}</span></button></sc-if>
+</div>
+</sc-if>
+
+<div style="flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px">
+<button type="button" onClick="{{ toggleFav }}" aria-pressed="{{ cur.favOn }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 12px; border-radius: 999px; border: 1.5px solid {{ cur.favBorder }}; background: {{ cur.favBg }}; color: {{ cur.favFg }}; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="{{ cur.starFill }}" stroke="{{ cur.starStroke }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg><span>{{ cur.favText }}</span></span></button>
+<sc-for list="{{ cur.reactions }}" as="rx" hint-placeholder-count="2">
+<sc-if value="{{ rx.show }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ rx.toggle }}" aria-pressed="{{ rx.on }}" aria-label="{{ rx.aria }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1.5px solid {{ rx.border }}; background: {{ rx.bg }}; color: #1C1917; font-size: 15px; line-height: 20px; font-weight: 600"><span aria-hidden="true">{{ rx.emoji }}</span><span>{{ rx.count }}</span></span></button></sc-if>
+</sc-for>
+<button type="button" aria-label="Add a reaction" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 36px; height: 36px; border-radius: 18px; background: #F7F4F0; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11v1a10 10 0 1 1-9-10"></path><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" x2="9.01" y1="9" y2="9"></line><line x1="15" x2="15.01" y1="9" y2="9"></line><path d="M16 5h6"></path><path d="M19 2v6"></path></svg></span></button>
+</div>
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button type="button" style="height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>Download original</button>
+<button type="button" style="height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: #F2EEE9; color: #1C1917; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>Share to chat</button>
+</div>
+<sc-if value="{{ cur.canNominate }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a href="Prizes-Nominate.dc.html" aria-label="Nominate for Photo of the Trip" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; border-radius: 12px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 13px; line-height: 16px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg><span style="min-width: 0; display: flex; flex-direction: column; white-space: nowrap"><span>Nominate for</span><span>Photo of the Trip</span></span></a>
+<button type="button" aria-label="Use as prize evidence" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 12px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 13px; line-height: 16px; font-weight: 600; text-align: left"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg><span style="min-width: 0; display: flex; flex-direction: column; white-space: nowrap"><span>Use as</span><span>prize evidence</span></span></button>
+</div>
+</sc-if>
+<sc-if value="{{ cur.isMine }}" hint-placeholder-val="{{ false }}">
+<button type="button" style="height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 12px; background: {{ accentSoft }}; color: {{ accentInk }}; font-size: 15px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>Use as prize evidence</button>
+</sc-if>
+</div>
+
+<section aria-labelledby="mod-h" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid #EFEAE4">
+<h3 id="mod-h" style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #625A52"><span>{{ cur.by }}</span> (uploader) or an admin</h3>
+<div style="display: flex; gap: 6px">
+<button type="button" style="height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 10px; background: #F7F4F0; color: #1C1917; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>Edit caption</button>
+<button type="button" style="height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 10px; background: #F7F4F0; color: #1C1917; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path d="m2 2 20 20"></path></svg>Hide</button>
+<sc-if value="{{ cur.deleteOk }}" hint-placeholder-val="{{ true }}"><button type="button" style="height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 10px; background: #F7F4F0; color: #B42318; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>Delete</button></sc-if>
+<sc-if value="{{ cur.inUse }}" hint-placeholder-val="{{ false }}"><button type="button" disabled="{{ true }}" aria-disabled="true" aria-describedby="mod-inuse" style="height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 10px; background: #F7F4F0; color: #625A52; cursor: default; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>Delete</button></sc-if>
+</div>
+<p style="margin: 0; display: flex; flex-direction: column; font-size: 12px; line-height: 16px; color: #625A52"><sc-if value="{{ cur.deleteOk }}" hint-placeholder-val="{{ true }}"><span>Hide: only <span>{{ cur.by }}</span> &amp; admins see it · Delete: 30-day Trash</span></sc-if><sc-if value="{{ cur.inUse }}" hint-placeholder-val="{{ false }}"><span>Hide: only <span>{{ cur.by }}</span> &amp; admins see it</span><span id="mod-inuse">Used as prize evidence · remove it there before deleting</span></sc-if><span>Others privately ask <span>{{ cur.by }}</span> &amp; admins to take it down</span></p>
+</section>
+
+<section aria-labelledby="cm-h" style="flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid #EFEAE4">
+<div style="min-height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h3 id="cm-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">{{ cur.commentsTitle }}</h3>
+<sc-if value="{{ cur.hasEarlier }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ toggleEarlier }}" aria-expanded="{{ allComments }}" style="min-height: 44px; margin: -10px 0; padding: 0 4px; border: 0; background: transparent; color: {{ accentInk }}; font-size: 13px; line-height: 18px; font-weight: 600">{{ cur.earlierLabel }}</button></sc-if>
+</div>
+<sc-for list="{{ cur.comments }}" as="cm" hint-placeholder-count="2">
+<sc-if value="{{ cm.show }}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: 15px; line-height: 20px"><span style="font-weight: 600">{{ cm.name }}</span> <span>{{ cm.text }}</span></p></sc-if>
+</sc-for>
+<sc-if value="{{ cur.noComments }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 15px; line-height: 20px; color: #625A52">No comments yet.</p></sc-if>
+</section>
+
+
+</div>
+
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid #EFEAE4">
+<input type="text" value="{{ draft }}" onChange="{{ setDraft }}" onKeyDown="{{ draftKey }}" placeholder="Add a comment…" aria-label="Add a comment" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 1px solid #E7E2DB; border-radius: 22px; background: #F7F4F0; color: #1C1917; font: inherit; font-size: 15px">
+<button type="button" onClick="{{ postComment }}" disabled="{{ cantPost }}" style="height: 44px; flex-shrink: 0; padding: 0 16px; border: 0; border-radius: 22px; background: {{ accent }}; color: #FFFFFF; opacity: {{ postOpacity }}; font-size: 15px; font-weight: 700">Post</button>
+</div>
+
+</aside>
+
+<sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" onClick="{{ closeMenus }}" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 2"></div></sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = {
+      cur: 'ridge',
+      favs: { ridge: true, fire: true, milky: true, trails: true, dustwall: true },
+      reacts: {},
+      posted: {},
+      draft: '',
+      allComments: false,
+      allTagged: false,
+      q: '',
+      by: null,
+      who: null,
+      tag: null,
+      favOnly: false,
+      type: 'all',
+      menu: null,
+      selecting: false,
+      sel: {},
+      dl: false,
+      dragging: false,
+      dropped: 0,
+      added: 0,
+    };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const accentSoft = this.mix(accent, 0.12, '#FFFFFF');
+    const accentInk = this.mix(accent, 0.72, '#000000');
+    const s = this.state;
+    const people = {
+      Dusty: ['DH', '#9A3412'],
+      'Big Mike': ['MA', '#1E40AF'],
+      Sandy: ['AS', '#9D174D'],
+      Tumbleweed: ['TB', '#854D0E'],
+      'Cactus Pete': ['PN', '#166534'],
+      Sparky: ['JE', '#6B21A8'],
+      'The Professor': ['PR', '#155E75'],
+      'Mojave Mo': ['MO', '#3F3F46'],
+      Rattler: ['RK', '#7C2D12'],
+      Sunny: ['HB', '#A16207'],
+      Scout: ['LF', '#0F766E'],
+      Smokey: ['MR', '#44403C'],
+      Chef: ['KS', '#15803D'],
+    };
+    const nick = (n) => (n === 'Dusty' ? 'You' : n);
+    // Order, captions, uploaders, times, hashtags, video lengths and your favorites: Media.dc.html.
+    // Favorite counts and people tagged: Media-BestOf.dc.html (Tumbleweed on "Last ones up": Search.dc.html). The 7 items outside Best of get 0–1 (its floor is 2).
+    // id, day, photo, caption, uploader, time, hashtags, video length, favorites incl. yours, people tagged, alt text
+    const rows = [
+      ['drive', 1, '708d5cced0d5974c38b4958ab5c39e20', 'The drive out', 'Big Mike', '9:12 AM', '', '', 1, '', 'An empty two-lane road running out into the desert'],
+      ['dirt', 1, 'd54f8a2bdbd0cbfb38b6aa394f4b5f5e', 'Last stretch is dirt', 'Sunny', '11:48 AM', 'dust', '', 0, '', 'A truck kicking up dust on a dirt road'],
+      ['saguaros', 1, 'c3d9a7da29c95dfec36a94831055f9bc', 'Saguaros at sundown', 'The Professor', '4:58 PM', '', '', 1, '', 'Saguaro cactus silhouettes against the sunset'],
+      ['sky', 1, '78aa6773cfc5dc936a43c14ebd69ed49', 'Sky on fire', 'Cactus Pete', '5:16 PM', '', '', 1, '', 'Dramatic orange sunset clouds'],
+      ['tents', 1, 'e4546f0e0114ee068c23a028bd914bce', 'Tent city is up', 'Tumbleweed', '5:30 PM', 'tentcity firstnight', '', 7, '', 'Tents at dusk under string lights'],
+      ['ridge', 1, '321d2a1356bcb2837b6954104a30842a', 'Golden hour from the ridge', 'Sandy', '5:41 PM', 'firstnight', '', 11, 'Dusty|Big Mike|Sunny|Rattler|Chef|Scout|Tumbleweed', 'Seven friends silhouetted on a ridge at sunset, arms up, cheering'],
+      ['moon', 1, '693a19806ace032226373d4dc45d3073', 'Moon over the ridge', 'Smokey', '5:44 PM', 'firstnight', '', 0, '', 'A big moon rising behind a ridge and a cactus'],
+      ['fire', 1, 'ffbdb4ca41cb8aeeb04e3210b41d3984', 'First fire of the year', 'Chef', '6:24 PM', 'firstnight', '', 8, 'Chef|Big Mike|Smokey|Sandy', 'The campfire circle, people in camp chairs'],
+      ['milky', 1, 'db9f96ad1ea2131f07625d979e081b7b', 'Mo’s Milky Way, attempt #1', 'Mojave Mo', '9:48 PM', 'stars firstnight', '', 9, '', 'The Milky Way over Joshua trees at night'],
+      ['trails', 2, '795ae9fff41eb3760675aae3a2816ee0', 'Star trails, 2 hrs', 'Mojave Mo', '12:05 AM', 'stars', '', 12, '', 'Star trails circling over a glowing tent'],
+      ['lastup', 2, '6e6bb38a6cab22d99e87e7df74ba9dc0', 'Last ones up', 'Smokey', '12:41 AM', 'firstnight tentcity', '', 1, 'Tumbleweed', 'A lantern and two mugs on the camp table at night'],
+      ['sunrise', 2, '3f3bb37489a9f59bcd7920018f019d35', 'Sunrise, day 2', 'The Professor', '6:51 AM', '', '', 5, '', 'A pastel sunrise over the mountain ranges'],
+      ['drylake', 2, 'd93ae89a92f63200c0ccb2644180b419', 'Dry lake run', 'Sparky', '10:20 AM', 'drylake', '1:15', 6, 'Sparky|Rattler', 'Video still: a truck on the dry lake bed at noon'],
+      ['slot', 2, '62c33db4a1ac6056dd43a28dbd5c984b', 'Slot canyon, out of the wind', 'Tumbleweed', '10:52 AM', '', '', 1, '', 'Curving slot canyon walls'],
+      ['dustwall', 2, 'e67049fde892be01521b1427233d6363', 'Dust wall incoming', 'Rattler', '11:40 AM', 'dust', '0:42', 10, '', 'Video still: a wall of dust rolling over the flats'],
+      ['ripples', 2, 'e96faebf19a69fe19c3bc098caa43c5b', 'Sand ripples', 'Scout', '1:35 PM', 'dust', '', 4, '', 'Close-up of wind ripples in the sand'],
+    ];
+    // Media-Viewer.dc.html: the ridge photo’s comments and reactions.
+    const baseComments = {
+      ridge: [['Big Mike', 'Frame this. Seriously.'], ['Sunny', 'Best one of us yet.'], ['Chef', 'Cover-worthy.'], ['Rattler', 'That jump? All me.']],
+    };
+    const baseReactions = { ridge: [['heart', '❤️', 'Heart', 6], ['fire', '🔥', 'Fire', 3]] };
+    const youFav0 = { ridge: true, fire: true, milky: true, trails: true, dustwall: true };
+    const items = rows.map(([id, day, photo, caption, by, time, tags, dur, favs, who, alt], i) => {
+      const tagList = tags ? tags.split(' ') : [];
+      const whoList = who ? who.split('|') : [];
+      return {
+        id, i, day, caption, by, time, alt, dur,
+        src: '/_blob/' + photo,
+        video: dur !== '',
+        tags: tagList,
+        who: whoList,
+        fav: !!s.favs[id],
+        favCount: favs - (youFav0[id] ? 1 : 0) + (s.favs[id] ? 1 : 0),
+        comments: (baseComments[id] || []).concat(s.posted[id] || []),
+        find: [caption, by, tagList.map((t) => '#' + t).join(' '), whoList.join(' '), whoList.indexOf('Dusty') >= 0 ? 'you' : ''].join(' ').toLowerCase(),
+      };
+    });
+
+    const q = s.q.trim().toLowerCase();
+    const match = (t) =>
+      (!s.by || t.by === s.by) &&
+      (!s.who || t.who.indexOf(s.who) >= 0) &&
+      (!s.tag || t.tags.indexOf(s.tag) >= 0) &&
+      (!s.favOnly || t.fav) &&
+      (s.type === 'all' || (s.type === 'video') === t.video) &&
+      (!q || t.find.indexOf(q) >= 0);
+    const filtered = !!(q || s.by || s.who || s.tag || s.favOnly || s.type !== 'all');
+    const visible = items.filter(match);
+    const day1 = items.filter((t) => t.day === 1);
+    const day2 = items.filter((t) => t.day === 2);
+    const n1 = day1.filter(match).length;
+    const n2 = day2.filter(match).length;
+
+    const tile = (t) => {
+      const on = !!s.sel[t.id];
+      const isCur = t.id === s.cur;
+      const mark = s.selecting ? on : isCur;
+      const n = t.comments.length;
+      return {
+        show: match(t),
+        src: t.src,
+        fav: t.fav,
+        video: t.video,
+        dur: t.dur,
+        hasComments: n > 0,
+        comments: String(n),
+        selecting: s.selecting,
+        sel: on,
+        // Select mode: a toggle (aria-pressed). Otherwise the tile just opens the item, so the open one is aria-current.
+        pressed: s.selecting ? on : null,
+        current: !s.selecting && isCur ? 'true' : null,
+        ring: mark ? accent : 'transparent',
+        checkBg: on ? accent : 'rgba(12,8,6,0.28)',
+        label: (t.video ? 'Video, ' + t.dur + ': ' : '') + t.caption + ', by ' + t.by + ', ' + t.time +
+          (t.fav ? ', one of your favorites' : '') + (n ? ', ' + n + (n === 1 ? ' comment' : ' comments') : '') +
+          (s.selecting ? (on ? ', selected' : ', not selected') : (isCur ? ', open in the side panel' : '')),
+        pick: () => {
+          if (this.state.selecting) {
+            this.setState({ sel: Object.assign({}, this.state.sel, { [t.id]: !this.state.sel[t.id] }), dl: false });
+          } else {
+            this.setState({ cur: t.id, allComments: false, allTagged: false, menu: null });
+          }
+        },
+      };
+    };
+
+    // Side panel: the open item, stepping through what the filters show.
+    const c = items.find((t) => t.id === s.cur) || items[5];
+    const dayItems = c.day === 1 ? day1 : day2;
+    const nextT = visible.find((t) => t.i > c.i) || null;
+    const prevT = visible.filter((t) => t.i < c.i).pop() || null;
+    const go = (t) => () => { if (t) this.setState({ cur: t.id, allComments: false, allTagged: false }); };
+    const tagged = c.who.map((n) => ({ show: true, name: nick(n), initials: people[n][0], color: people[n][1] }));
+    const taggedShown = s.allTagged ? tagged : tagged.slice(0, 3);
+    const reactions = (baseReactions[c.id] || []).map(([k, emoji, name, base]) => {
+      const key = c.id + ':' + k;
+      const on = !!s.reacts[key];
+      const count = base + (on ? 1 : 0);
+      return {
+        show: true,
+        emoji,
+        count: String(count),
+        on,
+        bg: on ? accentSoft : '#F7F4F0',
+        border: on ? accent : '#F7F4F0',
+        aria: on ? name + ', ' + count + ' including you. Remove yours' : name + ', ' + count + ' reactions. Add yours',
+        toggle: () => this.setState({ reacts: Object.assign({}, this.state.reacts, { [key]: !this.state.reacts[key] }) }),
+      };
+    });
+    const total = c.comments.length;
+    const comments = (s.allComments ? c.comments : c.comments.slice(-2)).map(([name, text]) => ({ show: true, name, text }));
+    const favOn = c.fav;
+    const cur = {
+      pos: 'Day ' + c.day + ' · ' + (dayItems.indexOf(c) + 1) + ' of ' + dayItems.length,
+      src: c.src,
+      alt: c.alt,
+      video: c.video,
+      dur: c.dur,
+      playLabel: 'Play video, ' + c.dur,
+      by: c.by,
+      deleteOk: c.id !== 'tents',
+      inUse: c.id === 'tents',
+      initials: people[c.by][0],
+      color: people[c.by][1],
+      when: (c.day === 1 ? 'Thu, Jan 27, ' : 'Fri, Jan 28, ') + c.time,
+      caption: c.caption,
+      hasTags: c.tags.length > 0,
+      tagLine: c.tags.map((t) => '#' + t).join('  '),
+      hasPeople: tagged.length > 0,
+      peopleAria: 'Tagged: ' + tagged.map((p) => p.name).join(', '),
+      people: taggedShown.length ? taggedShown : [{ show: false, name: '', initials: '', color: '#FFFFFF' }],
+      hasMore: tagged.length > 3,
+      moreLabel: s.allTagged ? 'Show fewer' : '+' + (tagged.length - 3) + ' more',
+      favOn,
+      favText: (favOn ? 'Favorited' : 'Favorite') + (c.favCount ? ' · ' + c.favCount : ''),
+      favBg: favOn ? accentSoft : '#FFFFFF',
+      favBorder: favOn ? accent : '#E7E2DB',
+      favFg: favOn ? accentInk : '#1C1917',
+      starFill: favOn ? accent : 'none',
+      starStroke: favOn ? accent : 'currentColor',
+      reactions: reactions.length ? reactions : [{ show: false, emoji: '', count: '', on: false, bg: '#FFFFFF', border: '#FFFFFF', aria: '', toggle: () => {} }],
+      // No self-nomination: Nominate is hidden on Dusty's own uploads; evidence stays (its limit is in the nominee picker).
+      canNominate: c.by !== 'Dusty',
+      isMine: c.by === 'Dusty',
+      commentsTitle: total ? total + (total === 1 ? ' comment' : ' comments') : 'Comments',
+      hasEarlier: total > 2,
+      earlierLabel: s.allComments ? 'Show fewer' : 'Show ' + (total - 2) + ' earlier',
+      comments: comments.length ? comments : [{ show: false, name: '', text: '' }],
+      noComments: total === 0,
+    };
+
+    const look = (on) => (on ? { bg: accentSoft, fg: accentInk, border: accent } : { bg: '#FFFFFF', fg: '#1C1917', border: '#E7E2DB' });
+    const uploaders = ['Big Mike', 'Cactus Pete', 'Chef', 'Mojave Mo', 'Rattler', 'Sandy', 'Scout', 'Smokey', 'Sparky', 'Sunny', 'The Professor', 'Tumbleweed'];
+    const byChips = [null].concat(uploaders).map((k) => {
+      const l = look(s.by === k);
+      return {
+        name: k || 'Everyone',
+        initials: k ? people[k][0] : '',
+        dot: k ? people[k][1] : '#F2EEE9',
+        dotFg: k ? '#FFFFFF' : '#1C1917',
+        isAll: !k,
+        isPerson: !!k,
+        on: s.by === k,
+        bg: l.bg,
+        fg: l.fg,
+        border: l.border,
+        pick: () => this.setState({ by: k, menu: null }),
+      };
+    });
+    const whoChips = ['Dusty', 'Big Mike', 'Sunny', 'Rattler', 'Chef', 'Scout', 'Tumbleweed', 'Smokey', 'Sandy', 'Sparky'].map((k) => {
+      const on = s.who === k;
+      const l = look(on);
+      return { name: nick(k), initials: people[k][0], dot: people[k][1], on, bg: l.bg, fg: l.fg, border: l.border, pick: () => this.setState({ who: on ? null : k, menu: null }) };
+    });
+    const tagChips = [null, 'firstnight', 'stars', 'tentcity', 'dust', 'drylake'].map((k) => {
+      const l = look(s.tag === k);
+      return { name: k ? '#' + k : 'Any hashtag', on: s.tag === k, bg: l.bg, fg: l.fg, border: l.border, pick: () => this.setState({ tag: k, menu: null }) };
+    });
+    const types = [['all', 'All'], ['photo', 'Photos'], ['video', 'Videos']].map(([k, label]) => {
+      const on = s.type === k;
+      return { label, on, bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#1C1917' : '#625A52', shadow: on ? '0 1px 2px rgba(28,25,23,0.12)' : 'none', pick: () => this.setState({ type: k, menu: null }) };
+    });
+    const whoName = s.who === 'Dusty' ? 'you' : s.who;
+    const peopleLabel = [s.by ? 'By ' + s.by : '', s.who ? (s.by ? 'with ' : 'With ') + whoName : ''].filter((x) => x).join(' · ') || 'Everyone';
+    const pLook = look(!!(s.by || s.who));
+    const tLook = look(!!s.tag);
+    const fLook = look(s.favOnly);
+    const selCount = items.filter((t) => s.sel[t.id]).length;
+    const waiting = 3 + s.added;
+    const post = () => {
+      const text = this.state.draft.trim();
+      if (!text) return;
+      const mine = (this.state.posted[c.id] || []).concat([['Dusty', text]]);
+      this.setState({ posted: Object.assign({}, this.state.posted, { [c.id]: mine }), draft: '' });
+    };
+    const files = (e) => !e || !e.dataTransfer || !e.dataTransfer.types || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0;
+    const stop = (e) => { if (e && e.preventDefault) e.preventDefault(); };
+
+    return {
+      accent,
+      accentSoft,
+      accentInk,
+      q: s.q,
+      hasQ: s.q !== '',
+      setQ: (e) => this.setState({ q: e && e.target ? e.target.value : '' }),
+      clearQ: () => this.setState({ q: '' }),
+      selecting: s.selecting,
+      selectLabel: s.selecting ? 'Cancel' : 'Select',
+      selectBg: s.selecting ? accentSoft : '#FFFFFF',
+      selectFg: s.selecting ? accentInk : '#1C1917',
+      selectBorder: s.selecting ? accent : '#E7E2DB',
+      toggleSelecting: () => this.setState({ selecting: !this.state.selecting, sel: {}, dl: false, menu: null }),
+      waitingLabel: waiting + ' waiting',
+      waitingAria: waiting + ' waiting to upload. Keeps going while the app is open',
+      menuOpen: !!s.menu,
+      closeMenus: () => this.setState({ menu: null }),
+      peopleOpen: s.menu === 'people',
+      togglePeople: () => this.setState({ menu: this.state.menu === 'people' ? null : 'people' }),
+      peopleLabel,
+      peopleAria: 'People filter: ' + peopleLabel,
+      peopleBg: pLook.bg,
+      peopleFg: pLook.fg,
+      peopleBorder: pLook.border,
+      byChips,
+      whoChips,
+      tagsOpen: s.menu === 'tags',
+      toggleTags: () => this.setState({ menu: this.state.menu === 'tags' ? null : 'tags' }),
+      tagLabel: s.tag ? '#' + s.tag : 'Hashtags',
+      tagAria: 'Hashtag filter: ' + (s.tag ? '#' + s.tag : 'Hashtags, any'),
+      tagBg: tLook.bg,
+      tagFg: tLook.fg,
+      tagBorder: tLook.border,
+      tagChips,
+      favOnly: s.favOnly,
+      toggleFavOnly: () => this.setState({ favOnly: !this.state.favOnly, menu: null }),
+      favChipBg: fLook.bg,
+      favChipFg: fLook.fg,
+      favChipBorder: fLook.border,
+      favChipStar: s.favOnly ? accent : 'none',
+      types,
+      filtered,
+      clearFilters: () => this.setState({ q: '', by: null, who: null, tag: null, favOnly: false, type: 'all', menu: null }),
+      bestCount: String(items.filter((t) => t.favCount >= 2).length),
+      showDay1: n1 > 0,
+      showDay2: n2 > 0,
+      noneShown: n1 + n2 === 0,
+      day1Count: filtered ? n1 + ' of 9' : '9 photos',
+      day2Count: filtered ? n2 + ' of 7' : '7 so far',
+      day1Tiles: day1.map(tile),
+      day2Tiles: day2.map(tile),
+      showHint: !s.selecting && !s.dropped,
+      showDropped: !s.selecting && s.dropped > 0,
+      droppedLabel: s.dropped + ' added to the upload queue for 2028 · Golden Hour',
+      dismissDrop: () => this.setState({ dropped: 0 }),
+      selLabel: selCount + ' selected',
+      selNote: selCount ? (s.dl ? 'Download started' : '') : 'Click tiles to select',
+      hasSelNote: !selCount || s.dl,
+      noneSelected: selCount === 0,
+      actionOpacity: selCount ? 1 : 0.5,
+      dlOriginals: () => this.setState({ dl: true }),
+      dlZip: () => this.setState({ dl: true }),
+      clearSel: () => this.setState({ sel: {}, dl: false }),
+      dragging: s.dragging,
+      dragEnter: (e) => {
+        if (!files(e)) return;
+        stop(e);
+        if (!this.state.dragging) this.setState({ dragging: true, menu: null });
+      },
+      // Only file drags: text dropped into the search or comment field keeps working.
+      dragOver: (e) => { if (files(e)) stop(e); },
+      swallowDrop: (e) => { if (files(e)) stop(e); },
+      dragLeave: () => this.setState({ dragging: false }),
+      dropFiles: (e) => {
+        if (!files(e)) return;
+        stop(e);
+        const list = e && e.dataTransfer ? e.dataTransfer.files : null;
+        const n = list ? list.length : 1;
+        this.setState(n ? { dragging: false, dropped: n, added: this.state.added + n } : { dragging: false });
+      },
+      cur,
+      prev: go(prevT),
+      next: go(nextT),
+      prevOff: !prevT,
+      nextOff: !nextT,
+      prevOpacity: prevT ? 1 : 0.4,
+      nextOpacity: nextT ? 1 : 0.4,
+      allTagged: s.allTagged,
+      toggleAllTagged: () => this.setState({ allTagged: !this.state.allTagged }),
+      toggleFav: () => this.setState({ favs: Object.assign({}, this.state.favs, { [c.id]: !this.state.favs[c.id] }) }),
+      allComments: s.allComments,
+      toggleEarlier: () => this.setState({ allComments: !this.state.allComments }),
+      draft: s.draft,
+      setDraft: (e) => this.setState({ draft: e && e.target ? e.target.value : '' }),
+      cantPost: !s.draft.trim(),
+      postOpacity: s.draft.trim() ? 1 : 0.5,
+      postComment: post,
+      draftKey: (e) => { if (e && e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) post(); },
+    };
+  }
+}
+</script>
+</body>
+</html>

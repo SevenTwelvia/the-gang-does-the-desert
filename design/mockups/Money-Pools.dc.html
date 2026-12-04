@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money · All pools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 810px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px">
+<div style="display: flex; align-items: baseline; gap: 8px; min-width: 0">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">Money</h1>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">2028 · Golden Hour</span>
+</div>
+<a href="New-Pool.dc.html" aria-label="New pool" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: #FFFFFF; color: {{ accent }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></a>
+</header>
+
+<main style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px; padding: 2px 16px 12px">
+
+<nav aria-label="Money views" style="flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: #E9E3DB">
+<a href="Money.dc.html" style="height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: #625A52; font-size: 15px; font-weight: 600; text-decoration: none">My to-do</a>
+<span aria-current="page" style="height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: #FFFFFF; color: #1C1917; font-size: 15px; font-weight: 600">All pools</span>
+</nav>
+
+<p style="flex-shrink: 0; margin: 0; font-size: 15px; line-height: 20px; color: #625A52; white-space: nowrap"><strong style="font-weight: 800; color: #1C1917">$1,076</strong> across 5 pools · <strong style="font-weight: 800; color: #1C1917">$528</strong> paid · <strong style="font-weight: 700; color: #8A4B08">$68</strong> waiting</p>
+
+<section aria-label="Pools" style="flex-shrink: 0; background: #FFFFFF; border-radius: 18px; padding: 0 12px; display: flex; flex-direction: column">
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 12px; min-height: 36px; font-size: 12px; line-height: 16px; color: #625A52">
+<span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{ accent }}"></span>Paid (after Got it)</span>
+<span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{ accentMid }}"></span>Pledged or owed</span>
+<span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #1C1917"></span>Bought</span>
+</div>
+
+<a href="Pool-Firewood.dc.html" aria-label="Firewood, pledge any amount, Big Mike collects. $130 paid and $230 pledged of the $240 goal. You pledged $25, pay by Thu, Jan 20." style="display: flex; align-items: center; gap: 10px; padding: 9px 0 10px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #1E40AF; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Firewood</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: #F2EEE9; font-size: 12px; line-height: 16px; font-weight: 600">Pledge any amount</span>
+</span>
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px">
+<span style="font-size: 12px; line-height: 18px; color: #625A52">You pledged $25 · due Jan 20</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52; font-variant-numeric: tabular-nums; white-space: nowrap"><span style="font-weight: 700; color: #1C1917">$130</span> of $240</span>
+</span>
+<span style="display: flex; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: #EFEAE4"><span style="width: 54.17%; background: {{ accent }}"></span><span style="width: 41.67%; background: {{ accentMid }}"></span></span>
+</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<a href="Expense-Kitchen.dc.html" aria-label="Camp kitchen run, already bought by Big Mike. $93.21 paid of $186.40, 6 of 13 paid back. You owe Big Mike $13.31." style="display: flex; align-items: center; gap: 10px; padding: 9px 0 10px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #1E40AF; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Camp kitchen run</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: #F2EEE9; font-size: 12px; line-height: 16px; font-weight: 600">Already bought</span>
+</span>
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px">
+<span style="font-size: 12px; line-height: 18px; color: #625A52">You owe Big Mike $13.31</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52; font-variant-numeric: tabular-nums; white-space: nowrap"><span style="font-weight: 700; color: #1C1917">$93.21</span> of $186.40</span>
+</span>
+<span style="display: flex; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: #EFEAE4"><span style="width: 50.01%; background: {{ accent }}"></span><span style="width: 49.99%; background: {{ accentMid }}"></span></span>
+</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+
+<div style="display: flex; flex-direction: column; border-top: 1px solid #EFEAE4">
+<button type="button" onClick="{{ togglePorta }}" aria-expanded="{{ portaOpen }}" aria-label="Porta-potty rental, even split, The Professor collects. $225 of $350 paid, 9 of 14 people. You paid $25, confirmed." style="display: flex; align-items: center; gap: 10px; padding: 9px 0 10px; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #155E75; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">PR</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Porta-potty rental</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: #F2EEE9; font-size: 12px; line-height: 16px; font-weight: 600">Even split</span>
+</span>
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px">
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; font-weight: 600; color: #1F7A3F"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>You paid $25 · confirmed</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52; font-variant-numeric: tabular-nums; white-space: nowrap"><span style="font-weight: 700; color: #1C1917">$225</span> of $350</span>
+</span>
+<span style="display: flex; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: #EFEAE4"><span style="width: 64.29%; background: {{ accent }}"></span><span style="width: 35.71%; background: {{ accentMid }}"></span></span>
+</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52">
+<sc-if value="{{ portaClosed }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+<sc-if value="{{ portaOpen }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if>
+</span>
+</button>
+<sc-if value="{{ portaOpen }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0 0 10px 38px; padding: 8px 12px; border-radius: 12px; background: #F7F4F0">
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Collector</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">The Professor</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Share</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">$25.00 each</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Paid</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">9 of 14 people</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Pay by</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Mon, Jan 24</span></div>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; border-top: 1px solid #EFEAE4">
+<button type="button" onClick="{{ toggleShade }}" aria-expanded="{{ shadeOpen }}" aria-label="Shade canopy, opt-in split, Tumbleweed collects. $80 of $180 paid, 9 people in. You’re in, you owe $20." style="display: flex; align-items: center; gap: 10px; padding: 9px 0 10px; border: 0; background: transparent; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #854D0E; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">TB</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Shade canopy</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: #F2EEE9; font-size: 12px; line-height: 16px; font-weight: 600">Opt-in split</span>
+</span>
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px">
+<span style="font-size: 12px; line-height: 18px; color: #625A52">You’re in · you owe $20</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52; font-variant-numeric: tabular-nums; white-space: nowrap"><span style="font-weight: 700; color: #1C1917">$80</span> of $180</span>
+</span>
+<span style="display: flex; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: #EFEAE4"><span style="width: 44.44%; background: {{ accent }}"></span><span style="width: 55.56%; background: {{ accentMid }}"></span></span>
+</span>
+<span aria-hidden="true" style="display: flex; flex-shrink: 0; color: #625A52">
+<sc-if value="{{ shadeClosed }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+<sc-if value="{{ shadeOpen }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg></sc-if>
+</span>
+</button>
+<sc-if value="{{ shadeOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0 0 10px 38px; padding: 8px 12px; border-radius: 12px; background: #F7F4F0">
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Collector</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">Tumbleweed</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Share</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">$20.00 each</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Paid</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">4 of 9 people in</span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px; color: #625A52">Pay by</span><span style="font-size: 15px; line-height: 20px; font-weight: 600">No date set</span></div>
+</div>
+</sc-if>
+</div>
+
+<a href="Money.dc.html" aria-label="Trophy fund, pledge any amount, you collect. $0 paid and $95 pledged of the $120 goal. 2 payments ($25) wait for your Got it." style="display: flex; align-items: center; gap: 10px; padding: 9px 0 10px; border-top: 1px solid #EFEAE4; color: #1C1917; text-decoration: none">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #9A3412; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">DH</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Trophy fund</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: #F2EEE9; font-size: 12px; line-height: 16px; font-weight: 600">Pledge any amount</span>
+</span>
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px">
+<span style="display: flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; font-weight: 600; color: {{ accentInk }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>You collect · 2 to confirm</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52; font-variant-numeric: tabular-nums; white-space: nowrap"><span style="font-weight: 700; color: #1C1917">$0</span> of $120</span>
+</span>
+<span style="display: flex; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: #EFEAE4"><span style="width: 0%; background: {{ accent }}"></span><span style="width: 79.17%; background: {{ accentMid }}"></span></span>
+</span>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</a>
+</section>
+
+<button type="button" style="flex-shrink: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 0; border-radius: 18px; background: #FFFFFF; color: #1C1917; text-align: left">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #F2EEE9; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Export to CSV</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Admins only · every pool, payment and change</span>
+</span>
+</button>
+
+<p style="flex-shrink: 0; margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Everyone sees every pool and every change.</p>
+
+</main>
+
+<nav aria-label="Main" style="flex-shrink: 0; display: flex; background: #FFFFFF; border-top: 1px solid #E7E2DB; padding: 6px 6px 24px">
+<a href="Main.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>Home</span>
+</a>
+<a href="Money.dc.html" aria-current="page" aria-label="Money, 4 to do" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: {{ accent }}; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+<span>Money</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">4</span>
+</a>
+<a href="Media.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22H4a2 2 0 0 1-2-2V6"></path><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path><circle cx="12" cy="8" r="2"></circle><rect width="16" height="16" x="6" y="2" rx="2"></rect></svg>
+<span>Media</span>
+</a>
+<a href="Chat.dc.html" aria-label="Chat, 8 unread" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>
+<span>Chat</span>
+<span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span>
+</a>
+<a href="Prizes.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span>Prizes</span>
+</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":810}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { open: 'porta' };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const open = this.state.open;
+    const portaOpen = open === 'porta';
+    const shadeOpen = open === 'shade';
+    return {
+      accent,
+      accentMid: this.mix(accent, 0.4, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      portaOpen,
+      portaClosed: !portaOpen,
+      shadeOpen,
+      shadeClosed: !shadeOpen,
+      togglePorta: () => this.setState({ open: portaOpen ? '' : 'porta' }),
+      toggleShade: () => this.setState({ open: shadeOpen ? '' : 'shade' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

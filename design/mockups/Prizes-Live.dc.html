@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ceremony · Following along</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0;background:#0C0A09}
+*{box-sizing:border-box}
+a{color:#D99A7A}a:hover{color:#F2C3A8}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #0C0A09; color: #FAFAF9; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Prizes.dc.html" aria-label="Leave the ceremony" style="justify-self: start; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #FAFAF9"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></a>
+<span style="display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: #292524; font-size: 13px; line-height: 16px; font-weight: 700"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: #F04438"></span>Live from camp</span>
+<span></span>
+</header>
+
+<main style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 28px">
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600; color: #B5ADA5">Award 1 of 10</span>
+<span aria-hidden="true" style="display: flex; align-items: center; gap: 5px">
+<span style="width: 22px; height: 8px; border-radius: 4px; background: {{ accentInk }}"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+<span style="width: 8px; height: 8px; border-radius: 4px; background: #3A3430"></span>
+</span>
+</div>
+
+<section aria-labelledby="cat-h" style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; background: #1C1917; font-size: 30px; line-height: 1; display: flex; align-items: center; justify-content: center">🏕️</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #B5ADA5">Now presenting</span>
+<h1 id="cat-h" style="margin: 0; font-family: Nunito, ui-rounded, sans-serif; font-size: 28px; line-height: 32px; font-weight: 900; letter-spacing: -0.01em">Best Camp Addition</h1>
+</div>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 20px; color: #B5ADA5">The upgrade we didn’t know we needed.</p>
+</section>
+
+<button type="button" onClick="{{ advance }}" aria-live="polite" style="flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding: 16px; border: 0; border-radius: 22px; background: #1C1917; color: #FAFAF9; text-align: left">
+
+<sc-if value="{{ isDrum }}" hint-placeholder-val="{{ true }}">
+<span style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+<svg aria-hidden="true" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 8 8"></path><path d="m22 2-8 8"></path><ellipse cx="12" cy="9" rx="10" ry="5"></ellipse><path d="M7 13.4v7.9"></path><path d="M12 14v8"></path><path d="M17 13.4v7.9"></path><path d="M2 9v8a10 5 0 0 0 20 0V9"></path></svg>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 44px; line-height: 48px; font-weight: 900; letter-spacing: -0.01em">Drumroll…</span>
+<span style="font-size: 15px; line-height: 20px; color: #B5ADA5">5 nominees. 14 ballots. One winner.</span>
+<span style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px">
+<span style="padding: 6px 10px; border-radius: 999px; background: #292524; font-size: 13px; line-height: 16px; font-weight: 600">Tumbleweed</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: #292524; font-size: 13px; line-height: 16px; font-weight: 600">Big Mike + Chef</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: #292524; font-size: 13px; line-height: 16px; font-weight: 600">The new shade canopy</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: #292524; font-size: 13px; line-height: 16px; font-weight: 600">Sandy</span>
+<span style="padding: 6px 10px; border-radius: 999px; background: #292524; font-size: 13px; line-height: 16px; font-weight: 600">Dusty + Sparky</span>
+</span>
+</span>
+</sc-if>
+
+<sc-if value="{{ isWinner }}" hint-placeholder-val="{{ false }}">
+<span style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center">
+<span style="display: flex; align-items: center; gap: 8px; font-family: Nunito, ui-rounded, sans-serif; font-size: 20px; line-height: 24px; font-weight: 800; color: #F2C3A8"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 11.3 2 22l10.7-3.79"></path><path d="M4 3h.01"></path><path d="M22 8h.01"></path><path d="M15 2h.01"></path><path d="M22 20h.01"></path><path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"></path><path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17"></path><path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7"></path><path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z"></path></svg>And the winner is…</span>
+<span aria-hidden="true" style="display: flex">
+<span style="width: 72px; height: 72px; border-radius: 36px; background: #1E40AF; color: #FFFFFF; border: 3px solid #1C1917; font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center">MA</span>
+<span style="width: 72px; height: 72px; border-radius: 36px; background: #15803D; color: #FFFFFF; border: 3px solid #1C1917; font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-left: -16px">KS</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 34px; line-height: 38px; font-weight: 900; letter-spacing: -0.01em">Big Mike + Chef</span>
+<span style="font-size: 17px; line-height: 22px; color: #B5ADA5">the taco bar</span>
+</span>
+<span style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: {{ accentSoft }}">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<span style="font-family: Nunito, ui-rounded, sans-serif; font-size: 24px; line-height: 28px; font-weight: 900">7 votes</span>
+</span>
+</span>
+</sc-if>
+
+<sc-if value="{{ isBallots }}" hint-placeholder-val="{{ false }}">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 12px">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 17px; line-height: 22px; font-weight: 700">Ballots revealed</span>
+<span style="font-size: 13px; line-height: 18px; color: #B5ADA5">Who voted for whom · 14 ballots</span>
+</span>
+<span style="display: flex; flex-direction: column">
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: {{ accentSoft }}">
+<span style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ accentInk }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Big Mike + Chef</span><span style="font-size: 15px; line-height: 20px; font-weight: 700">7</span></span>
+<span style="font-size: 13px; line-height: 18px; color: #D6CFC6">Dusty, Sandy, Cactus Pete, The Professor, Rattler, Sunny, Jess</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Tumbleweed</span><span style="font-size: 15px; line-height: 20px; font-weight: 700">3</span></span>
+<span style="font-size: 13px; line-height: 18px; color: #B5ADA5">Sparky, Smokey, Chef</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-top: 1px solid #3A3430">
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">The new shade canopy</span><span style="font-size: 15px; line-height: 20px; font-weight: 700">1</span></span>
+<span style="font-size: 13px; line-height: 18px; color: #B5ADA5">Scout</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-top: 1px solid #3A3430">
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Sandy</span><span style="font-size: 15px; line-height: 20px; font-weight: 700">1</span></span>
+<span style="font-size: 13px; line-height: 18px; color: #B5ADA5">Tumbleweed</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-top: 1px solid #3A3430">
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">Dusty + Sparky</span><span style="font-size: 15px; line-height: 20px; font-weight: 700">1</span></span>
+<span style="font-size: 13px; line-height: 18px; color: #B5ADA5">Big Mike</span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-top: 1px solid #3A3430">
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: #B5ADA5">Skipped</span><span style="font-size: 15px; line-height: 20px; font-weight: 700; color: #B5ADA5">1</span></span>
+<span style="font-size: 13px; line-height: 18px; color: #B5ADA5">Mojave Mo</span>
+</span>
+</span>
+</span>
+</sc-if>
+
+<span style="display: flex; justify-content: center; gap: 6px; padding-top: 12px; font-size: 13px; line-height: 18px; color: #B5ADA5"><span aria-hidden="true" style="display: flex; gap: 4px; align-items: center"><span style="width: 6px; height: 6px; border-radius: 3px; background: {{ dot1 }}"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: {{ dot2 }}"></span><span style="width: 6px; height: 6px; border-radius: 3px; background: {{ dot3 }}"></span></span>Following along live · the host reveals each step</span>
+</button>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border: 1px dashed #57534E; border-radius: 18px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #B5ADA5">Host only</span>
+<span style="font-size: 13px; line-height: 18px; color: #B5ADA5">Only the host sees this button.</span>
+</span>
+<button type="button" onClick="{{ advance }}" style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 16px; border: 0; border-radius: 22px; background: {{ accent }}; color: #FFFFFF; font-size: 15px; font-weight: 700">{{ hostLabel }}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+</div>
+
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { step: 0 };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const accentSoft = this.mix(accent, 0.3, '#1C1917');
+    const accentInk = this.mix(accent, 0.6, '#FFFFFF');
+    const step = this.state.step;
+    const labels = ['Reveal the winner', 'Show the ballots', 'Next award'];
+    const dot = (i) => (step === i ? accentInk : '#57534E');
+    return {
+      accent,
+      accentSoft,
+      accentInk,
+      isDrum: step === 0,
+      isWinner: step === 1,
+      isBallots: step === 2,
+      dot1: dot(0),
+      dot2: dot(1),
+      dot3: dot(2),
+      hostLabel: labels[step],
+      advance: () => this.setState({ step: (step + 1) % 3 }),
+    };
+  }
+}
+</script>
+</body>
+</html>

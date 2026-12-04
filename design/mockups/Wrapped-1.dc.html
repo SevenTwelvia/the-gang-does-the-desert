@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desert Wrapped · 1 of 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Nunito:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0;background:#0C0A09}
+*{box-sizing:border-box}
+a{color:#FFEBDC}a:hover{color:#FFFFFF}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; display: flex; flex-direction: column; background: #2A1810; color: #FFFFFF; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<img src="/_blob/59c04b2f410019a0304a3f3fc53b056d" alt="The 2028 cover photo: sunset over the dunes, three glowing tents with string lights, two friends cheering" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%">
+<div aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(14,8,6,0.55) 0%, rgba(14,8,6,0) 16%, rgba(14,8,6,0) 40%, rgba(14,8,6,0.72) 62%, rgba(14,8,6,0.9) 100%)"></div>
+
+<div style="position: relative; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 0">
+<div aria-hidden="true" style="display: flex; gap: 4px">
+<span style="flex: 1; height: 3px; border-radius: 2px; background: #FFFFFF"></span>
+<span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.38)"></span>
+<span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.38)"></span>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 4px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; font-weight: 700"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></svg>Desert Wrapped<span style="font-weight: 500; color: #FFEBDC">1 of 3</span></span>
+<a href="Home-After.dc.html" aria-label="Close the recap" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: rgba(20,12,8,0.42); color: #FFFFFF"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></a>
+</div>
+</div>
+
+<div style="position: relative; margin-top: auto; display: flex; flex-direction: column; gap: 14px; padding: 0 24px 40px">
+<span style="align-self: flex-start; padding: 6px 10px; border-radius: 999px; background: {{ accent }}; color: #FFFFFF; font-size: 13px; line-height: 16px; font-weight: 700">Desert Wrapped 2028 · Golden Hour</span>
+<h1 style="margin: 0; display: flex; flex-direction: column; font-family: Nunito, ui-rounded, sans-serif; font-size: 52px; line-height: 56px; font-weight: 900; letter-spacing: -0.01em"><span>14 of us.</span><span>4 days.</span><span>1 off-ramp.</span></h1>
+<p style="margin: 0; display: flex; flex-direction: column; font-size: 17px; line-height: 24px; color: #FFEBDC"><span>Thu, Jan 27 – Sun, Jan 30, 2028</span><span>Exit 42, Old Mine Rd, same as always</span></p>
+<span style="display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 15px; line-height: 20px; font-weight: 600">Tap or swipe for more<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span>
+</div>
+
+<a href="Wrapped-2.dc.html" aria-label="Next slide" style="position: absolute; top: 72px; right: 0; bottom: 0; width: 70%"></a>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    return { accent };
+  }
+}
+</script>
+</body>
+</html>

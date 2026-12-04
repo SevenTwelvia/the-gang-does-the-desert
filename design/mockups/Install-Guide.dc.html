@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add to Home Screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F5F3F0}
+*{box-sizing:border-box}
+a{color:#8A3D18}a:hover{color:#5E2810}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 720px; display: flex; flex-direction: column; background: #F5F3F0; color: #1C1917; font-family: Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden">
+
+<header style="height: 52px; flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding: 0 8px">
+<a href="Setup-Profile.dc.html" style="justify-self: start; min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; color: {{ accentInk }}; font-size: 17px; line-height: 22px; text-decoration: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Profile</a>
+<span style="font-size: 15px; line-height: 20px; font-weight: 600; color: #625A52">Step 3 of 4</span>
+<span aria-hidden="true"></span>
+</header>
+
+<main style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 20px">
+
+<div aria-hidden="true" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+<span style="height: 4px; border-radius: 2px; background: {{ accent }}"></span>
+<span style="height: 4px; border-radius: 2px; background: {{ accent }}"></span>
+<span style="height: 4px; border-radius: 2px; background: {{ accent }}"></span>
+<span style="height: 4px; border-radius: 2px; background: #E2DCD4"></span>
+</div>
+
+<p role="status" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F7A3F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Photo and nickname saved</p>
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">Add to Home Screen</h1>
+<p style="margin: 0; font-size: 15px; line-height: 20px; color: #625A52">So Desert Gang opens like a regular app.</p>
+</div>
+
+<div role="group" aria-label="Your phone" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: #E9E3DB">
+<button type="button" onClick="{{ showIphone }}" aria-pressed="{{ isIphone }}" style="height: 34px; padding: 0; border: 0; border-radius: 9px; background: {{ ipBg }}; color: {{ ipFg }}; font-size: 15px; font-weight: 600">iPhone</button>
+<button type="button" onClick="{{ showAndroid }}" aria-pressed="{{ isAndroid }}" style="height: 34px; padding: 0; border: 0; border-radius: 9px; background: {{ anBg }}; color: {{ anFg }}; font-size: 15px; font-weight: 600">Android</button>
+</div>
+
+<sc-if value="{{ isIphone }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: {{ accentSoft }}">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; color: {{ accentInk }}"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path><path d="M4 2C2.8 3.7 2 5.7 2 8"></path><path d="M22 8c0-2.3-.8-4.3-2-6"></path></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Notifications only work from the Home Screen app on iPhone.</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Skip it and alerts only show inside the app.</span>
+</span>
+</div>
+<ol role="list" aria-label="Steps for iPhone" style="margin: 0; padding: 0 14px; list-style: none; background: #FFFFFF; border-radius: 18px">
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: #F2EEE9; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" x2="12" y1="2" y2="15"></line></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">1. Tap Share</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">In Safari’s toolbar. Not there? Tap ••• first.</span>
+</span>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: #F2EEE9; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M8 12h8"></path><path d="M12 8v8"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">2. Tap “Add to Home Screen”</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Scroll down if needed, then tap Add.</span>
+</span>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 9px; overflow: hidden; display: flex"><svg width="36" height="36" viewBox="0 0 100 100"><defs><linearGradient id="ig-sky-i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E3170"></stop><stop offset="0.42" stop-color="#9E5A8C"></stop><stop offset="0.66" stop-color="#F59A62"></stop><stop offset="0.8" stop-color="#FFC27A"></stop></linearGradient><radialGradient id="ig-sun-i" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFE7B8" stop-opacity="0.9"></stop><stop offset="1" stop-color="#FFB46E" stop-opacity="0"></stop></radialGradient></defs><rect width="100" height="100" fill="url(#ig-sky-i)"></rect><circle cx="50" cy="60" r="30" fill="url(#ig-sun-i)"></circle><circle cx="50" cy="60" r="17" fill="#FFF3DA"></circle><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"></path><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">3. Open Desert Gang</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">On your Home Screen. Sign in once more.</span>
+</span>
+</li>
+</ol>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAndroid }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: {{ accentSoft }}">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; color: {{ accentInk }}"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path><path d="M4 2C2.8 3.7 2 5.7 2 8"></path><path d="M22 8c0-2.3-.8-4.3-2-6"></path></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Notifications work in Chrome too.</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">The app opens full screen and is easy to find.</span>
+</span>
+</div>
+<ol role="list" aria-label="Steps for Android" style="margin: 0; padding: 0 14px; list-style: none; background: #FFFFFF; border-radius: 18px">
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: #F2EEE9; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(90deg)"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">1. Open Chrome’s menu</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">The three-dot button at the top right.</span>
+</span>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: #F2EEE9; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">2. Tap “Install app”</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">Or “Add to Home screen.” Then tap Install.</span>
+</span>
+</li>
+<li style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #EFEAE4">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 9px; overflow: hidden; display: flex"><svg width="36" height="36" viewBox="0 0 100 100"><defs><linearGradient id="ig-sky-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E3170"></stop><stop offset="0.42" stop-color="#9E5A8C"></stop><stop offset="0.66" stop-color="#F59A62"></stop><stop offset="0.8" stop-color="#FFC27A"></stop></linearGradient><radialGradient id="ig-sun-a" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFE7B8" stop-opacity="0.9"></stop><stop offset="1" stop-color="#FFB46E" stop-opacity="0"></stop></radialGradient></defs><rect width="100" height="100" fill="url(#ig-sky-a)"></rect><circle cx="50" cy="60" r="30" fill="url(#ig-sun-a)"></circle><circle cx="50" cy="60" r="17" fill="#FFF3DA"></circle><path d="M0 63 C 18 55, 32 54, 47 61 S 80 69, 100 57 L 100 100 L 0 100 Z" fill="#D9784C"></path><path d="M0 79 C 22 67, 40 66, 58 75 S 86 85, 100 75 L 100 100 L 0 100 Z" fill="#9B4523"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">3. Open Desert Gang</span>
+<span style="font-size: 13px; line-height: 18px; color: #625A52">From your home screen. You stay signed in.</span>
+</span>
+</li>
+</ol>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<a href="Setup-Notifications.dc.html" style="height: 52px; border-radius: 14px; background: {{ accent }}; color: #FFFFFF; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">I’ve installed it</a>
+<a href="Setup-Notifications.dc.html" style="height: 48px; border-radius: 14px; background: #FFFFFF; color: #1C1917; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Not now</a>
+</div>
+
+<section aria-labelledby="rem-h" style="display: flex; flex-direction: column; gap: 6px">
+<p id="rem-h" style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">No pressure. Until it’s installed, Home shows this banner:</p>
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: #FFFFFF">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: {{ accentSoft }}; color: {{ accentInk }}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M8 12h8"></path><path d="M12 8v8"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Add to Home Screen</span>
+<sc-if value="{{ isIphone }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; line-height: 18px; color: #625A52">Get notifications on this iPhone</span></sc-if>
+<sc-if value="{{ isAndroid }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; line-height: 18px; color: #625A52">Opens full screen, like a regular app</span></sc-if>
+</span>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#625A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="m9 18 6-6-6-6"></path></svg>
+</div>
+</section>
+
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#BF5522","options":["#BF5522","#2C32F2","#1F7A5C","#9D2F6B"]},"$preview":{"width":390,"height":720}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { platform: 'iphone' };
+  }
+  mix(hex, amount, base) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex);
+    const b = p(base);
+    return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#BF5522';
+    const isIphone = this.state.platform === 'iphone';
+    return {
+      accent,
+      accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
+      accentInk: this.mix(accent, 0.72, '#000000'),
+      isIphone,
+      isAndroid: !isIphone,
+      ipBg: isIphone ? '#FFFFFF' : 'transparent',
+      ipFg: isIphone ? '#1C1917' : '#625A52',
+      anBg: isIphone ? 'transparent' : '#FFFFFF',
+      anFg: isIphone ? '#625A52' : '#1C1917',
+      showIphone: () => this.setState({ platform: 'iphone' }),
+      showAndroid: () => this.setState({ platform: 'android' }),
+    };
+  }
+}
+</script>
+</body>
+</html>
