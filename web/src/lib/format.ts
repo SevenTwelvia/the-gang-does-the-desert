@@ -1,0 +1,65 @@
+const DAY = 24 * 60 * 60 * 1000;
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const dateYearFmt = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+const monthYearFmt = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' });
+const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+
+/** "Jan 15" this year, "Jan 15, 2026" otherwise. */
+export function formatDate(ms: number, now: number): string {
+  const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear();
+  return (sameYear ? dateFmt : dateYearFmt).format(ms);
+}
+
+/** "Jan 2027", as in "set by Rattler, Jan 2027". */
+export function formatMonthYear(ms: number): string {
+  return monthYearFmt.format(ms);
+}
+
+/** "Today, 6:02 PM", "Yesterday, 9:15 AM", "Jan 3, 6:02 PM". */
+export function formatDateTime(ms: number, now: number): string {
+  const d = new Date(ms);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const time = timeFmt.format(d);
+  if (ms >= today.getTime()) return `Today, ${time}`;
+  if (ms >= today.getTime() - DAY) return `Yesterday, ${time}`;
+  return `${formatDate(ms, now)}, ${time}`;
+}
+
+/** "in 7 days", "in 5 hours", "in 20 minutes". */
+export function formatIn(ms: number, now: number): string {
+  const diff = Math.max(0, ms - now);
+  if (diff >= 2 * DAY) return `in ${Math.round(diff / DAY)} days`;
+  const hours = Math.round(diff / (60 * 60 * 1000));
+  if (hours >= 2) return `in ${hours} hours`;
+  const minutes = Math.max(1, Math.round(diff / 60000));
+  return minutes >= 60 ? 'in an hour' : `in ${minutes} minute${minutes === 1 ? '' : 's'}`;
+}
+
+/** "just now", "5 minutes ago", "3 days ago", "Jan 3". */
+export function formatAgo(ms: number, now: number): string {
+  const diff = Math.max(0, now - ms);
+  if (diff < 60_000) return 'just now';
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
+  return formatDate(ms, now);
+}
+
+/** Joins names the way people say them: "Dusty", "Dusty and Mike", "Dusty, Mike and Jess". */
+export function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

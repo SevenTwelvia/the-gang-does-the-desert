@@ -9,7 +9,7 @@ import {
   type PersonProfile,
 } from '@dg/shared';
 import { z } from 'zod';
-import { requireAuth, requireRecentAuth } from '../auth/guards';
+import { requireAuth, requireRecentAuth, requireRecentAuthOrRecovery } from '../auth/guards';
 import { hashPassword, passwordProblem } from '../auth/passwords';
 import { clearSessionCookie, deleteUserSessions } from '../auth/sessions';
 import { deviceInfo } from '../auth/signin';
@@ -109,7 +109,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
 
   app.put('/api/me/password', async (req) => {
     const auth = requireAuth(req);
-    requireRecentAuth(s, auth);
+    requireRecentAuthOrRecovery(s, auth);
     const { password } = parse(setPasswordSchema, req.body);
     const u = auth.user;
     const problem = passwordProblem(password, [u.username, u.first_name, u.last_name, u.nickname]);
@@ -151,7 +151,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
 
   app.post('/api/me/passkeys/options', async (req) => {
     const auth = requireAuth(req);
-    requireRecentAuth(s, auth);
+    requireRecentAuthOrRecovery(s, auth);
     const origin = requestOrigin(req);
     if (!origin.secure) throw badRequest('Passkeys need the app’s https:// address.');
     const u = auth.user;

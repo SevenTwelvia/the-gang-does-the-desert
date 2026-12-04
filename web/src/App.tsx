@@ -1,0 +1,301 @@
+import { Suspense, lazy, useEffect, useRef } from 'react';
+import {
+  Navigate,
+  NavLink,
+  Outlet,
+  createBrowserRouter,
+  useLocation,
+  useNavigate,
+  type RouteObject,
+} from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { APP_NAME, type Me } from '@dg/shared/client';
+import {
+  CircleDollarSign,
+  CloudOff,
+  House,
+  Images,
+  MessageCircle,
+  RefreshCw,
+  Trophy,
+  type LucideIcon,
+} from 'lucide-react';
+import { keys, useBootstrap, usePushStatus } from './api/queries';
+import { AppIcon, Avatar } from './components/art';
+import { Button, Spinner, cx } from './components/ui';
+import { useLiveUpdates } from './lib/live';
+import { syncPush } from './lib/push';
+import { applyAppearance } from './lib/theme';
+import { useUpdateReady } from './lib/updates';
+import { redirectFor } from './routing';
+import { MeProvider, ReauthProvider, useMe } from './session';
+import { Tour, TOUR_STEPS, useTour } from './screens/Tour';
+import { Home } from './screens/Home';
+import { ComingSoon } from './screens/ComingSoon';
+import { SetupCode } from './screens/SetupCode';
+import { CreateAccount } from './screens/CreateAccount';
+import { InviteLanding } from './screens/InviteLanding';
+import { SignIn } from './screens/SignIn';
+import { RecoverFinish } from './screens/RecoverFinish';
+import { WelcomeProfile } from './screens/WelcomeProfile';
+import { InstallGuide } from './screens/InstallGuide';
+import { WelcomeNotifications } from './screens/WelcomeNotifications';
+import { Settings } from './screens/Settings';
+import { PasskeySettings } from './screens/PasskeySettings';
+import { PasswordSettings } from './screens/PasswordSettings';
+import { PersonScreen } from './screens/PersonScreen';
+import { NotFound } from './screens/NotFound';
+
+// Screens only admins open load when first needed, keeping the first download small.
+const Members = lazy(() => import('./screens/Members').then((m) => ({ default: m.Members })));
+const RecoverySheet = lazy(() =>
+  import('./screens/RecoverySheet').then((m) => ({ default: m.RecoverySheet })),
+);
+
+export const TABS: ReadonlyArray<{ to: string; label: string; icon: LucideIcon }> = [
+  { to: '/', label: 'Home', icon: House },
+  { to: '/money', label: 'Money', icon: CircleDollarSign },
+  { to: '/media', label: 'Media', icon: Images },
+  { to: '/chat', label: 'Chat', icon: MessageCircle },
+  { to: '/prizes', label: 'Prizes', icon: Trophy },
+];
+
+function Splash() {
+  return (
+    <div className="splash" role="status">
+      <AppIcon size={72} />
+      <span className="visually-hidden">Loading {APP_NAME}</span>
+    </div>
+  );
+}
+
+function Offline({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
+  return (
+    <main className="screen">
+      <div className="screen-hero">
+        <AppIcon size={72} />
+        <CloudOff size={28} aria-hidden="true" className="muted" />
+        <h1 className="h1">Can’t reach the app</h1>
+        <p className="lede">Check your connection, then try again.</p>
+      </div>
+      <Button onClick={onRetry} busy={busy} icon={<RefreshCw size={20} aria-hidden="true" />}>
+        Try again
+      </Button>
+    </main>
+  );
+}
+
+/** Things that run while someone is signed in: live updates and keeping push in step. */
+function SignedInEffects({ me }: { me: Me }) {
+  const client = useQueryClient();
+  useLiveUpdates(me.id);
+  const push = usePushStatus();
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!push.data || synced.current) return;
+    synced.current = true;
+    void syncPush(push.data)
+      .then((status) => status && client.setQueryData(keys.push, status))
+      .catch(() => undefined);
+  }, [push.data, client]);
+  return null;
+}
+
+/** Notifications that are tapped open their screen in the already-open app. */
+function NotificationLinks() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (e: MessageEvent) => {
+      const data = e.data as { type?: string; url?: string } | null;
+      if (data?.type !== 'open' || !data.url) return;
+      const url = new URL(data.url, window.location.origin);
+      if (url.origin === window.location.origin) void navigate(url.pathname + url.search);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
+  return null;
+}
+
+function UpdateBanner() {
+  const apply = useUpdateReady();
+  if (!apply) return null;
+  return (
+    <div className="update-bar" role="status">
+      <span>A new version of the app is ready.</span>
+      <Button small variant="secondary" onClick={apply}>
+        Reload
+      </Button>
+    </div>
+  );
+}
+
+/** Decides what each person may see: setup, sign-in, onboarding or the app. */
+function Root() {
+  const { data, error, refetch, isFetching } = useBootstrap();
+  const location = useLocation();
+  const appearance = data?.me?.appearance;
+
+  useEffect(() => {
+    if (appearance) applyAppearance(appearance);
+  }, [appearance]);
+
+  // Each screen starts at the top and tells screen readers it changed.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  if (!data) {
+    return error ? <Offline onRetry={() => void refetch()} busy={isFetching} /> : <Splash />;
+  }
+  const target = redirectFor(data, location.pathname);
+  if (target && target !== location.pathname) {
+    const from = (location.state as { from?: string } | null)?.from;
+    // After signing in, go back to where the person was headed (e.g. a notification's screen).
+    const next = target === '/' && from ? from : target;
+    const state =
+      target === '/sign-in' && location.pathname !== '/' ? { from: location.pathname } : undefined;
+    return <Navigate to={next} replace state={state} />;
+  }
+  return (
+    <>
+      <NotificationLinks />
+      <UpdateBanner />
+      {data.me ? (
+        <MeProvider me={data.me}>
+          <ReauthProvider>
+            <SignedInEffects me={data.me} />
+            <Outlet />
+          </ReauthProvider>
+        </MeProvider>
+      ) : (
+        <Outlet />
+      )}
+    </>
+  );
+}
+
+function TabBar({ highlight }: { highlight: string | null }) {
+  return (
+    <nav className="tabbar" aria-label="Main">
+      {TABS.map(({ to, label, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === '/'}
+          className={cx('tab', highlight === to && 'is-highlighted')}
+        >
+          <Icon size={24} aria-hidden="true" />
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+function Sidebar({ highlight }: { highlight: string | null }) {
+  const me = useMe();
+  return (
+    <aside className="sidebar" aria-label="App">
+      <NavLink to="/" className="sidebar-brand">
+        <AppIcon size={36} />
+        <span>{APP_NAME}</span>
+      </NavLink>
+      <nav className="sidebar-nav" aria-label="Main">
+        {TABS.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            className={cx('sidebar-link', highlight === to && 'is-highlighted')}
+          >
+            <Icon size={22} aria-hidden="true" />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="sidebar-foot">
+        <NavLink to="/settings" className="sidebar-link">
+          <Avatar person={me} size={32} />
+          <span className="row-main">
+            <span>{me.nickname}</span>
+            <span className="row-sub">You &amp; settings</span>
+          </span>
+        </NavLink>
+      </div>
+    </aside>
+  );
+}
+
+/** The signed-in app: tab bar on phones, sidebar on wide screens, and the first-run tour. */
+function LoadingScreen() {
+  return (
+    <div className="page">
+      <Spinner />
+    </div>
+  );
+}
+
+function AppLayout() {
+  const me = useMe();
+  const tour = useTour(me);
+  const highlight = tour.active ? (TABS[tour.step]?.to ?? null) : null;
+  return (
+    <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <Sidebar highlight={highlight} />
+      <main id="main" className="app-main" tabIndex={-1}>
+        <Suspense fallback={<LoadingScreen />}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <TabBar highlight={highlight} />
+      {tour.active ? <Tour {...tour} steps={TOUR_STEPS} /> : null}
+    </div>
+  );
+}
+
+const routes: RouteObject[] = [
+  {
+    element: <Root />,
+    children: [
+      { path: '/setup', element: <SetupCode /> },
+      { path: '/setup/account', element: <CreateAccount mode="setup" /> },
+      { path: '/i/:token', element: <InviteLanding /> },
+      { path: '/i/:token/account', element: <CreateAccount mode="invite" /> },
+      { path: '/sign-in', element: <SignIn /> },
+      { path: '/recover/finish', element: <RecoverFinish /> },
+      { path: '/welcome/profile', element: <WelcomeProfile /> },
+      { path: '/welcome/install', element: <InstallGuide onboarding /> },
+      { path: '/welcome/notifications', element: <WelcomeNotifications /> },
+      {
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <Home /> },
+          { path: 'money', element: <ComingSoon tab="money" /> },
+          { path: 'media', element: <ComingSoon tab="media" /> },
+          { path: 'chat', element: <ComingSoon tab="chat" /> },
+          { path: 'prizes', element: <ComingSoon tab="prizes" /> },
+          { path: 'settings', element: <Settings /> },
+          { path: 'settings/passkeys', element: <PasskeySettings /> },
+          { path: 'settings/password', element: <PasswordSettings /> },
+          { path: 'settings/install', element: <InstallGuide /> },
+          { path: 'settings/recovery-sheet', element: <RecoverySheet /> },
+          { path: 'admin/members', element: <Members /> },
+          { path: 'people/:id', element: <PersonScreen /> },
+          { path: '*', element: <NotFound /> },
+        ],
+      },
+    ],
+  },
+];
+
+const router = createBrowserRouter(routes);
+
+export function App() {
+  return <RouterProvider router={router} />;
+}

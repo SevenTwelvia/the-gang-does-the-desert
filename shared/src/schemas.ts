@@ -2,105 +2,39 @@ import { z } from 'zod';
 import {
   INVITE_DAYS_MAX,
   NOTIFY_CATEGORIES,
-  NAME_MAX,
-  NICKNAME_MAX,
   ONBOARDING_STEPS,
-  PASSKEY_NAME_MAX,
   PASSWORD_MAX,
-  PASSWORD_MIN,
   PAY_APPS,
   USERNAME_MAX,
-  USERNAME_MIN,
 } from './constants';
+import { FORBIDDEN_CHARS, INVITE_TOKEN_PATTERN, cleanLine, normalizeCode } from './text';
+import {
+  checkFirstName,
+  checkLastName,
+  checkNickname,
+  checkPasskeyName,
+  checkPassword,
+  checkUsername,
+  type Checked,
+} from './validate';
+import type { Ticket } from './types';
 
-// Control characters and bidirectional overrides (used to spoof names) are never allowed.
-// eslint-disable-next-line no-control-regex
-const FORBIDDEN_CHARS = /[\u0000-\u001F\u007F-\u009F‎‏‪-‮⁦-⁩]/;
-
-/** Trims, NFC-normalizes and collapses whitespace in one-line text. */
-export function cleanLine(s: string): string {
-  return s.normalize('NFC').replace(/\s+/g, ' ').trim();
+/** Builds a zod schema from one of the shared checks, keeping its cleaned value and message. */
+function fromCheck(check: (s: string) => Checked) {
+  return z.string().transform((input, ctx) => {
+    const r = check(input);
+    if (r.ok) return r.value;
+    ctx.addIssue({ code: 'custom', message: r.error, input });
+    return z.NEVER;
+  });
 }
 
-/** Counts characters the way people do (emoji count once). */
-export function charCount(s: string): number {
-  return [...s].length;
-}
-
-function line(label: string, min: number, max: number) {
-  return z
-    .string()
-    .transform(cleanLine)
-    .pipe(
-      z
-        .string()
-        .refine((s) => charCount(s) >= min, {
-          message: min === 1 ? `Enter a ${label}.` : `${label} is too short.`,
-        })
-        .refine((s) => charCount(s) <= max, {
-          message: `Keep the ${label} under ${max + 1} characters.`,
-        })
-        .refine((s) => !FORBIDDEN_CHARS.test(s), {
-          message: `The ${label} has characters we can't use.`,
-        }),
-    );
-}
-
-export const firstNameSchema = line('first name', 1, NAME_MAX);
-export const lastNameSchema = z
-  .string()
-  .transform(cleanLine)
-  .pipe(
-    z
-      .string()
-      .refine((s) => charCount(s) <= NAME_MAX, { message: 'That last name is too long.' })
-      .refine((s) => !FORBIDDEN_CHARS.test(s), {
-        message: "The last name has characters we can't use.",
-      }),
-  );
-export const nicknameSchema = line('nickname', 1, NICKNAME_MAX);
-export const passkeyNameSchema = line('name', 1, PASSKEY_NAME_MAX);
-
-export const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/;
-
-/** Usernames are only for password sign-in; they're lowercase and unique. */
-export const usernameSchema = z
-  .string()
-  .transform((s) => s.trim().toLowerCase())
-  .pipe(
-    z
-      .string()
-      .min(USERNAME_MIN, { message: `Usernames need at least ${USERNAME_MIN} characters.` })
-      .max(USERNAME_MAX, { message: `Usernames can have up to ${USERNAME_MAX} characters.` })
-      .regex(USERNAME_PATTERN, {
-        message:
-          'Use letters, numbers, dots, dashes or underscores, starting and ending with a letter or number.',
-      }),
-  );
-
-export const passwordSchema = z
-  .string()
-  .refine((s) => charCount(s) >= PASSWORD_MIN, {
-    message: `Use at least ${PASSWORD_MIN} characters.`,
-  })
-  .refine((s) => charCount(s) <= PASSWORD_MAX, { message: 'That password is too long.' });
-
-// Crockford base32: no I, L, O or U, so codes are easy to read aloud and type.
-export const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-
-/** Normalizes a typed code: drops spaces and dashes, uppercases, fixes look-alikes. */
-export function normalizeCode(s: string): string {
-  return s
-    .toUpperCase()
-    .replace(/[\s-]+/g, '')
-    .replace(/O/g, '0')
-    .replace(/[IL]/g, '1');
-}
-
-/** Formats a normalized code in groups of four: 7HQ2-K9MD. */
-export function formatCode(s: string): string {
-  return (s.match(/.{1,4}/g) ?? []).join('-');
-}
+export const firstNameSchema = fromCheck(checkFirstName);
+export const lastNameSchema = fromCheck(checkLastName);
+export const nicknameSchema = fromCheck(checkNickname);
+export const passkeyNameSchema = fromCheck(checkPasskeyName);
+export const usernameSchema = fromCheck(checkUsername);
+export const passwordSchema = fromCheck(checkPassword);
 
 export const recoveryCodeSchema = z
   .string()
@@ -110,7 +44,6 @@ export const recoveryCodeSchema = z
     z.string().regex(/^[0-9A-HJKMNP-TV-Z]{8}$/, { message: 'Recovery codes look like 7HQ2-K9MD.' }),
   );
 
-export const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9]{16}$/;
 export const inviteTokenSchema = z.string().regex(INVITE_TOKEN_PATTERN, {
   message: 'This invite link is incomplete.',
 });
@@ -118,8 +51,7 @@ export const inviteTokenSchema = z.string().regex(INVITE_TOKEN_PATTERN, {
 export const ticketSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('invite'), token: inviteTokenSchema }),
   z.object({ type: z.literal('setup'), code: z.string().min(1).max(100) }),
-]);
-export type Ticket = z.infer<typeof ticketSchema>;
+]) satisfies z.ZodType<Ticket>;
 
 export const newAccountSchema = z.object({
   ticket: ticketSchema,
@@ -127,7 +59,6 @@ export const newAccountSchema = z.object({
   lastName: lastNameSchema,
   username: usernameSchema,
 });
-export type NewAccountInput = z.input<typeof newAccountSchema>;
 
 export const registerPasswordSchema = newAccountSchema.extend({ password: passwordSchema });
 

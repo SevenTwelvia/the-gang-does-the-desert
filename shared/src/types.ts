@@ -1,5 +1,8 @@
 import type { NotifyCategory, OnboardingStep, PayApp } from './constants';
 
+/** What lets someone make an account: an invite link, or the first-run setup code. */
+export type Ticket = { type: 'invite'; token: string } | { type: 'setup'; code: string };
+
 export type PersonKind = 'member' | 'guest';
 export type PersonStatus = 'active' | 'removed' | 'left';
 export type Appearance = 'system' | 'light' | 'dark';

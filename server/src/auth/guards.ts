@@ -59,3 +59,12 @@ export function requireRecentAuth(s: Services, auth: Auth): void {
     throw new HttpError(403, 'recent_auth_required', 'Confirm it’s you first.');
   }
 }
+
+/**
+ * Adding a passkey or password: a recovery-code sign-in has nothing left to re-check with, so it
+ * may add one whenever it's ready. Everyone else needs a recent sign-in.
+ */
+export function requireRecentAuthOrRecovery(s: Services, auth: Auth): void {
+  if (auth.session.needs_credential === 1) return;
+  requireRecentAuth(s, auth);
+}

@@ -36,6 +36,30 @@ export default tseslint.config(
     files: ['web/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
-    rules: reactHooks.configs.recommended.rules,
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      // The app uses the zod-free entry point, so zod (server-side validation) stays out of
+      // the download.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: '@dg/shared', message: "Import from '@dg/shared/client' instead." }],
+          patterns: [{ group: ['zod', 'zod/*'], message: 'Use the checks in @dg/shared/client.' }],
+        },
+      ],
+    },
+  },
+  {
+    files: ['web/src/sw.ts'],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
+    // Tiny classic scripts served as-is (the theme is applied before the app loads).
+    files: ['web/public/**/*.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
+  },
+  {
+    files: ['web/scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
   },
 );

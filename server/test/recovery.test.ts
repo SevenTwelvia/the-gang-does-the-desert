@@ -116,4 +116,22 @@ describe('recovery codes', () => {
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({ error: { field: 'code' } });
   });
+
+  it('leave time to set up a new password, but other changes still need a recent sign-in', async () => {
+    const newPhone = new Client(t, {}, new SoftAuthenticator());
+    await recover(newPhone, (await issue(owner)).body.code);
+    t.clock.advance(30 * MIN);
+    expect((await newPhone.post('/api/me/leave')).body).toMatchObject({
+      error: { code: 'recent_auth_required' },
+    });
+    const res = await newPhone.put<{ me: Me }>('/api/me/password', {
+      password: 'a-brand-new-desert-password',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.me.needsCredential).toBe(false);
+    // Once the new password is set, the usual rule is back.
+    expect(
+      (await newPhone.put('/api/me/password', { password: 'yet-another-desert-pass' })).status,
+    ).toBe(403);
+  });
 });

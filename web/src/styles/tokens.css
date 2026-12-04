@@ -1,0 +1,116 @@
+/*
+ * Design tokens from the approved style board (design/mockups/Style.dc.html).
+ * Sizes are in rem so the app follows the phone's text size (1rem = 17px by default).
+ */
+:root {
+  color-scheme: light;
+  --bg: #f5f3f0;
+  --surface: #ffffff;
+  --surface-2: #f7f4f0;
+  --fill: #f2eee9;
+  --sep: #efeae4;
+  --sep-strong: #e7e2db;
+  --text: #1c1917;
+  --text-2: #625a52;
+  --accent: #bf5522;
+  --accent-ink: #8a3d18;
+  --accent-soft: #f7ebe4;
+  --on-accent: #ffffff;
+  --warning-bg: #fdf0d5;
+  --warning: #8a4b08;
+  --danger-bg: #fde8e8;
+  --danger: #b42318;
+  --success-bg: #e6f4ea;
+  --success: #1f7a3f;
+  --badge: #d92d20;
+  --input-border: #cfc7bd;
+  --track: #e2dcd4;
+  --switch-off: #8c8279;
+  --seg-shadow: 0 1px 2px rgba(28, 25, 23, 0.16);
+  /* The selected option of a segmented control. */
+  --seg-thumb: #ffffff;
+  --card-shadow: 0 1px 2px rgba(28, 25, 23, 0.06);
+  --sheet-shadow: 0 -8px 32px rgba(28, 25, 23, 0.18);
+  --scrim: rgba(28, 25, 23, 0.42);
+
+  --radius-card: 18px;
+  --radius-button: 14px;
+  --radius-input: 12px;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Type scale (px at default size): 34, 28, 22, 20, 17, 15, 13, 12, 11. */
+  --t-large: 2rem;
+  --t-h1: 1.647rem;
+  --t-title: 1.294rem;
+  --t-section: 1.176rem;
+  --t-body: 1rem;
+  --t-callout: 0.882rem;
+  --t-footnote: 0.765rem;
+  --t-caption: 0.706rem;
+  --t-tab: 0.647rem;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #0c0a09;
+    --surface: #1c1917;
+    --surface-2: #292524;
+    --fill: #292524;
+    --sep: #3a3430;
+    --sep-strong: #3a3430;
+    --text: #fafaf9;
+    --text-2: #b5ada5;
+    --accent-ink: #fb923c;
+    --accent-soft: #402619;
+    --warning-bg: #3a2a10;
+    --warning: #f7c77a;
+    --danger-bg: #3a1714;
+    --danger: #f97066;
+    --success-bg: #10301b;
+    --success: #6cd48c;
+    --input-border: #57504a;
+    --track: #3a3430;
+    --switch-off: #6b625b;
+    --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --seg-thumb: #645b54;
+    --card-shadow: none;
+    --sheet-shadow: 0 -8px 32px rgba(0, 0, 0, 0.6);
+    --scrim: rgba(0, 0, 0, 0.6);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c0a09;
+  --surface: #1c1917;
+  --surface-2: #292524;
+  --fill: #292524;
+  --sep: #3a3430;
+  --sep-strong: #3a3430;
+  --text: #fafaf9;
+  --text-2: #b5ada5;
+  --accent-ink: #fb923c;
+  --accent-soft: #402619;
+  --warning-bg: #3a2a10;
+  --warning: #f7c77a;
+  --danger-bg: #3a1714;
+  --danger: #f97066;
+  --success-bg: #10301b;
+  --success: #6cd48c;
+  --input-border: #57504a;
+  --track: #3a3430;
+  --switch-off: #6b625b;
+  --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --seg-thumb: #645b54;
+  --card-shadow: none;
+  --sheet-shadow: 0 -8px 32px rgba(0, 0, 0, 0.6);
+  --scrim: rgba(0, 0, 0, 0.6);
+}
