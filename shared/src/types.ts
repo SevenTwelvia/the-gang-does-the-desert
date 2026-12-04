@@ -1,4 +1,4 @@
-import type { OnboardingStep, PayApp } from './constants';
+import type { NotifyCategory, OnboardingStep, PayApp } from './constants';
 
 export type PersonKind = 'member' | 'guest';
 export type PersonStatus = 'active' | 'removed' | 'left';
@@ -6,6 +6,8 @@ export type Appearance = 'system' | 'light' | 'dark';
 /** Lock-screen previews: name and text, name only, or generic. */
 export type LockScreenPreview = 'full' | 'name' | 'generic';
 export type PayHandles = Partial<Record<PayApp, string>>;
+/** Which notification types are on (all start on). */
+export type NotifyPrefs = Record<NotifyCategory, boolean>;
 
 /** What everyone in the group can see about a person. Nickname first; real name on tap. */
 export interface Person {
@@ -56,6 +58,7 @@ export interface Me extends Person {
   onboardingStep: OnboardingStep;
   appearance: Appearance;
   lockScreenPreview: LockScreenPreview;
+  notify: NotifyPrefs;
   /** True after a recovery-code sign-in until a new passkey or password is set. */
   needsCredential: boolean;
   /** When this session last proved who it is (sign-in or re-check). */
@@ -171,4 +174,10 @@ export type ApiErrorCode =
 
 export interface ApiErrorBody {
   error: { code: ApiErrorCode; message: string; field?: string };
+}
+
+/** Web Push on this device: the server's public key and whether this sign-in has a subscription. */
+export interface PushStatus {
+  publicKey: string;
+  subscribed: boolean;
 }

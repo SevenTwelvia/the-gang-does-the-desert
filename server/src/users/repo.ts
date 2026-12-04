@@ -1,9 +1,11 @@
 import {
   AVATAR_COLORS,
+  NOTIFY_CATEGORIES,
   type Appearance,
   type LockScreenPreview,
   type Me,
   type NicknameChange,
+  type NotifyPrefs,
   type OnboardingStep,
   type PayHandles,
   type Person,
@@ -31,6 +33,7 @@ export interface UserRow {
   onboarding_step: OnboardingStep;
   appearance: Appearance;
   lock_screen_preview: LockScreenPreview;
+  notify: string;
   invited_by: string | null;
   created_at: number;
   status_changed_at: number | null;
@@ -144,6 +147,17 @@ export function payHandles(row: UserRow): PayHandles {
   }
 }
 
+/** Notification types that are on for a person (everything starts on). */
+export function notifyPrefs(row: Pick<UserRow, 'notify'>): NotifyPrefs {
+  let stored: Partial<NotifyPrefs> = {};
+  try {
+    stored = JSON.parse(row.notify) as Partial<NotifyPrefs>;
+  } catch {
+    /* default: all on */
+  }
+  return Object.fromEntries(NOTIFY_CATEGORIES.map((c) => [c, stored[c] !== false])) as NotifyPrefs;
+}
+
 export function passkeyCount(db: DB, userId: string): number {
   return (
     db.prepare('SELECT count(*) AS n FROM passkeys WHERE user_id = ?').get(userId) as { n: number }
@@ -165,6 +179,7 @@ export function toMe(
     onboardingStep: row.onboarding_step,
     appearance: row.appearance,
     lockScreenPreview: row.lock_screen_preview,
+    notify: notifyPrefs(row),
     needsCredential: session.needs_credential === 1,
     recentAuthUntil: session.reauth_at + recentAuthMs,
     createdAt: row.created_at,

@@ -29,7 +29,17 @@ export class Clock {
   }
 }
 
+export interface SentPush {
+  endpoint: string;
+  message: { title: string; body: string; url?: string; tag?: string };
+  subject: string;
+}
+
 export interface TestApp {
+  /** Pushes "sent" so far (nothing leaves the machine in tests). */
+  pushes: SentPush[];
+  /** Set a status code for an endpoint to make its push fail (e.g. 410 Gone). */
+  pushFailures: Map<string, number>;
   app: FastifyInstance;
   s: Services;
   db: DB;
@@ -68,7 +78,7 @@ export async function makeApp(
     fs.writeFileSync(path.join(config.webDir, 'assets', 'app-1234.js'), 'console.log(1)');
   }
   const clock = new Clock();
-  const t = { config, clock, dir } as TestApp;
+  const t = { config, clock, dir, pushes: [], pushFailures: new Map() } as unknown as TestApp;
   let running = false;
   t.start = async () => {
     const { db, masterKey } = unlock(config);
@@ -79,6 +89,17 @@ export async function makeApp(
       printSetupCode: () => undefined,
       logger: false,
       now: clock.now,
+      pushTransport: async (sub, payload, options) => {
+        const status = t.pushFailures.get(sub.endpoint);
+        if (status)
+          throw Object.assign(new Error(`push failed: ${status}`), { statusCode: status });
+        t.pushes.push({
+          endpoint: sub.endpoint,
+          message: JSON.parse(payload) as SentPush['message'],
+          subject: options.vapidDetails.subject,
+        });
+        return { statusCode: 201 };
+      },
     });
     await app.ready();
     Object.assign(t, { app, s: services, db });

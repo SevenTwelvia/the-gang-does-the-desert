@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   INVITE_DAYS_MAX,
+  NOTIFY_CATEGORIES,
   NAME_MAX,
   NICKNAME_MAX,
   ONBOARDING_STEPS,
@@ -191,6 +192,13 @@ export const payHandlesSchema = z
 export const appearanceSchema = z.enum(['system', 'light', 'dark']);
 export const previewSchema = z.enum(['full', 'name', 'generic']);
 
+export const notifyPrefsSchema = z.object(
+  Object.fromEntries(NOTIFY_CATEGORIES.map((c) => [c, z.boolean().optional()])) as Record<
+    (typeof NOTIFY_CATEGORIES)[number],
+    z.ZodOptional<z.ZodBoolean>
+  >,
+);
+
 export const updateMeSchema = z.object({
   firstName: firstNameSchema.optional(),
   lastName: lastNameSchema.optional(),
@@ -198,6 +206,7 @@ export const updateMeSchema = z.object({
   onboardingStep: z.enum(ONBOARDING_STEPS).optional(),
   appearance: appearanceSchema.optional(),
   lockScreenPreview: previewSchema.optional(),
+  notify: notifyPrefsSchema.optional(),
 });
 
 export const nicknameChangeSchema = z.object({ nickname: nicknameSchema });
@@ -221,4 +230,12 @@ export const setAdminSchema = z.object({ isAdmin: z.boolean() });
 
 export const markReadSchema = z.object({
   ids: z.array(z.string().min(1).max(64)).max(200).optional(),
+});
+
+const base64url = z.string().regex(/^[A-Za-z0-9_-]+={0,2}$/);
+
+/** A browser's push subscription (PushSubscription.toJSON()). */
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.url({ protocol: /^https$/ }).max(2048),
+  keys: z.object({ p256dh: base64url.min(40).max(200), auth: base64url.min(8).max(64) }),
 });

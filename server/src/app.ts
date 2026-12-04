@@ -11,6 +11,7 @@ import { registerAdminRoutes } from './admin/routes';
 import { HttpError } from './http/errors';
 import { maskUrl, registerSecurity } from './http/security';
 import { registerLiveRoutes } from './live/routes';
+import type { PushTransport } from './notifications/push';
 import { registerNotificationRoutes } from './notifications/routes';
 import { isScannerPath } from './security/blocker';
 import type { Config } from './config';
@@ -40,6 +41,8 @@ export interface AppDeps {
   printSetupCode: (code: string, fromEnv: boolean) => void;
   logger?: FastifyServerOptions['logger'] | false;
   now?: () => number;
+  /** Replaces the real push sender (tests). */
+  pushTransport?: PushTransport;
 }
 
 export async function buildApp(
@@ -63,6 +66,7 @@ export async function buildApp(
     log: app.log,
     printSetupCode: deps.printSetupCode,
     ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.pushTransport ? { pushTransport: deps.pushTransport } : {}),
   });
 
   await app.register(fastifyCookie);

@@ -31,6 +31,7 @@ import { newId } from '../util/crypto';
 import {
   getUser,
   nicknameHistory,
+  notifyPrefs,
   payHandles,
   toMe,
   toPerson,
@@ -70,6 +71,9 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
     if (input.onboardingStep !== undefined) set('onboarding_step', input.onboardingStep);
     if (input.appearance !== undefined) set('appearance', input.appearance);
     if (input.lockScreenPreview !== undefined) set('lock_screen_preview', input.lockScreenPreview);
+    if (input.notify !== undefined) {
+      set('notify', JSON.stringify({ ...notifyPrefs(auth.user), ...input.notify }));
+    }
     if (sets.length)
       s.db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...values, auth.user.id);
     if (input.firstName !== undefined || input.lastName !== undefined)

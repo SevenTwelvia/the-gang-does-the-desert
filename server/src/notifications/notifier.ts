@@ -1,28 +1,20 @@
-import type { AppNotification } from '@dg/shared';
+import type { AppNotification, NotifyCategory } from '@dg/shared';
 import type { DB } from '../db';
 import type { LiveHub } from '../live/hub';
 import { newId } from '../util/crypto';
+import type { PushMessage, WebPush } from './push';
 
 export type NotificationType = AppNotification['type'];
 
-/** Something that can deliver a push to a person's devices (Web Push; added separately). */
-export interface PushSender {
-  sendToUser(
-    userId: string,
-    payload: { title: string; body: string; url?: string; tag?: string },
-  ): Promise<void>;
-}
-
 /**
- * In-app alerts: stored, sent live to open apps, and pushed to phones when push is on.
- * Friends without push still see them in the app (requirements §4).
+ * In-app alerts: stored, sent live to open apps, and pushed to phones that have notifications
+ * on. Friends without push still see them in the app (requirements §4).
  */
 export class Notifier {
-  push: PushSender | null = null;
-
   constructor(
     private readonly db: DB,
     private readonly hub: LiveHub,
+    private readonly push: Pick<WebPush, 'sendToUser'> | null,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -30,7 +22,8 @@ export class Notifier {
     userId: string,
     type: NotificationType,
     data: Record<string, unknown>,
-    push?: { title: string; body: string; url?: string; tag?: string },
+    push?: PushMessage,
+    opts: { category?: NotifyCategory } = {},
   ): string {
     const id = newId();
     this.db
@@ -39,7 +32,7 @@ export class Notifier {
       )
       .run(id, userId, type, JSON.stringify(data), this.now());
     this.hub.send(userId, { type: 'notification', id });
-    if (push && this.push) void this.push.sendToUser(userId, push).catch(() => undefined);
+    if (push && this.push) void this.push.sendToUser(userId, push, opts).catch(() => undefined);
     return id;
   }
 

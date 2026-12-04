@@ -62,3 +62,7 @@ export const PAY_APP_LABELS: Record<PayApp, string> = {
 /** The onboarding steps, in order, after the account exists. */
 export const ONBOARDING_STEPS = ['profile', 'install', 'notifications', 'tour', 'done'] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/** Notification types each person can mute (account and security alerts can't be muted). */
+export const NOTIFY_CATEGORIES = ['chat', 'money', 'prizes', 'media', 'trip', 'weather'] as const;
+export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];

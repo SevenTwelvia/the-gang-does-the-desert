@@ -172,4 +172,30 @@ export const migrations: Migration[] = [
       CREATE INDEX notifications_user ON notifications(user_id, created_at);
     `,
   },
+  {
+    version: 2,
+    name: 'push',
+    sql: /* sql */ `
+      -- Which notification types each person has on ({"chat": false} = chat muted).
+      ALTER TABLE users ADD COLUMN notify TEXT NOT NULL DEFAULT '{}';
+
+      -- Web Push subscriptions, one per signed-in browser. Signing out removes it.
+      CREATE TABLE push_subscriptions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        endpoint TEXT NOT NULL UNIQUE,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        -- The address it was made on (push is tied to it, like passkeys).
+        origin TEXT NOT NULL,
+        device_label TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        last_sent_at INTEGER,
+        failures INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+      CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
+      CREATE INDEX push_subscriptions_session ON push_subscriptions(session_id);
+    `,
+  },
 ];
