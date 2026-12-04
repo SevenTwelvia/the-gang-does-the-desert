@@ -7,6 +7,7 @@ import {
   USERNAME_MAX,
   USERNAME_MIN,
 } from './constants';
+import { OFFRAMP_NAME_MAX, TRIP_DESCRIPTION_MAX, TRIP_NAME_MAX } from './trips';
 import { FORBIDDEN_CHARS, USERNAME_PATTERN, charCount, cleanLine } from './text';
 
 /**
@@ -57,5 +58,25 @@ export function checkUsername(input: string): Checked {
 export function checkPassword(s: string): Checked {
   if (charCount(s) < PASSWORD_MIN) return fail(`Use at least ${PASSWORD_MIN} characters.`);
   if (charCount(s) > PASSWORD_MAX) return fail('That password is too long.');
+  return ok(s);
+}
+
+export const checkTripName = line('trip name', 1, TRIP_NAME_MAX);
+export const checkOffRampName = line('off-ramp name', 1, OFFRAMP_NAME_MAX);
+
+/** A short paragraph: line breaks are kept (up to two in a row), other control characters aren't. */
+export function checkDescription(input: string): Checked {
+  const s = input
+    .normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((l) => l.replace(/[^\S\n]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (charCount(s) > TRIP_DESCRIPTION_MAX)
+    return fail(`Keep the description under ${TRIP_DESCRIPTION_MAX + 1} characters.`);
+  if (FORBIDDEN_CHARS.test(s.replace(/\n/g, ' ')))
+    return fail("The description has characters we can't use.");
   return ok(s);
 }

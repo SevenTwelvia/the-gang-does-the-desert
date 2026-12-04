@@ -6,7 +6,9 @@ export type LiveEvent =
   | { type: 'notification'; id: string }
   | { type: 'signed-out' }
   | { type: 'me-changed' }
-  | { type: 'people-changed' };
+  | { type: 'people-changed' }
+  /** A trip, its RSVPs or its weather warnings changed: Home and trip screens refetch. */
+  | { type: 'trips-changed' };
 
 /** Keeps each signed-in person's open live connections (phones, laptops, the TV). */
 export class LiveHub {

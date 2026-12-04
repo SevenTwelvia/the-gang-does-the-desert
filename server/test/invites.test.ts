@@ -123,7 +123,7 @@ describe('invites', () => {
   it('needs a trip for guests', async () => {
     const res = await owner.post('/api/admin/invites', { kind: 'guest' });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ error: { field: 'kind' } });
+    expect(res.body).toMatchObject({ error: { field: 'tripId' } });
   });
 
   it('keeps usernames unique, whatever the case', async () => {

@@ -21,10 +21,19 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { keys, useInvites, useMembers, useSecurity } from '../api/queries';
+import { keys, useInvites, useMembers, useSecurity, useTrips } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
-import { Button, FormError, NavBar, Row, RowButton, Section, Spinner } from '../components/ui';
+import {
+  Button,
+  FormError,
+  NavBar,
+  Row,
+  RowButton,
+  Section,
+  Segmented,
+  Spinner,
+} from '../components/ui';
 import { formatAgo, formatDate, formatDateTime, formatIn, listNames, plural } from '../lib/format';
 import { shownError, useMe, useNow, useRecentAuth, useToast } from '../session';
 import { NotFound } from './NotFound';
@@ -61,9 +70,18 @@ function InviteCard() {
   const client = useQueryClient();
   const toast = useToast();
   const now = useNow();
+  const trips = useTrips();
   const [created, setCreated] = useState<CreatedInvite | null>(null);
+  const [kind, setKind] = useState<'member' | 'guest'>('member');
+  const upcoming = (trips.data ?? []).filter((t) => t.status === 'upcoming');
+  const [tripId, setTripId] = useState('');
+  const pickedTrip = upcoming.find((t) => t.id === tripId) ?? upcoming[0] ?? null;
   const create = useMutation({
-    mutationFn: () => api.post<CreatedInvite>('/api/admin/invites', { kind: 'member' }),
+    mutationFn: () =>
+      api.post<CreatedInvite>(
+        '/api/admin/invites',
+        kind === 'guest' ? { kind, tripId: pickedTrip?.id } : { kind },
+      ),
     onSuccess: (r) => {
       setCreated(r);
       void client.invalidateQueries({ queryKey: keys.invites });
@@ -75,16 +93,54 @@ function InviteCard() {
     return (
       <div className="card stack">
         <p>Make a single-use link, with a QR code, for one person. It expires in 7 days.</p>
-        <p className="footnote">
-          Members see every trip and the whole chat. Guest invites (for one trip) arrive with trips.
-        </p>
+        <Segmented
+          label="Who is this invite for?"
+          value={kind}
+          options={[
+            { value: 'member', label: 'Member' },
+            { value: 'guest', label: 'Guest' },
+          ]}
+          onChange={setKind}
+        />
+        {kind === 'member' ? (
+          <p className="footnote">Members see every trip and the whole chat.</p>
+        ) : upcoming.length ? (
+          <>
+            <div className="field">
+              <label className="label" htmlFor="invite-trip">
+                Trip
+              </label>
+              <select
+                id="invite-trip"
+                className="input"
+                value={pickedTrip?.id ?? ''}
+                onChange={(e) => setTripId(e.target.value)}
+              >
+                {upcoming.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} · {t.startDate.slice(0, 4)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="footnote">
+              Guests see only this trip and hear only about it. If they go, they keep it in the app
+              for good.
+            </p>
+          </>
+        ) : (
+          <p className="footnote">
+            Guest invites are for one upcoming trip. Create the next trip first.
+          </p>
+        )}
         <FormError message={shownError(create.error)} />
         <Button
           icon={<UserPlus size={20} aria-hidden="true" />}
           busy={create.isPending}
+          disabled={kind === 'guest' && !pickedTrip}
           onClick={() => create.mutate()}
         >
-          Create invite link
+          {kind === 'guest' ? 'Create guest invite' : 'Create invite link'}
         </Button>
       </div>
     );
@@ -98,8 +154,10 @@ function InviteCard() {
         <span>{url}</span>
       </div>
       <p className="footnote">
-        Single-use · expires {formatIn(invite.expiresAt, now)} · members see every trip and the
-        whole chat.
+        Single-use · expires {formatIn(invite.expiresAt, now)} ·{' '}
+        {invite.trip
+          ? `a guest of ${invite.trip.name}: sees only that trip.`
+          : 'members see every trip and the whole chat.'}
       </p>
       <div className="cluster invite-actions">
         <Button
@@ -153,7 +211,9 @@ function PendingInvites({ invites }: { invites: InviteSummary[] }) {
           <Row
             key={i.id}
             icon={<Link2 size={18} aria-hidden="true" />}
-            title={i.kind === 'guest' ? 'Guest invite' : 'Member invite'}
+            title={
+              i.kind === 'guest' ? `Guest invite · ${i.trip?.name ?? 'trip'}` : 'Member invite'
+            }
             sub={`Made by ${i.createdBy.nickname} ${formatAgo(i.createdAt, now)} · expires ${formatIn(i.expiresAt, now)}`}
             trailing={
               <Button

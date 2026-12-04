@@ -20,12 +20,13 @@ import {
   LogOut,
   Printer,
   SquarePlus,
+  Tent,
   UserCog,
   Users,
 } from 'lucide-react';
 import { signOut } from '../api/actions';
 import { api } from '../api/client';
-import { keys, setMe, signedOut, useBootstrap, useNotifications } from '../api/queries';
+import { keys, setMe, signedOut, useBootstrap, useHome, useNotifications } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
 import {
@@ -42,9 +43,9 @@ import {
   SwitchRow,
 } from '../components/ui';
 import { problemWith } from '../lib/hooks';
+import { alertText, isAccountAlert } from '../lib/alerts';
 import { isStandalone, thisDevice } from '../lib/platform';
 import { shownError, useMe, useNow, useRecentAuth } from '../session';
-import { alertText } from './Home';
 import { PushTestButton, usePushControls } from './pushControls';
 import {
   LockScreenSample,
@@ -195,6 +196,8 @@ export function Settings() {
   const patch = usePatchMe();
   const push = usePushControls();
   const notes = useNotifications();
+  const home = useHome();
+  const editable = home.data?.current?.canEdit ? home.data.current : null;
   const [sheet, setSheet] = useState<'profile' | 'handles' | 'leave' | null>(null);
   const out = useMutation({ mutationFn: () => signOut(client) });
 
@@ -207,7 +210,7 @@ export function Settings() {
       : me.passkeyCount
         ? 'Passkey'
         : 'Password';
-  const recentAlerts = (notes.data ?? []).slice(0, 5);
+  const recentAlerts = (notes.data ?? []).filter(isAccountAlert).slice(0, 5);
   const closeSheet = () => setSheet(null);
 
   return (
@@ -356,6 +359,19 @@ export function Settings() {
               const { title, body } = alertText(n, now);
               return <Row key={n.id} title={title} sub={body} />;
             })}
+          </div>
+        </Section>
+      ) : null}
+
+      {editable ? (
+        <Section title="Trip">
+          <div className="list">
+            <RowLink
+              to={`/trips/${editable.id}/setup`}
+              icon={<Tent size={18} aria-hidden="true" />}
+              title="Trip setup"
+              sub={`${editable.name} · details, organizers, cover, guests`}
+            />
           </div>
         </Section>
       ) : null}

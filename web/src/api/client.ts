@@ -24,10 +24,11 @@ export function isApiError(err: unknown, code?: ClientErrorCode): err is ApiErro
 const OFFLINE_MESSAGE = 'Can’t reach the app right now. Check your connection and try again.';
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  // Changes always carry a JSON body (Fastify refuses empty JSON); DELETE carries none.
+  // Changes always carry a body (Fastify refuses empty JSON); DELETE carries none.
   const hasBody = method !== 'GET' && method !== 'DELETE';
   const headers: Record<string, string> = { 'x-requested-with': 'fetch' };
-  if (hasBody) headers['content-type'] = 'application/json';
+  const raw = body instanceof Blob;
+  if (hasBody) headers['content-type'] = raw ? body.type : 'application/json';
   let res: Response;
   try {
     res = await fetch(path, {
@@ -35,7 +36,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       headers,
       credentials: 'same-origin',
       cache: 'no-store',
-      ...(hasBody ? { body: JSON.stringify(body ?? {}) } : {}),
+      ...(hasBody ? { body: raw ? body : JSON.stringify(body ?? {}) } : {}),
     });
   } catch {
     throw new ApiError(0, 'network', OFFLINE_MESSAGE);
@@ -70,6 +71,8 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
+  /** Sends a file as-is (a photo), with its own content type. */
+  putFile: <T>(path: string, file: Blob) => request<T>('PUT', path, file),
   del: <T>(path: string) => request<T>('DELETE', path),
 };
 

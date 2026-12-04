@@ -278,6 +278,24 @@ The app must look modern, be easy to use, and put data security first.
 - **New versions** of the app wait for a tap on "Reload" instead of reloading by themselves, so nobody loses what they were typing.
 - **Where the master key lives:** on its own small encrypted dataset next to the data (`desert-gang-keys`), not on the boot drive itself, which TrueNAS keeps for the system. TrueNAS keeps both datasets' unlock keys on its boot drive and unlocks them by itself after a reboot, so unlocking stays automatic and a copy of the data alone can't be read (section 3).
 - **Missing or wrong key:** the app stays locked ("Desert Gang is unavailable") until the owner restores the key from the recovery sheet. It never makes a new key while data exists, because that data could never be opened again.
+
+**Set while building trips, Home and weather (Dec 4, milestone 2):**
+
+- **Trips can't overlap.** A new trip, or new dates, that overlap another trip are refused.
+- **Deleting a trip:** only before it starts (a mistake, or plans fell through). Once it starts it stays for good; deletions are in the security log.
+- **Creating trips:** admins and the current trip's organizers create the next one. The person creating it is picked as an organizer to start with, and can change that.
+- **RSVPs:** going or not going. Organizers and admins can fix anyone's answer, even after the trip ("went" / "didn't go"). Everyone else's answer is final once the trip ends.
+- **Guests** see the trips they're invited to until those end, and keep only the ones they went to. A guest's RSVP isn't filled in for them. Guests don't see "Create the next trip", and hear only about their own trip. Admins can add a guest from one trip to another in Trip setup.
+- **Trip alerts:** a new trip goes to members (an RSVP request). A new name, new dates or a new off-ramp go to everyone going ("details changed"); description and cover edits don't alert anyone. RSVP reminders go to people who haven't answered 21 and 7 days before (only once a trip is at least 2 days old), and a "starts soon: check the forecast and grab directions" reminder goes to everyone going 2 days before. Each is sent once.
+- **Weather** is taken at the off-ramp, the only place stored. The camp time zone comes from the weather service for that spot (Pacific until it's known).
+- **Weather words:** heat risk uses the NWS heat-index bands on the day's highest "feels like"; air quality uses the EPA categories, with dust shown alongside; a day with gusts of 30 mph or more is "windy"; rain is in inches; "dark by" is the end of civil twilight and "dark skies" the end of astronomical twilight. Sun and moon times are worked out in the app for any date.
+- **NWS warnings:** a hidden warning comes back only if it gets more serious (warning > watch > advisory, then severity). Changing the off-ramp clears warnings for the old spot.
+- **Weather refresh:** the server checks the current trip's forecast and warnings every 15 minutes (soon after a trip is created or its dates or off-ramp change), and keeps forecasts for up to 60 days. If a weather service is down, the last numbers are shown and marked as not refreshed.
+- **Route previews:** your location is rounded to about half a mile before it goes to the route service, through our server. The route is saved on the phone for the drive; your location isn't. Map tiles are cached in the browser for a day.
+- **Covers:** resized on the phone to 2,000 pixels on the long side (which also removes the photo's location), up to 4 MB, stored encrypted. The app's accent colour comes from the cover, adjusted where needed so text on it is easy to read (WCAG AA). Until Media exists, a trip without a cover uses the sunset art.
+- **Offline:** only trip info, the last-loaded weather and the last route are kept on the phone, and they're cleared on sign-out. The map itself needs signal.
+- **Weather date picker:** up to 14 days at a time.
+- **Trip limits:** names up to 60 characters, descriptions up to 500, trips up to 21 days, 1–3 organizers.
 - **Updates:** TrueNAS installs follow the newest release. The private test install can follow `edge` instead, to get each change as it's merged.
 - **The container** runs as TrueNAS's `apps` user (568), read-only and with no extra privileges.
 

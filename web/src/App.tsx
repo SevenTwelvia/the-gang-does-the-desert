@@ -21,11 +21,12 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
-import { keys, useBootstrap, usePushStatus } from './api/queries';
+import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
 import { AppIcon, Avatar } from './components/art';
 import { Button, Spinner, cx } from './components/ui';
 import { useLiveUpdates } from './lib/live';
 import { syncPush } from './lib/push';
+import { applyTripAccent } from './lib/accent';
 import { applyAppearance } from './lib/theme';
 import { useUpdateReady } from './lib/updates';
 import { redirectFor } from './routing';
@@ -49,6 +50,13 @@ import { NotFound } from './screens/NotFound';
 
 // Screens only admins open load when first needed, keeping the first download small.
 const Members = lazy(() => import('./screens/Members').then((m) => ({ default: m.Members })));
+const Weather = lazy(() => import('./screens/Weather').then((m) => ({ default: m.Weather })));
+const Directions = lazy(() =>
+  import('./screens/Directions').then((m) => ({ default: m.Directions })),
+);
+const TripSetup = lazy(() => import('./screens/TripSetup').then((m) => ({ default: m.TripSetup })));
+const NewTrip = lazy(() => import('./screens/TripSetup').then((m) => ({ default: m.NewTrip })));
+const PastTrip = lazy(() => import('./screens/PastTrip').then((m) => ({ default: m.PastTrip })));
 const RecoverySheet = lazy(() =>
   import('./screens/RecoverySheet').then((m) => ({ default: m.RecoverySheet })),
 );
@@ -91,6 +99,13 @@ function SignedInEffects({ me }: { me: Me }) {
   const client = useQueryClient();
   useLiveUpdates(me.id);
   const push = usePushStatus();
+  const home = useHome();
+  const cover = home.data?.mode === 'none' ? null : (home.data?.current?.cover ?? null);
+  // The current trip's cover photo colours the app.
+  useEffect(() => {
+    applyTripAccent(cover);
+  }, [cover?.accent, cover?.accentInk, cover?.accentInkDark]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => applyTripAccent(null), []);
   const synced = useRef(false);
   useEffect(() => {
     if (!push.data || synced.current) return;
@@ -287,6 +302,11 @@ const routes: RouteObject[] = [
           { path: 'settings/recovery-sheet', element: <RecoverySheet /> },
           { path: 'admin/members', element: <Members /> },
           { path: 'people/:id', element: <PersonScreen /> },
+          { path: 'trips/new', element: <NewTrip /> },
+          { path: 'trips/:id', element: <PastTrip /> },
+          { path: 'trips/:id/weather', element: <Weather /> },
+          { path: 'trips/:id/directions', element: <Directions /> },
+          { path: 'trips/:id/setup', element: <TripSetup /> },
           { path: '*', element: <NotFound /> },
         ],
       },

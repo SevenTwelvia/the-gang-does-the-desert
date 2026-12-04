@@ -1463,3 +1463,589 @@ dialog.sheet::backdrop {
 .home-note {
   padding-top: 8px;
 }
+
+/* ---- Trips (milestone 2) ---- */
+
+.pre-line {
+  white-space: pre-line;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.textarea {
+  min-height: 88px;
+  resize: vertical;
+  line-height: 1.41;
+}
+
+.input-compact {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: var(--t-callout);
+}
+
+.check {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  gap: 12px;
+}
+
+/* Cover on Home and past trips: a photo when the trip has one. */
+.cover-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A shade at the bottom keeps white text readable on any photo, and on the sunset art. */
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(20, 12, 24, 0.45) 0%,
+    rgba(20, 12, 24, 0.05) 35%,
+    rgba(20, 12, 24, 0.7) 100%
+  );
+}
+
+.cover-bar,
+.cover-text {
+  z-index: 1;
+}
+
+.cover-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  text-shadow: 0 1px 3px rgba(20, 12, 24, 0.5);
+}
+
+.cover-eyebrow {
+  font-size: var(--t-footnote);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.95;
+}
+
+.cover-description {
+  max-width: 36em;
+  margin-top: 4px;
+  white-space: pre-line;
+}
+
+.cover-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1917;
+  font-size: var(--t-callout);
+  font-weight: 600;
+  text-decoration: none;
+  text-shadow: none;
+}
+
+.day-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.day-strip li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.day-strip li.is-done {
+  opacity: 0.7;
+}
+
+.day-strip li.is-today {
+  background: #fff;
+  color: #1c1917;
+}
+
+/* Cards with a heading and a "Details >" link. */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--accent-ink);
+  font-size: var(--t-callout);
+  font-weight: 600;
+}
+
+a.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.card:active {
+  background: var(--fill);
+}
+
+/* Faces of who's going. */
+.faces {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.faces .avatar {
+  border: 2px solid var(--surface);
+  box-sizing: content-box;
+}
+
+.faces .avatar + .avatar,
+.faces .faces-more {
+  margin-left: -8px;
+}
+
+.faces-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text-2);
+  font-size: var(--t-caption);
+  font-weight: 700;
+}
+
+.rsvp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rsvp-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.rsvp-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.undo-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px 10px 16px;
+}
+
+/* The forecast strip on Home. */
+.forecast-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.2em), 1fr));
+  gap: 8px;
+}
+
+.forecast-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.forecast-name {
+  font-size: var(--t-footnote);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.forecast-note {
+  font-size: var(--t-caption);
+  color: var(--warning);
+}
+
+.getting-there,
+.offramp-card {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+a.getting-there {
+  flex-direction: row;
+}
+
+.offramp-card .row-main {
+  min-width: min(100%, 10em);
+}
+
+/* Right now at camp. */
+.now-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.now-temp {
+  font-size: var(--t-large);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.now-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5em), 1fr));
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sep);
+}
+
+.now-grid > span {
+  display: flex;
+  flex-direction: column;
+}
+
+a.past-card {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+}
+
+.past-thumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #2e3170;
+}
+
+.past-thumb img,
+.past-thumb svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-grid,
+.home-main,
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.home-main {
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .page-after-cover {
+    max-width: 1080px;
+  }
+
+  .home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+/* Weather table. */
+.wx-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 0 4px;
+}
+
+.wx-row {
+  display: grid;
+  grid-template-columns: minmax(4.5em, 1.4fr) repeat(4, minmax(2.6em, 1fr)) 20px;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+li.wx-row {
+  grid-template-columns: minmax(4.5em, 1.4fr) repeat(4, minmax(2.6em, 1fr));
+}
+
+.wx-row + .wx-row,
+.wx-day + .wx-day,
+.wx-labels + ul .wx-row:first-child,
+.wx-labels + ul .wx-day:first-child {
+  border-top: 1px solid var(--sep);
+}
+
+.wx-labels {
+  min-height: 32px;
+  color: var(--text-2);
+  font-size: var(--t-footnote);
+}
+
+.wx-labels:not(:has(.disclosure-icon)) {
+  grid-template-columns: minmax(4.5em, 1.4fr) repeat(4, minmax(2.6em, 1fr));
+}
+
+.wx-name {
+  font-weight: 600;
+}
+
+.wx-low {
+  color: var(--text-2);
+}
+
+.wx-high {
+  font-weight: 700;
+}
+
+.wx-day.is-open .disclosure-icon {
+  transform: rotate(180deg);
+}
+
+.wx-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 16px 16px;
+}
+
+.wx-hours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.7em, 1fr));
+  gap: 4px;
+}
+
+.wx-hours li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.wx-facts,
+.wx-typical,
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.wx-facts dt,
+.wx-typical dt,
+.stat-row dt {
+  color: var(--text-2);
+  font-size: var(--t-footnote);
+}
+
+.wx-facts dd,
+.wx-typical dd,
+.stat-row dd {
+  margin: 0;
+}
+
+.wx-typical dd,
+.stat-row dd {
+  font-size: var(--t-title);
+  font-weight: 700;
+}
+
+.stat-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.stat-row > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+/* Map. */
+.map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.map-wrap {
+  position: relative;
+}
+
+.map {
+  width: 100%;
+  height: 260px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.map-small {
+  height: 180px;
+}
+
+.map-failed,
+.map-offline {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.map-failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text-2);
+}
+
+.distance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  gap: 12px 16px;
+}
+
+.maps-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  gap: 8px;
+}
+
+/* Trip setup. */
+.organizer-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.organizer-picker label.row {
+  cursor: pointer;
+}
+
+.cover-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.cover-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 64px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text-2);
+}
+
+.cover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.swatch {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--sep-strong);
+}
+
+/* Small text on the cover stays white, like the rest of it. */
+.cover-text .footnote,
+.cover-text .callout {
+  color: inherit;
+}

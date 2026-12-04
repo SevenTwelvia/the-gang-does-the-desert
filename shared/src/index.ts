@@ -4,3 +4,7 @@ export * from './validate';
 export * from './schemas';
 export * from './types';
 export * from './people';
+export * from './dates';
+export * from './astro';
+export * from './weather';
+export * from './trips';

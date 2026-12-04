@@ -63,3 +63,37 @@ export function listNames(names: string[]): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+const campTimeFmts = new Map<string, Intl.DateTimeFormat>();
+
+/** "2:15 PM" at camp (trip times always use camp's time zone). */
+export function campTime(ms: number, timeZone: string): string {
+  let fmt = campTimeFmts.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' });
+    campTimeFmts.set(timeZone, fmt);
+  }
+  return fmt.format(ms);
+}
+
+/** "9a", "12p", "12a": the hour labels on the weather table. */
+export function campHour(ms: number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hour12: true })
+    .formatToParts(ms)
+    .reduce<Record<string, string>>((acc, p) => ({ ...acc, [p.type]: p.value }), {});
+  return `${parts.hour ?? ''}${(parts.dayPeriod ?? '').toLowerCase().startsWith('p') ? 'p' : 'a'}`;
+}
+
+/** "3 h 3 min", "40 min": how long until something. */
+export function formatSpan(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** "68°", or a dash when there's no number. */
+export function deg(n: number | null | undefined): string {
+  return n === null || n === undefined ? '–' : `${Math.round(n)}°`;
+}

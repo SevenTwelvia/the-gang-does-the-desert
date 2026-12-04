@@ -114,6 +114,23 @@ Losing the NAS itself still means losing the data. An off-site copy can be added
 
 On Home, tap **Invite someone**, then **Create invite link**. Share the link, or let them scan the QR code. Each link works once, for one person, for 7 days.
 
+For a guest (a friend along for one trip), create the trip first, then pick **Guest** and the trip before making the link. Guests see only that trip.
+
+## 9. Create the first trip
+
+On Home, tap **Create the 2027 trip** (or whichever year). Give it a name, the dates and, for weather and directions, the **off-ramp**: the closest paved-road exit to camp. In Google Maps, long-press the exit and copy the numbers it shows (like `34.8461, -116.3209`). Never the campsite itself. Add a cover photo afterwards in **Trip setup**.
+
+The app fetches weather itself, so the NAS needs to reach these addresses on the internet (it normally can; only a strict firewall would block them):
+
+| Address | For |
+|---|---|
+| `api.open-meteo.com`, `archive-api.open-meteo.com`, `air-quality-api.open-meteo.com` | Forecasts, past weather and air quality. Free, no key. |
+| `api.weather.gov` | National Weather Service warnings. Free, no key. |
+| `tiles.openfreemap.org` | The map on Directions. Free, no key. |
+| `api.openrouteservice.org` | The driving route preview, only with `ORS_API_KEY` (below). |
+
+Phones only ever talk to your app; the app talks to these.
+
 iPhone people should open the link in Safari, sign up, then add the app to their Home Screen when it asks. They sign in once more inside the Home Screen app (iPhone keeps the two apart); the app tells them so.
 
 ## Updating
@@ -155,7 +172,7 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | Setting | What it's for |
 |---|---|
 | `GIPHY_API_KEY` | GIF search in chat (arrives with Chat). A free key from developers.giphy.com. It allows about 100 searches an hour for the whole group. |
-| `ORS_API_KEY` | The route preview on Home (arrives with trips). A free key from openrouteservice.org. |
+| `ORS_API_KEY` | The driving route preview on **Getting there** (miles and time from you to the off-ramp). A free key from openrouteservice.org (sign up, then **Dashboard**, **Tokens**). Without it, the maps-app buttons and the straight-line distance still work. |
 | `ALLOWED_HOSTS` | Only answer on these addresses, comma-separated, like `desert.yourdomain.com,desert.other.gg`. Empty means any. |
 | `TRUSTED_PROXIES` | Only if NPM runs somewhere other than your home network. By default the app trusts proxies on private addresses. |
 | `SETUP_CODE` | Your own first-run setup code, instead of the one in the logs. |
@@ -170,4 +187,6 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | Someone can't sign in (lost phone, forgotten password) | An admin opens **Members & invites**, taps the person, then **Issue recovery code**, and hands the code over privately. |
 | Someone is told they're blocked | **Members & invites**, **Automatic blocking**, then **Unblock**. Or `desert-gang unblock --all` in the Shell. |
 | The logs say `/data is inside the container` | The `volumes` paths in the YAML don't point at your datasets. Fix them, then restart the app. |
+| Weather or the map doesn't load | Check the app's **Logs** for the address it couldn't reach, and that the NAS can reach the addresses in [step 9](#9-create-the-first-trip). The app shows the last weather it got in the meantime. |
+| "Route previews aren't set up on this server yet" | Add `ORS_API_KEY` (Optional settings) and restart the app. |
 | "Desert Gang is unavailable" | The app is locked: see [Restoring the master key](#restoring-the-master-key). The logs say exactly what's missing. |
