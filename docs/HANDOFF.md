@@ -55,7 +55,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **Real push delivery is untested.** The server's push code is tested against a fake push service; the build container couldn't reach Apple's or Google's.
 - **TrueNAS menu names in `docs/SETUP.md` are unverified.** TrueNAS's docs site wasn't reachable from the build container; the guide follows 24.10+ as best known and tells the owner to look for the closest label.
 - **The repository is public.** Anyone can read the code and docs. Nothing secret is in it (keys and data stay on the NAS), but if that wasn't intended, make it private in GitHub's settings (private repositories get a monthly Actions allowance).
-- **Pushes to `.github/workflows/`** need a token with permission to change workflows.
+- **The image hasn't been built on GitHub yet.** It builds when this branch is merged into the default branch (or a version is tagged). The Dockerfile built and ran here, except its `apt-get install tini` step, which this container's network blocks; a local variant downloaded `tini` instead.
 
 ## Working on the mockups
 
