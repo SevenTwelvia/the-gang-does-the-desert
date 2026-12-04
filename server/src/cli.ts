@@ -56,7 +56,9 @@ function main(argv: string[]): number {
       if (!text)
         throw new KeyError('Type the 14 groups from the recovery sheet after restore-key.');
       writeMasterKey(config.keysDir, fromRecoverySheet(text), { overwrite: force });
-      out(`Master key restored to ${config.keysDir}. Restart the app.`);
+      out(
+        `Master key restored to ${config.keysDir}. If the app was waiting for it, it unlocks in a few seconds; otherwise restart the app.`,
+      );
       return 0;
     }
     case 'recovery-code': {

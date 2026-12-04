@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecoverySheet } from '@dg/shared';
 import { unlock } from '../src/boot';
 import { DatabaseKeyError, databasePath } from '../src/db';
@@ -12,6 +12,7 @@ import {
   toRecoverySheet,
   writeMasterKey,
 } from '../src/keys';
+import { isKeyProblem, waitForKey } from '../src/locked';
 import { MARISOL, MIN, addMember, makeApp, setupOwner, type TestApp } from './helpers';
 
 describe('recovery sheet encoding', () => {
@@ -127,5 +128,69 @@ describe('recovery sheet in the app', () => {
       .prepare("SELECT count(*) AS n FROM security_events WHERE type = 'recovery_sheet_viewed'")
       .get() as { n: number };
     expect(events.n).toBe(1);
+  });
+});
+
+describe('locked, waiting for the key', () => {
+  let t: TestApp;
+  beforeEach(async () => {
+    t = await makeApp();
+    await setupOwner(t);
+    await t.stop();
+  });
+  afterEach(async () => {
+    await t.close();
+  });
+
+  it('keeps answering while the key is missing, then unlocks once it is restored', async () => {
+    const keyFile = masterKeyPath(t.config.keysDir);
+    const saved = fs.readFileSync(keyFile);
+    fs.rmSync(keyFile);
+    let problem = '';
+    try {
+      unlock(t.config);
+    } catch (err) {
+      expect(isKeyProblem(err)).toBe(true);
+      problem = (err as Error).message;
+    }
+    const logged: string[] = [];
+    let port = 0;
+    let unlocked = false;
+    const waiting = waitForKey({ ...t.config, port: 0, host: '127.0.0.1' }, problem, {
+      log: (m) => logged.push(m),
+      pollMs: 20,
+      onListening: (p) => (port = p),
+    }).then(() => (unlocked = true));
+    await vi.waitFor(() => expect(port).toBeGreaterThan(0));
+
+    // Visitors see that it's unavailable, but not why; the owner reads the logs.
+    const health = await fetch(`http://127.0.0.1:${port}/api/health`);
+    expect(health.status).toBe(503);
+    expect(await health.json()).toEqual({ ok: false, locked: true });
+    const page = await fetch(`http://127.0.0.1:${port}/`);
+    expect(page.status).toBe(503);
+    const html = await page.text();
+    expect(html).toContain('unavailable');
+    expect(html).not.toContain(t.config.keysDir);
+    expect(logged.join('\n')).toContain('desert-gang restore-key');
+    expect(logged.join('\n')).toContain('master key is missing');
+
+    fs.writeFileSync(keyFile, saved, { mode: 0o600 });
+    await waiting;
+    expect(unlocked).toBe(true);
+    const { db } = unlock(t.config);
+    db.close();
+  });
+
+  it('recognises a key that doesn’t fit the data as something to wait out', () => {
+    writeMasterKey(t.config.keysDir, crypto.randomBytes(32), { overwrite: true });
+    let caught: unknown;
+    try {
+      unlock(t.config);
+    } catch (err) {
+      caught = err;
+    }
+    expect(isKeyProblem(caught)).toBe(true);
+    expect(isKeyProblem(new Error('disk full'))).toBe(false);
   });
 });

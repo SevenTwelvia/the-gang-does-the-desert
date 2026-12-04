@@ -1,14 +1,40 @@
+import fs from 'node:fs';
 import { buildApp } from './app';
 import { setupBanner } from './auth/setup';
 import { unlock } from './boot';
-import { loadConfig } from './config';
+import { loadConfig, type Config } from './config';
+import { isKeyProblem, waitForKey } from './locked';
 import { startMaintenance } from './maintenance';
+
+/**
+ * In the container, the database and the key must live on folders mounted from the NAS. A folder
+ * on the container's own filesystem disappears when the app is updated.
+ */
+function notMounted(dir: string): boolean {
+  try {
+    return fs.statSync(dir).dev === fs.statSync('/').dev;
+  } catch {
+    return false;
+  }
+}
+
+/** Opens the data, or, if its key is missing or wrong, waits for the owner to restore it. */
+async function unlockOrWait(config: Config): Promise<ReturnType<typeof unlock>> {
+  for (;;) {
+    try {
+      return unlock(config);
+    } catch (err) {
+      if (!isKeyProblem(err)) throw err;
+      await waitForKey(config, err.message);
+    }
+  }
+}
 
 async function main(): Promise<void> {
   // Everything the app writes (database, keys, files) is readable by the app's user only.
   process.umask(0o077);
   const config = loadConfig();
-  const { db, masterKey, createdKey } = unlock(config);
+  const { db, masterKey, createdKey } = await unlockOrWait(config);
 
   const { app, services } = await buildApp({
     config,
@@ -17,6 +43,19 @@ async function main(): Promise<void> {
     // Plain text (not JSON) so the code is easy to spot in the TrueNAS app logs.
     printSetupCode: (code, fromEnv) => console.log(setupBanner(code, fromEnv)),
   });
+  if (config.production) {
+    for (const [name, dir] of [
+      ['DATA_DIR', config.dataDir],
+      ['KEYS_DIR', config.keysDir],
+    ] as const) {
+      if (notMounted(dir)) {
+        app.log.warn(
+          { [name]: dir },
+          `${dir} is inside the container, not a folder from the NAS: it will be lost when the app is updated. Mount a dataset there (see docs/SETUP.md).`,
+        );
+      }
+    }
+  }
   if (createdKey) {
     app.log.warn(
       { keysDir: config.keysDir },
