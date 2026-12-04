@@ -202,7 +202,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Install:** **nudge, don't force.** A friendly install banner with steps stays until the app is installed; on iPhone it's required for notifications.
 - **Onboarding:** **photo and nickname**, then an **install guide**, **turning on notifications** (with a test), and a **quick tab tour.**
 - **Process:** **clickable mockups of the key screens come first**, for the owner to approve before building.
-  - **Delivered:** 51 screens on a private design canvas: https://claude.ai/artifact/93vxUVsGgV2mLQe3wHk8dd (one page per tab, plus onboarding, profile & admin, Desert Wrapped, desktop & TV, and look & icon). All names, amounts, dates and photos are sample data; the scenario is the app's second year (2028).
+  - **Delivered:** 53 screens on a private design canvas: https://claude.ai/artifact/93vxUVsGgV2mLQe3wHk8dd (one page per tab, plus onboarding, profile & admin, Desert Wrapped, desktop & TV, and look & icon). All names, amounts, dates and photos are sample data; the scenario is the app's second year (2028).
   - **Icon:** **A, sun over dunes** (owner's pick, Dec 3).
 
 ## 11. Extras
@@ -409,7 +409,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Desert Wrapped "Share to chat" posts what? | **Decided:** a card that opens each person's own recap. |
 | Wrapped stats: automatic or written? | Automatic only (section 5: the recap is automatic, with nothing written in). |
 | Search: include voice-note transcripts and GIF titles, and all trips? | Yes to all. |
-| Desktop: Media and Chat layouts next? | **Decided:** yes, in the next mockup round. |
+| Desktop: Media and Chat layouts next? | **Decided:** yes; delivered Dec 4 (Desktop & TV page: a photo grid with a detail panel, and the chat with a Thread · Pins · Members side panel). |
 | Desktop drag-and-drop uploads go to which trip? | The current trip, with a picker for past trips. |
 
 ## 15. Risks & gotchas
