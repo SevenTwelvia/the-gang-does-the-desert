@@ -150,6 +150,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Finding things:** **filter by uploader**, **tag people**, and **hashtags or labels.** There is no automatic face grouping.
 - **Downloads:** any member can download **originals, or zips** of a selection or a whole trip.
 - **Guests** can upload, comment on, favorite and download the media of the trips they went on.
+- **Prizes from a photo or video:** **Nominate for Photo of the Trip** (never on your own) and **Use as prize evidence** (attach it to an existing nominee), on phone and desktop (owner, Dec 4).
 
 ## 8. Chat
 
@@ -162,6 +163,7 @@ The app must look modern, be easy to use, and put data security first.
   - **custom emoji and stickers**
   - **live location sharing** (in the web app it only updates while the sharer has the app open)
 - **Edit and unsend:** **anytime, leaving a trace** ("edited" / "message deleted"). Unsent messages go to the trash.
+- **Opening the chat** jumps to your **first unread message**, marked **"New messages"**, with a **"Jump to latest"** button (owner, Dec 4).
 - **Late messages** (written offline, sent later) appear **back where they were written**.
 - **Loading at camp:** **always load everything** (no camp data-saver mode).
 - **History:** kept **forever**. There are no disappearing messages.
