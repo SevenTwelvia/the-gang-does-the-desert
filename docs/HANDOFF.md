@@ -21,16 +21,15 @@ Status as of Dec 4, 2026. Start a new session with: *"Read docs/HANDOFF.md and d
 
 ## Next steps
 
-1. **Owner inputs still needed** (requirements §14):
-   - exact trip dates and the off-ramp pin
-   - TrueNAS version, CPU/GPU, RAM, free pool space
-   - the real Desert Olympics categories (name + one line, loser awards marked)
-   - the 2–3 admins and this trip's organizers
-   - optional: typical pools and amounts, anything off-limits for jokes
-   - at setup time: hostnames, and free GIPHY and OpenRouteService developer keys
-2. **Architecture sign-off** (requirements §13): one TrueNAS Docker Compose app with two containers.
-   - `app`: React + TypeScript PWA, API and WebSocket, all on one port.
-   - `worker`: media conversion, Whisper transcripts, weather, notifications, Wrapped.
+1. **Owner inputs: none needed up front.**
+   - Trip dates, the off-ramp pin, categories, admins and organizers are all entered in the app.
+   - The owner is the sole admin to start, via the first-run setup code (requirements §12).
+   - No hostnames are configured.
+   - The GIPHY and OpenRouteService keys are environment variables set at install.
+   - Hardware: i9-14900K, 128 GB RAM, 100+ TB RAIDZ2.
+2. **Architecture sign-off** (requirements §13): one TrueNAS Docker Compose app with a **single container**.
+   - The web app, API and WebSocket run alongside a built-in job queue for media conversion, Whisper transcripts, weather, notifications and Wrapped.
+   - Heavy jobs run as low-priority, unprivileged child processes.
    - Storage: SQLite + SQLCipher, and per-file AES-256-GCM with wrapped keys.
    - Releases: GitHub Actions builds images into a private registry.
 3. **Build**, in the order from §13, with a private test install on the NAS early:

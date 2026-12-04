@@ -1,6 +1,6 @@
 # The Gang Does the Desert — Requirements & Decisions
 
-_Status: interview complete; clickable mockups delivered for review (section 10). Waiting on the written answers (section 14) and the mockup questions (section 14a). Nothing is built yet._
+_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a). Nothing is needed from the owner before the build (section 14). Waiting on the architecture sign-off (section 13, now a single container). Nothing is built yet._
 _Last updated: 2026-12-03 (owner answers and density direction recorded)_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
@@ -34,7 +34,7 @@ The app must look modern, be easy to use, and put data security first.
 |---|---|---|
 | F1 | **Encrypted server, not end-to-end.** HTTPS everywhere plus encryption at rest: an encrypted ZFS dataset *and* app-level encryption of every stored file and message. | The server can make thumbnails, transcode video, search and show notification previews. This protects against stolen drives, leaked snapshots and anyone browsing the NAS. It does not protect against someone with root on the running server. |
 | F2 | **Public HTTPS on the owner's domains** through the owner's existing **Nginx Proxy Manager** (NPM). Only port 443 is exposed. | Port forwarding already works for other apps, so CGNAT isn't an issue. WebSocket support must be enabled on the NPM proxy host. |
-| F3 | **Host-agnostic.** The app must work on any hostname(s) NPM routes to it (e.g. `desert.domain1.com` *and* `desert.domain2.gg`). No domain is hardcoded unless absolutely necessary. | Logins, passkeys, home-screen installs and push subscriptions are each tied to one address. The future native apps will ask for the server address on first launch. |
+| F3 | **Host-agnostic.** The app must work on any hostname(s) NPM routes to it (e.g. `desert.domain1.com` *and* `desert.domain2.gg`). No domain is hardcoded unless absolutely necessary. | No hostname is configured anywhere: point as many domains or subdomains at it as you like (owner, Dec 4). An optional allow-list environment variable can limit which hosts it answers. Passkeys, home-screen installs and push subscriptions are each tied to the address they were made on. The future native apps will ask for the server address on first launch. |
 | F4 | **Mobile-first installable web app (PWA) now**, wrapped with Capacitor for the App Store and Play Store later. | |
 | F5 | **Good signal at camp; the drive there can be spotty** (owner, Dec 3). | Trip info and directions are saved for offline use on the drive; chat retries sends and uploads resume automatically. Offline voting, saved photo previews and offline "I paid" are dropped (owner, Dec 3). |
 | F6 | **Timeline:** the next trip is about **8 weeks** out (late Jan 2027). **All five pages and the chosen extra launch to the group at once** before the trip, then get iterated on. | |
@@ -220,6 +220,7 @@ The app must look modern, be easy to use, and put data security first.
 ## 12. Defaults assumed (the owner can veto any)
 
 - **Sessions:** people stay signed in for about a year on their own device (renewed by use).
+- **First-run setup:** a fresh install shows a one-time **setup code** in the TrueNAS app logs (or takes one from an environment variable). The first person to open the app enters it and becomes the owner and sole admin, so nobody else can claim an empty install that's already on the internet.
 - **Account recovery:** an admin issues a one-time recovery code. It is typed inside the installed app, because links open in Safari on iPhone.
 - **Chat:**
   - New members can scroll all past chat.
@@ -266,14 +267,14 @@ The app must look modern, be easy to use, and put data security first.
 
 ## 13. Proposed architecture & plan (needs the owner's OK)
 
-**The pieces.** One TrueNAS **custom app (Docker Compose)** with two containers, both on one encrypted dataset:
+**The pieces.** One TrueNAS **custom app (Docker Compose) with a single container** on one encrypted dataset (owner, Dec 4: one container unless there's a hard reason for more).
 
-- **`app`**
-  - Serves the installable web app (React + TypeScript, built as static files so Capacitor can wrap the same code), the API, and the live WebSocket channel (chat, typing, ceremony, live location).
-  - Everything is on **one port**. That's what makes it host-agnostic.
-- **`worker`**
-  - Handles the heavy background jobs: photo conversion and thumbnails, video transcoding (ffmpeg → HLS), voice-note conversion, **Whisper transcripts**, weather refresh, scheduled notifications, and Desert Wrapped.
-  - It is kept separate so heavy jobs never slow the chat, and its resources can be capped.
+- **Web app, API and live channel:** serves the installable web app (React + TypeScript, built as static files so Capacitor can wrap the same code), the API, and the live WebSocket channel (chat, typing, ceremony, live location). Everything is on **one port**, which keeps it host-agnostic.
+- **Built-in job queue:** the same container runs the heavy background jobs: photo conversion and thumbnails, video transcoding (ffmpeg → HLS), voice-note conversion, **Whisper transcripts**, weather refresh, scheduled notifications, and Desert Wrapped.
+  - Each job runs as its own low-priority process (one or two at a time, with timeouts), so heavy jobs don't slow the chat.
+  - Media parsing runs as an unprivileged user that can't read the keys or the database, so a crash or a booby-trapped file can't take the server or its secrets with it.
+  - If it ever needs splitting, the same image can run the job queue as a second container without code changes.
+- **Hardware (owner, Dec 4):** i9-14900K, 128 GB RAM, 100+ TB RAIDZ2. That leaves lots of headroom: Whisper can use a larger, more accurate model, and the chip's built-in Intel graphics (Quick Sync) can speed up video conversion if the app is given the GPU in TrueNAS. Without it, the CPU is fast enough.
 
 **Encryption at rest:**
 
@@ -302,23 +303,21 @@ The app must look modern, be easy to use, and put data security first.
 
 | Week | Work |
 |---|---|
-| 1 | Clickable mockups of the key screens, plus the app icon, for approval. Architecture sign-off. The owner sends the written answers (section 14). |
+| 1 | Clickable mockups of the key screens, plus the app icon, for approval. Architecture sign-off. |
 | 2–5 | Build: accounts, invites and passkeys → trips, Home and weather → Money → Chat → Media → Prizes and ceremony → Desert Wrapped. A **private test install on the NAS** starts early so the owner can try each piece; the group gets everything at once. |
 | 6 | Offline and notification hardening, real-device testing on iPhone and Android, a security review, and a key-recovery and snapshot-restore drill. |
 | 7 | Invite the group: installs, passkeys and notification checks; fixes. |
 | 8 | Freeze, then the trip. |
 
-## 14. Still needed from the owner (written answers)
+## 14. Owner inputs
 
-1. **Exact trip dates** (start and end) and the **paved-road off-ramp location** (a Google Maps pin link works).
-2. **TrueNAS details:** version, CPU model (and any graphics card or iGPU), RAM, and free space on the pool to be used. These decide how fast video and transcripts can be processed.
-3. **Desert Olympics categories:** name plus one line each, with "loser" awards marked.
-4. **People:** who the **2–3 admins** are, and **this trip's organizers**.
-5. Optional: typical pools and rough amounts, so the mockups look real.
-6. Optional: anything that's off-limits for the app's jokes and playful copy.
-7. At setup time: the hostnames to point at the app, plus free **GIPHY** and **OpenRouteService** developer accounts (with a walkthrough).
-   - The keys go into the TrueNAS app settings, never into code.
-   - GIPHY's free key allows about 100 searches an hour for the whole group; apply for production access if that's not enough.
+**Nothing is needed before the build** (owner, Dec 4).
+
+- **Entered in the app, not up front:** trip dates, the off-ramp pin, the Desert Olympics categories, and who the admins and organizers are.
+- **The owner is the sole admin to start** and the first to create a profile (see "First-run setup" in section 12).
+- **No hostnames** are needed (F3).
+- **GIPHY and OpenRouteService keys** are **environment variables** set in the TrueNAS app settings at install, from free developer accounts; the setup guide walks through them. GIPHY's free key allows about 100 searches an hour for the whole group; apply for production access if that's not enough.
+- Optional, any time: typical pools and amounts, and anything off-limits for the app's jokes and playful copy.
 
 ## 14a. Questions from the mockups (each has a proposed default — veto any)
 
@@ -418,7 +417,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 
 - **iPhone web-app limits:** push only works after "Add to Home Screen"; nothing runs in the background (uploads and queued actions move only while the app is open); there's no share-sheet entry and no vibration.
 - **Invite and recovery links open in Safari on iPhone,** not in the installed app. Onboarding must hand people across cleanly.
-- **Passkeys are bound to the address** they were created on, and on iPhone the **name and icon are fixed at install.** Finalize the hostnames, name and icon before friends install.
+- **Passkeys are bound to the address** they were created on, and on iPhone the **name and icon are fixed at install.** Each person should pick one address and stick to it (the username + password backup works on any address). Finalize the name and icon before friends install.
 - **Snapshots only, and no monitoring:** a dead or stolen NAS loses everything, and outages go unnoticed until someone complains. The key recovery sheet is essential even for snapshots.
 - **GIPHY:** limited free searches; phones contact GIPHY directly, and its GIFs can't be saved on the NAS. A removed GIF shows a placeholder, and the house library is the permanent option.
 - **Always loading everything** (no data-saver mode, the owner's choice) is fine with camp's good signal, but chat can load slowly on spotty stretches of the drive.
