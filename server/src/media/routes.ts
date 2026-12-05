@@ -722,6 +722,12 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
       indexMedia(s.db, row.id);
     });
     changed(row, { refs: true, cover: before });
+    // Deleted while still processing: the job skipped it, so it carries on now.
+    if (row.status === 'processing') {
+      s.jobs.kick(
+        row.type === 'video' && row.source === 'upload' ? MEDIA_VIDEOS_JOB : MEDIA_PHOTOS_JOB,
+      );
+    }
     return item(v, row.id);
   });
 

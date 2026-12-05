@@ -278,7 +278,7 @@ describe.skipIf(!HELPER || !findTool('vipsthumbnail') || !findTool('vipsheader')
           '#!/bin/sh',
           'in="$1"; out=""',
           'while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done',
-          'mv "$in" "${out%%[*}"',
+          'case "$out" in display*) mv "$in" "${out%%[*}" ;; *) cp "$in" "${out%%[*}" ;; esac',
           '',
         ].join('\n'),
         { mode: 0o755 },

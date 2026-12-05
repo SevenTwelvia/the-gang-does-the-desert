@@ -414,7 +414,7 @@ export async function openOutput(
   try {
     const st = await fh.stat();
     const sandboxed = !!s.config.mediaSandbox;
-    if (!st.isFile() || st.nlink !== 1 || (sandboxed && st.uid === -1)) {
+    if (!st.isFile() || st.nlink !== 1 || (sandboxed && st.uid === process.getuid?.())) {
       throw new ToolFailed(`${path.basename(file)} isn’t a file the tool made`);
     }
     return { fh, size: st.size };
