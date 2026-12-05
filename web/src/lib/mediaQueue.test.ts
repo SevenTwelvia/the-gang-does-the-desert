@@ -1571,3 +1571,53 @@ describe('the upload queue when the session ends', () => {
     });
   });
 });
+
+describe('the upload queue in several tabs, holds', () => {
+  /** Tab A runs the queue; tab B drops a photo (held 10 s, as DropZone does). */
+  async function dropped() {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    const { ids } = b.q.add([photo('p.jpg', 'pppp')], TRIP, NO_DETAILS, { holdMs: 10_000 });
+    await settleTabs(a, b);
+    return { store, a, b, ids };
+  }
+
+  it('keeps a “Change trip” hold when the running tab closes while the trip list is open', async () => {
+    const { store, a, b, ids } = await dropped();
+    b.q.hold(ids, 10 * 60_000);
+    await settleTabs(a, b);
+    expect((await store.entries('me'))[0]!.nextAt).toBe(1_000_000 + 10 * 60_000);
+    // 20 s into choosing a trip.
+    a.advance(20_000);
+    b.advance(20_000);
+    a.q.kick();
+    await settleTabs(a, b);
+    expect(a.uploads.uploads.size).toBe(0);
+    // Tab A closes: B takes over and still holds it, so the chosen trip reaches it.
+    a.q.stop();
+    await settleTabs(b);
+    expect(b.q.isLeading).toBe(true);
+    expect(a.uploads.uploads.size).toBe(0);
+    expect(b.q.moveTo(ids, OTHER)).toEqual(ids);
+    b.q.hold(ids, 0);
+    await settleTabs(b);
+    expect(names(a)).toEqual([`p.jpg@${OTHER.id}`]);
+  });
+
+  it('keeps the drop’s own hold through a takeover, and starts once it ends', async () => {
+    const { a, b } = await dropped();
+    a.q.stop();
+    await settleTabs(b);
+    expect(b.q.isLeading).toBe(true);
+    expect(a.uploads.uploads.size).toBe(0);
+    b.advance(10_000);
+    b.q.kick();
+    await settleTabs(b);
+    expect(names(a)).toEqual([`p.jpg@${TRIP.id}`]);
+  });
+});

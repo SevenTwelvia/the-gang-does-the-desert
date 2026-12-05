@@ -6,7 +6,12 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloudUpload, X } from 'lucide-react';
-import { useMediaQueue, refusedNote, type BatchDetails } from '../../lib/mediaQueue';
+import {
+  MEDIA_HOLD_MAX_MS,
+  useMediaQueue,
+  refusedNote,
+  type BatchDetails,
+} from '../../lib/mediaQueue';
 import { cx } from '../../components/ui';
 import { plural, tripLabel } from '../../lib/format';
 import { useToast } from '../../session';
@@ -15,7 +20,7 @@ import { UploadTripSheet, type UploadTrip } from './uploadParts';
 /** Dropped files wait this long before they start, while "Change trip" shows. */
 export const DROP_HOLD_MS = 10_000;
 /** While the trip list is open they wait (up to this long), so the choice still reaches them. */
-const CHOOSING_HOLD_MS = 10 * 60_000;
+const CHOOSING_HOLD_MS = MEDIA_HOLD_MAX_MS;
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
 

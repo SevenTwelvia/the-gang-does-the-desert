@@ -61,6 +61,13 @@ const XMP_TOTAL = 16 * 1024 * 1024;
 class Spent extends Error {}
 
 /**
+ * The store couldn't give the bytes asked for (the file couldn't be opened or decrypted): the
+ * scan stops, and its answer isn't one (nor kept), so the download fails rather than going out
+ * with the location the rest of the file may hold.
+ */
+class ReadFailed extends Error {}
+
+/**
  * One file's scan: reads the stored file in blocks (the same block is rarely decrypted twice),
  * keeps the patches found, and counts what it spends.
  */
@@ -79,17 +86,24 @@ class Scan {
     readonly size: number,
   ) {}
 
-  private read(start: number, end: number): Buffer | null {
+  private read(start: number, end: number): Buffer {
     // The store decrypts every chunk a read touches, whole.
     const chunks = Math.floor(end / Scan.BLOCK) - Math.floor(start / Scan.BLOCK) + 1;
     this.spentRead += chunks * Scan.BLOCK;
     if (this.spentRead > READ_MAX) throw new Spent();
-    return this.reader(start, end);
+    let got: Buffer | null;
+    try {
+      got = this.reader(start, end);
+    } catch (e) {
+      throw new ReadFailed('The file could not be read.', { cause: e });
+    }
+    if (!got) throw new ReadFailed('The file could not be read.');
+    return got;
   }
 
   private load(b: number): void {
     if (b === this.block) return;
-    this.data = this.read(b * Scan.BLOCK, (b + 1) * Scan.BLOCK - 1) ?? Buffer.alloc(0);
+    this.data = this.read(b * Scan.BLOCK, (b + 1) * Scan.BLOCK - 1);
     this.block = b;
   }
 
@@ -145,7 +159,7 @@ class Scan {
   bytes(at: number, n: number): Buffer {
     if (at < 0 || n <= 0 || at >= this.size) return Buffer.alloc(0);
     const end = Math.min(this.size, at + n);
-    if (end - at > Scan.BLOCK) return this.read(at, end - 1) ?? Buffer.alloc(0);
+    if (end - at > Scan.BLOCK) return this.read(at, end - 1);
     const parts: Buffer[] = [];
     for (let pos = at; pos < end;) {
       const b = Math.floor(pos / Scan.BLOCK);
@@ -1212,7 +1226,7 @@ const HEIF_BRANDS = /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1|avif|avis)$/;
  * What to blank in a stored file so it no longer says where it was taken (sorted, none
  * overlapping the file's end, touching fills of one value merged). Empty for files that don't
  * say; for one whose layout doesn't add up, or that runs past its budget, what was found until
- * then.
+ * then. Throws when the store fails to read it (that's no answer, and mustn't be kept).
  */
 export function locationPatches(
   read: (start: number, end: number) => Buffer | null,
@@ -1233,7 +1247,8 @@ export function locationPatches(
     } else if (['moov', 'mdat', 'wide', 'free', 'skip'].includes(four(4))) {
       moviePatches(s);
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof ReadFailed) throw e;
     // Past the budget, or a layout that doesn't add up: what was found until then is kept
     // (each patch stands on its own).
   }
@@ -1369,6 +1384,8 @@ export function originalStream(
   async function* out() {
     let patches = known.get(fileId);
     if (!patches) {
+      // A failed read throws here: this download fails (nothing sent unblanked) and nothing is
+      // remembered, so the next one scans again.
       patches = locationPatches((a, b) => s.files.readRange(fileId, a, b), row!.size);
       remember(fileId, patches);
     }

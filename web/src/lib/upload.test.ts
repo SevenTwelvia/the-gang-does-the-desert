@@ -220,7 +220,7 @@ describe('the upload transport', () => {
     }
     const plain = vi.fn(async () => ok(st));
     await httpTransport(plain as unknown as typeof fetch).status('u1');
-    const [[, init]] = plain.mock.calls as unknown as [string, RequestInit][];
+    const [, init] = (plain.mock.calls as unknown as [string, RequestInit][])[0]!;
     expect((init.headers as Record<string, string>)['x-dg-user']).toBeUndefined();
   });
 

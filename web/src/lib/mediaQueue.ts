@@ -404,6 +404,9 @@ export const REMOVED_NOTE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Looks again this long after saving for a duplicate the server found while processing. */
 export const FOLLOW_UP_MS = [15_000, 60_000];
 
+/** The longest a file is held before it starts (while the trip list is open, in DropZone). */
+export const MEDIA_HOLD_MAX_MS = 10 * 60_000;
+
 interface Active {
   id: string;
   phase: 'hash' | 'upload' | 'save';
@@ -728,7 +731,7 @@ export class MediaQueueEngine {
         let file = this.files.get(e.id) ?? null;
         if (!file && e.kept && !FINISHED.has(e.status)) file = await this.deps.store.getFile(e.id);
         if (file) this.setFile(e.id, file, e.kind);
-        back.push(restored(e, !!file));
+        back.push(this.stillHeld(e, restored(e, !!file), now));
       }
       // Added here just as the other tab closed, before it wrote them down.
       const known = new Set(stored.map((e) => e.id));
@@ -759,6 +762,20 @@ export class MediaQueueEngine {
       this.becomeLeader();
     }
     this.kick();
+  }
+
+  /**
+   * A file held before it started (dropped, or while a trip is being chosen in some tab) stays
+   * held when another tab takes over: the hold as stored, or as the running tab last showed it.
+   * (After a restart nothing is held: no trip list is open then.)
+   */
+  private stillHeld(e: StoredEntry, back: StoredEntry, now: number): StoredEntry {
+    if (back.status !== 'waiting' || e.attempts > 0 || e.uploaded || e.uploadId) return back;
+    const until = Math.min(
+      Math.max(e.nextAt, this.find(e.id)?.nextAt ?? 0),
+      now + MEDIA_HOLD_MAX_MS,
+    );
+    return until > now ? { ...back, nextAt: until } : back;
   }
 
   private becomeLeader(): void {
@@ -1083,7 +1100,8 @@ export class MediaQueueEngine {
       const e = this.find(id);
       // Only files that haven't started, and aren't waiting to try again after a failure.
       if (!e || e.status !== 'waiting' || e.attempts > 0 || !canMove(e, activeUpload)) continue;
-      this.update(id, { nextAt: now + ms }, false);
+      // Written down, so a tab that takes over keeps holding it.
+      this.update(id, { nextAt: now + ms });
     }
     if (ms > 0) this.wakeAt(now + ms);
     else this.kick();

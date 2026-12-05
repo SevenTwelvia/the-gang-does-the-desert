@@ -3,9 +3,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { locationPatches } from '../src/media/location';
+import { locationPatches, originalStream } from '../src/media/location';
 import { findTool } from '../src/media/tools';
 import {
   DJI_XMP,
@@ -474,6 +475,47 @@ describe('long recordings keep within the budget and lose their location', () =>
 
 /** IPTC-IIM datasets that name a place (record 2). */
 const PLACE_DATASETS = new Set([26, 27, 90, 92, 95, 100, 101]);
+
+describe('a read that fails while the scan runs', () => {
+  // A store whose reads fail `failing` times (by returning null, as when the file can't be
+  // opened, or by throwing, as a decryption error does), then work.
+  const store = (file: Buffer, how: 'null' | 'throw') => {
+    const st = {
+      failing: 1,
+      row: () => ({ size: file.length }),
+      readRange: (_id: string, a: number, b: number) => {
+        if (st.failing > 0) {
+          st.failing--;
+          if (how === 'null') return null;
+          throw Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' });
+        }
+        return file.subarray(a, b + 1);
+      },
+      stream: (_id: string, a: number, b: number) => Readable.from([file.subarray(a, b + 1)]),
+    };
+    return st;
+  };
+  const download = async (files: ReturnType<typeof store>, id: string, size: number) => {
+    const parts: Buffer[] = [];
+    const s = { files } as unknown as Parameters<typeof originalStream>[0];
+    for await (const c of originalStream(s, id, 0, size - 1)!) parts.push(c as Buffer);
+    return Buffer.concat(parts);
+  };
+
+  for (const how of ['null', 'throw'] as const) {
+    it(`fails that download and isn't remembered (the read ${how === 'null' ? 'gives nothing' : 'throws'})`, async () => {
+      const file = jpegWithXmp(EXIF_JPEG, DJI_XMP);
+      const files = store(file, how);
+      const id = `read-fails-${how}`;
+      await expect(download(files, id, file.length)).rejects.toThrow('could not be read');
+      // The next download scans again, and goes out blanked.
+      const second = await download(files, id, file.length);
+      expect(second.length).toBe(file.length);
+      for (const p of PLACES) expect(second.includes(p), p).toBe(false);
+      expect(second.equals(blanked(file).bytes)).toBe(true);
+    });
+  }
+});
 
 describe('photos', () => {
   it('blanks the place names in a JPEG’s IPTC (Photoshop’s APP13), in every picture', () => {
