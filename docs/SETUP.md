@@ -133,6 +133,12 @@ Phones only ever talk to your app; the app talks to these.
 
 iPhone people should open the link in Safari, sign up, then add the app to their Home Screen when it asks. They sign in once more inside the Home Screen app (iPhone keeps the two apart); the app tells them so.
 
+## 10. Money
+
+Money needs no settings, and the app never moves money itself: it keeps track of who owes what, and people pay each other in their own apps. Before the first pool, ask whoever usually collects to add their payment handles in **Settings**, **Payment handles**. The pay buttons open Venmo, Cash App or PayPal with the amount filled in (Zelle and Apple Cash are copy-only), and a payment counts once the person paid taps **Got it**. These open on people's phones, so the NAS doesn't need to reach those apps.
+
+Admins can download a trip's money as a spreadsheet (CSV) from **Money**, **All pools**.
+
 ## Updating
 
 - When a new version is out, TrueNAS shows an update for the app on the **Apps** screen. Click **Update**. Your data stays where it is.
