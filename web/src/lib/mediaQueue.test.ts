@@ -519,3 +519,111 @@ describe('the upload queue', () => {
     expect(t.q.getView().entries).toHaveLength(1);
   });
 });
+
+describe('the upload queue, reviewed', () => {
+  it('keeps a refusal after a restart, file or not', () => {
+    const failed = stored({ status: 'failed', error: 'No.', kept: false });
+    expect(restored(failed, false)).toMatchObject({ status: 'failed', error: 'No.' });
+    // Uploaded, then refused when saving: still the refusal, not "pick it again".
+    expect(restored({ ...failed, uploaded: true }, false).status).toBe('failed');
+  });
+
+  it('gives a file it lost back to its entry when it’s picked again the usual way', async () => {
+    const store = memoryQueueStore();
+    await store.putEntry(
+      stored({ id: 'big', name: 'DJI_0001.MP4', kind: 'video', size: 3, kept: false }),
+    );
+    const t = setup({ store });
+    await t.q.ready;
+    const r = t.q.add([new File(['xyz'], 'DJI_0001.MP4', { type: 'video/mp4' })], TRIP);
+    expect(r.ids).toEqual(['big']);
+    expect(t.q.getView().entries).toHaveLength(1);
+    await t.settle();
+    expect(t.entry('DJI_0001.MP4').status).toBe('done');
+  });
+
+  it('starts uploading before the files are kept on the device', async () => {
+    const base = memoryQueueStore();
+    let release = () => undefined as void;
+    const writes: string[] = [];
+    const store: MediaQueueStore = {
+      ...base,
+      putFile: async (id, file) => {
+        writes.push(id);
+        await new Promise<void>((r) => (release = r));
+        await base.putFile(id, file);
+      },
+    };
+    const t = setup({ store });
+    const [id] = t.q.add([photo('a.jpg')], TRIP).ids;
+    await t.settle();
+    // Sent while its copy was still being written…
+    expect(t.entry('a.jpg').status).toBe('done');
+    expect(writes).toEqual([id]);
+    release();
+    await t.settle();
+    // …so the copy goes again rather than staying on the device.
+    expect(await base.getFile(id!)).toBeNull();
+  });
+
+  it('holds files while a trip is being chosen, and says which it moved', async () => {
+    const t = setup();
+    const { ids } = t.q.add([photo('a.jpg'), photo('b.jpg', 'bb')], TRIP, NO_DETAILS, {
+      holdMs: 10_000,
+    });
+    t.q.hold(ids, 600_000);
+    t.advance(20_000);
+    t.q.kick();
+    await t.settle();
+    expect(t.uploads.uploads.size).toBe(0);
+    expect(t.q.moveTo(ids, OTHER)).toEqual(ids);
+    t.q.hold(ids, 0);
+    await t.settle();
+    expect(t.created.map((c) => c.tripId)).toEqual([OTHER.id, OTHER.id]);
+    // Started already (saved here): not moved.
+    expect(t.q.moveTo(ids, TRIP)).toEqual([]);
+  });
+
+  it('marks every file of a group when the trip refuses them', async () => {
+    const t = setup();
+    t.deps.check = async () => {
+      throw new ApiError(404, 'not_found', 'We couldn’t find that trip.');
+    };
+    t.q.add([photo('a.jpg'), photo('b.jpg', 'bb')], TRIP);
+    await t.settle();
+    expect(t.entry('a.jpg')).toMatchObject({
+      status: 'failed',
+      error: 'We couldn’t find that trip.',
+    });
+    expect(t.entry('b.jpg').status).toBe('failed');
+    expect(t.uploads.uploads.size).toBe(0);
+  });
+
+  it('says it waits for signal while there is none', () => {
+    const t = setup();
+    t.setOnline(false);
+    t.q.add([photo('a.jpg')], TRIP);
+    expect(t.entry('a.jpg')).toMatchObject({ status: 'waiting', offline: true });
+  });
+
+  it('points a late duplicate at the first upload', async () => {
+    const t = setup();
+    t.deps.fetchItem = async (id) =>
+      ({
+        id,
+        status: 'duplicate',
+        duplicateOf: { id: 'm-first', uploader: PEOPLE.sandy! },
+      }) as unknown as MediaItem;
+    t.q.add([photo('a.jpg')], TRIP);
+    await t.settle();
+    t.advance(16_000);
+    t.q.kick();
+    await t.settle();
+    expect(t.entry('a.jpg')).toMatchObject({
+      status: 'duplicate',
+      duplicateOf: 'Sandy',
+      mediaId: 'm-first',
+    });
+    expect(t.saved.at(-1)?.status).toBe('duplicate');
+  });
+});

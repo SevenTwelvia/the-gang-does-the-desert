@@ -75,7 +75,11 @@ export function MediaDropZone({
     const r = queue.add(files, trip, undefined, { holdMs: DROP_HOLD_MS });
     const refused = r.refused.length
       ? refusedNote(files.filter((f) => r.refused.includes(f.name)))
-      : '';
+      : r.ids.length
+        ? ''
+        : files.length === 1
+          ? 'That one’s already in the upload queue.'
+          : 'Those are already in the upload queue.';
     setDropped({ ids: r.ids, trip, refused });
   };
 

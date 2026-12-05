@@ -18,7 +18,10 @@ import {
   swipeDirection,
   trashDaysLeft,
   trashLeftLabel,
+  daysLeftLabel,
+  withPickedTag,
 } from './timeline';
+import { playsHlsNatively } from './video';
 
 const person = (id: string, nickname: string) => ({
   id,
@@ -199,5 +202,45 @@ describe('sizes and days', () => {
     expect(trashDaysLeft(0, 31 * day)).toBe(0);
     expect(trashLeftLabel(0, day)).toBe('Erased in 29 days');
     expect(trashLeftLabel(0, 29.5 * day)).toBe('Erased tomorrow');
+  });
+});
+
+describe('review fixes', () => {
+  it('labels a trash tile with its days left', () => {
+    const day = 24 * 60 * 60 * 1000;
+    const deleted = Date.UTC(2028, 0, 1, 12);
+    expect(daysLeftLabel(deleted, deleted + 1000)).toBe('30 days left');
+    expect(daysLeftLabel(deleted, deleted + 29 * day + 1000)).toBe('1 day left');
+    expect(daysLeftLabel(deleted, deleted + 30 * day)).toBe('Last day');
+    expect(daysLeftLabel(deleted, deleted + 40 * day)).toBe('Last day');
+  });
+
+  it('keeps the hashtag being filtered on, so its chip can turn it off', () => {
+    const tags = [
+      { tag: 'stars', count: 3 },
+      { tag: 'dust', count: 1 },
+    ];
+    expect(withPickedTag(tags, null)).toBe(tags);
+    expect(withPickedTag(tags, 'dust')).toBe(tags);
+    expect(withPickedTag(tags, 'gone').map((t) => t.tag)).toEqual(['gone', 'stars', 'dust']);
+  });
+
+  it('plays HLS natively only on Apple’s browsers or without MediaSource', () => {
+    // Chrome answers canPlayType "maybe" but has MediaSource: hls.js.
+    expect(
+      playsHlsNatively({ vendor: 'Google Inc.', hasMediaSource: true, canPlayHls: true }),
+    ).toBe(false);
+    expect(
+      playsHlsNatively({ vendor: 'Google Inc.', hasMediaSource: true, canPlayHls: false }),
+    ).toBe(false);
+    // Safari on a Mac (has MediaSource) and iPhone (ManagedMediaSource or none): natively.
+    expect(
+      playsHlsNatively({ vendor: 'Apple Computer, Inc.', hasMediaSource: true, canPlayHls: true }),
+    ).toBe(true);
+    expect(playsHlsNatively({ vendor: '', hasMediaSource: false, canPlayHls: true })).toBe(true);
+    // Nothing plays it: hls.js decides (and falls back to the MP4).
+    expect(playsHlsNatively({ vendor: 'Apple', hasMediaSource: false, canPlayHls: false })).toBe(
+      false,
+    );
   });
 });

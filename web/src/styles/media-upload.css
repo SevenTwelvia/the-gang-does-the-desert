@@ -524,10 +524,12 @@ a.best-strip-link {
   gap: 4px;
 }
 
-.best-strip-row .media-tile {
+.best-strip-row .mtile {
   position: relative;
   display: block;
+  width: auto;
   min-width: 0;
+  aspect-ratio: auto;
   height: 5.1rem;
   border-radius: 12px;
   overflow: hidden;
@@ -542,8 +544,8 @@ a.best-strip-link {
   flex: 1 1 0;
 }
 
-.best-strip-row .media-tile img,
-.past-best-row .media-tile img {
+.best-strip-row .mtile img,
+.past-best-row .mtile img {
   display: block;
   width: 100%;
   height: 100%;
@@ -610,10 +612,11 @@ a.best-strip-link {
   scrollbar-width: none;
 }
 
-.past-best-row .media-tile {
+.past-best-row .mtile {
   position: relative;
   display: block;
   flex-shrink: 0;
+  aspect-ratio: auto;
   width: 6.1rem;
   height: 7.75rem;
   border-radius: 14px;

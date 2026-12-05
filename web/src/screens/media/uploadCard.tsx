@@ -5,9 +5,9 @@ import { useRef, useState } from 'react';
 import { MEDIA_ACCEPT } from '@dg/shared/client';
 import { CloudUpload, Upload as UploadIcon } from 'lucide-react';
 import { Button } from '../../components/ui';
-import { refusedNote, useMediaQueue } from '../../lib/mediaQueue';
-import { useToast } from '../../session';
+import { useMediaQueue } from '../../lib/mediaQueue';
 import { MediaDropZone } from './DropZone';
+import { useAddFiles } from './Upload';
 import { UploadTripSheet, type UploadTrip } from './uploadParts';
 
 /**
@@ -23,7 +23,7 @@ export function UploadDropCard({
   onChosen: (trip: UploadTrip) => void;
 }) {
   const queue = useMediaQueue();
-  const toast = useToast();
+  const addFiles = useAddFiles();
   const input = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<UploadTrip | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -64,11 +64,9 @@ export function UploadDropCard({
             const files = [...(e.target.files ?? [])];
             e.target.value = '';
             if (!files.length) return;
-            const r = queue.add(files, target);
-            if (r.refused.length) {
-              toast(refusedNote(files.filter((f) => r.refused.includes(f.name))));
-            }
-            if (r.ids.length) onChosen(target);
+            const r = addFiles(queue, files, target);
+            // Added, or already in the queue: the Upload screen shows them going.
+            if (r.ids.length || !r.refused.length) onChosen(target);
           }}
         />
       </section>

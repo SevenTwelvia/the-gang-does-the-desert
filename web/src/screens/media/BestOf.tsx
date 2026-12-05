@@ -15,8 +15,9 @@ import { SelectBar, WholeTripDownload } from './Downloads';
 import { HashtagChip, TaggedChoices, UploaderChoices } from './Filters';
 import { MediaTileButton, MediaTileLink, tileLabel } from './Tile';
 import {
-  NO_FILTER,
   bestOfTitle,
+  filterFromParams,
+  filterToParams,
   matchesFilter,
   peopleIn,
   type MediaFilter,
@@ -24,7 +25,7 @@ import {
 } from './timeline';
 
 export function MediaBestOf() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const location = useLocation();
   const me = useMe();
   const wide = useWide();
@@ -36,7 +37,10 @@ export function MediaBestOf() {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filter, setFilter] = useState<MediaFilter>(NO_FILTER);
+  // The filters live in the URL, so the viewer's Close comes back to them.
+  const filter = useMemo(() => ({ ...filterFromParams(params), q: '' }), [params]);
+  const setFilter = (change: (f: MediaFilter) => MediaFilter) =>
+    setParams((p) => filterToParams(change(filterFromParams(p)), p), { replace: true });
 
   const items = useMemo(() => best.data ?? [], [best.data]);
   const people: PersonLite[] = useMemo(() => {
@@ -82,7 +86,14 @@ export function MediaBestOf() {
     body = (
       <div className="card empty">
         <p className="lede">{errorMessage(best.error ?? timeline.error)}</p>
-        <Button variant="secondary" small onClick={() => void best.refetch()}>
+        <Button
+          variant="secondary"
+          small
+          onClick={() => {
+            if (best.isError) void best.refetch();
+            if (timeline.isError) void timeline.refetch();
+          }}
+        >
           Try again
         </Button>
       </div>

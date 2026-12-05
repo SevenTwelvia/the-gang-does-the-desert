@@ -4,7 +4,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { MEDIA_ACCEPT, checkCaption, type MediaTimeline } from '@dg/shared/client';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  MEDIA_ACCEPT,
+  checkCaption,
+  type HomeData,
+  type MediaTimeline,
+} from '@dg/shared/client';
 import {
   ArrowUp,
   Check,
@@ -18,9 +24,10 @@ import {
   Upload as UploadIcon,
   Video,
 } from 'lucide-react';
-import { errorMessage } from '../../api/client';
+import { errorMessage, isApiError } from '../../api/client';
 import { useMediaTimeline } from '../../api/media';
-import { Banner, Button, NavBar, Spinner, cx } from '../../components/ui';
+import { keys } from '../../api/queries';
+import { Banner, Button, ButtonLink, NavBar, Spinner, cx } from '../../components/ui';
 import { useDebounced } from '../../lib/hooks';
 import {
   NO_DETAILS,
@@ -33,7 +40,9 @@ import {
   type QueueEntry,
 } from '../../lib/mediaQueue';
 import { isIOS } from '../../lib/platform';
-import { useToast } from '../../session';
+import { readSaved } from '../../lib/saved';
+import { useMe, useToast } from '../../session';
+import { offlineTimeline } from './uploadOffline';
 import { DetailsCard, ProgressBar, UploadTripSheet, type UploadTrip } from './uploadParts';
 import {
   duplicatesNote,
@@ -44,7 +53,10 @@ import {
   type StatusTone,
 } from './uploadText';
 
-/** Details typed for a trip, kept while the app is open (going back to Media and returning). */
+/**
+ * Details typed for a trip, kept while the app is open (going back to Media and returning), by
+ * person and trip so someone else signing in on this device starts afresh.
+ */
 const kept = new Map<string, { details: BatchDetails; shown: string[] }>();
 
 /** Not saved yet, so "Add details to all" still reaches it. */
@@ -106,7 +118,12 @@ function RepickButton({ entry, queue }: { entry: QueueEntry; queue: MediaQueue }
   const toast = useToast();
   return (
     <>
-      <Button variant="secondary" small onClick={() => input.current?.click()}>
+      <Button
+        variant="secondary"
+        small
+        onClick={() => input.current?.click()}
+        aria-label={`Pick ${entry.name} again`}
+      >
         Pick again
       </Button>
       <input
@@ -114,7 +131,7 @@ function RepickButton({ entry, queue }: { entry: QueueEntry; queue: MediaQueue }
         type="file"
         accept={MEDIA_ACCEPT}
         hidden
-        aria-label={`Pick ${entry.name} again`}
+        aria-label={`The file for ${entry.name}`}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
@@ -174,7 +191,12 @@ function QueueRow({
         {entry.status === 'failed' || entry.status === 'needs-file' ? (
           <span className="upload-row-actions">
             {entry.status === 'failed' ? (
-              <Button variant="secondary" small onClick={() => queue.retry(entry.id)}>
+              <Button
+                variant="secondary"
+                small
+                onClick={() => queue.retry(entry.id)}
+                aria-label={`Retry ${entry.name}`}
+              >
                 Retry
               </Button>
             ) : (
@@ -275,17 +297,22 @@ export function UploadNotes() {
 
 function UploadPage({
   timeline,
+  offline = false,
   onTrip,
 }: {
   timeline: MediaTimeline;
+  /** No signal: a stand-in for the current trip (uploads go once signal is back). */
+  offline?: boolean;
   onTrip: (id: string) => void;
 }) {
   const trip = { id: timeline.trip.id, name: timeline.trip.name };
+  const me = useMe();
+  const keptKey = `${me.id}:${trip.id}`;
   const queue = useMediaQueue();
   const addFiles = useAddFiles();
   const picker = useRef<HTMLInputElement>(null);
   const [choosing, setChoosing] = useState(false);
-  const saved = kept.get(trip.id);
+  const saved = kept.get(keptKey);
   const [details, setDetails] = useState<BatchDetails>(saved?.details ?? NO_DETAILS);
   const [shown, setShown] = useState<string[]>(saved?.shown ?? []);
   const touched = useRef(false);
@@ -293,15 +320,26 @@ function UploadPage({
   const settled = useDebounced(details, 300);
 
   useEffect(() => {
-    kept.set(trip.id, { details, shown });
-  }, [trip.id, details, shown]);
+    kept.set(keptKey, { details, shown });
+  }, [keptKey, details, shown]);
 
-  // New details reach every file of this trip not saved yet (typing settles first).
+  // New details reach every file of this trip not saved yet (typing settles first, and
+  // whatever was typed last still goes when the screen closes before it settled).
+  const latest = useRef(details);
+  latest.current = details;
+  const applied = useRef<BatchDetails | null>(null);
   useEffect(() => {
-    if (!touched.current) return;
-    const q = mediaQueueNow();
-    const ids = q.entries.filter((e) => e.tripId === trip.id && takesDetails(e)).map((e) => e.id);
-    if (ids.length) q.setDetails(ids, usable(settled));
+    const apply = (d: BatchDetails) => {
+      if (!touched.current || applied.current === d) return;
+      applied.current = d;
+      const q = mediaQueueNow();
+      const ids = q.entries
+        .filter((e) => e.tripId === trip.id && takesDetails(e))
+        .map((e) => e.id);
+      if (ids.length) q.setDetails(ids, usable(d));
+    };
+    apply(settled);
+    return () => apply(latest.current);
   }, [settled, trip.id]);
 
   return (
@@ -321,6 +359,11 @@ function UploadPage({
         </p>
         <p className="footnote muted">Full quality · originals are kept</p>
       </div>
+      {offline ? (
+        <Banner tone="info" title="No signal right now">
+          Pick photos and videos anyway: they upload once there’s signal.
+        </Banner>
+      ) : null}
       {timeline.canUpload ? (
         <>
           <Button
@@ -379,11 +422,26 @@ export function MediaUpload() {
   const [params, setParams] = useSearchParams();
   const tripId = params.get('trip') ?? undefined;
   const timeline = useMediaTimeline(tripId);
-  if (timeline.data) {
+  const queue = useMediaQueue();
+  const client = useQueryClient();
+  // No signal: files can still be queued for the current trip, from what Home last knew.
+  const noSignal =
+    !timeline.data &&
+    (timeline.fetchStatus === 'paused' || isApiError(timeline.error, 'network'));
+  const shown =
+    timeline.data ??
+    (noSignal
+      ? offlineTimeline(
+          client.getQueryData<HomeData>(keys.home) ?? readSaved<HomeData>('home')?.data,
+          tripId,
+        )
+      : null);
+  if (shown) {
     return (
       <UploadPage
-        key={timeline.data.trip.id}
-        timeline={timeline.data}
+        key={shown.trip.id}
+        timeline={shown}
+        offline={!timeline.data}
         onTrip={(id) => setParams({ trip: id }, { replace: true })}
       />
     );
@@ -391,12 +449,23 @@ export function MediaUpload() {
   return (
     <div className="page upload-page">
       <NavBar back={{ to: '/media', label: 'Media' }} title="Upload" />
-      {timeline.isPending ? (
+      {timeline.isPending && !noSignal ? (
         <Spinner label="Loading" />
       ) : (
-        <Banner tone="info" title="Upload isn’t loading">
-          {errorMessage(timeline.error)}
-        </Banner>
+        <>
+          <Banner tone="info" title="Upload isn’t loading">
+            {noSignal
+              ? 'No signal right now. Open Upload again once there is.'
+              : errorMessage(timeline.error)}
+          </Banner>
+          {tripId && isApiError(timeline.error) && timeline.error.status === 404 ? (
+            <ButtonLink to="/media/upload" variant="secondary">
+              Upload to the current trip
+            </ButtonLink>
+          ) : null}
+          {/* Files already queued (for a trip that's gone, say) can still be retried or removed. */}
+          {queue.entries.length ? <QueueList queue={queue} tripId={tripId ?? ''} /> : null}
+        </>
       )}
     </div>
   );

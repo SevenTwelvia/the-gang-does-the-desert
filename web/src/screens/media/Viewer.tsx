@@ -23,9 +23,9 @@ import {
   X,
 } from 'lucide-react';
 import type { MediaItem, MediaTile } from '@dg/shared/client';
-import { isApiError } from '../../api/client';
+import { errorMessage, isApiError } from '../../api/client';
 import { useMediaItem, useMediaTimeline } from '../../api/media';
-import { ButtonLink, Spinner, cx } from '../../components/ui';
+import { Button, ButtonLink, Spinner, cx } from '../../components/ui';
 import { useWide } from '../chat/ui';
 import {
   DarkDetails,
@@ -66,10 +66,12 @@ function Stage({ item, className }: { item: MediaItem; className?: string }) {
     if (!playing || !el) return;
     let stop: (() => void) | null = null;
     let gone = false;
-    void startVideo(el, item, setError).then((s) => {
-      if (gone) s();
-      else stop = s;
-    });
+    void startVideo(el, item, setError)
+      .then((s) => {
+        if (gone) s();
+        else stop = s;
+      })
+      .catch(() => setError('This video stopped playing. Try again.'));
     return () => {
       gone = true;
       stop?.();
@@ -213,6 +215,30 @@ function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemControls 
   );
 }
 
+/**
+ * Close: back to where the viewer was opened from (Media with its filters, Best of, Search, the
+ * chat…; stepping replaces the entry, so one step back is always the way out). Opened directly,
+ * with nothing to go back to, it goes to `to`.
+ */
+function CloseLink({ to, className, size }: { to: string; className: string; size: number }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <Link
+      className={className}
+      to={to}
+      aria-label="Close"
+      onClick={(e) => {
+        if (location.key === 'default' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        void navigate(-1);
+      }}
+    >
+      <X size={size} aria-hidden="true" />
+    </Link>
+  );
+}
+
 function ItemNotFound({ back }: { back: string }) {
   return (
     <div className="page page-top">
@@ -240,7 +266,9 @@ export function MediaViewer() {
   const passed = isViewerList(location.state) ? location.state : null;
   const query = useMediaItem(id, { trash });
   const item = query.data;
-  const timeline = useMediaTimeline(item?.tripId, { enabled: !!item && !passed });
+  // The trip's timeline (usually cached already): who can be tagged, hashtag suggestions, the
+  // days for "Day 1 · 6 of 9", and the list to step through when none was passed in.
+  const timeline = useMediaTimeline(item?.tripId, { enabled: !!item });
   const tl = timeline.data;
 
   // The list to step through: the one passed in, else the trip's timeline (when it holds this).
@@ -318,7 +346,10 @@ export function MediaViewer() {
   const start = useRef<{ x: number; y: number } | null>(null);
   const swipe = {
     onPointerDown: (e: ReactPointerEvent) => {
-      if (e.pointerType !== 'mouse') start.current = { x: e.clientX, y: e.clientY };
+      // Not on a playing video (dragging its timeline) or a button.
+      const on = e.target as Element;
+      if (e.pointerType === 'mouse' || on.closest('video, button, a')) return;
+      start.current = { x: e.clientX, y: e.clientY };
     },
     onPointerUp: (e: ReactPointerEvent) => {
       const s = start.current;
@@ -336,7 +367,14 @@ export function MediaViewer() {
   if (query.isError && isApiError(query.error, 'not_found')) return <ItemNotFound back={back} />;
   if (!item) {
     return query.isError ? (
-      <ItemNotFound back={back} />
+      <div className="page page-top">
+        <div className="card empty">
+          <p className="lede">{errorMessage(query.error)}</p>
+          <Button variant="secondary" small onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </div>
     ) : (
       <div className="media-viewer is-loading">
         <Spinner />
@@ -385,17 +423,15 @@ export function MediaViewer() {
         </div>
         <aside className="media-panel" aria-label={`About this ${item.type}`}>
           <div className="media-panel-head">
-            <Link className="media-panel-close" to={back} aria-label="Close">
-              <X size={20} aria-hidden="true" />
-            </Link>
+            <CloseLink className="media-panel-close" to={back} size={20} />
             <span className="media-panel-pos" aria-live="polite">
               {position ?? (trash ? 'Recently deleted' : '')}
             </span>
           </div>
           <div className="media-panel-body">
-            <PanelDetails item={item} controls={controls} />
+            <PanelDetails key={item.id} item={item} controls={controls} />
           </div>
-          <PanelFooter item={item} />
+          <PanelFooter key={item.id} item={item} />
         </aside>
         {sheets}
       </div>
@@ -405,9 +441,7 @@ export function MediaViewer() {
   return (
     <div className="media-viewer">
       <header className="media-viewer-head">
-        <Link className="media-round" to={back} aria-label="Close">
-          <X size={22} aria-hidden="true" />
-        </Link>
+        <CloseLink className="media-round" to={back} size={22} />
         <span className="media-viewer-pos" aria-live="polite">
           {position ?? (trash ? 'Recently deleted' : '')}
         </span>
@@ -417,7 +451,7 @@ export function MediaViewer() {
         <MediaStage item={item} />
         {list && list.ids.length > 1 ? arrows : null}
       </div>
-      <DarkDetails item={item} controls={controls} />
+      <DarkDetails key={item.id} item={item} controls={controls} />
       {sheets}
     </div>
   );

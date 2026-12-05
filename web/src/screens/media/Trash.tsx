@@ -8,12 +8,14 @@ import { Trash2 } from 'lucide-react';
 import { errorMessage } from '../../api/client';
 import { useMediaTimeline, useMediaTrash } from '../../api/media';
 import { Button, NavBar, Spinner } from '../../components/ui';
+import { useNow } from '../../session';
 import { MediaTileLink, tileLabel } from './Tile';
-import type { ViewerList } from './timeline';
+import { daysLeftLabel, type ViewerList } from './timeline';
 
 export function MediaTrash() {
   const [params] = useSearchParams();
   const location = useLocation();
+  const now = useNow(60_000);
   const tripParam = params.get('trip') || undefined;
   const timeline = useMediaTimeline(tripParam, { enabled: !tripParam });
   const tripId = tripParam ?? timeline.data?.trip.id;
@@ -49,15 +51,19 @@ export function MediaTrash() {
   } else {
     body = (
       <div className="mgrid">
-        {items.map((t) => (
-          <MediaTileLink
-            key={t.id}
-            tile={t}
-            to={`/media/item/${encodeURIComponent(t.id)}?trash=1`}
-            state={list}
-            label={`${tileLabel(t)}, deleted`}
-          />
-        ))}
+        {items.map((t) => {
+          const left = t.deletedAt ? daysLeftLabel(t.deletedAt, now) : null;
+          return (
+            <MediaTileLink
+              key={t.id}
+              tile={t}
+              to={`/media/item/${encodeURIComponent(t.id)}?trash=1`}
+              state={list}
+              corner={left ?? undefined}
+              label={`${tileLabel(t)}, deleted${left ? `, ${left.toLowerCase()}` : ''}`}
+            />
+          );
+        })}
       </div>
     );
   }

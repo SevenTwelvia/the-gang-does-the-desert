@@ -88,12 +88,17 @@ export function mediaChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: keys.home });
 }
 
-/** The viewer changed an item: store the answer, refresh the lists and Home. */
+/**
+ * The viewer changed an item: store the answer, refresh the lists and Home. The item is cached
+ * apart in Media and in the trash; the other copy (now gone there, or back) is refetched.
+ */
 export function itemChanged(client: QueryClient, item: MediaItem): MediaItem {
-  client.setQueryData(mediaKeys.item(item.id, item.deletedAt !== null), item);
+  const key = mediaKeys.item(item.id, item.deletedAt !== null);
+  client.setQueryData(key, item);
   void client.invalidateQueries({
     queryKey: mediaKeys.all,
-    predicate: (q) => !(q.queryKey[1] === 'item' && q.queryKey[2] === item.id),
+    predicate: (q) =>
+      !(q.queryKey[1] === 'item' && q.queryKey[2] === item.id && q.queryKey[3] === key[3]),
   });
   void client.invalidateQueries({ queryKey: keys.home });
   return item;

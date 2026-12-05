@@ -191,12 +191,13 @@ function SidePanel({
         <>
           <div className="media-panel-body">
             <PanelDetails
+              key={item.id}
               item={item}
               controls={controls}
               media={<MediaStage item={item} className="is-panel" />}
             />
           </div>
-          <PanelFooter item={item} />
+          <PanelFooter key={item.id} item={item} />
           <ItemSheets
             item={item}
             controls={controls}
@@ -213,7 +214,8 @@ function SidePanel({
   );
 }
 
-function NoTrip() {
+/** No trip to show: none yet, or the one in the link (`?trip=`) is gone or not the viewer's. */
+function NoTrip({ asked }: { asked: boolean }) {
   return (
     <div className="page page-top">
       <h1 className="large-title">Media</h1>
@@ -221,10 +223,22 @@ function NoTrip() {
         <span className="empty-icon">
           <Images size={30} aria-hidden="true" />
         </span>
-        <h2 className="section-title">No trips yet</h2>
-        <p className="lede">
-          Photos and videos live with a trip. Once there’s one, they’ll go here.
-        </p>
+        {asked ? (
+          <>
+            <h2 className="section-title">We couldn’t find that trip</h2>
+            <p className="lede">It may have been deleted, or it’s one you can’t see.</p>
+            <ButtonLink to="/media" variant="secondary" small>
+              Show the current trip
+            </ButtonLink>
+          </>
+        ) : (
+          <>
+            <h2 className="section-title">No trips yet</h2>
+            <p className="lede">
+              Photos and videos live with a trip. Once there’s one, they’ll go here.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -297,7 +311,7 @@ export function MediaScreen() {
   // Desktop's side panel shows the picked item, else the first one shown.
   const panelId = cur && viewable.includes(cur) ? cur : (viewable[0] ?? null);
 
-  if (query.isError && isApiError(query.error, 'not_found')) return <NoTrip />;
+  if (query.isError && isApiError(query.error, 'not_found')) return <NoTrip asked={!!tripParam} />;
   if (!tl || !filterData) {
     return query.isError ? (
       <div className="page page-top">

@@ -114,6 +114,19 @@ export function dayCountLabel(shown: number, total: number, own: string, filtere
   return filtered ? `${shown} of ${total}` : own;
 }
 
+/**
+ * The trip's hashtags, with the one being filtered on first if it isn't among them (a link to a
+ * hashtag no ready item carries now), so its chip is there to turn it off.
+ */
+export function withPickedTag<T extends { tag: string; count: number }>(
+  tags: T[],
+  picked: string | null,
+): Array<{ tag: string; count: number }> {
+  return picked && !tags.some((t) => t.tag === picked)
+    ? [{ tag: picked, count: 0 }, ...tags]
+    : tags;
+}
+
 /** People who uploaded or are tagged in some of these tiles, in the given order. */
 export function peopleIn(tiles: MediaTile[], people: PersonLite[], how: 'by' | 'who') {
   const ids = new Set<string>();
@@ -287,6 +300,13 @@ export function trashLeftLabel(deletedAt: number, now: number): string {
   if (n <= 0) return 'Erased today';
   if (n === 1) return 'Erased tomorrow';
   return `Erased in ${n} days`;
+}
+
+/** A trash tile's note: "29 days left", "1 day left", "Last day". */
+export function daysLeftLabel(deletedAt: number, now: number): string {
+  const n = trashDaysLeft(deletedAt, now);
+  if (n <= 0) return 'Last day';
+  return n === 1 ? '1 day left' : `${n} days left`;
 }
 
 /** A random id for a share's clientId (letters, digits, - and _). */

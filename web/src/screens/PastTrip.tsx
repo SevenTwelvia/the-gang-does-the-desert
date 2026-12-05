@@ -8,7 +8,7 @@ import { useMoney, useTrip, useWeather } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
-import { MediaTileLink } from './media/Tile';
+import { MediaTileLink, tileLabel } from './media/Tile';
 import { cantConfirm, didntArrive } from './money/HomeCard';
 import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/parts';
 import {
@@ -245,7 +245,12 @@ function TripBestOf({ trip }: { trip: Trip }) {
       </div>
       <div className="past-best-row">
         {items.slice(0, STRIP_MAX).map((t, i) => (
-          <MediaTileLink key={t.id} tile={t} className={i === 0 ? 'best-tile-wide' : 'best-tile'} />
+          <MediaTileLink
+            key={t.id}
+            tile={t}
+            className={i === 0 ? 'best-tile-wide' : 'best-tile'}
+            label={tileLabel(t, { favoritesCount: true })}
+          />
         ))}
       </div>
       {items.length > STRIP_MAX ? (

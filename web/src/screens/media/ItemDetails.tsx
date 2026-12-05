@@ -259,6 +259,16 @@ function StatusNote({ item, controls }: { item: MediaItem; controls: ItemControl
       </div>
     );
   }
+  if (item.hidden && !item.deletedAt) {
+    return (
+      <p className="mnote" role="status">
+        <EyeOff size={16} aria-hidden="true" />
+        <span className="mnote-text">
+          Hidden from the group · only {item.uploader.nickname} and the admins see it.
+        </span>
+      </p>
+    );
+  }
   if (item.status === 'duplicate' && item.duplicateOf) {
     return (
       <p className="mnote" role="status">

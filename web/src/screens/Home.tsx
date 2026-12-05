@@ -50,7 +50,7 @@ import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
 import { useWide } from './chat/ui';
 import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
-import { MediaTileLink } from './media/Tile';
+import { MediaTileLink, tileLabel } from './media/Tile';
 import { UploadDropCard } from './media/uploadCard';
 import { MoneyCard } from './money/HomeCard';
 import { usePushControls } from './pushControls';
@@ -520,7 +520,12 @@ function HomeBestOf({ media, year }: { media: HomeMedia; year: string }) {
       </div>
       <div className="best-strip-row">
         {media.bestOf.slice(0, 4).map((t, i) => (
-          <MediaTileLink key={t.id} tile={t} className={i === 0 ? 'best-tile-wide' : 'best-tile'} />
+          <MediaTileLink
+            key={t.id}
+            tile={t}
+            className={i === 0 ? 'best-tile-wide' : 'best-tile'}
+            label={tileLabel(t, { favoritesCount: true })}
+          />
         ))}
       </div>
     </section>

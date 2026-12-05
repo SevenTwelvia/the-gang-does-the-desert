@@ -76,6 +76,9 @@ describe('upload words', () => {
     expect(detailsSummary({ caption: '', tags: [], hashtags: [] }, names, 5)).toBe(
       'Caption, people and hashtags for all 5',
     );
+    expect(detailsSummary({ caption: '', tags: [], hashtags: [] }, names, 1)).toBe(
+      'Caption, people and hashtags for the one waiting',
+    );
     expect(copiedNote(5)).toBe('Copied to each of the 5. Edit any one later.');
   });
 });

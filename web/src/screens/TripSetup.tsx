@@ -16,7 +16,7 @@ import {
 } from '@dg/shared/client';
 import { ChevronLeft, ChevronRight, ImagePlus, Images, Trash2 } from 'lucide-react';
 import { api, errorMessage, isApiError } from '../api/client';
-import { mediaApi, useMediaTimeline } from '../api/media';
+import { mediaApi, mediaChanged, useMediaTimeline } from '../api/media';
 import { keys, tripsChanged, useHome, usePeople, useTripSetup } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
@@ -428,6 +428,8 @@ function CoverSection({ trip }: { trip: Trip }) {
     client.setQueryData<TripSetupData>(keys.tripSetup(trip.id), (s) => (s ? { ...s, trip: t } : s));
     void client.invalidateQueries({ queryKey: keys.tripSetup(trip.id) });
     tripsChanged(client);
+    // The photo is in use now (it can't be deleted), and the one before isn't.
+    mediaChanged(client);
   };
   const upload = useMutation({
     mutationFn: async (file: File) => {
@@ -456,6 +458,9 @@ function CoverSection({ trip }: { trip: Trip }) {
   });
   const shown = preview?.url ?? trip.cover?.url ?? null;
   const colours = trip.cover ?? (preview ? { ...accentFrom(preview.accent) } : null);
+  // No cover set: the trip shows its most-favorited photo, which only favorites change.
+  const automatic = !preview && trip.cover?.source === 'favorite';
+  const chosen = !!trip.cover && !automatic;
   return (
     <Section
       title="Cover photo"
@@ -471,7 +476,12 @@ function CoverSection({ trip }: { trip: Trip }) {
             )}
           </span>
           <span className="row-main">
-            <strong>{shown ? 'Cover photo' : 'No cover yet'}</strong>
+            <strong>
+              {automatic ? 'Most-favorited photo' : shown ? 'Cover photo' : 'No cover yet'}
+            </strong>
+            {automatic ? (
+              <span className="footnote muted">Shown until you pick a cover</span>
+            ) : null}
             {colours ? (
               <span className="cluster">
                 <span
@@ -519,9 +529,9 @@ function CoverSection({ trip }: { trip: Trip }) {
             onClick={() => input.current?.click()}
             icon={<ImagePlus size={18} aria-hidden="true" />}
           >
-            {trip.cover ? 'Change photo' : 'Upload a photo'}
+            {chosen ? 'Change photo' : 'Upload a photo'}
           </Button>
-          {trip.cover ? (
+          {chosen ? (
             <Button small variant="quiet" busy={remove.isPending} onClick={() => remove.mutate()}>
               Remove
             </Button>

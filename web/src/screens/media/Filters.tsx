@@ -9,7 +9,12 @@ import { Avatar } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
 import { cx } from '../../components/ui';
 import { useMe } from '../../session';
-import { type MediaFilter, type MediaTypeFilter, peopleFilterLabel } from './timeline';
+import {
+  type MediaFilter,
+  type MediaTypeFilter,
+  peopleFilterLabel,
+  withPickedTag,
+} from './timeline';
 
 const rangeFmt = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -488,7 +493,7 @@ export function FilterChips({
       />
       <FavoritesChip on={filter.favOnly} onClick={() => onChange({ favOnly: !filter.favOnly })} />
       <TypeChoice value={filter.type} onPick={(type) => onChange({ type })} />
-      {data.hashtags.map((h) => (
+      {withPickedTag(data.hashtags, filter.tag).map((h) => (
         <HashtagChip
           key={h.tag}
           tag={h.tag}

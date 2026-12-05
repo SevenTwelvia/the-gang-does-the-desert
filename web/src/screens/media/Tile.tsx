@@ -62,6 +62,7 @@ function TileFace({
   showFavorites,
   showComments,
   check,
+  corner,
 }: {
   tile: Tile;
   /** Best of: the favorites count instead of the viewer's own star. */
@@ -69,6 +70,8 @@ function TileFace({
   showComments?: boolean;
   /** Select mode: the check circle (true: picked). */
   check?: boolean;
+  /** A note at the bottom left ("29 days left" in the trash). */
+  corner?: string;
 }) {
   return (
     <>
@@ -110,6 +113,11 @@ function TileFace({
           {formatDuration(tile.durationMs)}
         </span>
       ) : null}
+      {corner ? (
+        <span className="mtile-corner" aria-hidden="true">
+          {corner}
+        </span>
+      ) : null}
       {check !== undefined ? (
         <span className={cx('mtile-check', check && 'is-on')} aria-hidden="true">
           {check ? <Check size={14} strokeWidth={3} /> : null}
@@ -126,6 +134,7 @@ export function MediaTileLink({
   state,
   showFavorites,
   label,
+  corner,
 }: {
   tile: Tile;
   className?: string;
@@ -135,6 +144,8 @@ export function MediaTileLink({
   state?: unknown;
   showFavorites?: boolean;
   label?: string;
+  /** A note at the bottom left ("29 days left"); say it in `label` too. */
+  corner?: string;
 }) {
   return (
     <Link
@@ -143,7 +154,7 @@ export function MediaTileLink({
       className={cx('mtile', tile.status !== 'ready' && 'is-pending', className)}
       aria-label={label ?? tileLabel(tile, { favoritesCount: showFavorites })}
     >
-      <TileFace tile={tile} showFavorites={showFavorites} />
+      <TileFace tile={tile} showFavorites={showFavorites} corner={corner} />
     </Link>
   );
 }

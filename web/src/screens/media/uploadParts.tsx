@@ -227,7 +227,8 @@ export function DetailsCard({
     ]),
   ];
   const fullTags = details.hashtags.length >= HASHTAGS_PER_ITEM_MAX;
-  const label = count ? `Details for all ${count}` : 'Details for what you add';
+  const label =
+    count > 1 ? `Details for all ${count}` : count ? 'Details for the one waiting' : 'Details for what you add';
 
   const toggleTag = (id: string) => {
     const on = details.tags.includes(id);
@@ -292,7 +293,7 @@ export function DetailsCard({
             type="text"
             className="input"
             placeholder="Add a caption to all"
-            aria-label={count ? `Caption for all ${count}` : 'Caption for all'}
+            aria-label={count > 1 ? `Caption for all ${count}` : 'Caption for all'}
             value={details.caption}
             aria-invalid={caption.ok ? undefined : true}
             onChange={(e) => onChange({ ...details, caption: e.target.value })}
