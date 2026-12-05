@@ -19,6 +19,19 @@ import {
 } from './money';
 
 import { FORBIDDEN_CHARS, INVITE_TOKEN_PATTERN, cleanLine, normalizeCode } from './text';
+import {
+  ASSET_NAME_MAX,
+  ATTACHMENTS_MAX,
+  MESSAGES_PAGE,
+  POLL_OPTIONS_MAX,
+  POLL_OPTIONS_MIN,
+  POLL_OPTION_MAX,
+  POLL_QUESTION_MAX,
+  REACTION_MAX_CHARS,
+  VOICE_MAX_MS,
+  VOICE_PEAKS,
+  checkMessageText,
+} from './chat';
 import { daysBetween, isDate } from './dates';
 import { ORGANIZERS_MAX, ORGANIZERS_MIN, TRIP_DAYS_MAX, inUS, round } from './trips';
 import {
@@ -306,6 +319,8 @@ export const createPoolSchema = z
     notes: poolNotesSchema.optional(),
     link: linkSchema.optional(),
     items: z.array(poolItemSchema).max(POOL_ITEMS_MAX).optional(),
+    /** New pool's "Post in chat" switch: an automatic post tells the group. */
+    postInChat: z.boolean().default(true),
   })
   .refine((p) => !(p.bought && p.mode === 'pledge'), {
     message: 'Already-bought pools are split evenly or among people who opt in.',
@@ -357,3 +372,195 @@ export const historyQuerySchema = z.object({
   pool: id.optional(),
   before: z.coerce.number().int().positive().optional(),
 });
+
+// ---- Chat (requirements §8) ----
+
+const messageText = z.string().transform((input, ctx) => {
+  const r = checkMessageText(input);
+  if (r.ok) return r.value;
+  ctx.addIssue({ code: 'custom', message: r.error, input });
+  return z.NEVER;
+});
+
+const oneLineOf = (label: string, max: number) =>
+  z.string().transform((input, ctx) => {
+    const s = cleanLine(input);
+    if (!s) ctx.addIssue({ code: 'custom', message: `Enter the ${label}.`, input });
+    else if ([...s].length > max)
+      ctx.addIssue({
+        code: 'custom',
+        message: `Keep the ${label} under ${max + 1} characters.`,
+        input,
+      });
+    else if (FORBIDDEN_CHARS.test(s))
+      ctx.addIssue({ code: 'custom', message: `The ${label} has characters we can't use.`, input });
+    else return s;
+    return z.NEVER;
+  });
+
+/** The phone's own id for a message, so a retried send is recognized (any 8–64 safe chars). */
+const clientId = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
+const reaction = z
+  .string()
+  .min(1)
+  .max(REACTION_MAX_CHARS * 4)
+  .refine((s) => [...s].length <= REACTION_MAX_CHARS && !/[\s<>]/.test(s), {
+    message: 'That isn’t a reaction.',
+  });
+
+const giphyGif = z.object({
+  source: z.literal('giphy'),
+  id: z.string().regex(/^[A-Za-z0-9]{1,64}$/),
+  title: z.string().max(200).default(''),
+  /** Only GIPHY's own addresses (checked again on the server against the configured base). */
+  url: z.url({ protocol: /^https?$/ }).max(500),
+  mp4: z
+    .url({ protocol: /^https?$/ })
+    .max(500)
+    .nullable()
+    .default(null),
+  width: z.number().int().min(1).max(4000),
+  height: z.number().int().min(1).max(4000),
+});
+const houseGif = z.object({ source: z.literal('house'), id });
+
+export const sendMessageSchema = z
+  .object({
+    clientId,
+    /** When it was written (late messages go back there; clamped by the server). */
+    writtenAt: z.number().int().positive().optional(),
+    text: messageText.default(''),
+    /** People mentioned by name (the text holds "@Nickname" for each). */
+    mentions: z.array(id).max(50).default([]),
+    replyTo: id.optional(),
+    /** A reply in this thread (the thread's first message, or any reply in it). */
+    threadId: id.optional(),
+    /** A thread reply that also shows in the main chat. */
+    alsoInChat: z.boolean().default(false),
+    /** Finished uploads (photos and videos) to attach, in order. */
+    uploads: z
+      .array(
+        z.object({
+          id,
+          caption: z.string().max(500).default(''),
+        }),
+      )
+      .max(ATTACHMENTS_MAX)
+      .default([]),
+    addToMedia: z.boolean().default(false),
+    voice: z
+      .object({
+        upload: id,
+        durationMs: z
+          .number()
+          .int()
+          .min(300)
+          .max(VOICE_MAX_MS + 2000),
+        peaks: z.array(z.number().min(0).max(1)).max(VOICE_PEAKS),
+      })
+      .optional(),
+    gif: z.discriminatedUnion('source', [giphyGif, houseGif]).optional(),
+    sticker: id.optional(),
+    poll: z
+      .object({
+        question: oneLineOf('question', POLL_QUESTION_MAX),
+        options: z
+          .array(oneLineOf('option', POLL_OPTION_MAX))
+          .min(POLL_OPTIONS_MIN)
+          .max(POLL_OPTIONS_MAX),
+      })
+      .optional(),
+    location: z
+      .object({
+        minutes: z.union([z.literal(15), z.literal(60), z.null()]),
+        lat: z.number().min(-90).max(90),
+        lon: z.number().min(-180).max(180),
+        accuracyM: z.number().min(0).max(100_000).nullable().default(null),
+      })
+      .optional(),
+  })
+  .refine(
+    (m) => {
+      const extras = [
+        m.uploads.length > 0,
+        !!m.voice,
+        !!m.gif,
+        !!m.sticker,
+        !!m.poll,
+        !!m.location,
+      ];
+      return extras.filter(Boolean).length <= 1 && (m.text.length > 0 || extras.some(Boolean));
+    },
+    { message: 'Write something, or attach one thing.' },
+  )
+  .refine((m) => !(m.voice || m.sticker || m.poll || m.location || m.gif) || !m.text, {
+    message: 'Voice notes, GIFs, stickers, polls and locations go without text.',
+  });
+
+export const editMessageSchema = z.object({
+  text: messageText.refine((s) => s.length > 0, { message: 'Write something.' }),
+  mentions: z.array(id).max(50).default([]),
+});
+
+export const reactSchema = z.object({ emoji: reaction, on: z.boolean() });
+export const voteSchema = z.object({
+  optionId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,32}$/)
+    .nullable(),
+});
+export const readSchema = z.object({ seq: z.number().int().min(0) });
+
+export const messagesQuerySchema = z.object({
+  /** "<writtenAt>.<seq>" of a message: load the ones before or after it. */
+  before: z.string().max(40).optional(),
+  after: z.string().max(40).optional(),
+  /** Load the page around this message (jumping to a pin, search result or the first unread). */
+  around: id.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(MESSAGES_PAGE),
+});
+export const changesQuerySchema = z.object({ since: z.coerce.number().int().min(0) });
+
+export const muteSchema = z.object({
+  /** ms since 1970, 'forever', or null to unmute. */
+  until: z.union([z.number().int().positive(), z.literal('forever'), z.null()]),
+  mentionsOnly: z.boolean(),
+});
+
+export const locationUpdateSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  accuracyM: z.number().min(0).max(100_000).nullable().default(null),
+});
+
+export const assetQuerySchema = z.object({
+  kind: z.enum(['emoji', 'sticker', 'gif']),
+  /** Emoji: the shortcode (EMOJI_NAME_PATTERN). Stickers and GIFs: a title. */
+  name: z.string().max(ASSET_NAME_MAX),
+  width: z.coerce.number().int().min(1).max(4000),
+  height: z.coerce.number().int().min(1).max(4000),
+});
+
+export const createUploadSchema = z.object({
+  purpose: z.enum(['chat', 'voice']),
+  mime: z.string().max(100),
+  size: z.number().int().min(1),
+  /** Pictures and videos: their size and length, from the phone. */
+  width: z.number().int().min(1).max(20_000).optional(),
+  height: z.number().int().min(1).max(20_000).optional(),
+  durationMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 3_600_000)
+    .optional(),
+});
+export const uploadPieceQuerySchema = z.object({ offset: z.coerce.number().int().min(0) });
+
+export const searchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100),
+  kind: z.enum(['all', 'chat', 'money', 'people']).default('all'),
+});
+
+/** Admins move the guest chat window's last day (null: back to a week after the trip). */
+export const guestChatEndSchema = z.object({ guestChatEnd: dateSchema.nullable() });

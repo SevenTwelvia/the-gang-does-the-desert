@@ -10,3 +10,4 @@ export * from './astro';
 export * from './weather';
 export * from './trips';
 export * from './money';
+export * from './chat';
