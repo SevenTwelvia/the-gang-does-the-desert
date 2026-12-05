@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys) and 2 (trips, Home and weather) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. Milestone 3 (Money) is finished on `claude/confident-faraday-4ufpi8` and ready to merge (no pull request is open yet).
+Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather) and 3 (Money) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money default (Dec 5). Milestone 4 (Chat) is being built on `ccr-9ca18d5f-vlrjvk`. No NAS test install has been tried yet.
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build the next milestone: Chat."* (Merge milestone 3's branch into the default branch first.)
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build milestone 4: Chat."*
 
 ## Where things are
 
@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is ready to merge. |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is merged too (SevenTwelvia/the-gang-does-the-desert#3, merge commit `82e4cc9`). |
 
 ## What's done
 
@@ -79,7 +79,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 
 ## Next steps
 
-1. **Owner:** merge milestone 3's branch. Then try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, and step 10 is Money, where collectors add their payment handles). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, and step 10 is Money, where collectors add their payment handles). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
    2. ~~trips, Home and weather~~ (done)
@@ -95,7 +95,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **Pay buttons haven't been tried on real phones.** The Venmo, Cash App and PayPal links follow each service's documented format, and every handle also has Copy. Check on an iPhone and an Android phone that each app opens with the amount filled in, and what happens without the app installed.
 - **Chat posts for money** (automatic updates, and New pool's "Post in chat" switch) arrive with Chat.
 - **App-wide search** isn't built yet. When it is, it must cover pools (requirements §4).
-- **Money rules decided while building** (requirements §12, "Set while building Money") are defaults, so the owner should skim them. The bigger ones: what happens when someone who can't open the trip anymore is owed money, the daytime-only reminders, and Keep it and forgiving never flipping a debt.
+- **Money rules decided while building** (requirements §12, "Set while building Money"): the owner kept all of them (Dec 5).
 
 ## Known risks from milestone 2
 
@@ -110,7 +110,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **Real push delivery is untested.** The server's push code is tested against a fake push service; the build container couldn't reach Apple's or Google's.
 - **TrueNAS menu names in `docs/SETUP.md` are unverified.** TrueNAS's docs site wasn't reachable from the build container; the guide follows 24.10+ as best known and tells the owner to look for the closest label.
 - **The repository is public.** Anyone can read the code and docs. Nothing secret is in it (keys and data stay on the NAS), but if that wasn't intended, make it private in GitHub's settings (private repositories get a monthly Actions allowance).
-- **The image is built on GitHub.** The merge of milestone 2 rebuilt `ghcr.io/seventwelvia/the-gang-does-the-desert:edge` (also `sha-313a6b1`; the run succeeded). No release is tagged yet, so there's no `latest`. (In a cloud session the Dockerfile's `apt-get install tini` step is blocked by the network; a local variant can download `tini` instead.)
+- **The image is built on GitHub.** The merge of milestone 3 rebuilt `ghcr.io/seventwelvia/the-gang-does-the-desert:edge` (also `sha-82e4cc9`; the run succeeded). No release is tagged yet, so there's no `latest`. (In a cloud session the Dockerfile's `apt-get install tini` step is blocked by the network; a local variant can download `tini` instead.)
 
 ## Working on the mockups
 

@@ -299,7 +299,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Updates:** TrueNAS installs follow the newest release. The private test install can follow `edge` instead, to get each change as it's merged.
 - **The container** runs as TrueNAS's `apps` user (568), read-only and with no extra privileges.
 
-**Set while building Money (Dec 5, milestone 3):**
+**Set while building Money (Dec 5, milestone 3; the owner kept all of them, Dec 5):**
 
 - **Money belongs to a trip.** The Money tab shows the current trip (the one on Home); other trips' pools are on their trip page's Money tab. Debts from earlier trips stay on those trips and show at the bottom of "My to-do" until they're settled.
 - **Starting pools:** any member, on the current trip or one that hasn't ended. Guests don't start pools, but they pledge, opt in, pay, comment and can be picked as a collector.
