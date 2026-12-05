@@ -40,10 +40,11 @@ import {
   usePeople,
   useWeather,
 } from '../api/queries';
+import { LinkAlertCard } from '../components/AlertCard';
 import { Avatar } from '../components/art';
 import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
-import { alertLink, alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
-import { campTime, deg, formatAgo, formatSpan, listNames, plural } from '../lib/format';
+import { alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
+import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
 import { useMediaQueue } from '../lib/mediaQueue';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { readSaved } from '../lib/saved';
@@ -91,54 +92,6 @@ function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone
       }
     >
       {body}
-    </Banner>
-  );
-}
-
-/**
- * A money alert, as it was sent (people without push see them only here): when it came, and the
- * way to what it's about. Opening it, or the X, marks it read.
- */
-function MoneyAlertCard({
-  n,
-  now,
-  onDone,
-}: {
-  n: AppNotification;
-  now: number;
-  onDone: () => void;
-}) {
-  const { title, body } = alertText(n, now);
-  const to = alertLink(n);
-  return (
-    <Banner
-      tone="info"
-      title={title}
-      action={
-        <button
-          type="button"
-          className="icon-button"
-          onClick={onDone}
-          aria-label={`Dismiss: ${title}`}
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
-      }
-    >
-      <p>{body}</p>
-      <div className="banner-foot">
-        <span className="footnote">{formatAgo(n.createdAt, now)}</span>
-        {to ? (
-          <Link
-            to={to}
-            className="card-link banner-link"
-            aria-label={`Open: ${title}`}
-            onClick={onDone}
-          >
-            Open <ChevronRight size={16} aria-hidden="true" />
-          </Link>
-        ) : null}
-      </div>
     </Banner>
   );
 }
@@ -643,7 +596,7 @@ export function Home() {
         {moneyAlerts.length ? (
           <section className="stack-sm" aria-label="Money alerts">
             {moneyAlerts.map(({ n, ids }) => (
-              <MoneyAlertCard
+              <LinkAlertCard
                 key={n.id}
                 n={n}
                 now={now}

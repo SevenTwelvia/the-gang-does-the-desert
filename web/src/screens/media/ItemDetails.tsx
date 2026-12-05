@@ -206,7 +206,14 @@ function Byline({ item }: { item: MediaItem }) {
 function CaptionBlock({ item, Heading }: { item: MediaItem; Heading: 'h1' | 'h2' }) {
   return (
     <div className="media-caption">
-      {item.caption ? <Heading className="media-caption-text">{item.caption}</Heading> : null}
+      {item.caption ? (
+        <Heading className="media-caption-text">{item.caption}</Heading>
+      ) : (
+        // No caption: the screen still has a heading for screen readers.
+        <Heading className="visually-hidden">
+          {item.type === 'video' ? 'Video' : 'Photo'} by {item.uploader.nickname}
+        </Heading>
+      )}
       {item.hashtags.length ? (
         <p className="media-hashtags">
           {item.hashtags.map((h) => (
@@ -839,11 +846,14 @@ export function PanelDetails({
   item,
   controls,
   media,
+  heading = 'h2',
 }: {
   item: MediaItem;
   controls: ItemControls;
   /** The picture at the top (the Media screen's side panel); the viewer shows it beside. */
   media?: ReactNode;
+  /** The caption is the page's heading in the viewer (h1), and under Media's in the panel. */
+  heading?: 'h1' | 'h2';
 }) {
   const [expanded, setExpanded] = useState(false);
   const live = !item.deletedAt && item.status === 'ready';
@@ -854,7 +864,7 @@ export function PanelDetails({
       {media}
       <div className="media-about-top">
         <Byline item={item} />
-        <CaptionBlock item={item} Heading="h2" />
+        <CaptionBlock item={item} Heading={heading} />
       </div>
       <StatusNote item={item} controls={controls} />
       <TrashNote item={item} controls={controls} />

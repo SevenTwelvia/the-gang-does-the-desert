@@ -4,7 +4,9 @@ import {
   alertLink,
   alertText,
   isAccountAlert,
+  isMediaAlert,
   isMoneyAlert,
+  mediaAlertCards,
   moneyAlertCards,
   moneyAlertKey,
 } from './alerts';
@@ -101,5 +103,58 @@ describe('money alerts on Home', () => {
     ]);
     const many = ['1', '2', '3', '4'].map((id) => n(id, 'money_due', { poolId: id }));
     expect(moneyAlertCards(many).map((c) => c.n.id)).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('Media alerts', () => {
+  const at = (
+    id: string,
+    type: AppNotification['type'],
+    mediaId: string,
+    readAt: number | null = null,
+  ) => ({
+    ...alert(type, {
+      mediaId,
+      title: `${type} ${mediaId}`,
+      body: 'b',
+      url: `/media/item/${mediaId}`,
+    }),
+    id,
+    readAt,
+  });
+
+  it('knows a Media alert', () => {
+    for (const type of [
+      'media_comment',
+      'media_tagged',
+      'media_takedown',
+      'media_takedown_done',
+    ] as const) {
+      expect(isMediaAlert(alert(type))).toBe(true);
+    }
+    expect(isMediaAlert(alert('media_digest'))).toBe(false);
+    expect(isMediaAlert(alert('money_due'))).toBe(false);
+  });
+
+  it('shows one card per kind of alert about an item, newest first, unread only, at most three', () => {
+    const list = [
+      at('c3', 'media_comment', 'm1'),
+      at('t1', 'media_tagged', 'm1'),
+      at('c2', 'media_comment', 'm1'),
+      at('c9', 'media_comment', 'm2', 5),
+      at('k1', 'media_takedown', 'm3'),
+      at('c1', 'media_comment', 'm4'),
+      at('d1', 'media_digest', 'm5'),
+    ];
+    const cards = mediaAlertCards(list);
+    expect(cards.map((c) => c.n.id)).toEqual(['c3', 't1', 'k1']);
+    expect(cards[0]!.ids).toEqual(['c3', 'c2']);
+    expect(mediaAlertCards(list, 10).map((c) => c.n.id)).toEqual(['c3', 't1', 'k1', 'c1']);
+  });
+
+  it('shows a Media alert as it was sent, and where it leads', () => {
+    const n = at('c1', 'media_comment', 'm1');
+    expect(alertText(n, 2)).toEqual({ title: 'media_comment m1', body: 'b' });
+    expect(alertLink(n)).toBe('/media/item/m1');
   });
 });

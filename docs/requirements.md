@@ -415,6 +415,7 @@ Finer points of Media, set while building it:
 - **Comments:** deleting one offers Undo for 10 seconds.
 - **Videos** play with the phone's or browser's own player on Apple devices, and elsewhere with a small player loaded only when a video plays (not kept offline).
 - **Recently deleted** shows the days left on each photo or video.
+- **Media alerts in the app:** unread alerts about comments, tags and take-downs show at the top of Media (the newest three, unless Media is muted), for people without push. Several of the same kind about one photo make one card. Opening a card, or its X, marks it read.
 - **The upload queue:**
   - Dropped files wait 10 seconds before they start, or as long as the trip list is open, so "Change trip" can still move them.
   - Duplicates are checked in groups of 50 files.

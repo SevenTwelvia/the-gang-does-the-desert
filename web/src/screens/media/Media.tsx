@@ -31,6 +31,7 @@ import { useWide } from '../chat/ui';
 import { MediaDropZone } from './DropZone';
 import { SelectBar, WholeTripDownload } from './Downloads';
 import { FilterChips, TripPicker, type FilterData } from './Filters';
+import { MediaAlerts } from './MediaAlerts';
 import { ItemSheets, PanelDetails, PanelFooter, useItemControls } from './ItemDetails';
 import { FailedTile, MediaTileButton, MediaTileLink, tileLabel } from './Tile';
 import { MediaStage } from './Viewer';
@@ -536,7 +537,10 @@ export function MediaScreen() {
               filtered={filtered}
             />
           </div>
-          <div className="media-scroll">{timeline}</div>
+          <div className="media-scroll">
+            {selecting ? null : <MediaAlerts />}
+            {timeline}
+          </div>
           <div className="media-bottom">
             {selectBar ??
               (tl.canUpload ? (
@@ -586,7 +590,10 @@ export function MediaScreen() {
         lead={waiting}
         filtered={filtered}
       />
-      <div className={cx('media-body', selecting && 'is-selecting')}>{timeline}</div>
+      <div className={cx('media-body', selecting && 'is-selecting')}>
+        {selecting ? null : <MediaAlerts />}
+        {timeline}
+      </div>
       {selectBar}
     </MediaDropZone>
   );

@@ -5,6 +5,7 @@
 
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type {
+  AppNotification,
   ChatMessage,
   MediaBadge,
   MediaCheckResult,
@@ -25,6 +26,8 @@ export const mediaKeys = {
   trash: (tripId: string) => ['media', 'trash', tripId] as const,
   item: (id: string, trash = false) => ['media', 'item', id, trash ? 'trash' : ''] as const,
   badge: ['media', 'badge'] as const,
+  /** Media alerts (comments, tags, take-downs): with the other notifications, so they refresh with them. */
+  alerts: ['notifications', 'media'] as const,
 };
 
 const enc = encodeURIComponent;
@@ -80,12 +83,26 @@ export function useMediaBadge(opts: { enabled?: boolean } = {}) {
   });
 }
 
+/** Media alerts, newest first: shown on Media for people who may not have push. */
+export function useMediaAlerts(opts: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: mediaKeys.alerts,
+    enabled: opts.enabled ?? true,
+    queryFn: () =>
+      api
+        .get<{ notifications: AppNotification[] }>('/api/notifications?kind=media')
+        .then((r) => r.notifications),
+  });
+}
+
 // ---- Cache upkeep ----
 
 /** Someone changed a trip's Media (live 'media-changed'): refetch what shows it. */
 export function mediaChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: mediaKeys.all });
   void client.invalidateQueries({ queryKey: keys.home });
+  // Alerts can be about what changed (a take-down dealt with, say).
+  void client.invalidateQueries({ queryKey: mediaKeys.alerts });
 }
 
 /**

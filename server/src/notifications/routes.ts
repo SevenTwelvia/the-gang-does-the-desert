@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   ACCOUNT_ALERT_TYPES,
+  MEDIA_ALERT_TYPES,
   MONEY_ALERT_TYPES,
   markReadSchema,
   notificationsQuerySchema,
@@ -18,13 +19,16 @@ const TEST_LIMIT = { tries: 10, windowMs: 10 * 60_000 };
 
 export function registerNotificationRoutes(app: FastifyInstance, s: Services): void {
   /**
-   * Which alerts a request is about: all of them, or with ?kind=account only account alerts and
-   * with ?kind=money only money alerts (so lots of other alerts can't push an unread one out of
-   * the newest 50).
+   * Which alerts a request is about: all of them, or with ?kind=account only account alerts,
+   * with ?kind=money only money alerts and with ?kind=media only Media alerts (so lots of other
+   * alerts can't push an unread one out of the newest 50).
    */
   const typesOf = (req: FastifyRequest) => {
     const { kind } = parse(notificationsQuerySchema, req.query);
-    return kind === 'account' ? ACCOUNT_ALERT_TYPES : kind === 'money' ? MONEY_ALERT_TYPES : [];
+    if (kind === 'account') return ACCOUNT_ALERT_TYPES;
+    if (kind === 'money') return MONEY_ALERT_TYPES;
+    if (kind === 'media') return MEDIA_ALERT_TYPES;
+    return [];
   };
 
   app.get('/api/notifications', async (req) => {
@@ -33,9 +37,8 @@ export function registerNotificationRoutes(app: FastifyInstance, s: Services): v
   });
 
   /**
-   * Marks alerts read (these ids, or all of them; with ?kind=account or ?kind=money all of that
-   * kind) and
-   * answers with the list, filtered like the GET.
+   * Marks alerts read (these ids, or all of them; with ?kind= all of that kind) and answers with
+   * the list, filtered like the GET.
    */
   app.post('/api/notifications/read', async (req) => {
     const auth = requireAuth(req);

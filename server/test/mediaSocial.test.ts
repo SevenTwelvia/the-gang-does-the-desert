@@ -75,6 +75,22 @@ describe('alerts', () => {
     expect(t.pushes.filter((p) => p.endpoint === phone)).toHaveLength(1);
   });
 
+  it('lists Media alerts on their own (?kind=media), so the Media screen can show them', async () => {
+    const a = await readyItem(t, mari, tripId, { caption: 'Ridge' });
+    await ok(theo.post(`/api/media/items/${a.id}/comments`, { body: 'Stunning' }), 201);
+    await ok(theo.put(`/api/media/items/${a.id}/tags`, { userId: g.id.mari, on: true }));
+    type List = { notifications: Array<{ id: string; type: string; readAt: number | null }> };
+    const media = await ok<List>(mari.get('/api/notifications?kind=media'));
+    expect(media.notifications.map((n) => n.type).sort()).toEqual([
+      'media_comment',
+      'media_tagged',
+    ]);
+    expect((await ok<List>(mari.get('/api/notifications?kind=money'))).notifications).toEqual([]);
+    // Marking them read by kind leaves other kinds alone.
+    const read = await ok<List>(mari.post('/api/notifications/read?kind=media', {}));
+    expect(read.notifications.every((n) => n.readAt !== null)).toBe(true);
+  });
+
   it('tells people tagged at upload once the item is ready, and later tags at once', async () => {
     const a = await addItem(t, mari, tripId, { tags: [g.id.theo, g.id.mari] });
     expect(alerts(t, g.id.theo)).toEqual([]);

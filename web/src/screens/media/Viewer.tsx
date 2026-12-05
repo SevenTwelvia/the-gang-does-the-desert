@@ -440,7 +440,7 @@ export function MediaViewer() {
             </span>
           </div>
           <div className="media-panel-body">
-            <PanelDetails key={item.id} item={item} controls={controls} />
+            <PanelDetails key={item.id} item={item} controls={controls} heading="h1" />
           </div>
           <PanelFooter key={item.id} item={item} />
         </aside>

@@ -202,10 +202,13 @@ export const markReadSchema = z.object({
 });
 
 /**
- * The alerts list: everything, only account alerts (ACCOUNT_ALERT_TYPES) with kind=account, or
- * only money alerts (MONEY_ALERT_TYPES) with kind=money.
+ * The alerts list: everything, only account alerts (ACCOUNT_ALERT_TYPES) with kind=account,
+ * only money alerts (MONEY_ALERT_TYPES) with kind=money, or only Media alerts
+ * (MEDIA_ALERT_TYPES) with kind=media.
  */
-export const notificationsQuerySchema = z.object({ kind: z.enum(['account', 'money']).optional() });
+export const notificationsQuerySchema = z.object({
+  kind: z.enum(['account', 'money', 'media']).optional(),
+});
 
 const base64url = z.string().regex(/^[A-Za-z0-9_-]+={0,2}$/);
 
