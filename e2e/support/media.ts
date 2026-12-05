@@ -277,9 +277,12 @@ export function mediaTab(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Media/ });
 }
 
-/** A tile (or any link) that opens this item in the viewer. */
+/**
+ * The tile that opens this item in the viewer (only tiles: Media's alert cards link to items
+ * too).
+ */
 export function tileOf(page: Page | Locator, id: string): Locator {
-  return page.locator(`a[href="/media/item/${encodeURIComponent(id)}"]`);
+  return page.locator(`a.mtile[href="/media/item/${encodeURIComponent(id)}"]`);
 }
 
 /** Every tile on the Media timeline that opens the viewer. */

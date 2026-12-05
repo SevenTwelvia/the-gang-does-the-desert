@@ -21,12 +21,14 @@ import {
   type MediaRow,
 } from './access';
 import { HLS_MIME, masterPlaylist, variantPlaylist, type RenditionRow } from './hls';
+import { originalStream } from './location';
 import { chatOriginal } from './repo';
 import { planZip, safeName, uniqueNames, zipStream, type ZipInput } from './zip';
 
 // Downloads (design/briefs/MEDIA-BUILD.md "Viewing and downloading"): an item's original (the
 // uploaded file with its own name, or a chat item's chat file), a video's HLS playlists (their
-// files come from /api/files with Range), and zips of originals. Anything the viewer can't see
+// files come from /api/files with Range), and zips of originals. Originals leave out where they
+// were taken (location.ts: GPS blanked, nothing else changed). Anything the viewer can't see
 // answers 404.
 
 const EXT: Record<string, string> = {
@@ -107,7 +109,7 @@ function sendDownload(
       reply.header('content-range', `bytes */${row.size}`);
       return reply.code(416).send();
     }
-    const stream = s.files.stream(file.fileId, range.start, range.end);
+    const stream = originalStream(s, file.fileId, range.start, range.end);
     if (!stream) throw notFound();
     reply.code(206);
     reply.header('content-range', `bytes ${range.start}-${range.end}/${row.size}`);
@@ -116,7 +118,7 @@ function sendDownload(
   }
   reply.header('content-length', String(row.size));
   if (!row.size) return reply.send('');
-  const stream = s.files.stream(file.fileId, 0, row.size - 1);
+  const stream = originalStream(s, file.fileId, 0, row.size - 1);
   if (!stream) throw notFound();
   return reply.send(stream);
 }
@@ -238,7 +240,7 @@ export function registerMediaDownloadRoutes(app: FastifyInstance, s: Services): 
     const plan = planZip(entries);
     const stream = zipStream(plan, (i) => {
       const e = entries[i]!;
-      return s.files.stream(e.fileId, 0, e.size - 1);
+      return originalStream(s, e.fileId, 0, e.size - 1);
     });
     reply.header('content-length', String(plan.total));
     reply.header('cache-control', 'private, no-store');

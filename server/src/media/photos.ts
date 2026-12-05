@@ -1,7 +1,8 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { MEDIA_DISPLAY_PX, MEDIA_THUMB_PX, zonedTime } from '@dg/shared';
 import { tx } from '../db';
-import { sniffMedia } from '../files/store';
+import { sniffImage, sniffMedia } from '../files/store';
 import type { Services } from '../services';
 import { getTrip, tz } from '../trips/repo';
 import { getMediaItem, type MediaRow } from './access';
@@ -225,19 +226,25 @@ export function countTry(s: Services, id: string): number {
 }
 
 /**
- * The same bytes are already in the trip (a ready item, not deleted, hidden ones included): this
- * one becomes a duplicate of it and its original is dropped. Only ready items count, so a
- * hash a phone merely claimed for something still processing can't knock out a real upload.
+ * The same bytes are already in the trip (a ready item, not deleted, that the uploader can see:
+ * a hidden one only if it's theirs or they're an admin, as /api/media/check): this one becomes a
+ * duplicate of it and its original is dropped. Only ready items count, so a hash a phone merely
+ * claimed for something still processing can't knock out a real upload.
  */
 function dropIfDuplicate(s: Services, row: MediaRow, sha256: string): boolean {
+  const admin = s.db
+    .prepare("SELECT 1 FROM users WHERE id = ? AND kind = 'member' AND is_admin = 1")
+    .get(row.uploader_id);
   const dropped = tx(s.db, () => {
     const other = s.db
       .prepare(
         `SELECT id FROM media_items WHERE trip_id = ? AND sha256 = ? AND id != ?
            AND status = 'ready' AND deleted_at IS NULL
+           AND (hidden_at IS NULL OR uploader_id = ? OR ?)
          ORDER BY ready_at, id LIMIT 1`,
       )
-      .get(row.trip_id, sha256, row.id) as { id: string } | undefined;
+      .get(row.trip_id, sha256, row.id, row.uploader_id, admin ? 1 : 0) as
+      { id: string } | undefined;
     if (!other) return null;
     const now = getMediaItem(s, row.id);
     if (!now || now.status !== 'processing') return null;
@@ -398,6 +405,17 @@ async function averageColour(s: Services, dir: string, input: string): Promise<s
   }
 }
 
+/** The first bytes of a file the app put in a work folder (what it really is). */
+function firstBytes(file: string, n = 64): Buffer {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try {
+    const buf = Buffer.alloc(n);
+    return buf.subarray(0, fs.readSync(fd, buf, 0, n, 0));
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** Width and height as shown (EXIF orientations 5–8 are turned a quarter). */
 export function shownSize(fields: Map<string, string>): { width: number; height: number } | null {
   const w = Number(fields.get('width'));
@@ -493,18 +511,33 @@ export async function processChatItem(s: Services, row: MediaRow, dir: string): 
     if (!(await decryptTo(s, thumbSource, path.join(dir, 'source')))) {
       throw new NotMedia('The chat’s file is gone.');
     }
-    thumb = await webp(s, dir, 'source', 'thumb.webp', MEDIA_THUMB_PX, 75);
-    if (!width || !height) {
-      const { stdout } = await runTool(s, s.config.vipsheaderBin, ['-a', 'source'], {
-        cwd: dir,
-        timeoutMs: VIPS_LIMIT_MS,
-      });
-      const size = shownSize(parseVipsHeader(stdout));
-      width = size?.width ?? null;
-      height = size?.height ?? null;
+    // Only a JPEG, PNG or WebP goes to vips: a chat video's poster was written by the chat's
+    // ffmpeg, which a booby-trapped video could have made leave a PDF or SVG there for vips'
+    // other loaders. A video's frame is taken again here instead.
+    if (!sniffImage(firstBytes(path.join(dir, 'source')))) {
+      if (a.type === 'photo') throw new NotMedia('The chat photo isn’t a photo.');
+      thumbSource = null;
+      // Nor is that poster shown.
+      files.splice(
+        files.findIndex((f) => f.role === 'poster'),
+        1,
+      );
     }
+  }
+  if (thumbSource) {
+    // The server never checked a chat photo's size (the phone shrinks it, and says how big it
+    // is): a small file can declare a huge picture, so it's measured first, as uploads are.
+    const { stdout } = await runTool(s, s.config.vipsheaderBin, ['-a', 'source'], {
+      cwd: dir,
+      timeoutMs: VIPS_LIMIT_MS,
+    });
+    const size = shownSize(parseVipsHeader(stdout));
+    if (!size) throw new ToolFailed('vipsheader gave no size');
+    if (size.width * size.height > MAX_PIXELS) throw new NotMedia('The photo is too big to show.');
+    if (a.type === 'photo' || !width || !height) ({ width, height } = size);
+    thumb = await webp(s, dir, 'source', 'thumb.webp', MEDIA_THUMB_PX, 75);
   } else {
-    // A chat video without a poster: a frame from the video itself.
+    // A chat video without a (usable) poster: a frame from the video itself.
     if (!(await decryptTo(s, a.file_id, path.join(dir, 'video')))) {
       throw new NotMedia('The chat’s file is gone.');
     }

@@ -3,7 +3,7 @@ import type { PushMessage } from '../notifications/push';
 import type { Services } from '../services';
 import { canSeeTrip, getTrip } from '../trips/repo';
 import { getUser, type UserRow } from '../users/repo';
-import type { MediaRow } from './access';
+import { canSeeItem, getMediaItem, mediaViewer, type MediaRow } from './access';
 
 /**
  * Media alerts (category `media`): stored, sent live and pushed, respecting the Media switch and
@@ -67,12 +67,16 @@ export function notifyComment(s: Services, row: MediaRow, by: UserRow, body: str
 
 /**
  * Tagging someone else tells them ("Sandy tagged you in a photo"), once per item: tagging them
- * again after the tag was removed doesn't repeat it.
+ * again after the tag was removed doesn't repeat it. Only while they can see the item: a tag on
+ * something hidden from them, in the trash or still processing waits (notifyPendingTags, when
+ * it's ready, unhidden or restored).
  */
-export function notifyTagged(s: Services, row: MediaRow, taggedId: string, byId: string): void {
+export function notifyTagged(s: Services, item: MediaRow, taggedId: string, byId: string): void {
   if (taggedId === byId) return;
   const person = getUser(s.db, taggedId);
-  if (!canHear(s, person, row)) return;
+  const row = getMediaItem(s, item.id);
+  if (!row || !canHear(s, person, row)) return;
+  if (!canSeeItem(s, mediaViewer(s, person), row)) return;
   const told = s.db
     .prepare(
       `SELECT 1 FROM notifications WHERE user_id = ? AND type = 'media_tagged'
@@ -96,6 +100,23 @@ export function notifyTagged(s: Services, row: MediaRow, taggedId: string, byId:
       name,
     },
   );
+}
+
+/**
+ * People tagged who haven't been told yet hear about it, once each, as soon as they can see the
+ * item: it became ready, was unhidden or came back from the trash.
+ */
+export function notifyPendingTags(s: Services, mediaId: string): void {
+  const row = getMediaItem(s, mediaId);
+  if (!row || row.status !== 'ready' || row.deleted_at !== null) return;
+  const tags = s.db
+    .prepare(
+      `SELECT t.user_id, t.tagged_by FROM media_tags t WHERE t.media_id = ? AND NOT EXISTS (
+         SELECT 1 FROM notifications n WHERE n.user_id = t.user_id AND n.type = 'media_tagged'
+           AND json_extract(n.data, '$.mediaId') = t.media_id)`,
+    )
+    .all(row.id) as { user_id: string; tagged_by: string | null }[];
+  for (const t of tags) notifyTagged(s, row, t.user_id, t.tagged_by ?? row.uploader_id);
 }
 
 /** Admins and the uploader (once each) hear about a take-down request: who asked and why. */

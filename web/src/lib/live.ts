@@ -90,6 +90,17 @@ function handle(client: QueryClient, event: LiveEvent, meId: string): void {
   }
 }
 
+/** Back after a drop (or a server restart): refetch what live events may have changed meanwhile. */
+export function refreshAfterReconnect(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: keys.bootstrap });
+  void client.invalidateQueries({ queryKey: keys.notifications });
+  tripsChanged(client);
+  // Photos that finished processing, items others added, the Media badge.
+  mediaChanged(client);
+  void client.invalidateQueries({ queryKey: chatKeys.badge });
+  void catchUp(client);
+}
+
 const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
 
 /**
@@ -118,13 +129,7 @@ export function useLiveUpdates(userId: string): void {
           const event = JSON.parse(String(msg.data)) as LiveEvent;
           if (event.type === 'hello') {
             // Anything that changed while we were away.
-            if (attempts > 0) {
-              void client.invalidateQueries({ queryKey: keys.bootstrap });
-              void client.invalidateQueries({ queryKey: keys.notifications });
-              tripsChanged(client);
-              void client.invalidateQueries({ queryKey: chatKeys.badge });
-              void catchUp(client);
-            }
+            if (attempts > 0) refreshAfterReconnect(client);
             attempts = 0;
           }
           handle(client, event, userId);

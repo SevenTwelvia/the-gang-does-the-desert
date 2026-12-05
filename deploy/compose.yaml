@@ -22,10 +22,21 @@ services:
     # Hardening: the app can write only to the two folders above (keep read_only: the media
     # tools' helper relies on it).
     read_only: true
+    # A small /tmp (the media tools keep their temporary files in their own work folders).
     tmpfs:
-      - /tmp
+      - /tmp:size=256m
     cap_drop:
       - ALL
+    # At most this many processes and threads in all (a booby-trapped file can't fork-bomb the
+    # NAS; each media user may have 512).
+    pids_limit: 4096
+    # The media users' groups, so each conversion's work folder is closed to the other
+    # conversions' users (docs/SETUP.md, "Media tools run as their own user").
+    group_add:
+      - '569'
+      - '570'
+      - '571'
+      - '572'
     # No no-new-privileges here on purpose: ffmpeg, Whisper and the photo tools run as a
     # separate user through the image's one setuid helper, which can only lower privileges
     # (docs/SETUP.md, "Media tools run as their own user"). With it, they'd wait instead.

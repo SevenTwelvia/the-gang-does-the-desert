@@ -165,9 +165,26 @@ Photos, videos and voice notes are stored encrypted like everything else. Videos
 
   Until you do, photos and videos stay on "Processing…", chat videos and voice notes wait too, and the app's logs say "Media conversion is waiting: the container can't switch to the media user". Nothing is lost: they're converted as soon as the line is gone.
 
+- **Once, for the Media fixes:** if your YAML has no `group_add` lines, add these under `cap_drop` (same indent as `cap_drop`), then save:
+
+  ```yaml
+      tmpfs:
+        - /tmp:size=256m
+      pids_limit: 4096
+      group_add:
+        - '569'
+        - '570'
+        - '571'
+        - '572'
+  ```
+
+  Without `group_add` everything still works, but the app's logs say "The app isn't in the media users' groups", and the conversions' work folders stay a little more open to each other.
+
 ### Media tools run as their own user
 
 ffmpeg, Whisper and the photo tools read files people upload, so the app runs them as separate users (`media`, number 569, and three more, 570 to 572, one for each kind of conversion) that can't read the master key, the database or the stored files. A booby-trapped photo or video then can't reach anyone's data, or spy on another conversion running at the same time. To switch to those users, the app uses small helper programs in the image (the only ones there allowed to change users; they can only give up rights, never gain them). Docker's `no-new-privileges` option blocks that switch, which is why the YAML no longer has it. Keep `read_only: true` and `cap_drop: ALL`: they still apply, and the helper relies on the app's files being read-only.
+
+The `group_add` lines put the app in the four media users' groups, so it can hand each conversion a work folder that only that conversion's user (and the app) can open. `pids_limit` caps the processes in the container (each media user may run 512), so a booby-trapped file can't fork-bomb the NAS, and the `tmpfs` line keeps `/tmp` small.
 
 The app also makes the `desert-gang` dataset's top folder `drwx--x--x` (others may pass through to the app's work folder, not look inside), and its database and files readable by the app's user only. If the app's logs say it couldn't set a folder's permissions, give the `apps` user ownership of the dataset (**Datasets**, `desert-gang`, **Edit Permissions**).
 

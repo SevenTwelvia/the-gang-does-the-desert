@@ -114,7 +114,7 @@ test('Upload: photos go first with progress, RAW is refused, and only the upload
   await page.goto('/media');
   await page.getByRole('link', { name: 'Upload photos and videos' }).first().click();
   await expect(page).toHaveURL(`/media/upload?trip=${tripId}`);
-  await expect(page.getByText('Uploading to Golden Hour')).toBeVisible();
+  await expect(page.getByText(`Uploading to ${yesterday.slice(0, 4)} · Golden Hour`)).toBeVisible();
   await expect(page.getByText('Full quality · originals are kept')).toBeVisible();
 
   // Which files start uploading, in order; and the video's second piece waits until we've seen
@@ -432,7 +432,7 @@ test('the viewer steps through the timeline with the arrow keys and the next and
   await expect(tiles(page)).toHaveCount(4);
 });
 
-test('Download original gives back the very bytes uploaded; the copies shown have no location', async () => {
+test('Download original gives back the original without its location; the copies shown have none either', async () => {
   const { page } = mari;
   const id = ids['IMG_0412.JPG']!;
   await openItem(page, id);
@@ -442,14 +442,18 @@ test('Download original gives back the very bytes uploaded; the copies shown hav
   expect(file.suggestedFilename()).toBe('IMG_0412.JPG');
   const saved = path.join(work, 'original.jpg');
   await file.saveAs(saved);
-  expect(sha256(fs.readFileSync(saved))).toBe(sha256(fs.readFileSync(files.jpeg.path)));
+  // The location is blanked in place: same size, but not the same bytes (the fixture has GPS).
+  const got = fs.readFileSync(saved);
+  const sent = fs.readFileSync(files.jpeg.path);
+  expect(got.length).toBe(sent.length);
+  expect(sha256(got)).not.toBe(sha256(sent));
 
-  // The original keeps its EXIF (camera, time, GPS); the copy everyone sees has none of it.
+  // The original keeps the rest of its EXIF (camera, time); the copy everyone sees has none.
   const exifIn = (bytes: Buffer) => {
     const text = bytes.toString('latin1');
     return { exif: text.includes('Exif'), camera: text.includes('TestCam') };
   };
-  expect(exifIn(fs.readFileSync(saved))).toEqual({ exif: true, camera: true });
+  expect(exifIn(got)).toEqual({ exif: true, camera: true });
   const item = await mediaItem(page, id);
   const shown = await page.request.get(item.display!);
   expect(shown.status()).toBe(200);
@@ -813,6 +817,9 @@ test('Select → Download as zip: the originals in day folders; and the whole tr
   const zip = path.join(work, 'picked.zip');
   await (await download).saveAs(zip);
   const folder = `Golden Hour/Day 1 - ${dayLabel(yesterday)}`;
+  // The photo is the original without its location: the same bytes Download original gives.
+  const original = await page.request.get(`/api/media/items/${ids['IMG_0412.JPG']}/original`);
+  expect(original.status()).toBe(200);
   expect(zipEntries(zip)).toEqual([
     {
       name: `${folder}/${campHHMM(files.video.takenAt)} Dusty - dust-devil.mp4`,
@@ -822,7 +829,7 @@ test('Select → Download as zip: the originals in day folders; and the whole tr
     {
       name: `${folder}/${campHHMM(files.jpeg.takenAt)} Dusty - IMG_0412.JPG`,
       size: fs.statSync(files.jpeg.path).size,
-      sha256: sha256(fs.readFileSync(files.jpeg.path)),
+      sha256: sha256(await original.body()),
     },
   ]);
   await bar.getByRole('button', { name: 'Stop selecting' }).click();

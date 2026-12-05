@@ -342,8 +342,9 @@ export function toItem(s: Services, v: MediaViewer, r: MediaRow): MediaItem {
 
   let duplicateOf: MediaItem['duplicateOf'] = null;
   if (r.status === 'duplicate' && r.duplicate_of) {
+    // Named only to someone who can see it (not hidden from them, not in the trash).
     const first = getMediaItem(s, r.duplicate_of);
-    if (first) {
+    if (first && canSeeItem(s, v, first)) {
       duplicateOf = { id: first.id, uploader: lite(users, first.uploader_id) ?? UNKNOWN };
     }
   }

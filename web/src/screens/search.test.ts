@@ -3,6 +3,7 @@ import type { SearchResults } from '@dg/shared/client';
 import { DUSTY, MIKE, msg, person } from './chat/testMessages';
 import {
   RECENT_MAX,
+  SEARCH_PLACEHOLDER,
   addRecent,
   chatResultLine,
   excerpt,
@@ -226,5 +227,11 @@ describe('recent searches', () => {
     expect(loadRecent('me', s)).toEqual([]);
     s.setItem('dg.recentSearches.me', JSON.stringify(['ok', 3, '', null]));
     expect(loadRecent('me', s)).toEqual(['ok']);
+  });
+});
+
+describe('the search field', () => {
+  it('says photos are searchable too, like the mockup', () => {
+    expect(SEARCH_PLACEHOLDER).toBe('Chat, photos, pools, people…');
   });
 });

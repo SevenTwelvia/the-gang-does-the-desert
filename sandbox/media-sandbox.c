@@ -17,10 +17,12 @@
  * folder as the current directory. The tool is run in a child process; this process waits for
  * it and returns its exit status. It keeps the app's real (and saved) user id, so the app can
  * stop it (a stop signal kills the tool) and the tool can't: a tool that was taken over can't
- * stop or kill this process to slip away. This process is the "subreaper" of everything the tool
- * starts, so when the tool ends (or is stopped), whatever it left running is killed too: nothing
- * of one conversion outlives it to spy on the next (the parent-death signal covers the tool
- * itself if this process is killed outright).
+ * stop or kill this process to slip away. When the tool ends (or is stopped), every process of the
+ * media user is killed (and before the tool starts, in case an earlier helper was killed outright
+ * and left some): nothing of one conversion outlives it to spy on the next. The app runs one tool
+ * per media user at a time, so nothing else is caught. This process is the "subreaper" of what
+ * the tool starts, so it collects them; the parent-death signal covers the tool itself if this
+ * process is killed outright. The media user may run at most MEDIA_NPROC processes and threads.
  *
  * Build: cc -Wall -Wextra -O2 -o media-sandbox media-sandbox.c
  * (-DMEDIA_UID=… -DMEDIA_GID=… for another user, e.g. in tests.)
@@ -34,6 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
@@ -54,8 +57,13 @@
 
 #define CHECK_FILE "sandbox-check"
 
-/* The only environment the tool gets (no secrets from the app's environment). */
-static char *const TOOL_ENV[] = {"PATH=/usr/local/bin:/usr/bin:/bin", NULL};
+/*
+ * The only environment the tool gets (no secrets from the app's environment): PATH, libvips'
+ * untrusted loaders (PDF, SVG, MATLAB, FITS and the like, never a photo) turned off, and
+ * temporary files in the work folder (deleted with it), not /tmp.
+ */
+static char *const TOOL_ENV[] = {"PATH=/usr/local/bin:/usr/bin:/bin", "VIPS_BLOCK_UNTRUSTED=1",
+                                 "TMPDIR=.", NULL};
 
 /* Stop signals: any of them stops the tool and everything it started. */
 static const int FORWARDED[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};
@@ -64,8 +72,13 @@ static const int FORWARDED[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};
 static volatile sig_atomic_t child_pid = 0;
 static volatile sig_atomic_t stopped_by = 0;
 
-/* How long to keep killing what the tool left running (rounds of 10 ms). */
-#define SWEEP_ROUNDS 500
+/* How long to keep killing what the tool left running (rounds of 2 ms). */
+#define SWEEP_ROUNDS 2500
+
+/* Processes and threads the media user may have at once (ffmpeg's encoders use many threads). */
+#ifndef MEDIA_NPROC
+#define MEDIA_NPROC 512
+#endif
 
 static void fail(const char *what) {
   fprintf(stderr, "media-sandbox: %s\n", what);
@@ -82,55 +95,85 @@ static void forward(int sig) {
   if (pid > 0) kill(pid, SIGKILL);
 }
 
-/* The parent process id from /proc/<pid>/stat (after the name, which may hold anything). */
-static pid_t parent_of(const char *pid) {
-  char path[64], buf[512];
-  if (snprintf(path, sizeof path, "/proc/%s/stat", pid) >= (int)sizeof path) return -1;
-  int fd = open(path, O_RDONLY | O_CLOEXEC);
-  if (fd < 0) return -1;
-  ssize_t n = read(fd, buf, sizeof buf - 1);
-  close(fd);
-  if (n <= 0) return -1;
-  buf[n] = '\0';
-  char *end = strrchr(buf, ')');
-  if (!end) return -1;
-  char state;
-  int ppid;
-  if (sscanf(end + 1, " %c %d", &state, &ppid) != 2) return -1;
-  return (pid_t)ppid;
+/*
+ * Whether a live process of the media user (other than the caller) is left, from each
+ * /proc/<pid>/status: its real user id, and its state (zombies are already dead).
+ */
+static int media_left(void) {
+  DIR *proc = opendir("/proc");
+  if (!proc) return 1;
+  pid_t self = getpid();
+  int left = 0;
+  struct dirent *e;
+  while (!left && (e = readdir(proc)) != NULL) {
+    if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
+    if (atoi(e->d_name) == (int)self) continue;
+    char path[64], buf[4096];
+    if (snprintf(path, sizeof path, "/proc/%s/status", e->d_name) >= (int)sizeof path) continue;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) continue;
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (n <= 0) continue;
+    buf[n] = '\0';
+    const char *state = strstr(buf, "\nState:");
+    const char *uid = strstr(buf, "\nUid:");
+    unsigned real;
+    char st;
+    if (!state || !uid || sscanf(state, "\nState: %c", &st) != 1 ||
+        sscanf(uid, "\nUid: %u", &real) != 1) {
+      continue;
+    }
+    if (real == (unsigned)MEDIA_UID && st != 'Z' && st != 'X') left = 1;
+  }
+  closedir(proc);
+  return left;
 }
 
 /*
- * Kills everything the tool left running. As the subreaper, this process becomes the parent of
- * whatever the tool started once its own parent ends, so: kill this process's children, collect
- * them, and again, until none are left (or it's taken too long).
+ * Kills everything of the media user: a child process becomes the media user for good (real,
+ * effective and saved ids) and sends SIGKILL to every process it may signal, kill(-1), until no
+ * live process of the user is left. That reaches whatever the tool started however it hid (its
+ * own session, a chain of forks racing a scan, a leftover handed to init; a process in the middle
+ * of forking takes its new child with it), and nothing else: not this process (its real and
+ * saved ids are the app's), not other lanes' tools (other users). Meanwhile this process collects
+ * what's handed to it (it's the subreaper). Returns 0 when nothing is left.
  */
-static void kill_leftovers(void) {
-  pid_t self = getpid();
-  char me[32];
-  snprintf(me, sizeof me, "%d", (int)self);
-  struct timespec pause = {0, 10 * 1000 * 1000};
-  for (int round = 0; round < SWEEP_ROUNDS; round++) {
-    DIR *proc = opendir("/proc");
-    if (proc) {
-      struct dirent *e;
-      while ((e = readdir(proc)) != NULL) {
-        if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
-        if (strcmp(e->d_name, me) == 0) continue;
-        if (parent_of(e->d_name) == self) kill((pid_t)atoi(e->d_name), SIGKILL);
+static int kill_leftovers(void) {
+  for (int attempt = 0; attempt < 5; attempt++) {
+    pid_t reaper = fork();
+    if (reaper < 0) break;
+    if (reaper == 0) {
+      struct timespec pause = {0, 2 * 1000 * 1000};
+      if (setresuid(MEDIA_UID, MEDIA_UID, MEDIA_UID) != 0) _exit(2);
+      for (int round = 0; round < SWEEP_ROUNDS; round++) {
+        kill(-1, SIGKILL);
+        if (!media_left()) _exit(0);
+        nanosleep(&pause, NULL);
       }
-      closedir(proc);
+      _exit(1);
+    }
+    /* Collect the killed (handed to this process) until the reaper is done. */
+    int status = 0;
+    for (;;) {
+      pid_t done = waitpid(-1, &status, 0);
+      if (done == reaper) break;
+      if (done < 0 && errno != EINTR) {
+        status = -1;
+        break;
+      }
     }
     for (;;) {
       pid_t done = waitpid(-1, NULL, WNOHANG);
-      if (done > 0) continue;
-      if (done < 0 && errno == EINTR) continue;
-      if (done < 0 && errno == ECHILD) return;
+      if (done > 0 || (done < 0 && errno == EINTR)) continue;
       break;
     }
-    nanosleep(&pause, NULL);
+    if (status != -1 && WIFEXITED(status) && WEXITSTATUS(status) == 0) return 0;
+    /* A leftover (the same user) killed the reaper first: again. Out of time: give up. */
+    if (status == -1 || WIFEXITED(status)) break;
   }
   fputs("media-sandbox: couldn't stop everything the tool started\n", stderr);
+  return -1;
 }
 
 /* Closes every file descriptor above stderr, so the tool inherits nothing else by accident. */
@@ -181,6 +224,13 @@ static void become_media_user(pid_t parent) {
   /* Nothing the tool runs can gain privileges (setuid programs, file capabilities). */
   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
     perror("media-sandbox: PR_SET_NO_NEW_PRIVS");
+    _exit(EXIT_REFUSED);
+  }
+
+  /* A fork bomb runs out of room (this counts every process and thread of the media user). */
+  struct rlimit nproc = {MEDIA_NPROC, MEDIA_NPROC};
+  if (setrlimit(RLIMIT_NPROC, &nproc) != 0) {
+    perror("media-sandbox: RLIMIT_NPROC");
     _exit(EXIT_REFUSED);
   }
 
@@ -258,6 +308,8 @@ int main(int argc, char **argv) {
     perror("media-sandbox: PR_SET_CHILD_SUBREAPER");
     return EXIT_REFUSED;
   }
+  /* Anything an earlier conversion left (its helper was killed outright) goes first. */
+  if (kill_leftovers() != 0) return EXIT_REFUSED;
 
   /* Hold stop signals until the child's id is known, so none is lost in between. */
   sigset_t stops, previous;
@@ -303,7 +355,8 @@ int main(int argc, char **argv) {
     }
   }
   child_pid = 0;
-  kill_leftovers();
+  /* Something of the tool's still running would spy on the next one: that's a failure. */
+  if (kill_leftovers() != 0) return EXIT_REFUSED;
   if (stopped_by) return 128 + (int)stopped_by;
   if (WIFEXITED(status)) return WEXITSTATUS(status);
   if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);

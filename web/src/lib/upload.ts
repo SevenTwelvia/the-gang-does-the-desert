@@ -76,10 +76,14 @@ export function httpTransport(fetcher: typeof fetch = (...a) => fetch(...a)): Up
       const e = (data as { error?: { code?: string; message?: string } } | null)?.error;
       if (res.status >= 502 && res.status <= 504)
         throw new ApiError(res.status, 'network', OFFLINE);
+      // "Too many uploads": how long the server asks to wait (seconds), as api/client.ts reads it.
+      const retry = Number(res.headers.get('retry-after'));
       throw new ApiError(
         res.status,
         (e?.code ?? 'server_error') as ApiError['code'],
         e?.message ?? 'The upload didn’t go through.',
+        undefined,
+        Number.isFinite(retry) && retry > 0 ? retry : undefined,
       );
     }
     return data as UploadStatus;

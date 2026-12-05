@@ -4,7 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MEDIA_PHOTOS_JOB, MEDIA_VIDEOS_JOB } from '../src/media/jobs';
-import { SANDBOX_SLOTS, findTool, helperFor, requireSandbox } from '../src/media/tools';
+import type { Config } from '../src/config';
+import {
+  SANDBOX_SLOTS,
+  findTool,
+  helperFor,
+  requireSandbox,
+  runTool,
+  withTemp,
+} from '../src/media/tools';
 import { newId } from '../src/util/crypto';
 import { MARISOL, addMember, makeApp, setupOwner, type TestApp } from './helpers';
 import { at, createTrip } from './moneyKit';
@@ -33,6 +41,9 @@ const MEDIA_UID = 569;
 const LANE_HELPERS = !!HELPER && [1, 2, 3].every((n) => findTool(`${HELPER}-${n}`) !== null);
 const DUP = HELPER ? path.join(path.dirname(HELPER), 'dup', 'media-sandbox') : '';
 const HAS_DUP = !!HELPER && !!findTool(DUP) && !!findTool(`${DUP}-1`);
+/** The app may hand its work folders to the media users' groups (root, or in those groups). */
+const IN_MEDIA_GROUPS =
+  process.getuid?.() === 0 || [569, 570, 571, 572].every((g) => process.getgroups?.().includes(g));
 
 let work: string;
 let dir: string;
@@ -89,7 +100,13 @@ describe.skipIf(!HELPER)('the media user’s helper', () => {
     expect(run([tool('id'), '-u']).out.trim()).toBe(String(MEDIA_UID));
     expect(run([tool('id'), '-ru']).out.trim()).toBe(String(MEDIA_UID));
     expect(run([tool('id'), '-g']).out.trim()).toBe(String(MEDIA_UID));
-    expect(run([tool('env')]).out.trim()).toBe('PATH=/usr/local/bin:/usr/bin:/bin');
+    expect(
+      run([tool('env')])
+        .out.trim()
+        .split('\n'),
+    ).toEqual(['PATH=/usr/local/bin:/usr/bin:/bin', 'VIPS_BLOCK_UNTRUSTED=1', 'TMPDIR=.']);
+    // A fork bomb runs out of room.
+    expect(run([tool('cat'), '/proc/self/limits']).out).toMatch(/^Max processes\s+512\s+512\s/m);
     const status = run([tool('cat'), '/proc/self/status']).out;
     expect(status).toMatch(/^NoNewPrivs:\s+1$/m);
     expect(status).toMatch(
@@ -160,6 +177,41 @@ describe.skipIf(!HELPER)('the media user’s helper', () => {
     await new Promise((res) => setTimeout(res, 100));
     const left = spawnSync('pgrep', ['-u', String(MEDIA_UID), '-f', 'sleep 7[78]']);
     expect(left.stdout.toString().trim()).toBe('');
+  });
+
+  it('kills what an earlier conversion left behind when its helper was killed outright', async () => {
+    // The helper is killed outright (the app's last resort): the tool dies with it (its
+    // parent-death signal), but what the tool started is handed to init and keeps running.
+    const helper = spawn(HELPER!, [tool('sh'), '-c', 'sleep 83 & sleep 30'], {
+      cwd: dir,
+      stdio: 'ignore',
+    });
+    const leftover = () =>
+      spawnSync('pgrep', ['-u', String(MEDIA_UID), '-f', 'sleep 83'])
+        .stdout.toString()
+        .trim();
+    for (let i = 0; i < 100 && !leftover(); i++) await new Promise((r) => setTimeout(r, 20));
+    expect(leftover()).not.toBe('');
+    const exited = new Promise((r) => helper.on('exit', r));
+    helper.kill('SIGKILL');
+    await exited;
+    await new Promise((r) => setTimeout(r, 100));
+    expect(leftover()).not.toBe('');
+    // The next tool of that user doesn't run alongside it.
+    expect(run([tool('true')]).code).toBe(0);
+    for (let i = 0; i < 50 && leftover(); i++) await new Promise((r) => setTimeout(r, 20));
+    expect(leftover()).toBe('');
+  });
+
+  it('kills a chain of processes that keep forking and exiting', async () => {
+    // Each one starts the next and ends at once, so a look through /proc for the helper's
+    // children always finds the live one still the child of its dying parent.
+    const chain = path.join(work, 'chain.sh');
+    fs.writeFileSync(chain, '#!/bin/sh\n"$0" &\n', { mode: 0o755 });
+    const r = run([tool('sh'), '-c', `${chain} >/dev/null 2>&1; sleep 0.2`]);
+    expect(r.code).toBe(0);
+    await new Promise((res) => setTimeout(res, 300));
+    expect(spawnSync('pgrep', ['-u', String(MEDIA_UID), '-f', chain]).stdout.toString()).toBe('');
   });
 
   it('stops a tool that ignores stop signals, and what it started', async () => {
@@ -355,6 +407,62 @@ describe('the helper for each job lane', () => {
     try {
       await requireSandbox(t.s, DUP);
       await expect(requireSandbox(t.s, `${DUP}-1`)).rejects.toThrow(/both run tools as user 569/);
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe('running tools', () => {
+  it('lets go of a tool’s output once it ends, even if something it started keeps it open', async () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'dg-tool-'));
+    const s = { config: { mediaSandbox: null } as unknown as Config, log: console as never };
+    const started = Date.now();
+    try {
+      const r = await runTool(s, 'sh', ['-c', 'sleep 30 & echo $!'], { cwd: d, timeoutMs: 20_000 });
+      expect(Date.now() - started).toBeLessThan(4_000);
+      process.kill(Number(r.stdout.trim()), 'SIGKILL');
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(!LANE_HELPERS || !IN_MEDIA_GROUPS)(
+    'closes each lane’s work folder to the other lanes’ users',
+    async () => {
+      const t = await makeApp({ MEDIA_SANDBOX: HELPER! });
+      try {
+        await withTemp(t.s, async (d) => {
+          fs.writeFileSync(path.join(d, 'original'), 'someone’s photo');
+          const { stdout } = await runTool(t.s, 'cat', ['original'], { cwd: d, timeoutMs: 10_000 });
+          expect(stdout).toBe('someone’s photo');
+          // Another lane's user (a tool that was taken over, say) can't read it, or leave a file
+          // for the app to store.
+          const other = helperFor(HELPER!, 'media-videos');
+          const env = { PATH: '/usr/bin:/bin' };
+          // (Started in the folder: only the folder's own permissions stand in the way.)
+          const read = spawnSync(other, [tool('cat'), 'original'], { cwd: d, env });
+          expect(read.status).not.toBe(0);
+          const write = spawnSync(other, [tool('touch'), 'display.webp'], { cwd: d, env });
+          expect(write.status).not.toBe(0);
+          expect(fs.existsSync(path.join(d, 'display.webp'))).toBe(false);
+        });
+      } finally {
+        await t.close();
+      }
+    },
+  );
+
+  it.skipIf(!HELPER)('deletes what a tool left in a folder it closed to the app', async () => {
+    const t = await makeApp({ MEDIA_SANDBOX: HELPER! });
+    try {
+      await withTemp(t.s, (d) =>
+        runTool(t.s, 'sh', ['-c', 'mkdir x && echo hi > x/f && chmod 0 x'], {
+          cwd: d,
+          timeoutMs: 10_000,
+        }),
+      );
+      expect(fs.readdirSync(path.join(t.config.dataDir, 'tmp'))).toEqual([]);
     } finally {
       await t.close();
     }

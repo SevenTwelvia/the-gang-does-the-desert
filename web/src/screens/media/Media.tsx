@@ -22,7 +22,14 @@ import {
   X,
 } from 'lucide-react';
 import { errorMessage, isApiError } from '../../api/client';
-import { itemChanged, mediaApi, mediaKeys, useMediaItem, useMediaTimeline } from '../../api/media';
+import {
+  itemChanged,
+  mediaApi,
+  mediaKeys,
+  useMediaBadge,
+  useMediaItem,
+  useMediaTimeline,
+} from '../../api/media';
 import { serverNow } from '../../api/queries';
 import { Button, ButtonLink, Spinner, cx } from '../../components/ui';
 import { useMediaQueue } from '../../lib/mediaQueue';
@@ -50,19 +57,29 @@ import {
   type ViewerList,
 } from './timeline';
 
-/** Opening Media clears the badge, once per visit (not on every refetch). */
-function useMarkSeen() {
+/**
+ * Opening Media clears the badge; while Media stays open, what arrives shows on screen, so a badge
+ * that comes back (a live refetch) is cleared again. One request at a time.
+ */
+export function useMarkSeen() {
   const client = useQueryClient();
-  const done = useRef(false);
+  const count = useMediaBadge().data?.count ?? 0;
+  const opened = useRef(false);
+  const sending = useRef(false);
   useEffect(() => {
-    if (done.current) return;
-    done.current = true;
+    if (opened.current && count === 0) return;
+    opened.current = true;
+    if (sending.current) return;
+    sending.current = true;
     client.setQueryData<MediaBadge>(mediaKeys.badge, { count: 0 });
     void mediaApi
       .seen()
       .then((b) => client.setQueryData(mediaKeys.badge, b))
-      .catch(() => undefined);
-  }, [client]);
+      .catch(() => undefined)
+      .finally(() => {
+        sending.current = false;
+      });
+  }, [client, count]);
 }
 
 /** The Best of card: four favorites, "Best of 2028", "Most favorites · updates automatically". */
@@ -331,7 +348,7 @@ export function MediaScreen() {
     );
   }
 
-  const trip = { id: tl.trip.id, name: tl.trip.name };
+  const trip = { id: tl.trip.id, name: tl.trip.name, startDate: tl.trip.startDate };
   const pickTrip = (id: string) => setParams(new URLSearchParams({ trip: id }));
   const uploadTo = `/media/upload?trip=${encodeURIComponent(tl.trip.id)}`;
   const togglePick = (id: string) =>

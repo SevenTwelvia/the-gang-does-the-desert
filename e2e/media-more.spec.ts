@@ -16,6 +16,7 @@ import {
   noisePng,
   openMedia,
   readyCaptions,
+  strayDrop,
   swReady,
   tile,
   timeline,
@@ -40,6 +41,9 @@ let ownerId: string;
 let tripId: string;
 let pastId: string;
 const today = campToday();
+/** Trips show with their year: "2028 · Golden Hour". */
+const GOLDEN = `${addDays(today, -1).slice(0, 4)} · Golden Hour`;
+const MIRAGE = `${addDays(today, -300).slice(0, 4)} · Mirage`;
 
 /** A PNG with its own colour (so no two are duplicates), as a file to pick. */
 async function png(page: Page, name: string, color: string): Promise<FilePayload> {
@@ -210,7 +214,7 @@ test('a guest sees and uploads to their trip’s Media, and never another trip�
   // Jess uploads a photo.
   await page.getByRole('link', { name: 'Upload photos and videos' }).click();
   await expect(page).toHaveURL(new RegExp(`/media/upload\\?trip=${tripId}`));
-  await expect(page.getByText('Uploading to')).toContainText('Golden Hour');
+  await expect(page.getByText('Uploading to')).toContainText(GOLDEN);
   await chooseFiles(page, page.getByRole('button', { name: 'Choose photos & videos' }), [
     await png(page, 'jess-camp.png', '#2a9d8f'),
   ]);
@@ -440,7 +444,10 @@ test('on a computer: drag files onto Media, change their trip, and use Home’s 
   ];
   await dragFiles(target, dropped, { drop: false });
   await expect(overlay).toBeVisible();
-  await expect(overlay).toContainText('Golden Hour');
+  await expect(overlay).toContainText(GOLDEN);
+  await expect(
+    page.getByText('Full quality · location removed · you can change the trip after dropping'),
+  ).toBeVisible();
   await dragLeave(target);
   await expect(overlay).toHaveCount(0);
   // A RAW photo is refused.
@@ -454,14 +461,14 @@ test('on a computer: drag files onto Media, change their trip, and use Home’s 
   await expect(note).toHaveCount(0);
   // Dropped: they wait a few seconds, so Change trip can still send them elsewhere.
   await dragFiles(target, dropped);
-  await expect(note).toContainText('2 added to the upload queue for Golden Hour');
+  await expect(note).toContainText(`2 added to the upload queue for ${GOLDEN}`);
   await expect(
     page.getByRole('link', { name: '2 waiting to upload. Keeps going while the app is open' }),
   ).toBeVisible();
   await note.getByRole('button', { name: 'Change trip' }).click();
   const trips = page.getByRole('dialog', { name: 'Upload these to' });
   await trips.getByRole('button', { name: /^Mirage/ }).click();
-  await expect(note).toContainText('2 added to the upload queue for Mirage');
+  await expect(note).toContainText(`2 added to the upload queue for ${MIRAGE}`);
   await expect.poll(() => readyOf(pastId), { timeout: 60_000 }).toBe(pastBefore + 2);
   expect(await readyOf(tripId)).toBe(tripBefore);
 
@@ -470,22 +477,29 @@ test('on a computer: drag files onto Media, change their trip, and use Home’s 
   const card = page.getByRole('region', {
     name: 'Drag photos and videos here to upload — great for camera and drone files',
   });
-  await expect(card).toContainText('They go to Golden Hour');
+  await expect(card).toContainText(`They go to ${GOLDEN}`);
   await card.getByRole('button', { name: 'change trip' }).click();
   await page
     .getByRole('dialog', { name: 'Upload to' })
     .getByRole('button', { name: /^Mirage/ })
     .click();
-  await expect(card).toContainText('They go to Mirage');
+  await expect(card).toContainText(`They go to ${MIRAGE}`);
   await dragFiles(card, [await png(page, 'card-drop.png', '#ffb703')]);
-  await expect(note).toContainText('1 added to the upload queue for Mirage');
+  await expect(note).toContainText(`1 added to the upload queue for ${MIRAGE}`);
   await chooseFiles(page, card.getByRole('button', { name: 'Choose files' }), [
     await png(page, 'card-pick.png', '#fb8500'),
   ]);
   await expect(page).toHaveURL(new RegExp(`/media/upload\\?trip=${pastId}`));
-  await expect(page.getByText('Uploading to')).toContainText('Mirage');
+  await expect(page.getByText('Uploading to')).toContainText(MIRAGE);
+  // More dropped on the Upload screen join the queue too.
+  await dragFiles(page.getByRole('heading', { name: 'Upload', level: 1 }), [
+    await png(page, 'upload-drop.png', '#023047'),
+  ]);
+  await expect(note).toContainText(`1 added to the upload queue for ${MIRAGE}`);
+  // A file dropped beside the drop zones (on the sidebar) doesn't open in the tab.
+  expect(await strayDrop(page.getByRole('navigation', { name: 'Main' }))).toBe(true);
   await expect(queueHeading(page)).toHaveText('All uploaded', { timeout: 60_000 });
-  await expect.poll(() => readyOf(pastId), { timeout: 60_000 }).toBe(pastBefore + 4);
+  await expect.poll(() => readyOf(pastId), { timeout: 60_000 }).toBe(pastBefore + 5);
   await desk.close();
   cast.people.splice(cast.people.indexOf(desk), 1);
 });
@@ -609,6 +623,11 @@ test('after the trip: Home’s recap counts photos and videos with Best of; Past
   await expect(
     past.getByRole('link', { name: 'Last year’s sunset, by Dusty, 2 favorites' }),
   ).toBeVisible();
+  // A strip tile opens the viewer on Best of, and Close comes back to the trip page.
+  await past.getByRole('link', { name: 'Last year’s sunset, by Dusty, 2 favorites' }).click();
+  await expect(page.getByText('Best of · 1 of 1', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL(`/trips/${pastId}`);
   await past.getByRole('link', { name: 'Open in Media' }).click();
   await expect(page).toHaveURL(`/media?trip=${pastId}`);
   await expect(
@@ -630,6 +649,10 @@ test('after the trip: Home’s recap counts photos and videos with Best of; Past
   await expect(
     best.getByRole('link', { name: 'Tumbleweed parade, by Dusty, 2 favorites' }),
   ).toBeVisible();
+  await best.getByRole('link', { name: 'Tumbleweed parade, by Dusty, 2 favorites' }).click();
+  await expect(page.getByText('Best of · 1 of 1', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL('/');
   await best.getByRole('link', { name: `See all of Best of ${tripYear}` }).click();
   await expect(page).toHaveURL(`/media/best?trip=${tripId}`);
   await expect(page.getByRole('link', { name: /^Tumbleweed parade, by Dusty/ })).toBeVisible();

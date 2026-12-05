@@ -50,7 +50,7 @@ import { api, errorMessage, isApiError } from '../../api/client';
 import { keys, moneyChanged } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Banner, Button, FormError, Spinner, cx } from '../../components/ui';
-import { plural } from '../../lib/format';
+import { plural, tripLabel } from '../../lib/format';
 import { useMe, useNow, useToast } from '../../session';
 import type { UndoableConfirm } from './history';
 import { cantConfirm, didntArrive, heldWords } from './HomeCard';
@@ -73,8 +73,7 @@ export function campDay(ms: number, timeZone: string, now: number): string {
 }
 
 /** "2028 · Golden Hour" */
-export const tripLabel = (t: Pick<TripSummary, 'startDate' | 'name'>) =>
-  `${t.startDate.slice(0, 4)} · ${t.name}`;
+export { tripLabel };
 
 /** The trip asked for in the address (?trip=), when a screen shows another trip's money. */
 export function useTripParam(): string | undefined {

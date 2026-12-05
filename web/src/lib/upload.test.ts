@@ -228,6 +228,19 @@ describe('the upload transport', () => {
       ok({ error: { code: 'bad_request', message: 'Too big' } }, 413)) as unknown as typeof fetch);
     await expect(refused.status('u1')).rejects.toMatchObject({ status: 413, message: 'Too big' });
   });
+
+  it('passes on how long a 429 asks to wait', async () => {
+    const t = httpTransport(
+      (async () =>
+        new Response(JSON.stringify({ error: { code: 'rate_limited', message: 'Slow down' } }), {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': '600' },
+        })) as unknown as typeof fetch,
+    );
+    await expect(
+      t.create({ purpose: 'media', mime: 'image/jpeg', size: 10, tripId: 't', name: 'a.jpg' }),
+    ).rejects.toMatchObject({ status: 429, code: 'rate_limited', retryAfter: 600 });
+  });
 });
 
 describe('upload progress', () => {

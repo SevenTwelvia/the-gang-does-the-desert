@@ -41,6 +41,7 @@ import {
   searchTabs,
   searchWordsOf,
   totalResults,
+  SEARCH_PLACEHOLDER,
   type SearchTab,
 } from './search';
 
@@ -180,7 +181,7 @@ export function Search() {
           type="search"
           className="search-field-input"
           aria-label="Search the whole app"
-          placeholder="Chat, pools, people…"
+          placeholder={SEARCH_PLACEHOLDER}
           autoComplete="off"
           enterKeyHint="search"
           // Search opens ready to type.

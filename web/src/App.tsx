@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useChatBadge, useOutboxRunner } from './api/chat';
 import { useMediaBadge } from './api/media';
+import { installDropGuard } from './lib/dropGuard';
 import { useMediaQueueRunner } from './lib/mediaQueue';
 import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
 import { AppIcon, Avatar } from './components/art';
@@ -134,6 +135,8 @@ function SignedInEffects({ me }: { me: Me }) {
   useMediaQueueRunner(me.id);
   // A live location someone is sharing keeps updating while the app is open, on any screen.
   useLiveLocationSharing(me.id);
+  // Files dropped beside a drop zone don't open in the tab (and unload queued uploads).
+  useEffect(() => installDropGuard(), []);
   const push = usePushStatus();
   const home = useHome();
   const cover = home.data?.mode === 'none' ? null : (home.data?.current?.cover ?? null);

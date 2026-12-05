@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '@dg/shared';
 import { MEDIA_JOB } from '../src/chat/media';
@@ -410,10 +411,12 @@ describe.skipIf(!HAVE_TOOLS)('photos', () => {
       expect(fields).not.toMatch(/exif|gps|orientation/i);
       expect(fields).toMatch(/width: 300\nheight: 400/);
     }
-    // The original is kept as uploaded, and downloads with its own name.
+    // The original is kept as uploaded, and downloads with its own name (without its location:
+    // see "downloads").
+    expect(stored(fileOf(id, 'original')!.file_id).equals(EXIF_JPEG)).toBe(true);
     const original = await get(mari, `/api/media/items/${id}/original`);
     expect(original.status).toBe(200);
-    expect(original.bytes.equals(EXIF_JPEG)).toBe(true);
+    expect(original.bytes.length).toBe(EXIF_JPEG.length);
     expect(original.headers['content-disposition']).toBe(
       `attachment; filename="IMG_1234.JPG"; filename*=UTF-8''IMG_1234.JPG`,
     );
@@ -682,6 +685,40 @@ describe.skipIf(!HAVE_TOOLS)('videos', () => {
     }
   });
 
+  it('refuses a video whose frames are bigger than 8K at once', async () => {
+    await start();
+    ffmpegRun(
+      '-f',
+      'lavfi',
+      '-i',
+      'color=size=9000x4000:d=0.2:r=5',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-pix_fmt',
+      'yuv420p',
+      'huge.mp4',
+    );
+    const id = addUpload(ids.mari, fs.readFileSync(path.join(work, 'huge.mp4')), {
+      type: 'video',
+      mime: 'video/mp4',
+    });
+    await videos();
+    expect(item(id)).toMatchObject({ status: 'failed', tries: 0 });
+  });
+
+  it('counts a probe that was killed as one try, not a file it can’t read', async () => {
+    const stub = path.join(work, 'killed-ffprobe.sh');
+    fs.writeFileSync(stub, '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });
+    await start({ FFPROBE_BIN: stub });
+    const id = addUpload(ids.mari, smallVideo, { type: 'video' });
+    await videos();
+    expect(item(id)).toMatchObject({ status: 'processing', tries: 1 });
+    for (let i = 1; i < MEDIA_ITEM_TRIES; i++) await videos();
+    expect(item(id)).toMatchObject({ status: 'failed', tries: MEDIA_ITEM_TRIES });
+  });
+
   it('fails a file ffmpeg can’t read after its tries, and a sound file at once', async () => {
     await start();
     const junk = addUpload(ids.mari, junkVideo(5000), { type: 'video' });
@@ -694,6 +731,77 @@ describe.skipIf(!HAVE_TOOLS)('videos', () => {
   });
 });
 
+describe.skipIf(!HAVE_TOOLS)('downloads', () => {
+  it('leave out where a photo or video was taken, alone and in zips, and nothing else', async () => {
+    await start();
+    const photo = addUpload(ids.mari, EXIF_JPEG, { name: 'IMG_1234.JPG' });
+    // Like an iPhone video: Apple's location key, as well as QuickTime's own.
+    ffmpegRun(
+      '-i',
+      path.join(work, 'small.mov'),
+      '-c',
+      'copy',
+      '-movflags',
+      'use_metadata_tags',
+      '-map_metadata',
+      '0',
+      '-metadata',
+      'com.apple.quicktime.location.ISO6709=+34.0000-116.0000+100.000/',
+      '-metadata',
+      'com.apple.quicktime.make=Apple',
+      '-f',
+      'mov',
+      'iphone.mov',
+    );
+    const iphone = fs.readFileSync(path.join(work, 'iphone.mov'));
+    const video = addUpload(ids.mari, smallVideo, { type: 'video', name: 'IMG_0002.MOV' });
+    const apple = addUpload(ids.mari, iphone, { type: 'video', name: 'IMG_0003.MOV' });
+    await photos();
+    await videos();
+    await videos();
+    for (const id of [photo, video, apple]) expect(item(id).status).toBe('ready');
+
+    // The photo: no GPS block left; the rest (the camera, the picture) as it was.
+    const jpeg = (await get(theo, `/api/media/items/${photo}/original`)).bytes;
+    expect(jpeg.length).toBe(EXIF_JPEG.length);
+    expect(vipsFields(EXIF_JPEG, 'jpg')).toMatch(/GPSLatitude/);
+    const fields = vipsFields(jpeg, 'jpg');
+    expect(fields).not.toMatch(/GPS(Latitude|Longitude)/);
+    expect(fields).toMatch(/TestCam/);
+    expect(fields).toMatch(/width: 400\nheight: 300/);
+    // A range of it, too.
+    const part = await get(theo, `/api/media/items/${photo}/original`, { range: 'bytes=10-4009' });
+    expect(part.status).toBe(206);
+    expect(part.bytes.equals(jpeg.subarray(10, 4010))).toBe(true);
+
+    // The videos: still play, without a location.
+    for (const [id, raw] of [
+      [video, smallVideo],
+      [apple, iphone],
+    ] as const) {
+      const bytes = (await get(theo, `/api/media/items/${id}/original`)).bytes;
+      expect(bytes.length).toBe(raw.length);
+      expect(raw.includes('+34.0000-116.0000')).toBe(true);
+      expect(bytes.includes('+34.0000-116.0000')).toBe(false);
+      const file = path.join(work, `${id}.mov`);
+      fs.writeFileSync(file, bytes);
+      const info = ffprobe(file);
+      expect(Number(info.format.duration)).toBeGreaterThan(1.5);
+      const places = Object.entries(info.format.tags ?? {}).filter(([k]) => /location/i.test(k));
+      expect(places.every(([, value]) => value.trim() === '')).toBe(true);
+    }
+
+    // The zip holds the same (stored, so each file's bytes are in it as they are).
+    const zip = (await get(theo, `/api/media/zip?trip=${tripId}`)).bytes;
+    expect(zip.includes(jpeg)).toBe(true);
+    expect(zip.includes(EXIF_JPEG)).toBe(false);
+    expect(zip.includes('+34.0000-116.0000')).toBe(false);
+    // Nor does the original's own file id serve it.
+    const raw = await get(theo, `/api/files/${fileOf(photo, 'original')!.file_id}`);
+    expect(raw.status).toBe(404);
+  });
+});
+
 describe.skipIf(!HAVE_TOOLS)('chat items', () => {
   it('shows a chat photo’s own file, with a thumbnail made here', async () => {
     await start();
@@ -703,7 +811,8 @@ describe.skipIf(!HAVE_TOOLS)('chat items', () => {
     const id = addChatItem(sent, ids.mari);
     await photos();
     const row = item(id);
-    expect(row).toMatchObject({ status: 'ready', taken_source: 'chat', width: 10, height: 10 });
+    // Its size as vips measured it (the phone said 10×10; the PNG is 1×1).
+    expect(row).toMatchObject({ status: 'ready', taken_source: 'chat', width: 1, height: 1 });
     const chatFile = (
       t.db
         .prepare('SELECT file_id FROM message_attachments WHERE id = ?')
@@ -749,6 +858,64 @@ describe.skipIf(!HAVE_TOOLS)('chat items', () => {
     ]);
     // Chat videos play their MP4: no HLS.
     expect((await get(theo, `/api/media/items/${id}/hls/master.m3u8`)).status).toBe(404);
+  });
+
+  it('measures a chat photo before vips reads it, refusing a huge one', async () => {
+    await start();
+    // A 69-byte PNG that says it's 20000×20000 (400 megapixels).
+    const chunk = (type: string, data: Buffer) => {
+      const body = Buffer.concat([Buffer.from(type), data]);
+      const len = Buffer.alloc(4);
+      len.writeUInt32BE(data.length);
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE(zlib.crc32(body));
+      return Buffer.concat([len, body, crc]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(20000, 0);
+    ihdr.writeUInt32BE(20000, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 2;
+    const huge = Buffer.concat([
+      Buffer.from('89504e470d0a1a0a', 'hex'),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', zlib.deflateSync(Buffer.alloc(100))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    const sent = await say(mari, {
+      uploads: [{ id: await upload(t, mari, huge, { mime: 'image/png' }) }],
+    });
+    const id = addChatItem(sent, ids.mari);
+    await photos();
+    expect(item(id)).toMatchObject({ status: 'failed', tries: 0 });
+    expect(fileOf(id, 'thumb')).toBeUndefined();
+  });
+
+  it('takes a frame from the video when its poster isn’t a picture', async () => {
+    await start();
+    const sent = await say(mari, {
+      uploads: [{ id: await upload(t, mari, smallVideo, { mime: 'video/quicktime' }) }],
+    });
+    const id = addChatItem(sent, ids.mari);
+    await t.s.jobs.runNow(MEDIA_JOB);
+    // A chat ffmpeg that was taken over left an SVG as the poster (vips would read it).
+    const svg = t.s.files.put(
+      {
+        kind: 'chat-poster',
+        mime: 'image/jpeg',
+        bytes: Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48"/></svg>',
+        ),
+        createdBy: null,
+      },
+      t.clock.now(),
+    );
+    t.db
+      .prepare('UPDATE message_attachments SET poster_file_id = ? WHERE id = ?')
+      .run(svg, sent.attachments[0]!.id);
+    await photos();
+    expect(item(id)).toMatchObject({ status: 'ready', width: 320, height: 240 });
+    expect(filesOf(id).map((f) => f.role)).toEqual(['thumb', 'video']);
   });
 
   it('fails when the chat video couldn’t be converted', async () => {

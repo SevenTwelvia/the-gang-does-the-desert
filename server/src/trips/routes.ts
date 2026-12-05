@@ -34,6 +34,7 @@ import { getUser, type UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
 import { moneyChanged } from '../money/alerts';
 import { canSeeItem, getMediaItem, mediaFileAllowed, mediaViewer } from '../media/access';
+import { manyMediaRefsChanged } from '../media/chatLink';
 import { mediaChanged } from '../media/events';
 import { eraseMediaItems } from '../media/repo';
 import { homeMedia } from '../media/routes';
@@ -295,6 +296,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     const changes: TripChange[] = [];
     const announce: string[] = [];
     const newOrganizers: UserRow[] = [];
+    // An uploaded cover that was taken off: its file goes once the trip no longer points at it.
+    let dropFile = null as string | null;
     tx(s.db, () => {
       const t = { ...before };
       if (input.name !== undefined && input.name !== t.name) {
@@ -351,8 +354,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       }
       if (input.removeCover && t.cover_file_id) {
         changes.push({ field: 'Cover', from: 'photo', to: 'none' });
-        // A cover picked from Media is the item's own file: it stays with the item.
-        if (!t.cover_media_id) s.files.remove(t.cover_file_id);
+        // A cover picked from Media is the item's own file: it stays with the item. An uploaded
+        // one is removed after the trip stops pointing at it (its foreign key).
+        if (!t.cover_media_id) dropFile = t.cover_file_id;
         t.cover_file_id = null;
         t.cover_media_id = null;
         t.accent = null;
@@ -392,6 +396,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         );
       logEdit(s, t.id, user.id, changes, now);
     });
+    if (dropFile) s.files.remove(dropFile);
     const trip = getTrip(s.db, before.id)!;
     if (changes.length) {
       if (tripStatus(dates(trip), now) !== 'past') {
@@ -438,12 +443,12 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         'Payments are confirmed on this trip, so it stays. Refund or forgive in Money instead.',
       );
     }
+    // Its photos and videos are erased, trash included, with their own files (a cover picked
+    // from Media is one of them).
+    const media = s.db
+      .prepare('SELECT id, message_id FROM media_items WHERE trip_id = ?')
+      .all(trip.id) as { id: string; message_id: string | null }[];
     tx(s.db, () => {
-      // Its photos and videos are erased, trash included, with their own files (a cover
-      // picked from Media is one of them).
-      const media = s.db.prepare('SELECT id FROM media_items WHERE trip_id = ?').all(trip.id) as {
-        id: string;
-      }[];
       eraseMediaItems(
         s,
         media.map((m) => m.id),
@@ -460,6 +465,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       { type: 'trip_deleted', actorId: user.id, data: { name: trip.name } },
       now,
     );
+    // Chat messages sharing those items, and the ones they came from ("Also in Media"), update.
+    manyMediaRefsChanged(s, media);
     changed();
     return { ok: true };
   });

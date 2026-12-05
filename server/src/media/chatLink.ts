@@ -1,12 +1,15 @@
+import { MEDIA_TRASH_DAYS } from '@dg/shared';
 import { touchMessages } from '../chat/repo';
 import type { Services } from '../services';
-import { currentTrip } from '../trips/repo';
+import { currentTrip, fallbackCover, getTrip } from '../trips/repo';
 import { getUser } from '../users/repo';
 import { newId } from '../util/crypto';
-import { canUploadTo, mediaViewer } from './access';
+import { canSeeInTrash, canUploadTo, getMediaItem, mediaViewer } from './access';
 import { mediaChanged } from './events';
 import { MEDIA_PHOTOS_JOB } from './jobs';
+import { notifyPendingTags } from './notify';
 import { eraseMediaItems } from './repo';
+import { indexMedia } from './search';
 
 /**
  * Chat photos and videos in Media (requirements §7, "Also add to Media"). Each such attachment
@@ -105,11 +108,84 @@ export function createChatItems(s: Services, messageId: string): number {
 }
 
 /**
+ * The fallback covers (most-favorited photos) of the trips a message's items are in, for trips
+ * without a cover of their own: take it before unsending or restoring the message and hand it to
+ * messageMediaChanged, so a trip whose fallback was one of them updates.
+ */
+export function messageCovers(s: Services, messageId: string): Map<string, string | null> {
+  const trips = s.db
+    .prepare('SELECT DISTINCT trip_id FROM media_items WHERE message_id = ?')
+    .all(messageId) as { trip_id: string }[];
+  const covers = new Map<string, string | null>();
+  for (const { trip_id: id } of trips) {
+    const trip = getTrip(s.db, id);
+    if (trip && !trip.cover_file_id) covers.set(id, fallbackCover(s.db, id)?.mediaId ?? null);
+  }
+  return covers;
+}
+
+/**
+ * "Add to Media" again on a message whose items the author deleted in Media: they come back
+ * from Media's trash (while it can still be restored), as the restore there would. Returns how
+ * many came back.
+ */
+export function restoreChatItems(s: Services, messageId: string, userId: string): number {
+  const { db } = s;
+  const user = getUser(db, userId);
+  if (!user || user.status !== 'active') return 0;
+  const v = mediaViewer(s, user);
+  const now = s.now();
+  const rows = (
+    db
+      .prepare(
+        `SELECT id FROM media_items WHERE message_id = ? AND source = 'chat' AND uploader_id = ?
+           AND deleted_at IS NOT NULL AND deleted_at > ?`,
+      )
+      .all(messageId, userId, now - MEDIA_TRASH_DAYS * 24 * 3_600_000) as { id: string }[]
+  )
+    .map((r) => getMediaItem(s, r.id)!)
+    .filter((row) => canSeeInTrash(s, v, row));
+  if (!rows.length) return 0;
+  const trips = new Map<string, string | null>();
+  for (const row of rows) {
+    const trip = getTrip(db, row.trip_id);
+    if (trip && !trip.cover_file_id && !trips.has(trip.id)) {
+      trips.set(trip.id, fallbackCover(db, trip.id)?.mediaId ?? null);
+    }
+  }
+  db.transaction(() => {
+    for (const row of rows) {
+      db.prepare(
+        'UPDATE media_items SET deleted_at = NULL, deleted_by = NULL, updated_at = ? WHERE id = ?',
+      ).run(now, row.id);
+      indexMedia(db, row.id);
+    }
+  })();
+  for (const tripId of new Set(rows.map((r) => r.trip_id))) mediaChanged(s, tripId);
+  if ([...trips].some(([id, was]) => (fallbackCover(db, id)?.mediaId ?? null) !== was)) {
+    s.hub.broadcast({ type: 'trips-changed' });
+  }
+  for (const row of rows) {
+    notifyPendingTags(s, row.id);
+    mediaRefsChanged(s, row.id);
+  }
+  // One deleted while its thumbnail was still being made carries on now.
+  if (rows.some((r) => r.status === 'processing')) s.jobs.kick(MEDIA_PHOTOS_JOB);
+  touchMessages(s, [messageId]);
+  return rows.length;
+}
+
+/**
  * A message was unsent, removed or restored: its items leave or come back to Media, and
  * messages sharing them update. Gone from Media, one can't stay a trip's cover (its file would
  * no longer be served): the trip goes back to its fallback, as when a cover photo is hidden.
+ * `before` (messageCovers, taken before the change) tells trips showing one as their fallback.
  */
-export function messageMediaChanged(s: Services, messageId: string): void {
+export function messageMediaChanged(
+  s: Services,
+  messageId: string,
+  before: Map<string, string | null> = new Map(),
+): void {
   const { db } = s;
   const items = db
     .prepare('SELECT id, trip_id FROM media_items WHERE message_id = ?')
@@ -150,7 +226,11 @@ export function messageMediaChanged(s: Services, messageId: string): void {
     })();
   }
   for (const tripId of new Set(items.map((i) => i.trip_id))) mediaChanged(s, tripId);
-  if (covers) s.hub.broadcast({ type: 'trips-changed' });
+  const fallbackMoved = [...before].some(([tripId, was]) => {
+    const trip = getTrip(db, tripId);
+    return !!trip && !trip.cover_file_id && (fallbackCover(db, tripId)?.mediaId ?? null) !== was;
+  });
+  if (covers || fallbackMoved) s.hub.broadcast({ type: 'trips-changed' });
   // Messages sharing these items show them as unavailable (or available again).
   for (const i of items) mediaRefsChanged(s, i.id);
   s.jobs.kick(MEDIA_PHOTOS_JOB);
@@ -177,13 +257,22 @@ export function eraseMessageMedia(s: Services, messageId: string): Set<string> {
  * sharing it update.
  */
 export function mediaRefsChanged(s: Services, mediaId: string, messageId?: string | null): void {
+  manyMediaRefsChanged(s, [{ id: mediaId, message_id: messageId ?? null }]);
+}
+
+/** mediaRefsChanged for many items at once (a deleted trip's): one look through the chat. */
+export function manyMediaRefsChanged(
+  s: Services,
+  items: Array<{ id: string; message_id: string | null }>,
+): void {
+  if (!items.length) return;
   const shared = s.db
     .prepare(
-      `SELECT id FROM messages WHERE kind = 'text' AND json_extract(data, '$.media.id') = ?
-         AND erased_at IS NULL`,
+      `SELECT id FROM messages WHERE kind = 'text' AND erased_at IS NULL
+         AND json_extract(data, '$.media.id') IN (SELECT value FROM json_each(?))`,
     )
-    .all(mediaId) as { id: string }[];
+    .all(JSON.stringify(items.map((i) => i.id))) as { id: string }[];
   const ids = shared.map((r) => r.id);
-  if (messageId) ids.push(messageId);
+  for (const i of items) if (i.message_id) ids.push(i.message_id);
   if (ids.length) touchMessages(s, ids);
 }

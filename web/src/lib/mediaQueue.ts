@@ -8,6 +8,10 @@
 //
 // The decisions are pure functions (tested in mediaQueue.test.ts); MediaQueueEngine runs them
 // against a store, an upload transport and the Media API, all passed in so tests use fakes.
+//
+// With the app open in several tabs, one tab runs the queue (it holds a Web Lock); the others
+// show what it's doing (it broadcasts its entries) and pass what's added or tapped to it, files
+// included. When it closes, the next tab takes over from the store.
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -215,6 +219,40 @@ export function afterFailure(e: StoredEntry, err: unknown, now: number): StoredE
   return { ...e, status: 'waiting', attempts, offline, nextAt: now + retryDelay(attempts) };
 }
 
+/**
+ * "Too many uploads" (429) is about the person, not the file: the whole queue waits this long
+ * (what the server asks for, at least the usual backoff), rather than trying each file in turn.
+ * Null for any other failure.
+ */
+export function rateLimitPause(err: unknown, attempts: number): number | null {
+  if (!(err instanceof ApiError) || err.status !== 429) return null;
+  return Math.max((err.retryAfter ?? 0) * 1000, retryDelay(attempts));
+}
+
+/**
+ * Saving answered "We couldn't find that upload" (a 404 on the `uploadId` field, not a missing
+ * trip): the server threw the finished upload away (a day without being saved, as when signal
+ * dropped right after the last piece). The file has to go up again.
+ */
+export function uploadGone(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 404 && err.field === 'uploadId';
+}
+
+/** An entry whose upload the server lost: back to the start, or to "pick it again". */
+export function reupload(e: StoredEntry, hasFile: boolean, now: number): StoredEntry {
+  return {
+    ...e,
+    uploaded: false,
+    uploadId: null,
+    checked: false,
+    status: hasFile ? 'waiting' : 'needs-file',
+    error: null,
+    attempts: 0,
+    nextAt: now,
+    offline: false,
+  };
+}
+
 /** An entry as it comes back after the app restarted (`hasFile`: its file was kept). */
 export function restored(e: StoredEntry, hasFile: boolean): StoredEntry {
   if (FINISHED.has(e.status)) return e;
@@ -256,6 +294,81 @@ export interface QueueDeps {
   online?: () => boolean;
   /** Object URLs for previews (tests pass fakes). */
   previews?: { create: (blob: Blob) => string; revoke: (url: string) => void };
+  /** The app's other tabs (none: this tab runs its queue on its own). */
+  tabs?: QueueTabs;
+}
+
+/** What the tabs of one browser tell each other about the queue. */
+export type TabMessage =
+  /** The running tab's entries (and progress), after each change. */
+  | { type: 'state'; userId: string; entries: StoredEntry[]; progress: Array<[string, number]> }
+  /** A tab that doesn't run the queue added files: the running tab takes them on. */
+  | {
+      type: 'add';
+      userId: string;
+      entries: StoredEntry[];
+      files: Array<[string, Blob]>;
+      holdMs: number;
+    }
+  /** A change tapped in a tab that doesn't run the queue. */
+  | { type: 'call'; userId: string; call: TabCall }
+  /** A tab opened: the running tab sends its state. */
+  | { type: 'hello'; userId: string }
+  /** Signed out in one tab: every tab drops the queue. */
+  | { type: 'cleared'; userId: string };
+
+export type TabCall =
+  | { name: 'moveTo'; ids: string[]; trip: { id: string; name: string } }
+  | { name: 'hold'; ids: string[]; ms: number }
+  | { name: 'setDetails'; ids: string[]; details: BatchDetails }
+  | { name: 'retry'; id: string }
+  | { name: 'remove'; id: string }
+  | { name: 'repick'; id: string; file: File }
+  | { name: 'clearFinished' };
+
+/** One tab runs the queue; the others talk to it (lib's browserTabs, or a fake in tests). */
+export interface QueueTabs {
+  /** Waits to run the queue; `granted` once this tab may. The function returned lets go. */
+  lead(name: string, granted: () => void): () => void;
+  post(message: TabMessage): void;
+  listen(handler: (message: TabMessage) => void): () => void;
+}
+
+/** Web Locks and BroadcastChannel, when the browser has both (else each tab runs its own). */
+export function browserTabs(): QueueTabs | undefined {
+  if (typeof navigator === 'undefined' || !navigator.locks) return undefined;
+  if (typeof BroadcastChannel === 'undefined') return undefined;
+  const channel = new BroadcastChannel('dg-media-queue');
+  return {
+    lead(name, granted) {
+      const abort = new AbortController();
+      const held: { release: (() => void) | null } = { release: null };
+      navigator.locks
+        .request(name, { signal: abort.signal }, () => {
+          granted();
+          return new Promise<void>((resolve) => {
+            held.release = resolve;
+          });
+        })
+        .catch(() => undefined);
+      return () => {
+        if (held.release) held.release();
+        else abort.abort();
+      };
+    },
+    post(message) {
+      try {
+        channel.postMessage(message);
+      } catch {
+        // A file the browser can't pass on: that tab keeps it until it runs the queue itself.
+      }
+    },
+    listen(handler) {
+      const on = (e: MessageEvent<TabMessage>) => handler(e.data);
+      channel.addEventListener('message', on);
+      return () => channel.removeEventListener('message', on);
+    },
+  };
 }
 
 /** Looks again this long after saving for a duplicate the server found while processing. */
@@ -282,6 +395,15 @@ export class MediaQueueEngine {
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private timerAt = 0;
+  /** After a 429, nothing starts before this (any entry). */
+  private pausedUntil = 0;
+  /** Whether this tab runs the queue (with other tabs, only the one holding the lock does). */
+  private leading: boolean;
+  private letGo: (() => void) | null = null;
+  private readonly unlisten: () => void;
+  private broadcastTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Another tab signed out: this queue has stopped (the app drops it). */
+  onCleared: () => void = () => undefined;
   private readonly now: () => number;
   private readonly online: () => boolean;
   readonly ready: Promise<void>;
@@ -294,8 +416,121 @@ export class MediaQueueEngine {
   ) {
     this.now = deps.now ?? (() => Date.now());
     this.online = deps.online ?? (() => typeof navigator === 'undefined' || navigator.onLine);
+    this.leading = !deps.tabs;
     this.view = this.makeView();
+    this.unlisten = deps.tabs?.listen((m) => this.fromTab(m)) ?? (() => undefined);
     this.ready = this.load();
+  }
+
+  /** Whether this tab runs the queue (tests). */
+  get isLeading(): boolean {
+    return this.leading;
+  }
+
+  // ---- Other tabs ----
+
+  private fromTab(m: TabMessage): void {
+    if (this.stopped || m.userId !== this.userId) return;
+    if (m.type === 'cleared') {
+      this.stop();
+      this.onCleared();
+      return;
+    }
+    if (this.leading) {
+      if (m.type === 'hello') this.broadcast();
+      else if (m.type === 'add') this.takeOn(m.entries, new Map(m.files), m.holdMs);
+      else if (m.type === 'call') this.run(m.call);
+      return;
+    }
+    if (m.type === 'state') this.mirror(m.entries, m.progress);
+  }
+
+  /** Runs a change here (this tab runs the queue) or passes it on (another tab does). */
+  private pass(call: TabCall): boolean {
+    if (this.leading || !this.deps.tabs) return false;
+    this.deps.tabs.post({ type: 'call', userId: this.userId, call });
+    return true;
+  }
+
+  private run(c: TabCall): void {
+    if (c.name === 'moveTo') this.moveTo(c.ids, c.trip);
+    else if (c.name === 'hold') this.hold(c.ids, c.ms);
+    else if (c.name === 'setDetails') this.setDetails(c.ids, c.details);
+    else if (c.name === 'retry') this.retry(c.id);
+    else if (c.name === 'remove') this.remove(c.id);
+    else if (c.name === 'repick') this.repick(c.id, c.file);
+    else this.clearFinished();
+  }
+
+  /** Tells the other tabs what the queue looks like now (a few times a second at most). */
+  private broadcast(): void {
+    const tabs = this.deps.tabs;
+    if (!tabs || !this.leading || this.stopped || this.broadcastTimer) return;
+    this.broadcastTimer = setTimeout(() => {
+      this.broadcastTimer = null;
+      if (!this.leading || this.stopped) return;
+      tabs.post({
+        type: 'state',
+        userId: this.userId,
+        entries: this.items,
+        progress: [...this.progress],
+      });
+    }, 200);
+  }
+
+  /** The running tab's entries, shown here. Files this tab holds stay until they're sent. */
+  private mirror(entries: StoredEntry[], progress: Array<[string, number]>): void {
+    this.items = entries;
+    this.progress.clear();
+    for (const [id, p] of progress) this.progress.set(id, p);
+    for (const id of [...this.files.keys()]) {
+      const e = this.find(id);
+      if (!e || FINISHED.has(e.status)) {
+        this.files.delete(id);
+        this.dropPreview(id);
+      }
+    }
+    this.changed();
+  }
+
+  /** Becomes the tab that runs the queue: picks it up from the store, plus files added here. */
+  private async takeOver(): Promise<void> {
+    await this.ready;
+    // Nothing runs here until the queue is read back (what this tab shows may be a moment old).
+    try {
+      const stored = await this.deps.store.entries(this.userId);
+      const back: StoredEntry[] = [];
+      for (const e of stored) {
+        let file = this.files.get(e.id) ?? null;
+        if (!file && e.kept && !FINISHED.has(e.status)) file = await this.deps.store.getFile(e.id);
+        if (file) this.setFile(e.id, file, e.kind);
+        back.push(restored(e, !!file));
+      }
+      // Added here just as the other tab closed, before it wrote them down.
+      const known = new Set(stored.map((e) => e.id));
+      const mine = this.items.filter(
+        (e) => !known.has(e.id) && this.files.has(e.id) && !FINISHED.has(e.status),
+      );
+      // Let go meanwhile (signed out, or the app closed).
+      if (this.stopped || !this.letGo) return;
+      this.leading = true;
+      // (Still as added: nothing ran them here.)
+      this.items = [...back, ...mine];
+      for (const id of [...this.files.keys()]) {
+        if (!this.find(id)) {
+          this.files.delete(id);
+          this.dropPreview(id);
+        }
+      }
+      for (const e of mine) this.persist(e);
+      void this.keep(mine).then(() => this.kick());
+      this.changed();
+    } catch {
+      // Storage unreadable: carry on with what this tab has.
+      if (this.stopped || !this.letGo) return;
+      this.leading = true;
+    }
+    this.kick();
   }
 
   private async load(): Promise<void> {
@@ -333,6 +568,7 @@ export class MediaQueueEngine {
   private changed(): void {
     this.view = this.makeView();
     this.listeners.forEach((l) => l());
+    this.broadcast();
   }
 
   private makeView(): MediaQueue {
@@ -400,7 +636,8 @@ export class MediaQueueEngine {
   // ---- Saving ----
 
   private persist(e: StoredEntry): void {
-    if (this.stopped) return;
+    // Only the tab running the queue writes it down (the others show its entries).
+    if (this.stopped || !this.leading) return;
     void this.deps.store.putEntry(e).catch(() => undefined);
   }
 
@@ -489,16 +726,45 @@ export class MediaQueueEngine {
       ids.push(entry.id);
     }
     if (!added.length) return { ids, refused };
+    if (!this.leading && this.deps.tabs) {
+      // Another tab runs the queue: it gets the entries and their files (this tab keeps the
+      // files too, in case it has to take over).
+      this.items = [...this.items, ...added];
+      this.changed();
+      this.deps.tabs.post({
+        type: 'add',
+        userId: this.userId,
+        entries: added,
+        files: added.map((e) => [e.id, this.files.get(e.id)!]),
+        holdMs: opts.holdMs ?? 0,
+      });
+      return { ids, refused };
+    }
+    this.adopt(added, opts.holdMs ?? 0);
+    return { ids, refused };
+  };
+
+  /** New entries join the queue: written down, files kept, and started (or held). */
+  private adopt(added: StoredEntry[], holdMs: number): void {
     this.items = [...this.items, ...added];
     this.changed();
     // The entries are written first (cheap), then the files one by one; uploading starts at once
     // rather than after every file has been copied.
     for (const e of added) this.persist(e);
     void this.keep(added).then(() => this.kick());
-    if (opts.holdMs) this.wakeAt(now + opts.holdMs);
+    if (holdMs) this.wakeAt(this.now() + holdMs);
     else this.kick();
-    return { ids, refused };
-  };
+  }
+
+  /** Entries another tab added, with their files. */
+  private takeOn(entries: StoredEntry[], files: Map<string, Blob>, holdMs: number): void {
+    const fresh = entries.filter((e) => e.userId === this.userId && !this.find(e.id));
+    for (const e of fresh) {
+      const file = files.get(e.id);
+      if (file) this.setFile(e.id, file, e.kind);
+    }
+    if (fresh.length) this.adopt(fresh, holdMs);
+  }
 
   /** Writes files small enough to keep, so their uploads survive a restart. */
   private async keep(added: StoredEntry[]): Promise<void> {
@@ -526,8 +792,17 @@ export class MediaQueueEngine {
   }
 
   moveTo = (ids: string[], trip: { id: string; name: string }): string[] => {
+    if (this.pass({ name: 'moveTo', ids, trip })) {
+      // What the running tab will move, as far as this one can tell.
+      const busy = this.items.find((e) => e.status === 'uploading' || e.status === 'saving');
+      return ids.filter((id) => {
+        const e = this.find(id);
+        return !!e && (e.tripId === trip.id || canMove(e, busy?.id ?? null));
+      });
+    }
     const activeUpload = this.active && this.active.phase !== 'hash' ? this.active.id : null;
     const moved: string[] = [];
+    const again: StoredEntry[] = [];
     for (const id of ids) {
       const e = this.find(id);
       if (!e) continue;
@@ -548,12 +823,16 @@ export class MediaQueueEngine {
       });
       // A duplicate in one trip may not be in the other: its file is needed again.
       if (!this.files.has(id)) this.update(id, { status: 'needs-file' });
+      // A duplicate's kept copy was let go: keep it again, so a restart doesn't lose it.
+      else if (e.status === 'duplicate') again.push(this.find(id)!);
     }
+    if (again.length) void this.keep(again).then(() => this.kick());
     this.kick();
     return moved;
   };
 
   hold = (ids: string[], ms: number): void => {
+    if (this.pass({ name: 'hold', ids, ms })) return;
     const now = this.now();
     const activeUpload = this.active && this.active.phase !== 'hash' ? this.active.id : null;
     for (const id of ids) {
@@ -567,6 +846,7 @@ export class MediaQueueEngine {
   };
 
   setDetails = (ids: string[], details: BatchDetails): void => {
+    if (this.pass({ name: 'setDetails', ids, details })) return;
     for (const id of ids) {
       const e = this.find(id);
       if (e && takesDetails(e)) this.update(id, { details: { ...details } });
@@ -574,6 +854,7 @@ export class MediaQueueEngine {
   };
 
   retry = (id: string): void => {
+    if (this.pass({ name: 'retry', id })) return;
     const e = this.find(id);
     if (!e || e.status !== 'failed') return;
     const hasFile = e.uploaded || this.files.has(id);
@@ -588,6 +869,14 @@ export class MediaQueueEngine {
   };
 
   remove = (id: string): void => {
+    if (this.pass({ name: 'remove', id })) {
+      // Gone from the list at once; the running tab confirms.
+      this.items = this.items.filter((i) => i.id !== id);
+      this.files.delete(id);
+      this.dropPreview(id);
+      this.changed();
+      return;
+    }
     if (this.active?.id === id) {
       this.active.cancelled = 'removed';
       this.active.abort.abort();
@@ -603,12 +892,17 @@ export class MediaQueueEngine {
   repick = (id: string, file: File): void => {
     const e = this.find(id);
     if (!e || e.status !== 'needs-file' || !fileMatches(e, file)) return;
+    if (this.pass({ name: 'repick', id, file })) {
+      this.setFile(id, file, e.kind);
+      return;
+    }
     this.setFile(id, file, e.kind);
     this.update(id, { status: 'waiting', error: null, attempts: 0, nextAt: this.now() });
     void this.keep([this.find(id)!]).then(() => this.kick());
   };
 
   clearFinished = (): void => {
+    if (this.pass({ name: 'clearFinished' })) return;
     for (const e of this.items.filter((i) => FINISHED.has(i.status))) this.remove(e.id);
   };
 
@@ -645,6 +939,8 @@ export class MediaQueueEngine {
 
   /** Works through what's due, one at a time. Calls while it runs make it look again. */
   pump(): Promise<void> {
+    // Another tab runs the queue.
+    if (!this.leading) return this.running ?? Promise.resolve();
     if (this.running) {
       this.again = true;
       return this.running;
@@ -667,10 +963,12 @@ export class MediaQueueEngine {
   }
 
   private async work(): Promise<void> {
-    while (!this.stopped) {
+    while (!this.stopped && this.leading) {
       if (!this.online()) return;
       await this.followUps();
       const now = this.now();
+      // "Too many uploads": nothing goes until the server said it would take more.
+      if (now < this.pausedUntil) break;
       const next = nextToRun(this.items, now, this.hasFile);
       if (!next) break;
       const ok = await this.runOne(next);
@@ -699,6 +997,8 @@ export class MediaQueueEngine {
       cancelled: null,
     };
     this.active = active;
+    // Uploaded on an earlier try: if saving finds the upload gone, it goes up again.
+    const uploadedBefore = e.uploaded;
     try {
       if (!e.uploaded) {
         const blob = this.files.get(e.id);
@@ -740,8 +1040,11 @@ export class MediaQueueEngine {
       }
       const current = this.find(e.id);
       if (!current) return true;
-      const next = afterFailure(current, err, this.now());
-      this.update(e.id, next);
+      if (active.phase === 'save' && uploadedBefore && uploadGone(err)) {
+        this.update(e.id, reupload(current, this.files.has(e.id), this.now()));
+        return true;
+      }
+      this.update(e.id, this.paused(afterFailure(current, err, this.now()), err));
       return failureKind(err) !== 'retry';
     } finally {
       this.progress.delete(e.id);
@@ -821,6 +1124,7 @@ export class MediaQueueEngine {
             duplicateOf: this.nameOf(dup.uploader),
             mediaId: dup.mediaId,
             checked: true,
+            kept: false,
           });
           // The file stays in memory (Change trip may still move it), not on the device.
           void this.deps.store.removeFile(id).catch(() => undefined);
@@ -840,7 +1144,7 @@ export class MediaQueueEngine {
       for (const id of failing) {
         const current = this.find(id);
         if (current && current.tripId === tripId && current.status === 'waiting') {
-          this.update(id, afterFailure(current, err, this.now()));
+          this.update(id, this.paused(afterFailure(current, err, this.now()), err));
         }
       }
       return failureKind(err) !== 'retry';
@@ -877,6 +1181,14 @@ export class MediaQueueEngine {
     }
   }
 
+  /** After a 429: the whole queue waits, and the entry that got it waits at least as long. */
+  private paused(next: StoredEntry, err: unknown): StoredEntry {
+    const pause = rateLimitPause(err, next.attempts);
+    if (pause === null) return next;
+    this.pausedUntil = Math.max(this.pausedUntil, this.now() + pause);
+    return { ...next, nextAt: Math.max(next.nextAt, this.pausedUntil) };
+  }
+
   private setProgress(id: string, fraction: number): void {
     const before = Math.floor((this.progress.get(id) ?? -1) * 100);
     this.progress.set(id, Math.max(0, Math.min(1, fraction)));
@@ -902,7 +1214,9 @@ export class MediaQueueEngine {
   private scheduleWake(): void {
     const times = this.items.flatMap((e) => {
       if (e.status === 'done' && e.followUpAt !== null) return [e.followUpAt];
-      if (e.status === 'waiting' && (e.uploaded || this.files.has(e.id))) return [e.nextAt];
+      if (e.status === 'waiting' && (e.uploaded || this.files.has(e.id))) {
+        return [Math.max(e.nextAt, this.pausedUntil)];
+      }
       return [];
     });
     if (!times.length) return;
@@ -920,19 +1234,55 @@ export class MediaQueueEngine {
     window.addEventListener('online', kick);
     window.addEventListener('offline', offline);
     document.addEventListener('visibilitychange', kick);
+    const unlead = this.lead();
     this.kick();
     return () => {
       window.removeEventListener('online', kick);
       window.removeEventListener('offline', offline);
       document.removeEventListener('visibilitychange', kick);
+      unlead();
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
     };
   }
 
+  /**
+   * With other tabs: waits to run the queue (and asks the running tab for its state meanwhile).
+   * The function returned lets go, so another tab can take over.
+   */
+  lead(): () => void {
+    const tabs = this.deps.tabs;
+    if (!tabs || this.stopped) return () => undefined;
+    this.letGo?.();
+    const letGo = tabs.lead(`dg-media-queue:${this.userId}`, () => void this.takeOver());
+    this.letGo = letGo;
+    tabs.post({ type: 'hello', userId: this.userId });
+    return () => {
+      if (this.letGo !== letGo) return;
+      this.letGo = null;
+      letGo();
+      this.stepDown();
+    };
+  }
+
+  /** Lets another tab run the queue: what was going here stops (it resumes there). */
+  private stepDown(): void {
+    if (!this.leading || !this.deps.tabs) return;
+    this.leading = false;
+    if (this.active) {
+      this.active.cancelled = 'preempted';
+      this.active.abort.abort();
+    }
+  }
+
   /** Stops for good (signing out): ends the upload running and lets go of the files. */
   stop(): void {
     this.stopped = true;
+    this.unlisten();
+    this.letGo?.();
+    this.letGo = null;
+    if (this.broadcastTimer) clearTimeout(this.broadcastTimer);
+    this.broadcastTimer = null;
     if (this.active) {
       this.active.cancelled = 'removed';
       this.active.abort.abort();
@@ -965,6 +1315,12 @@ const EMPTY: MediaQueue = {
 };
 
 let current: MediaQueueEngine | null = null;
+/** This tab's link to the app's other tabs (one channel per tab), if the browser has one. */
+let tabs: QueueTabs | undefined | null = null;
+function sharedTabs(): QueueTabs | undefined {
+  if (tabs === null) tabs = browserTabs();
+  return tabs;
+}
 let unsubscribe: (() => void) | null = null;
 let storePromise: Promise<MediaQueueStore> | null = null;
 const listeners = new Set<() => void>();
@@ -1011,9 +1367,15 @@ export function mediaQueueFor(userId: string): MediaQueueEngine {
       create: mediaApi.create,
       fetchItem: (id) => fetchMediaItem(id),
       hash: sha256Hex,
+      tabs: sharedTabs(),
     }),
   );
-  return current!;
+  const q = current!;
+  // Signed out in another tab: this one lets go of the queue too.
+  q.onCleared = () => {
+    if (current === q) setCurrent(null);
+  };
+  return q;
 }
 
 const subscribe = (l: () => void) => {
@@ -1045,6 +1407,7 @@ export function useMediaQueueRunner(meId: string): void {
 /** Signing out (or leaving) empties the queue on this device, files included. */
 export function clearMediaQueue(): void {
   const prev = current;
+  if (prev) sharedTabs()?.post({ type: 'cleared', userId: prev.userId });
   prev?.stop();
   setCurrent(null);
   void sharedStore()

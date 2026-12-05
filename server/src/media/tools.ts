@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,11 +26,16 @@ export class ToolMissing extends Error {}
  */
 export class SandboxBroken extends ToolMissing {}
 
-/** A tool ran but failed (or took too long); `stderr` is the end of what it printed. */
+/**
+ * A tool ran but failed (or took too long); `stderr` is the end of what it printed. `transient`:
+ * it didn't fail by itself (it couldn't start, took too long or was killed), so the file may
+ * well be fine and is worth another try.
+ */
 export class ToolFailed extends Error {
   constructor(
     message: string,
     readonly stderr = '',
+    readonly transient = false,
   ) {
     super(message);
   }
@@ -39,6 +44,11 @@ export class ToolFailed extends Error {
 const STDERR_KEEP = 2048;
 /** After a stop signal, how long the helper gets to stop the tool before it's killed outright. */
 const HELPER_GRACE_MS = 5_000;
+/**
+ * After a tool ends, how long its output may take to drain: something it started (that the
+ * helper couldn't stop, or without the helper) may hold the pipes open for good.
+ */
+const PIPE_GRACE_MS = 2_000;
 const STDOUT_MAX = 1024 * 1024;
 /** Work folders' names start with this (leftovers are found by it). */
 export const TMP_PREFIX = 'media-';
@@ -71,6 +81,13 @@ export function findTool(bin: string): string | null {
 
 let niceBin: string | null | undefined;
 const TOOL_PATH = '/usr/local/bin:/usr/bin:/bin';
+/**
+ * The rest of a tool's environment (the helper sets the same): libvips' loaders for formats a
+ * photo never is (PDF, SVG, MATLAB, FITS and the like, which vips marks untrusted) are off, so a
+ * file passed off as a photo can't reach them; and temporary files go in the work folder (deleted
+ * with it), not /tmp.
+ */
+const TOOL_ENV = { VIPS_BLOCK_UNTRUSTED: '1', TMPDIR: '.' };
 
 /**
  * Starts a program and collects its output: no shell, only PATH in its environment, killed
@@ -86,7 +103,7 @@ function spawnCollect(
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, argv, {
       cwd: opts.cwd,
-      env: { PATH: process.env.PATH ?? TOOL_PATH },
+      env: { PATH: process.env.PATH ?? TOOL_PATH, ...TOOL_ENV },
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
     });
@@ -113,19 +130,33 @@ function spawnCollect(
       finalKill.unref();
     }, opts.timeoutMs);
     timer.unref();
+    let drain: NodeJS.Timeout | undefined;
     const stop = () => {
       clearTimeout(timer);
       if (finalKill) clearTimeout(finalKill);
+      if (drain) clearTimeout(drain);
     };
+    // 'close' waits for the output pipes too: once the tool has ended, they get a moment, then
+    // they're let go (so a lane never waits on a leftover forever).
+    child.on('exit', () => {
+      drain = setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }, PIPE_GRACE_MS);
+      drain.unref();
+    });
     child.on('error', (err) => {
       stop();
-      reject(new ToolFailed(`${name}: ${err.message}`, stderr));
+      reject(new ToolFailed(`${name}: ${err.message}`, stderr, true));
     });
     child.on('close', (code, signal) => {
       stop();
-      if (timedOut) reject(new ToolFailed(`${name} took too long`, stderr));
+      if (timedOut) reject(new ToolFailed(`${name} took too long`, stderr, true));
       else if (code !== 0) {
-        reject(new ToolFailed(`${name} stopped (${signal ?? `exit ${code}`})`, stderr));
+        // Killed by a signal (out of memory, say; through the helper, exit 128 + the signal), or
+        // the helper's own refusal (126), isn't the file's fault.
+        const transient = signal !== null || (!!opts.helper && (code === 126 || (code ?? 0) > 128));
+        reject(new ToolFailed(`${name} stopped (${signal ?? `exit ${code}`})`, stderr, transient));
       } else resolve({ stdout, stderr });
     });
   });
@@ -149,15 +180,40 @@ export async function runTool(
   let argv = [exe, ...args];
   if (sandbox) {
     await requireSandbox(s, sandbox);
-    openToTool(opts.cwd);
     argv = [sandbox, ...argv];
   }
   // nice execs the helper (same process), so stop signals reach it.
   if (niceBin) argv = [niceBin, '-n', '10', ...argv];
-  return spawnCollect(argv[0]!, argv.slice(1), path.basename(exe), {
-    ...opts,
-    helper: !!sandbox,
+  const run = () =>
+    spawnCollect(argv[0]!, argv.slice(1), path.basename(exe), { ...opts, helper: !!sandbox });
+  if (!sandbox) return run();
+  return oneAtATime(sandbox, () => {
+    openToTool(s, opts.cwd, sandboxChecks.get(s.config)?.get(sandbox)?.gid ?? null);
+    return run();
   });
+}
+
+/** What runs (or waits to run) through each helper. */
+const helperQueue = new Map<string, Promise<unknown>>();
+
+/**
+ * One tool at a time through each helper, so per media user: when a tool ends, the helper kills
+ * every process of its user (whatever the tool left running), which would take another tool of
+ * that user with it. Each lane runs one tool at a time anyway; this covers tools run outside the
+ * lanes (they share the first helper) and the helper's checks.
+ */
+function oneAtATime<T>(helper: string, fn: () => Promise<T>): Promise<T> {
+  const before = helperQueue.get(helper) ?? Promise.resolve();
+  const run = before.then(fn);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  helperQueue.set(helper, tail);
+  void tail.then(() => {
+    if (helperQueue.get(helper) === tail) helperQueue.delete(helper);
+  });
+  return run;
 }
 
 // ---- The sandbox ----
@@ -182,17 +238,43 @@ export function helperFor(base: string, lane: string | null = currentLane()): st
   return slot ? `${base}-${slot}` : base;
 }
 
+/** Servers already told their work folders can't use the lanes' groups. */
+const toldNoGroups = new WeakSet<object>();
+
 /**
- * Lets the media user into a work folder: it may create files there and open the ones it's
- * told about (0733: write and enter, but not list), and read the inputs the app put there
- * (0644). What the tool writes comes back 0644 (the helper's umask), so the app can read it,
- * and the app owns the folder, so it can delete it all afterwards.
+ * Lets a lane's media user into a work folder: it may create files there and open the ones it's
+ * told about (write and enter, but not list), and read the inputs the app put there. With the
+ * lane's group (`gid`; the app is in the media users' groups, the YAML's group_add), the folder
+ * and inputs belong to that group and other users get nothing (01730, inputs 0640), so another
+ * lane's tool can't even enter; without it, everyone may write and enter (01733, inputs 0644).
+ * The sticky bit keeps the tool from renaming or deleting the app's inputs. What the tool writes
+ * comes back 0644 (the helper's umask), so the app can read it, and the app owns the folder, so
+ * it can delete it all afterwards.
  */
-function openToTool(dir: string): void {
-  const uid = process.getuid?.();
+function openToTool(s: Pick<Services, 'config' | 'log'>, dir: string, gid: number | null): void {
+  const uid = process.getuid?.() ?? -1;
   const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK, O_DIRECTORY } = fs.constants;
-  const open = (d: string) => {
-    fs.chmodSync(d, 0o733);
+  let group = gid;
+  const share = (fd: number, isDir: boolean) => {
+    if (group !== null) {
+      try {
+        fs.fchownSync(fd, uid, group);
+      } catch (err) {
+        if (!toldNoGroups.has(s.config)) {
+          toldNoGroups.add(s.config);
+          s.log.warn(
+            { err: (err as Error).message },
+            'The app isn’t in the media users’ groups (group_add in the app’s YAML, docs/SETUP.md), so each conversion’s work folder is open to every media user.',
+          );
+        }
+        group = null;
+      }
+    }
+    const open = group === null;
+    fs.fchmodSync(fd, isDir ? (open ? 0o1733 : 0o1730) : open ? 0o644 : 0o640);
+  };
+  const walk = (d: string, dfd: number) => {
+    share(dfd, true);
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       if (!e.isDirectory() && !e.isFile()) continue;
       const p = path.join(d, e.name);
@@ -211,14 +293,19 @@ function openToTool(dir: string): void {
         const st = fs.fstatSync(fd);
         // Only the app's own files: what the tool wrote is already readable (and isn't ours).
         if (st.uid !== uid) continue;
-        if (st.isFile()) fs.fchmodSync(fd, 0o644);
-        else if (st.isDirectory()) open(p);
+        if (st.isFile()) share(fd, false);
+        else if (st.isDirectory()) walk(p, fd);
       } finally {
         fs.closeSync(fd);
       }
     }
   };
-  open(dir);
+  const top = fs.openSync(dir, O_RDONLY | O_NOFOLLOW | O_DIRECTORY);
+  try {
+    walk(dir, top);
+  } finally {
+    fs.closeSync(top);
+  }
 }
 
 interface SandboxCheck {
@@ -226,6 +313,8 @@ interface SandboxCheck {
   failedAt: number | null;
   /** The user the helper ran its check as (once it passed). */
   uid: string | null;
+  /** Its group. */
+  gid: number | null;
 }
 /** Per server (its config), per helper. */
 const sandboxChecks = new WeakMap<object, Map<string, SandboxCheck>>();
@@ -246,15 +335,16 @@ export function requireSandbox(s: ToolServices, helper = s.config.mediaSandbox!)
   if (known && (known.failedAt === null || Date.now() - known.failedAt < RECHECK_MS)) {
     return known.check;
   }
-  const entry: SandboxCheck = { check: Promise.resolve(), failedAt: null, uid: null };
+  const entry: SandboxCheck = { check: Promise.resolve(), failedAt: null, uid: null, gid: null };
   const others = checks;
-  entry.check = checkSandbox(s, helper).then((uid) => {
+  entry.check = checkSandbox(s, helper).then(({ uid, gid }) => {
     for (const [other, e] of others) {
       if (other !== helper && e.uid === uid) {
         throw new SandboxBroken(`${helper} and ${other} both run tools as user ${uid}.`);
       }
     }
     entry.uid = uid;
+    entry.gid = gid;
   });
   checks.set(helper, entry);
   entry.check.catch((err: unknown) => {
@@ -264,8 +354,11 @@ export function requireSandbox(s: ToolServices, helper = s.config.mediaSandbox!)
   return entry.check;
 }
 
-/** Runs the helper's --check; answers the user it ran the check as. */
-async function checkSandbox(s: ToolServices, helper: string): Promise<string> {
+/** Runs the helper's --check; answers the user (and group) it ran the check as. */
+async function checkSandbox(
+  s: ToolServices,
+  helper: string,
+): Promise<{ uid: string; gid: number | null }> {
   if (!findTool(helper)) throw new SandboxBroken(`The media helper ${helper} isn’t there.`);
   startMediaWork(s);
   // The helper belongs to the media user, so on a writable filesystem a tool that was taken
@@ -279,15 +372,17 @@ async function checkSandbox(s: ToolServices, helper: string): Promise<string> {
   }
   const dir = makeWorkDir(s.config.dataDir);
   try {
-    openToTool(dir);
+    openToTool(s, dir, null);
     let out: string;
     try {
       out = (
-        await spawnCollect(helper, ['--check'], 'media-sandbox', {
-          cwd: dir,
-          timeoutMs: CHECK_LIMIT_MS,
-          helper: true,
-        })
+        await oneAtATime(helper, () =>
+          spawnCollect(helper, ['--check'], 'media-sandbox', {
+            cwd: dir,
+            timeoutMs: CHECK_LIMIT_MS,
+            helper: true,
+          }),
+        )
       ).stdout;
     } catch (err) {
       throw new SandboxBroken(
@@ -305,12 +400,13 @@ async function checkSandbox(s: ToolServices, helper: string): Promise<string> {
     let st: fs.Stats;
     try {
       st = fs.lstatSync(check);
-      await readOutput(s, check, 4096);
+      await readOutput(s, check, 4096, uid);
     } catch {
       throw new SandboxBroken('The media user couldn’t write in its work folder.');
     }
     if (String(st.uid) !== uid) throw new SandboxBroken('The check file has the wrong owner.');
-    return uid;
+    const gid = /\bgid=(\d+)/.exec(out)?.[1];
+    return { uid, gid: gid ? Number(gid) : null };
   } finally {
     removeDir(s, dir);
   }
@@ -368,6 +464,59 @@ function removeDir(s: Pick<Services, 'log'>, dir: string): void {
   }
 }
 
+function tryRemove(dir: string): boolean {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Deletes what a media user left in a work folder that the app can't (a folder the tool made and
+ * closed to others), as that user, through its helper. The names are passed (the tool may not
+ * list the folder). Whatever isn't that user's stays (another helper's turn).
+ */
+function clearAs(helper: string, dir: string): void {
+  const uid = process.getuid?.();
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir).filter((n) => {
+      try {
+        return fs.lstatSync(path.join(dir, n)).uid !== uid;
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return;
+  }
+  const chmod = findTool('chmod');
+  const rm = findTool('rm');
+  if (!names.length || !chmod || !rm) return;
+  const run = (argv: string[]) =>
+    spawnSync(helper, argv, {
+      cwd: dir,
+      env: { PATH: TOOL_PATH },
+      stdio: 'ignore',
+      timeout: CHECK_LIMIT_MS,
+    });
+  // A folder the tool closed even to itself (mode 0) opens first.
+  run([chmod, '-R', 'u+rwX', '--', ...names]);
+  run([rm, '-rf', '--', ...names]);
+}
+
+/** A work folder goes, with whatever the lane's media user left in it. */
+async function removeWorkDir(s: Pick<Services, 'config' | 'log'>, dir: string): Promise<void> {
+  if (tryRemove(dir)) return;
+  if (s.config.mediaSandbox) {
+    const helper = helperFor(s.config.mediaSandbox);
+    await oneAtATime(helper, async () => clearAs(helper, dir));
+  }
+  removeDir(s, dir);
+}
+
 const started = new WeakSet<object>();
 
 /**
@@ -388,7 +537,17 @@ export function startMediaWork(s: Pick<Services, 'config' | 'log'>): void {
     // No tmp folder yet.
   }
   for (const n of names) {
-    if (n.startsWith(TMP_PREFIX)) removeDir(s, path.join(root, n));
+    if (!n.startsWith(TMP_PREFIX)) continue;
+    const dir = path.join(root, n);
+    if (tryRemove(dir)) continue;
+    // What a media user left: deleted as that user (whichever lane's it was; no tool runs yet).
+    if (s.config.mediaSandbox) {
+      const base = s.config.mediaSandbox;
+      for (const slot of new Set(Object.values(SANDBOX_SLOTS))) {
+        clearAs(slot ? `${base}-${slot}` : base, dir);
+      }
+    }
+    removeDir(s, dir);
   }
   if (!s.config.mediaSandbox) return;
   const data = s.config.dataDir;
@@ -430,11 +589,17 @@ export async function withTemp<T>(
   try {
     return await fn(dir);
   } finally {
-    removeDir(s, dir);
+    await removeWorkDir(s, dir);
   }
 }
 
 // ---- What tools made ----
+
+/** The media user this lane's tools run as (once its helper's check passed), with the sandbox. */
+function laneUser(s: Pick<Services, 'config'>): string | null {
+  if (!s.config.mediaSandbox) return null;
+  return sandboxChecks.get(s.config)?.get(helperFor(s.config.mediaSandbox))?.uid ?? null;
+}
 
 /**
  * Opens a file a tool made in its work folder, for reading, refusing anything but a plain file
@@ -445,6 +610,7 @@ export async function withTemp<T>(
 export async function openOutput(
   s: Pick<Services, 'config'>,
   file: string,
+  owner: string | null = laneUser(s),
 ): Promise<{ fh: fs.promises.FileHandle; size: number }> {
   const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
   let fh: fs.promises.FileHandle;
@@ -459,6 +625,10 @@ export async function openOutput(
     if (!st.isFile() || st.nlink !== 1 || (sandboxed && st.uid === process.getuid?.())) {
       throw new ToolFailed(`${path.basename(file)} isn’t a file the tool made`);
     }
+    // Made by this lane's media user, not another lane's (which might have found the folder).
+    if (sandboxed && owner !== null && String(st.uid) !== owner) {
+      throw new ToolFailed(`${path.basename(file)} was made by another user`);
+    }
     return { fh, size: st.size };
   } catch (err) {
     await fh.close();
@@ -471,8 +641,9 @@ export async function readOutput(
   s: Pick<Services, 'config'>,
   file: string,
   max = 4 * 1024 * 1024,
+  owner: string | null = laneUser(s),
 ): Promise<Buffer> {
-  const { fh, size } = await openOutput(s, file);
+  const { fh, size } = await openOutput(s, file, owner);
   try {
     if (size > max) throw new ToolFailed(`${path.basename(file)} is too big`);
     const buf = Buffer.alloc(size);
@@ -596,6 +767,12 @@ interface ProbeJson {
 }
 
 /**
+ * Video frames bigger than this (pixels) aren't decoded: 8K (8192×4320) is plenty, and a few
+ * kilobytes of video can otherwise claim frames that take gigabytes to decode.
+ */
+export const MAX_VIDEO_PIXELS = 8192 * 4320;
+
+/**
  * What ffmpeg and ffprobe may open: plain video and sound containers, from local files only.
  * Without it an "upload" could be a DASH manifest or playlist that makes ffmpeg fetch addresses
  * on the home network (requirements §12). The protocol list alone doesn't stop DASH; the format
@@ -606,6 +783,9 @@ export const INPUT_FORMATS = [
   'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,ogg,mp3,aac,wav,flac',
   '-protocol_whitelist',
   'file',
+  // The decoders refuse bigger frames, even ones that only show up after the probe.
+  '-max_pixels',
+  String(MAX_VIDEO_PIXELS),
 ];
 
 const PROBE_LIMIT_MS = 60_000;

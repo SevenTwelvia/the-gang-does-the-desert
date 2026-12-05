@@ -187,6 +187,22 @@ export async function dragFiles(
   );
 }
 
+/**
+ * Drops a file on an element outside every drop zone; true when the app stopped the browser from
+ * opening it (a real drop there would otherwise load the file in the tab).
+ */
+export async function strayDrop(target: Locator): Promise<boolean> {
+  return target.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['x'], 'stray.png', { type: 'image/png' }));
+    const over = new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true });
+    const drop = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+    el.dispatchEvent(over);
+    el.dispatchEvent(drop);
+    return over.defaultPrevented && drop.defaultPrevented;
+  });
+}
+
 /** Ends a drag over an element without dropping. */
 export async function dragLeave(target: Locator): Promise<void> {
   await target.evaluate((el) => {

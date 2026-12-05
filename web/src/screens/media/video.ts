@@ -41,12 +41,15 @@ function hlsEnv(video: HTMLVideoElement) {
   };
 }
 
+export const STOPPED = 'This video stopped playing. Try again.';
+
 /** Fatal errors hls.js may try to recover from before giving up. */
 const NETWORK_RETRIES = 3;
 
 /**
- * Points the video at its source and starts it. Returns a function that tears hls.js down (or
- * nothing to tear down). If HLS can't play here at all, falls back to the MP4 when there is one.
+ * Points the video at its source and starts it. Returns a function that tears it down (hls.js,
+ * or the error listener). If HLS can't play here at all, falls back to the MP4 when there is one.
+ * `onError` hears about a video that couldn't play or stopped for good.
  */
 export async function startVideo(
   video: HTMLVideoElement,
@@ -62,11 +65,16 @@ export async function startVideo(
   const play = () => {
     void video.play().catch(() => undefined);
   };
-  if (source.kind === 'mp4' || playsHlsNatively(hlsEnv(video))) {
-    video.src = source.url;
+  // The browser plays the file or playlist itself: its 'error' event is the only sign that it
+  // couldn't (gone, no signal, a format it can't play).
+  const playSrc = (url: string) => {
+    const failed = () => onError(STOPPED);
+    video.addEventListener('error', failed);
+    video.src = url;
     play();
-    return none;
-  }
+    return () => video.removeEventListener('error', failed);
+  };
+  if (source.kind === 'mp4' || playsHlsNatively(hlsEnv(video))) return playSrc(source.url);
   let Hls: typeof HlsPlayer;
   try {
     Hls = (await import('hls.js')).default;
@@ -76,15 +84,17 @@ export async function startVideo(
     return none;
   }
   if (!Hls.isSupported()) {
-    if (item.video?.mp4) {
-      video.src = item.video.mp4;
-      play();
-    } else {
-      onError('This browser can’t play this video. Download the original instead.');
-    }
+    if (item.video?.mp4) return playSrc(item.video.mp4);
+    onError('This browser can’t play this video. Download the original instead.');
     return none;
   }
   const hls = new Hls({ enableWorker: false });
+  let destroyed = false;
+  const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
+    hls.destroy();
+  };
   // A few tries for a dropped connection or a decoding hiccup, then it gives up and says so.
   let retries = 0;
   hls.on(Hls.Events.ERROR, (_e, data) => {
@@ -93,12 +103,12 @@ export async function startVideo(
     if (again && data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
     else if (again && data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
     else {
-      hls.destroy();
-      onError('This video stopped playing. Try again.');
+      destroy();
+      onError(STOPPED);
     }
   });
   hls.loadSource(source.url);
   hls.attachMedia(video);
   hls.on(Hls.Events.MANIFEST_PARSED, play);
-  return () => hls.destroy();
+  return destroy;
 }

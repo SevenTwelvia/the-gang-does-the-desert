@@ -15,6 +15,7 @@ import { SelectBar, WholeTripDownload } from './Downloads';
 import { HashtagChip, TaggedChoices, UploaderChoices } from './Filters';
 import { MediaTileButton, MediaTileLink, tileLabel } from './Tile';
 import {
+  bestOfList,
   bestOfTitle,
   filterFromParams,
   filterToParams,
@@ -62,11 +63,7 @@ export function MediaBestOf() {
   const pickedIds = shownIds.filter((id) => picked.has(id));
   const active = (filter.by ? 1 : 0) + (filter.who ? 1 : 0) + (filter.tag ? 1 : 0);
   const back = `/media${tripId ? `?trip=${encodeURIComponent(tripId)}` : ''}`;
-  const list: ViewerList = {
-    ids: shownIds,
-    kind: 'best',
-    from: location.pathname + location.search,
-  };
+  const list: ViewerList = bestOfList(shown, location.pathname + location.search);
   const stop = () => {
     setSelecting(false);
     setPicked(new Set());

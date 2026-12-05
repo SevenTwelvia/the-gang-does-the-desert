@@ -69,7 +69,13 @@ import {
 import { mediaRefsChanged } from './chatLink';
 import { mediaChanged } from './events';
 import { MEDIA_PHOTOS_JOB, MEDIA_VIDEOS_JOB } from './jobs';
-import { notifyComment, notifyTagged, notifyTakedown, notifyTakedownDone } from './notify';
+import {
+  notifyComment,
+  notifyPendingTags,
+  notifyTagged,
+  notifyTakedown,
+  notifyTakedownDone,
+} from './notify';
 import { bestOfRows, inUseOf, peopleById, readyCounts, toItem, toTiles } from './repo';
 import { indexMedia } from './search';
 
@@ -80,12 +86,22 @@ const DAY = 24 * HOUR;
 const REACTIONS_PER_PERSON = 20;
 const COMMENTS_PER_MINUTE = 20;
 const TAKEDOWNS_PER_HOUR = 20;
+/** Tagging others tells them (a push each), so one person can't flood someone. */
+const TAGS_PER_MINUTE = 60;
+/** Favorites, reactions and caption or hashtag edits: each one refreshes every open app. */
+const EDITS_PER_MINUTE = 120;
 /** Best of on the timeline and Home: its first few. */
 const BEST_OF_PREVIEW = 4;
 /** Capture times from the phone (File.lastModified) before this are ignored. */
 const EARLIEST_TAKEN = Date.UTC(2000, 0, 1);
 
 const ITEM_GONE = 'We couldn’t find that photo or video.';
+/**
+ * The upload to save is gone (thrown away after a day, or never this person's). Marked with the
+ * `uploadId` field so the web queue can tell it from a missing trip and upload the file again.
+ */
+const uploadNotFound = () =>
+  new HttpError(404, 'not_found', 'We couldn’t find that upload.', { field: 'uploadId' });
 
 /** Media's view of the signed-in person (still in the group). */
 export function viewerOf(s: Services, req: FastifyRequest): MediaViewer {
@@ -163,13 +179,8 @@ export function timeline(s: Services, v: MediaViewer, trip: TripRow): MediaTimel
       .map(toLite)
       .sort(byNickname);
   const trash = db
-    .prepare(
-      `SELECT count(*) AS n FROM media_items m WHERE m.trip_id = ? AND m.deleted_at IS NOT NULL
-         ${v.admin ? '' : 'AND m.uploader_id = ?'}
-         AND (m.source = 'upload' OR EXISTS (SELECT 1 FROM messages x WHERE x.id = m.message_id
-           AND x.deleted IS NULL AND x.erased_at IS NULL))`,
-    )
-    .get(trip.id, ...(v.admin ? [] : [v.user.id])) as { n: number };
+    .prepare(`SELECT count(*) AS n FROM media_items m WHERE m.trip_id = ? AND ${trashSql(v)}`)
+    .get(trip.id, ...trashParams(v)) as { n: number };
   const readyRows = rows.filter((r) => r.status === 'ready');
   return {
     trip: { id: trip.id, name: trip.name, ...dates(trip) },
@@ -205,6 +216,19 @@ export function timeline(s: Services, v: MediaViewer, trip: TripRow): MediaTimel
     trashCount: trash.n,
   };
 }
+
+/**
+ * Items in the trash a viewer sees (alias `m`): their own, and for admins everyone's ready ones
+ * (someone else's processing or failed item stays the uploader's alone, as before it was
+ * deleted); a chat item only while its message is there. Params: trashParams.
+ */
+function trashSql(v: MediaViewer): string {
+  return `m.deleted_at IS NOT NULL
+    AND (m.uploader_id = ? ${v.admin ? "OR m.status = 'ready'" : ''})
+    AND (m.source = 'upload' OR EXISTS (SELECT 1 FROM messages x WHERE x.id = m.message_id
+      AND x.deleted IS NULL AND x.erased_at IS NULL))`;
+}
+const trashParams = (v: MediaViewer) => [v.user.id];
 
 /** Home's Media for the current trip: how many the viewer sees, and the top of Best of. */
 export function homeMedia(s: Services, user: UserRow, trip: TripRow | undefined) {
@@ -259,6 +283,12 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
     if (row.status !== 'ready') throw conflict('It’s still processing. Try again in a moment.');
     return row;
   };
+  /** Favorites, reactions and edits share a per-person limit (each refreshes every open app). */
+  const editLimit = (v: MediaViewer) => {
+    if (s.limits.hit(`media-edit:${v.user.id}`, MINUTE) > EDITS_PER_MINUTE) {
+      throw tooMany('That’s a lot of changes at once. Try again in a minute.');
+    }
+  };
   const manageItem = (v: MediaViewer, id: string, opts: { trash?: boolean } = {}): MediaRow => {
     const row = requireItem(s, v, id, opts);
     if (!canManage(v, row)) throw forbidden('Only the uploader or an admin can do that.');
@@ -286,13 +316,10 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
     const t = tripFor(s, v, trip);
     const rows = s.db
       .prepare(
-        `SELECT m.* FROM media_items m WHERE m.trip_id = ? AND m.deleted_at IS NOT NULL
-           ${v.admin ? '' : 'AND m.uploader_id = ?'}
-           AND (m.source = 'upload' OR EXISTS (SELECT 1 FROM messages x WHERE x.id = m.message_id
-             AND x.deleted IS NULL AND x.erased_at IS NULL))
+        `SELECT m.* FROM media_items m WHERE m.trip_id = ? AND ${trashSql(v)}
          ORDER BY m.deleted_at DESC, m.id`,
       )
-      .all(t.id, ...(v.admin ? [] : [v.user.id])) as MediaRow[];
+      .all(t.id, ...trashParams(v)) as MediaRow[];
     return { items: toTiles(s, v, rows) };
   });
 
@@ -355,11 +382,11 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
       .prepare('SELECT * FROM media_items WHERE upload_id = ?')
       .get(input.uploadId) as MediaRow | undefined;
     if (existing) {
-      if (existing.uploader_id !== me) throw notFound('We couldn’t find that upload.');
+      if (existing.uploader_id !== me) throw uploadNotFound();
       return toItem(s, v, existing);
     }
     const upload = getUpload(s.db, input.uploadId);
-    if (!upload || upload.user_id !== me) throw notFound('We couldn’t find that upload.');
+    if (!upload || upload.user_id !== me) throw uploadNotFound();
     if (upload.purpose !== 'media') throw badRequest('That upload isn’t for Media.', 'uploadId');
     if (upload.trip_id !== trip.id) {
       throw badRequest('That upload is for another trip.', 'uploadId');
@@ -448,6 +475,7 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
     const v = viewerOf(s, req);
     const row = manageItem(v, idParam(req));
     const input = parse(editMediaSchema, req.body);
+    editLimit(v);
     tx(s.db, () => {
       if (input.caption !== undefined) {
         s.db.prepare('UPDATE media_items SET caption = ? WHERE id = ?').run(input.caption, row.id);
@@ -474,6 +502,11 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
       .prepare('SELECT 1 FROM media_tags WHERE media_id = ? AND user_id = ?')
       .get(row.id, userId);
     if (on === !!has) return item(v, row.id);
+    if (on && userId !== v.user.id) {
+      if (s.limits.hit(`media-tag:${v.user.id}`, MINUTE) > TAGS_PER_MINUTE) {
+        throw tooMany('That’s a lot of tagging. Try again in a minute.');
+      }
+    }
     if (on) {
       const person = getUser(s.db, userId);
       const trip = getTrip(s.db, row.trip_id)!;
@@ -510,6 +543,7 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
     const v = viewerOf(s, req);
     const row = liveItem(v, idParam(req));
     const { on } = parse(mediaFavoriteSchema, req.body);
+    editLimit(v);
     const before = fallbackId(s, row.trip_id);
     const res = on
       ? s.db
@@ -536,6 +570,7 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
       .prepare('SELECT 1 FROM media_reactions WHERE media_id = ? AND user_id = ? AND emoji = ?')
       .get(row.id, v.user.id, emoji);
     if (on === !!has) return item(v, row.id);
+    editLimit(v);
     if (on) {
       const count = s.db
         .prepare('SELECT count(*) AS n FROM media_reactions WHERE media_id = ? AND user_id = ?')
@@ -669,6 +704,8 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
     tell();
     changed(row, { refs: true, cover: before });
     if (coverCleared) s.hub.broadcast({ type: 'trips-changed' });
+    // People tagged while it was hidden from them hear about it now.
+    if (!hidden) notifyPendingTags(s, row.id);
     return item(v, row.id);
   });
 
@@ -722,6 +759,8 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
       indexMedia(s.db, row.id);
     });
     changed(row, { refs: true, cover: before });
+    // People tagged while it was in the trash hear about it now.
+    notifyPendingTags(s, row.id);
     // Deleted while still processing: the job skipped it, so it carries on now.
     if (row.status === 'processing') {
       s.jobs.kick(

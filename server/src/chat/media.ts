@@ -5,6 +5,7 @@ import { tx } from '../db';
 import type { JobDef } from '../jobs/runner';
 import {
   INPUT_FORMATS,
+  MAX_VIDEO_PIXELS,
   NO_METADATA,
   SandboxBroken,
   ToolFailed,
@@ -310,6 +311,7 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
     }
     const info = await probe(s, input, dir);
     if (!info.video || !info.width || !info.height) throw new ToolFailed('No picture in it.');
+    if (info.width * info.height > MAX_VIDEO_PIXELS) throw new ToolFailed('The video is too big.');
     const size = fitVideo(info.width, info.height);
     const out = 'video.mp4';
     // ffmpeg turns the picture the way the phone meant it (autorotate), then scales it.

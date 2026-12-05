@@ -13,23 +13,9 @@ import {
   type MediaFilter,
   type MediaTypeFilter,
   peopleFilterLabel,
+  tripDates,
   withPickedTag,
 } from './timeline';
-
-const rangeFmt = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
-
-/** "Jan 27 – 31, 2028"-ish: the trip's dates, for the picker. */
-function tripDates(t: Pick<MediaTripChoice, 'startDate' | 'endDate'>): string {
-  const at = (d: string) => {
-    const [y, m, day] = d.split('-').map(Number);
-    return Date.UTC(y!, m! - 1, day!, 12);
-  };
-  return rangeFmt.formatRange(at(t.startDate), at(t.endDate));
-}
 
 /** A chip with a chevron, used for the trip and the people filter. */
 function MenuChip({

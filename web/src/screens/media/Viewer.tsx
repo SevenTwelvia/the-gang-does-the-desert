@@ -37,7 +37,7 @@ import {
   type ItemControls,
 } from './ItemDetails';
 import { formatDuration } from './Tile';
-import { startVideo } from './video';
+import { STOPPED, startVideo } from './video';
 import {
   dayShortName,
   isViewerList,
@@ -77,12 +77,19 @@ function Stage({ item, className }: { item: MediaItem; className?: string }) {
     if (!playing || !el) return;
     let stop: (() => void) | null = null;
     let gone = false;
-    void startVideo(el, item, setError)
+    // It couldn't play, or stopped for good: back to the Play button, so playing again starts
+    // afresh (the error stays until then).
+    const failed = (message: string) => {
+      if (gone) return;
+      setError(message);
+      setPlaying(false);
+    };
+    void startVideo(el, item, failed)
       .then((s) => {
         if (gone) s();
         else stop = s;
       })
-      .catch(() => setError('This video stopped playing. Try again.'));
+      .catch(() => failed(STOPPED));
     return () => {
       gone = true;
       stop?.();
@@ -132,7 +139,10 @@ function Stage({ item, className }: { item: MediaItem; className?: string }) {
             type="button"
             className="mplay"
             aria-label={`Play video${item.durationMs ? `, ${formatDuration(item.durationMs)}` : ''}`}
-            onClick={() => setPlaying(true)}
+            onClick={() => {
+              setError(null);
+              setPlaying(true);
+            }}
           >
             <Play size={26} fill="currentColor" aria-hidden="true" />
           </button>
@@ -153,12 +163,23 @@ function Stage({ item, className }: { item: MediaItem; className?: string }) {
 }
 
 /** The ⋯ menu (phone): the uploader's, organizers' and everyone else's actions. */
-function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemControls }) {
+export function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemControls }) {
   const [open, setOpen] = useState(false);
+  // The menu's buttons go when it closes: focus goes back to "More options" first, so it isn't
+  // lost to the page, and a sheet an action opens returns it there when it closes.
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    trigger.current?.focus();
+    setOpen(false);
+  };
   const { own, others, organizers } = manageEntries(item, controls);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      trigger.current?.focus();
+      setOpen(false);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
@@ -171,6 +192,7 @@ function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemControls 
   return (
     <div className="media-more">
       <button
+        ref={trigger}
         type="button"
         className={cx('media-round', open && 'is-open')}
         aria-label="More options"
@@ -186,7 +208,7 @@ function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemControls 
             className="media-menu-scrim"
             aria-label="Close the menu"
             tabIndex={-1}
-            onClick={() => setOpen(false)}
+            onClick={close}
           />
           <div className="media-menu" role="group" aria-label="More options">
             {groups.map((g) => (
@@ -206,7 +228,7 @@ function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemControls 
                     className={cx('media-menu-item', e.danger && 'is-danger')}
                     disabled={e.disabled}
                     onClick={() => {
-                      setOpen(false);
+                      close();
                       e.run();
                     }}
                   >

@@ -3,6 +3,7 @@ import type { ShownMessage } from '../../api/chat';
 import {
   buildRows,
   dayLabel,
+  dropNote,
   firstUnread,
   guestBanner,
   lateText,
@@ -291,5 +292,14 @@ describe('the "earlier message arrived" chip', () => {
         meId: DUSTY.id,
       }).map((s) => s.m.id),
     ).toEqual(['early']);
+  });
+});
+
+describe('the chat’s drop overlay', () => {
+  it('says where dropped photos go, from Also add to Media', () => {
+    expect(dropNote(true)).toBe(
+      'Photos and videos also go to Media · switch that off in the + menu',
+    );
+    expect(dropNote(false)).toBe('Chat only · Also add to Media is off');
   });
 });

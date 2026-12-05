@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MediaTile } from '@dg/shared/client';
 import {
   NO_FILTER,
+  bestOfList,
   addHashtag,
   dayCountLabel,
   filterFromParams,
@@ -242,5 +243,16 @@ describe('review fixes', () => {
     expect(playsHlsNatively({ vendor: 'Apple', hasMediaSource: false, canPlayHls: false })).toBe(
       false,
     );
+  });
+});
+
+describe('Best of strips', () => {
+  it('step through Best of and close back to where they were opened', () => {
+    const tiles = [
+      { id: 'b1', status: 'ready' as const },
+      { id: 'b2', status: 'ready' as const },
+      { id: 'b3', status: 'ready' as const },
+    ];
+    expect(bestOfList(tiles, '/')).toEqual({ ids: ['b1', 'b2', 'b3'], kind: 'best', from: '/' });
   });
 });

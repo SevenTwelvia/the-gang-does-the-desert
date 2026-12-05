@@ -23,6 +23,7 @@ import { errorMessage, isApiError } from '../../api/client';
 import { useMediaTimeline } from '../../api/media';
 import { keys } from '../../api/queries';
 import { Banner, Button, ButtonLink, NavBar, Spinner, cx } from '../../components/ui';
+import { tripLabel } from '../../lib/format';
 import { useDebounced } from '../../lib/hooks';
 import {
   NO_DETAILS,
@@ -37,6 +38,7 @@ import {
 import { isIOS } from '../../lib/platform';
 import { readSaved } from '../../lib/saved';
 import { useMe, useToast } from '../../session';
+import { MediaDropZone } from './DropZone';
 import { offlineTimeline } from './uploadOffline';
 import { DetailsCard, ProgressBar, UploadTripSheet, type UploadTrip } from './uploadParts';
 import {
@@ -300,7 +302,11 @@ function UploadPage({
   offline?: boolean;
   onTrip: (id: string) => void;
 }) {
-  const trip = { id: timeline.trip.id, name: timeline.trip.name };
+  const trip = {
+    id: timeline.trip.id,
+    name: timeline.trip.name,
+    startDate: timeline.trip.startDate,
+  };
   const me = useMe();
   const keptKey = `${me.id}:${trip.id}`;
   const queue = useMediaQueue();
@@ -338,14 +344,19 @@ function UploadPage({
   }, [settled, trip.id, keptKey]);
 
   return (
-    <div className="page upload-page">
+    // Files dropped on the screen join the queue for this trip, with the details below.
+    <MediaDropZone
+      trip={timeline.canUpload ? trip : null}
+      details={usable(details)}
+      className="page upload-page"
+    >
       <NavBar
         back={{ to: `/media?trip=${encodeURIComponent(trip.id)}`, label: 'Media' }}
         title="Upload"
       />
       <div className="upload-intro">
         <p className="upload-to">
-          Uploading to <strong>{trip.name}</strong>{' '}
+          Uploading to <strong>{tripLabel(trip)}</strong>{' '}
           {timeline.trips.length > 1 ? (
             <button type="button" className="link-button" onClick={() => setChoosing(true)}>
               Change trip
@@ -409,7 +420,7 @@ function UploadPage({
           onTrip(t.id);
         }}
       />
-    </div>
+    </MediaDropZone>
   );
 }
 

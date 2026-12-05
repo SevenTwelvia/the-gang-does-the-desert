@@ -73,7 +73,12 @@ import {
   seeThread,
   sendMessage,
 } from './send';
-import { createChatItems, messageMediaChanged } from '../media/chatLink';
+import {
+  createChatItems,
+  messageCovers,
+  messageMediaChanged,
+  restoreChatItems,
+} from '../media/chatLink';
 
 const DAY = 24 * 3_600_000;
 /** Reactions one person may leave on one message. */
@@ -313,6 +318,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     const mine = m.author_id === v.user.id;
     if (!mine && !v.admin) throw forbidden('Only the writer or an admin can delete a message.');
     const now = s.now();
+    const covers = messageCovers(s, m.id);
     change(s, m, () => {
       s.db
         .prepare('UPDATE messages SET deleted = ?, deleted_at = ?, deleted_by = ? WHERE id = ?')
@@ -322,7 +328,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     });
     if (m.kind === 'location') endLocation(s, m.id, now);
     // Its photos and videos in Media leave with it (until it's restored).
-    messageMediaChanged(s, m.id);
+    messageMediaChanged(s, m.id, covers);
     return message(v, m.id);
   });
 
@@ -341,6 +347,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
           : 'Only the writer or an admin can restore it.',
       );
     }
+    const covers = messageCovers(s, m.id);
     change(s, m, () => {
       s.db
         .prepare(
@@ -351,7 +358,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     });
     // Videos and voice notes wait in the trash; converting carries on now.
     if (m.kind === 'voice' || m.kind === 'media') kickMedia(s);
-    messageMediaChanged(s, m.id);
+    messageMediaChanged(s, m.id, covers);
     return message(v, m.id);
   });
 
@@ -373,8 +380,10 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
         'UPDATE message_attachments SET add_to_media = 1 WHERE message_id = ? AND add_to_media = 0',
       )
       .run(m.id);
-    // Already made items change nothing; the message updates either way ("Also in Media").
-    if (!createChatItems(s, m.id) && marked.changes) change(s, m, () => undefined);
+    // Ones the writer deleted in Media come back from its trash; already made items change
+    // nothing; the message updates either way ("Also in Media").
+    const restored = restoreChatItems(s, m.id, v.user.id);
+    if (!createChatItems(s, m.id) && !restored && marked.changes) change(s, m, () => undefined);
     return message(v, m.id);
   });
 

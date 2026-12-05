@@ -26,6 +26,8 @@ const UPLOADS_PER_HOUR = 200;
 const MEDIA_UPLOADS_PER_HOUR = 2000;
 /** Unfinished uploads one person may have going at once. */
 const OPEN_MAX = 40;
+/** Retry-After when too many uploads are open at once. */
+const OPEN_RETRY_SECONDS = 60;
 
 /** One person's upload, or a 404 (nobody else's uploads exist for them). */
 function ownUpload(s: Services, userId: string, id: string): UploadRow {
@@ -86,13 +88,23 @@ export function registerUploadRoutes(app: FastifyInstance, s: Services): void {
     const open = s.db
       .prepare('SELECT count(*) AS n FROM uploads WHERE user_id = ? AND done_at IS NULL')
       .get(user.id) as { n: number };
-    const tooMuch =
+    // Only accepted creates count, and Retry-After says how long until one more is allowed
+    // (the web queue pauses as a whole for that long).
+    const [key, max] =
       input.purpose === 'media'
-        ? s.limits.hit(`upload-media:${user.id}`, HOUR) > MEDIA_UPLOADS_PER_HOUR
-        : s.limits.hit(`upload:${user.id}`, HOUR) > UPLOADS_PER_HOUR;
-    if (open.n >= OPEN_MAX || tooMuch) {
-      throw tooMany('That’s a lot of uploads at once. Try again in a bit.', 600);
+        ? [`upload-media:${user.id}`, MEDIA_UPLOADS_PER_HOUR]
+        : [`upload:${user.id}`, UPLOADS_PER_HOUR];
+    if (s.limits.count(key, HOUR) >= max) {
+      throw tooMany(
+        'That’s a lot of uploads at once. Try again in a bit.',
+        Math.max(1, Math.ceil(s.limits.retryAfter(key, HOUR) / 1000)),
+      );
     }
+    if (open.n >= OPEN_MAX) {
+      // Open uploads close as the uploader's own queue finishes them.
+      throw tooMany('That’s a lot of uploads at once. Try again in a bit.', OPEN_RETRY_SECONDS);
+    }
+    s.limits.hit(key, HOUR);
     const now = s.now();
     const id = newId();
     const f = s.files.beginPieces();

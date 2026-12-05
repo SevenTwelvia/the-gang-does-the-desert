@@ -412,6 +412,34 @@ describe('downloads', () => {
     expect(anon.statusCode).toBe(401);
   });
 
+  it('answers HEAD with the headers only, reading no file', async () => {
+    await start();
+    const bytes = crypto.randomBytes(3 * 1024 * 1024);
+    const id = addReady(ids.mari, bytes, { name: 'big.jpg' });
+    const opened: Readable[] = [];
+    const real = t.s.files.stream.bind(t.s.files);
+    vi.spyOn(t.s.files, 'stream').mockImplementation((...args) => {
+      const s = real(...args);
+      if (s) opened.push(s);
+      return s;
+    });
+    const head = (url: string, headers: Record<string, string> = {}) =>
+      t.app.inject({ method: 'HEAD', url, headers: { ...mari.headers(), ...headers } });
+    const zip = await head(`/api/media/zip?trip=${tripId}`);
+    expect(zip.statusCode).toBe(200);
+    expect(Number(zip.headers['content-length'])).toBeGreaterThan(bytes.length);
+    expect(zip.rawPayload.length).toBe(0);
+    const original = await head(`/api/media/items/${id}/original`);
+    expect(original.statusCode).toBe(200);
+    expect(original.headers['content-length']).toBe(String(bytes.length));
+    const part = await head(`/api/media/items/${id}/original`, { range: 'bytes=10-19' });
+    expect(part.statusCode).toBe(206);
+    expect(part.headers['content-length']).toBe('10');
+    await new Promise((r) => setTimeout(r, 50));
+    // Nothing was decrypted, and whatever was opened is closed.
+    expect(opened.every((s) => !s.readableDidRead && s.destroyed)).toBe(true);
+  });
+
   it('stops reading files when the downloader goes away', async () => {
     await start();
     addReady(ids.mari, crypto.randomBytes(6 * 1024 * 1024), { name: 'big.jpg' });

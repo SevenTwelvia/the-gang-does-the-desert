@@ -94,7 +94,14 @@ describe('uploads for Media', () => {
 
   it('counts Media uploads separately from the chat’s 200 an hour', async () => {
     for (let i = 0; i < 2000; i++) t.s.limits.hit(`upload-media:${g.id.mari}`, HOUR);
+    const refused = await startUpload(mari, tripId);
+    expect(refused.status).toBe(429);
+    // Retry-After is the real time until one more is allowed, and a refusal doesn't count.
+    const wait = Number(refused.headers['retry-after']);
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(3600);
     expect((await startUpload(mari, tripId)).status).toBe(429);
+    expect(t.s.limits.count(`upload-media:${g.id.mari}`, HOUR)).toBe(2000);
     // Chat uploads are on their own count.
     const chat = await mari.post('/api/uploads', { purpose: 'chat', mime: 'image/jpeg', size: 10 });
     expect(chat.status).toBe(201);
@@ -173,7 +180,14 @@ describe('turning an upload into an item', () => {
       201,
     );
     expect((await mari.post('/api/media', { tripId, uploadId: chat.id })).status).toBe(400);
-    expect((await mari.post('/api/media', { tripId, uploadId: 'nope' })).status).toBe(404);
+    // A missing upload says so on its field (the web queue then uploads the file again); a
+    // missing trip doesn't.
+    const gone = await mari.post('/api/media', { tripId, uploadId: 'nope' });
+    expect(gone.status).toBe(404);
+    expect(gone.text).toContain('"field":"uploadId"');
+    const noTrip = await mari.post('/api/media', { tripId: 'nope', uploadId });
+    expect(noTrip.status).toBe(404);
+    expect(noTrip.text).not.toContain('uploadId');
   });
 
   it('ignores capture hints from before 2000 or the future', async () => {

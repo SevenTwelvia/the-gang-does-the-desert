@@ -108,7 +108,8 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md, docs/
 - **The image with the four media users and helpers hasn't been built yet.** The Dockerfile compiles the helpers and the image workflow checks each one (`--check`) and the setuid list, but the cloud session can't run Docker's `apt-get`; GitHub builds it when the branch is merged. Check that run, then a real upload on the test install.
 - **The NAS install must drop `no-new-privileges`** (SETUP explains why). If it stays, photos and videos wait on "Processing…" and the log says what to change.
 - **HDR videos aren't tone-mapped**: an iPhone HDR video converts, but its colours may look flat or washed out. Non-square-pixel videos (rare, from old cameras) may look stretched.
-- **The upload queue doesn't read `Retry-After`** on a 429; it backs off on its own schedule, which can retry sooner than the server asks.
+- ~~**The upload queue doesn't read `Retry-After`**~~ Fixed in the milestone 5 review: the queue pauses as a whole for the server's `Retry-After`, and the server counts only accepted uploads and sends the real time left.
+- **The upload queue runs in one tab only** (a Web Lock plus a BroadcastChannel); it is unit-tested with faked tabs, but two real tabs (and a tab closing mid-upload) haven't been tried in a browser.
 - **Cancelling an upload leaves its unfinished upload on the server** until clean-up throws it away after 48 hours without a piece.
 - **Real phones haven't tried uploads**: HEIC from an iPhone, a long 4K video, the app being closed mid-upload, and Share-to-app aren't proven on devices. The e2e tests use Chromium with generated files.
 - **Waiting for Prizes:** "Nominate for Photo of the Trip" and "Use as prize evidence" are left out of the viewer until milestone 6.
@@ -225,3 +226,9 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md, docs/
   - **The upload queue holds dropped files** for 10 seconds (`MediaQueue.hold`) so "Change trip" can still move them (`moveTo`); tests that drop files and expect uploads at once must wait the hold out or change trip first.
   - **Going offline on purpose logs failed requests**; tests that use `context.setOffline` filter those (`offlineProblems()` in `e2e/media-more.spec.ts`) and nothing else.
   - **Real processing in tests needs libvips (`libvips-tools`, with HEIC support) and ffmpeg** in both the server and e2e jobs; test photos and videos are made in the test (`ffmpeg -f lavfi`, `pngBytes`) or come from `server/test/fixtures/`.
+  - **`kill(-1, …)` returns 0 even when every process refused (EPERM)**, so "kill until ESRCH" never ends. The sandbox helper's reaper kills as the media user, then checks `/proc` for that user's live processes.
+  - **Work folders are closed by group:** the app joins the media users' groups (`group_add` in the YAML, and the second sandbox run in CI with `setpriv --groups`). Without them `openToTool` falls back to folders anyone can write and logs a warning once.
+  - **Downloads of originals blank the location in place** (`server/src/media/location.ts`): same length, so Range and zip sizes hold. Stored originals stay byte for byte as uploaded; never send one through `/api/files` (it refuses originals).
+  - **`exiftool -o out -overwrite_original in` moves `in`:** never point it at a fixture.
+  - **The upload queue runs in one tab per person** (Web Lock `dg-media-queue:<userId>` and BroadcastChannel `dg-media-queue`); other tabs show it and hand it their files. Each e2e person has their own browser context, so tests aren't affected, but a second page in the same context doesn't run the queue.
+  - **Saving an upload the server threw away answers 404 on the `uploadId` field**; the web queue uploads the file again only then, not on a missing trip's 404.

@@ -53,12 +53,16 @@ function newThings(photos: number, videos: number): string {
   return `${n} new photos and videos`;
 }
 
-/** "Sandy", "Sandy and Chef", "Sandy, Chef and Dusty", "Sandy, Chef and 3 others". */
-function whoAdded(names: string[]): string {
+/**
+ * "Sandy", "Sandy and Chef", "Sandy, Chef and Dusty", then three names and the rest
+ * (requirements §12): "Sandy, Chef, Dusty and 1 other", "… and 3 others".
+ */
+export function whoAdded(names: string[]): string {
   if (names.length <= 1) return names[0] ?? 'Someone';
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
   if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
+  const n = names.length - 3;
+  return `${names[0]}, ${names[1]}, ${names[2]} and ${n} other${n === 1 ? '' : 's'}`;
 }
 
 /**
@@ -138,7 +142,7 @@ export function sendDigest(s: Services, user: UserRow, zone: string): boolean {
     'media_digest',
     { tripId, count: total + elsewhere },
     {
-      title: `${newThings(photos, videos)} in ${trip.name}`,
+      title: `${newThings(photos, videos)} in ${trip.start_date.slice(0, 4)} · ${trip.name}`,
       body,
       url: `/media?trip=${tripId}`,
       tag: 'media-digest',

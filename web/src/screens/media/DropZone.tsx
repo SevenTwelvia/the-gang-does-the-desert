@@ -6,9 +6,9 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloudUpload, X } from 'lucide-react';
-import { useMediaQueue, refusedNote } from '../../lib/mediaQueue';
+import { useMediaQueue, refusedNote, type BatchDetails } from '../../lib/mediaQueue';
 import { cx } from '../../components/ui';
-import { plural } from '../../lib/format';
+import { plural, tripLabel } from '../../lib/format';
 import { useToast } from '../../session';
 import { UploadTripSheet, type UploadTrip } from './uploadParts';
 
@@ -30,13 +30,16 @@ export function MediaDropZone({
   className,
   children,
   overlay = 'screen',
+  details,
 }: {
   /** The trip files go to (null: no trip, dropping does nothing). */
-  trip: { id: string; name: string } | null;
+  trip: UploadTrip | null;
   className?: string;
   children: ReactNode;
   /** Where "Drop to upload" shows: over the whole window (a screen), or over this box (a card). */
   overlay?: 'screen' | 'box';
+  /** "Add details to all" for files dropped here (the Upload screen's). */
+  details?: BatchDetails;
 }) {
   const queue = useMediaQueue();
   const toast = useToast();
@@ -72,7 +75,7 @@ export function MediaDropZone({
     setOver(false);
     const files = [...e.dataTransfer.files];
     if (!files.length) return;
-    const r = queue.add(files, trip, undefined, { holdMs: DROP_HOLD_MS });
+    const r = queue.add(files, trip, details, { holdMs: DROP_HOLD_MS });
     const refused = r.refused.length
       ? refusedNote(files.filter((f) => r.refused.includes(f.name)))
       : r.ids.length
@@ -89,7 +92,10 @@ export function MediaDropZone({
       <div className="drop-overlay-card">
         <CloudUpload size={32} aria-hidden="true" />
         <p>
-          Drop to upload to <strong>{trip.name}</strong>
+          Drop to upload to <strong>{tripLabel(trip)}</strong>
+        </p>
+        <p className="drop-overlay-sub">
+          Full quality · location removed · you can change the trip after dropping
         </p>
       </div>
     </div>
@@ -117,7 +123,7 @@ export function MediaDropZone({
                 {dropped.ids.length ? (
                   <>
                     {dropped.ids.length} added to the upload queue for{' '}
-                    <strong>{dropped.trip.name}</strong>
+                    <strong>{tripLabel(dropped.trip)}</strong>
                   </>
                 ) : null}
                 {dropped.ids.length && dropped.refused ? ' · ' : null}
@@ -163,7 +169,7 @@ export function MediaDropZone({
           const stayed = dropped.ids.length - moved.length;
           if (stayed) {
             toast(
-              `${plural(stayed, 'file')} had already started, so ${stayed === 1 ? 'it goes' : 'they go'} to ${dropped.trip.name}.`,
+              `${plural(stayed, 'file')} had already started, so ${stayed === 1 ? 'it goes' : 'they go'} to ${tripLabel(dropped.trip)}.`,
             );
           }
           queue.hold(moved, DROP_HOLD_MS);

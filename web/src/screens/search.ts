@@ -10,6 +10,8 @@ export type SearchTab = 'all' | 'chat' | 'media' | 'money' | 'people';
 export const SECTION_PREVIEW = 3;
 /** Recent searches kept per person. */
 export const RECENT_MAX = 8;
+/** The search field's hint: everything it finds, photos included (Search mockup). */
+export const SEARCH_PLACEHOLDER = 'Chat, photos, pools, people…';
 
 export interface TabOption {
   value: SearchTab;

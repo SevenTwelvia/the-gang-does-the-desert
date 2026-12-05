@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   addDays,
@@ -52,6 +52,7 @@ import { useMe, useNow } from '../session';
 import { useWide } from './chat/ui';
 import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
 import { MediaTileLink, tileLabel } from './media/Tile';
+import { bestOfList } from './media/timeline';
 import { UploadDropCard } from './media/uploadCard';
 import { MoneyCard } from './money/HomeCard';
 import { usePushControls } from './pushControls';
@@ -455,7 +456,10 @@ function UploadTile({ media }: { media: HomeMedia }) {
 
 /** After the trip: the top of Best of (Home-After mockup), "See all" opening Best of. */
 function HomeBestOf({ media, year }: { media: HomeMedia; year: string }) {
+  const location = useLocation();
   if (!media.bestOf.length) return null;
+  // The viewer steps through Best of, and Close comes back here (requirements §12).
+  const list = bestOfList(media.bestOf, location.pathname + location.search);
   return (
     <section className="best-strip" aria-labelledby="home-best-h">
       <div className="best-strip-head">
@@ -476,6 +480,7 @@ function HomeBestOf({ media, year }: { media: HomeMedia; year: string }) {
           <MediaTileLink
             key={t.id}
             tile={t}
+            state={list}
             className={i === 0 ? 'best-tile-wide' : 'best-tile'}
             label={tileLabel(t, { favoritesCount: true })}
           />
@@ -493,7 +498,7 @@ function HomeUploadCard({ home }: { home: HomeData }) {
   if (!wide || !home.media || !trip || home.mode === 'none') return null;
   return (
     <UploadDropCard
-      trip={{ id: home.media.tripId, name: trip.name }}
+      trip={{ id: home.media.tripId, name: trip.name, startDate: trip.startDate }}
       onChosen={(t) => void navigate(`/media/upload?trip=${encodeURIComponent(t.id)}`)}
     />
   );

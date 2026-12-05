@@ -14,6 +14,8 @@ import {
   restored,
   waitingCount,
   type QueueDeps,
+  type QueueTabs,
+  type TabMessage,
 } from './mediaQueue';
 import { memoryQueueStore, type MediaQueueStore, type StoredEntry } from './mediaQueueStore';
 import { Conflict, type UploadMeta } from './upload';
@@ -85,8 +87,15 @@ function itemFor(uploadId: string, status: MediaItem['status'] = 'processing'): 
   } as MediaItem;
 }
 
-function setup(opts: { store?: MediaQueueStore; userId?: string } = {}) {
-  const uploads = fakeUploads();
+function setup(
+  opts: {
+    store?: MediaQueueStore;
+    userId?: string;
+    uploads?: ReturnType<typeof fakeUploads>;
+    tabs?: QueueTabs;
+  } = {},
+) {
+  const uploads = opts.uploads ?? fakeUploads();
   let now = 1_000_000;
   let online = true;
   const created: Array<Parameters<QueueDeps['create']>[0]> = [];
@@ -118,6 +127,7 @@ function setup(opts: { store?: MediaQueueStore; userId?: string } = {}) {
     now: () => now,
     online: () => online,
     previews: { create: () => `blob:${++previews}`, revoke: (u) => void revoked.push(u) },
+    tabs: opts.tabs,
   };
   const q = new MediaQueueEngine(opts.userId ?? 'me', deps);
   q.onSaved = (item) => void saved.push(item);
@@ -625,5 +635,280 @@ describe('the upload queue, reviewed', () => {
       mediaId: 'm-first',
     });
     expect(t.saved.at(-1)?.status).toBe('duplicate');
+  });
+});
+
+describe('the upload queue, after review fixes', () => {
+  it('waits as a whole after “too many uploads”, as long as the server asks', async () => {
+    const t = setup();
+    const create = t.uploads.create.bind(t.uploads);
+    let limited = true;
+    let creates = 0;
+    t.uploads.create = async (meta: UploadMeta) => {
+      creates++;
+      if (limited) throw new ApiError(429, 'rate_limited', 'Too many uploads.', undefined, 600);
+      return create(meta);
+    };
+    t.q.add([photo('a.jpg', 'aa'), photo('b.jpg', 'bbb'), photo('c.jpg', 'cccc')], TRIP);
+    await t.settle();
+    // One refusal, not one per file.
+    expect(creates).toBe(1);
+    // Still waiting a minute later, signal back or not.
+    t.advance(60_000);
+    t.q.retryAll();
+    await t.settle();
+    expect(creates).toBe(1);
+    expect(t.q.getView().entries.every((e) => e.status === 'waiting')).toBe(true);
+    // Once the server's ten minutes are up, they all go.
+    limited = false;
+    t.advance(540_000);
+    t.q.kick();
+    await t.settle();
+    expect(t.q.getView().entries.map((e) => e.status)).toEqual(['done', 'done', 'done']);
+    expect(creates).toBe(4);
+  });
+
+  it('uploads again when saving finds the upload thrown away (a day without signal)', async () => {
+    const t = setup();
+    const create = t.deps.create;
+    let gone = true;
+    t.deps.create = async (body) => {
+      if (body.uploadId === 'up1') {
+        if (gone) {
+          gone = false;
+          throw new ApiError(0, 'network', 'offline');
+        }
+        throw new ApiError(404, 'not_found', 'We couldn’t find that upload.', 'uploadId');
+      }
+      return create(body);
+    };
+    t.q.add([photo('a.jpg', 'abcdef')], TRIP);
+    await t.settle();
+    // Uploaded, but the save didn't get through.
+    expect(t.entry('a.jpg')).toMatchObject({ status: 'waiting', offline: true });
+    t.advance(2_500);
+    t.q.kick();
+    await t.settle();
+    // The server had thrown it away: the file went up again and saved.
+    expect(t.entry('a.jpg').status).toBe('done');
+    expect([...t.uploads.uploads.keys()]).toEqual(['up1', 'up2']);
+    expect(t.created.at(-1)?.uploadId).toBe('up2');
+  });
+
+  it('lets Retry recover an entry that failed on a thrown-away upload', async () => {
+    const store = memoryQueueStore();
+    await store.putEntry(
+      stored({
+        id: 'stuck',
+        name: 'clip.jpg',
+        status: 'failed',
+        error: 'We couldn’t find that upload.',
+        uploaded: true,
+        uploadId: 'gone',
+        checked: true,
+        kept: true,
+      }),
+    );
+    await store.putFile('stuck', new File(['0123456789'], 'clip.jpg', { type: 'image/jpeg' }));
+    const t = setup({ store });
+    const create = t.deps.create;
+    t.deps.create = async (body) => {
+      if (body.uploadId === 'gone') throw new ApiError(404, 'not_found', 'Gone', 'uploadId');
+      return create(body);
+    };
+    await t.q.ready;
+    t.q.retry('stuck');
+    await t.settle();
+    expect(t.entry('clip.jpg').status).toBe('done');
+    expect(t.uploads.uploads.size).toBe(1);
+  });
+
+  it('asks for the file again when the upload was thrown away and the file wasn’t kept', async () => {
+    const store = memoryQueueStore();
+    await store.putEntry(
+      stored({ id: 'big', name: 'DJI_1.MP4', kind: 'video', uploaded: true, uploadId: 'gone' }),
+    );
+    const t = setup({ store });
+    t.deps.create = async () => {
+      throw new ApiError(404, 'not_found', 'Gone', 'uploadId');
+    };
+    await t.q.ready;
+    t.q.kick();
+    await t.settle();
+    expect(t.entry('DJI_1.MP4')).toMatchObject({ status: 'needs-file', error: null });
+  });
+
+  it('doesn’t upload again when saving finds the trip gone, not the upload', async () => {
+    const store = memoryQueueStore();
+    await store.putEntry(
+      stored({ id: 'trip', name: 'a.jpg', uploaded: true, uploadId: 'up9', checked: true }),
+    );
+    const t = setup({ store });
+    t.deps.create = async () => {
+      throw new ApiError(404, 'not_found', 'We couldn’t find that trip.');
+    };
+    await t.q.ready;
+    t.q.kick();
+    await t.settle();
+    expect(t.entry('a.jpg')).toMatchObject({
+      status: 'failed',
+      error: 'We couldn’t find that trip.',
+    });
+    expect(t.uploads.uploads.size).toBe(0);
+  });
+
+  it('keeps a duplicate moved to another trip for after a restart', async () => {
+    const store = memoryQueueStore();
+    const first = setup({ store });
+    first.known.set('h-same', { sha256: 'h-same', mediaId: 'm-1', uploader: PEOPLE.sandy! });
+    const [id] = first.q.add([photo('same.jpg', 'same')], TRIP).ids;
+    await first.settle();
+    expect(first.entry('same.jpg').status).toBe('duplicate');
+    first.setOnline(false);
+    first.q.moveTo([id!], OTHER);
+    await first.settle();
+    first.q.stop();
+    // Closed before it uploaded: back with its file, not asking for it.
+    const second = setup({ store });
+    await second.q.ready;
+    expect(second.entry('same.jpg')).toMatchObject({ status: 'waiting', tripId: OTHER.id });
+  });
+});
+
+/** Tabs of one browser: one Web Lock, and a channel that doesn't echo to the sender. */
+function fakeBrowser() {
+  const all = new Set<(m: TabMessage) => void>();
+  const waiting: Array<{ granted: () => void; gone: boolean }> = [];
+  let holder: { granted: () => void; gone: boolean } | null = null;
+  const grantNext = () => {
+    while (!holder && waiting.length) {
+      const w = waiting.shift()!;
+      if (w.gone) continue;
+      holder = w;
+      w.granted();
+    }
+  };
+  // Like BroadcastChannel: entries arrive as copies, files as the same files.
+  const copy = (m: TabMessage): TabMessage =>
+    'entries' in m ? { ...m, entries: JSON.parse(JSON.stringify(m.entries)) } : m;
+  return {
+    tab(): QueueTabs {
+      const mine = new Set<(m: TabMessage) => void>();
+      return {
+        lead(_name, granted) {
+          const w = { granted, gone: false };
+          waiting.push(w);
+          grantNext();
+          return () => {
+            w.gone = true;
+            if (holder === w) {
+              holder = null;
+              grantNext();
+            }
+          };
+        },
+        post(m) {
+          for (const h of all) if (!mine.has(h)) setTimeout(() => h(copy(m)), 0);
+        },
+        listen(h) {
+          mine.add(h);
+          all.add(h);
+          return () => {
+            mine.delete(h);
+            all.delete(h);
+          };
+        },
+      };
+    },
+  };
+}
+
+/** Lets both tabs' steps and broadcasts (a few times a second) go through. */
+async function settleTabs(...tabs: Array<{ settle: () => Promise<void> }>) {
+  for (let i = 0; i < 4; i++) {
+    for (const t of tabs) await t.settle();
+    await new Promise((r) => setTimeout(r, 120));
+  }
+}
+
+describe('the upload queue in two tabs', () => {
+  it('runs in one tab only, even for entries both read from the device', async () => {
+    const store = memoryQueueStore();
+    await store.putEntry(stored({ id: 'kept', name: 'kept.jpg', kept: true }));
+    await store.putFile('kept', new File(['0123456789'], 'kept.jpg', { type: 'image/jpeg' }));
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    expect(a.q.isLeading).toBe(true);
+    expect(b.q.isLeading).toBe(false);
+    expect(a.uploads.uploads.size).toBe(1);
+    expect(a.created).toHaveLength(1);
+    expect(b.created).toHaveLength(0);
+    // The other tab shows it done.
+    expect(b.entry('kept.jpg').status).toBe('done');
+  });
+
+  it('passes files added in another tab to the one running the queue', async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    const { ids } = b.q.add([photo('a.jpg', 'aaa'), photo('b.jpg', 'bbbb')], TRIP);
+    expect(ids).toHaveLength(2);
+    expect(b.q.getView().waiting).toBe(2);
+    await settleTabs(a, b);
+    expect(a.uploads.uploads.size).toBe(2);
+    expect(a.created.map((c) => c.tripId)).toEqual([TRIP.id, TRIP.id]);
+    expect(b.created).toHaveLength(0);
+    expect(b.q.getView().entries.map((e) => e.status)).toEqual(['done', 'done']);
+    // Removing in either tab removes it from the queue.
+    b.q.remove(ids[0]!);
+    await settleTabs(a, b);
+    expect(a.q.getView().entries.map((e) => e.name)).toEqual(['b.jpg']);
+  });
+
+  it('carries on in the next tab when the running one closes', async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    // Dropped in tab B while tab A (no signal) runs the queue.
+    b.q.add([video('clip.MOV', 'vvvvvv')], TRIP);
+    await settleTabs(a, b);
+    expect(a.q.getView().entries).toHaveLength(1);
+    expect(a.uploads.uploads.size).toBe(0);
+    // Tab A closes: B takes over and sends it.
+    a.q.stop();
+    await settleTabs(b);
+    expect(b.q.isLeading).toBe(true);
+    expect(b.entry('clip.MOV').status).toBe('done');
+    expect(a.uploads.uploads.size).toBe(1);
+  });
+
+  it('stops in every tab when one signs out', async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    let cleared = false;
+    a.q.onCleared = () => void (cleared = true);
+    a.q.lead();
+    await a.settle();
+    browser.tab().post({ type: 'cleared', userId: 'me' });
+    await settleTabs(a);
+    expect(cleared).toBe(true);
+    a.q.add([photo('late.jpg')], TRIP);
+    await settleTabs(a);
+    expect(a.uploads.uploads.size).toBe(0);
+    expect(await store.entries('me')).toEqual([]);
   });
 });

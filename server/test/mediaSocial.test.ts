@@ -154,7 +154,7 @@ describe('the daily digest', () => {
     expect(sendDigests(t.s)).toBe(2);
     expect(digests(g.id.theo)).toMatchObject([
       {
-        title: '2 new photos in Golden Hour',
+        title: '2 new photos in 2027 · Golden Hour',
         body: `${nick.mari} added photos to Golden Hour.`,
         url: `/media?trip=${tripId}`,
         tripId,
@@ -168,13 +168,16 @@ describe('the daily digest', () => {
     t.clock.advance(HOUR);
     expect(sendDigests(t.s)).toBe(1);
     expect(digests(g.id.mari)).toMatchObject([
-      { title: '1 new photo in Golden Hour', body: `${nick.theo} added a photo to Golden Hour.` },
+      {
+        title: '1 new photo in 2027 · Golden Hour',
+        body: `${nick.theo} added a photo to Golden Hour.`,
+      },
     ]);
     // Next evening: Dustin gets Theo's, which came after his last one.
     t.clock.advance(DAY);
     expect(sendDigests(t.s)).toBe(1);
     expect(digests(g.id.owner)[0]).toMatchObject({
-      title: '1 new photo in Golden Hour',
+      title: '1 new photo in 2027 · Golden Hour',
       body: `${nick.theo} added a photo to Golden Hour.`,
     });
     expect(digests(g.id.owner)).toHaveLength(2);
@@ -194,11 +197,15 @@ describe('the daily digest', () => {
     await readyItem(t, mari, tripId, { mime: 'video/mp4', name: 'clip.mp4' });
     t.clock.advance(9 * HOUR + 30 * MIN);
     sendDigests(t.s);
-    expect(digests(jess.id)).toMatchObject([{ title: '1 new video in Golden Hour', count: 1 }]);
-    expect(digests(g.id.theo)).toMatchObject([{ title: '1 new video in Golden Hour', count: 1 }]);
+    expect(digests(jess.id)).toMatchObject([
+      { title: '1 new video in 2027 · Golden Hour', count: 1 },
+    ]);
+    expect(digests(g.id.theo)).toMatchObject([
+      { title: '1 new video in 2027 · Golden Hour', count: 1 },
+    ]);
     expect(digests(g.id.owner)).toMatchObject([
       {
-        title: '1 new video in Golden Hour',
+        title: '1 new video in 2027 · Golden Hour',
         body: `${nick.mari} added a video to Golden Hour. Plus 1 more on another trip.`,
         count: 2,
       },
@@ -214,7 +221,7 @@ describe('the daily digest', () => {
     t.clock.advance(9 * HOUR + 30 * MIN);
     sendDigests(t.s);
     expect(digests(g.id.owner)[0]).toMatchObject({
-      title: '3 new photos in Golden Hour',
+      title: '3 new photos in 2027 · Golden Hour',
       body: `${nick.mari} and ${nick.theo} added photos to Golden Hour.`,
     });
   });

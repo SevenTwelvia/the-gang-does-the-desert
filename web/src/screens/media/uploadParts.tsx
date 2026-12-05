@@ -22,7 +22,8 @@ import type { BatchDetails } from '../../lib/mediaQueue';
 import { useMe } from '../../session';
 import { copiedNote, detailsSummary } from './uploadText';
 
-export type UploadTrip = { id: string; name: string };
+/** A trip files go to; shown with its year ("2028 · Golden Hour", `tripLabel`). */
+export type UploadTrip = { id: string; name: string; startDate: string };
 
 /** A thin bar showing how far something got (0–1), sized from code (no inline styles). */
 export function ProgressBar({ value, label }: { value: number; label: string }) {
@@ -73,7 +74,7 @@ export function UploadTripSheet({
                   type="button"
                   className="row"
                   aria-current={current || undefined}
-                  onClick={() => onPick({ id: t.id, name: t.name })}
+                  onClick={() => onPick({ id: t.id, name: t.name, startDate: t.startDate })}
                 >
                   <span className="row-main">
                     <span className="row-title">{t.name}</span>

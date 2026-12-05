@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { MEDIA_ACCEPT } from '@dg/shared/client';
 import { CloudUpload, Upload as UploadIcon } from 'lucide-react';
 import { Button } from '../../components/ui';
+import { tripLabel } from '../../lib/format';
 import { useMediaQueue } from '../../lib/mediaQueue';
 import { MediaDropZone } from './DropZone';
 import { useAddFiles } from './Upload';
@@ -39,7 +40,7 @@ export function UploadDropCard({
             Drag photos and videos here to upload — great for camera and drone files
           </h2>
           <p>
-            Full quality, up to about 10 GB a file. They go to {target.name} (
+            Full quality, up to about 10 GB a file. They go to {tripLabel(target)} (
             <button type="button" className="link-button" onClick={() => setChoosing(true)}>
               change trip
             </button>
@@ -59,7 +60,7 @@ export function UploadDropCard({
           accept={MEDIA_ACCEPT}
           multiple
           hidden
-          aria-label={`Choose photos and videos to upload to ${target.name}`}
+          aria-label={`Choose photos and videos to upload to ${tripLabel(target)}`}
           onChange={(e) => {
             const files = [...(e.target.files ?? [])];
             e.target.value = '';

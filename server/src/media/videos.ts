@@ -5,6 +5,7 @@ import type { MediaRow } from './access';
 import { NotMedia, openOriginal, saveReady, type MadeFile, type Rendition } from './photos';
 import {
   INPUT_FORMATS,
+  MAX_VIDEO_PIXELS,
   NO_METADATA,
   ToolFailed,
   ffmpeg,
@@ -141,12 +142,15 @@ export async function processVideo(s: Services, row: MediaRow, dir: string): Pro
   try {
     info = await probe(s, input, dir);
   } catch (err) {
-    // ffprobe can't open it as a video container at all.
-    if (err instanceof ToolFailed)
+    // ffprobe can't open it as a video container at all. One that couldn't start, took too
+    // long or was killed counts as a try, like any other step.
+    if (err instanceof ToolFailed && !err.transient)
       throw new NotMedia(`Not a video ffmpeg can read: ${err.message}`);
     throw err;
   }
   if (!info.video || !info.width || !info.height) throw new NotMedia('No picture in it.');
+  if (info.width * info.height > MAX_VIDEO_PIXELS)
+    throw new NotMedia('The video is too big to show.');
   const { width, height } = info;
   const labels = hlsLabels(width, height);
   const sizes = labels.map((label) => ({ label, ...renditionSize(width, height, label) }));

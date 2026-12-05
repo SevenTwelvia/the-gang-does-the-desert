@@ -52,7 +52,7 @@ Mockups (`design/mockups/`; text dumps of the default state come from `design/to
 - **Share to chat:** posts a chat message showing the item (`ChatMessage.media`, a `ChatMediaRef`); people who can't see the item get "Photo unavailable". Needs the chat's posting rights (guest windows).
 
 **Notifications** (category `media`; stored as alerts and pushed, respecting mutes)
-- **Daily digest** (requirements §4, §12: at most one a day): at 7 PM camp time (`MEDIA_DIGEST_HOUR`), each person who has new ready items from others on trips they can see, since the later of their last digest and when they last opened Media, gets "12 new photos and videos in 2028 · Golden Hour" ("Sandy, Chef and 3 others added …"), opening `/media?trip=<id>`. One per person per day (all trips in one; the trip with the most named).
+- **Daily digest** (requirements §4, §12: at most one a day): at 7 PM camp time (`MEDIA_DIGEST_HOUR`), each person who has new ready items from others on trips they can see, since the later of their last digest and when they last opened Media, gets "12 new photos and videos in 2028 · Golden Hour" ("Sandy, Chef, Dusty and 3 others added …"), opening `/media?trip=<id>`. One per person per day (all trips in one; the trip with the most named).
 - `media_comment` (to the uploader), `media_tagged` (to the person tagged), `media_takedown` (to the uploader and admins), `media_takedown_done` (to the requester: hidden, deleted or kept). Each opens `/media/item/<id>`.
 - The **Media badge** (tab bar and sidebar): ready items from others on trips the viewer can see, since they last opened Media (`media_members.seen_at`; no row: since they joined). Opening Media clears it (`POST /api/media/seen`).
 

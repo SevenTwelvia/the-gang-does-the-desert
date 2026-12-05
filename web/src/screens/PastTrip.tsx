@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { shortRange, tripDates, weekdayShort, type Trip } from '@dg/shared/client';
 import { CircleCheck, Download, History, Images, Pencil } from 'lucide-react';
 import { errorMessage } from '../api/client';
@@ -9,6 +9,7 @@ import { Avatar } from '../components/art';
 import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
 import { MediaTileLink, tileLabel } from './media/Tile';
+import { bestOfList } from './media/timeline';
 import { cantConfirm, didntArrive } from './money/HomeCard';
 import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/parts';
 import {
@@ -216,6 +217,7 @@ const STRIP_MAX = 6;
 /** The trip's Best of (Past-Trip mockup), and the way into its Media. */
 function TripBestOf({ trip }: { trip: Trip }) {
   const best = useBestOf(trip.id);
+  const location = useLocation();
   const items = best.data ?? [];
   const year = tripYear(trip);
   const mediaLink = `/media?trip=${encodeURIComponent(trip.id)}`;
@@ -232,6 +234,8 @@ function TripBestOf({ trip }: { trip: Trip }) {
       </div>
     );
   }
+  // The viewer steps through Best of, and Close comes back here (requirements §12).
+  const list = bestOfList(items, location.pathname + location.search);
   return (
     <section className="best-strip" aria-labelledby="past-best-h">
       <div className="best-strip-head">
@@ -248,6 +252,7 @@ function TripBestOf({ trip }: { trip: Trip }) {
           <MediaTileLink
             key={t.id}
             tile={t}
+            state={list}
             className={i === 0 ? 'best-tile-wide' : 'best-tile'}
             label={tileLabel(t, { favoritesCount: true })}
           />

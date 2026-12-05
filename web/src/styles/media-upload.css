@@ -425,6 +425,12 @@
   overflow-wrap: anywhere;
 }
 
+.drop-overlay-card .drop-overlay-sub {
+  color: var(--text-2);
+  font-size: var(--t-callout);
+  font-weight: 400;
+}
+
 .drop-note {
   position: fixed;
   left: 50%;

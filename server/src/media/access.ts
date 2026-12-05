@@ -125,9 +125,13 @@ export function canSeeItem(s: Pick<Services, 'db'>, v: MediaViewer, row: MediaRo
   return true;
 }
 
-/** Items in the trash: the uploader and admins, while the trip is visible to them. */
+/**
+ * Items in the trash: the uploader and admins, while the trip is visible to them. Someone else's
+ * item that never became ready (processing or failed) stays the uploader's alone.
+ */
 export function canSeeInTrash(s: Pick<Services, 'db'>, v: MediaViewer, row: MediaRow): boolean {
   if (row.deleted_at === null || !canManage(v, row)) return false;
+  if (row.status !== 'ready' && row.uploader_id !== v.user.id) return false;
   if (!canSeeTripMedia(v, row.trip_id)) return false;
   return chatSourceAlive(s, row);
 }
@@ -187,16 +191,19 @@ export function ownPendingSql(v: MediaViewer, alias = 'm'): { sql: string; param
 
 /**
  * Whether a stored file belongs to Media, and if so whether this person may have it: any file
- * of an item they can see (or of one in the trash they can restore). Null: not a Media file
- * (the chat, covers and pools decide those).
+ * of an item they can see (or of one in the trash they can restore), except an uploaded
+ * original, which only downloads through its item (/original, without its location). Null: not
+ * a Media file (the chat, covers and pools decide those).
  */
 export function mediaFileAllowed(s: Services, user: UserRow, fileId: string): boolean | null {
   const rows = s.db
     .prepare(
-      `SELECT m.* FROM media_files f JOIN media_items m ON m.id = f.media_id WHERE f.file_id = ?`,
+      `SELECT m.*, f.role AS file_role FROM media_files f JOIN media_items m ON m.id = f.media_id
+       WHERE f.file_id = ?`,
     )
-    .all(fileId) as MediaRow[];
+    .all(fileId) as Array<MediaRow & { file_role: string }>;
   if (!rows.length) return null;
+  if (rows.every((r) => r.file_role === 'original')) return false;
   if (user.status !== 'active') return false;
   const v = mediaViewer(s, user);
   return rows.some((row) => canSeeItem(s, v, row) || canSeeInTrash(s, v, row));

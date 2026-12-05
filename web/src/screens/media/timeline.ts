@@ -12,6 +12,26 @@ import {
   type PersonLite,
 } from '@dg/shared/client';
 
+// ---- Trips ----
+
+// The dates are calendar days, built as noon UTC and formatted in UTC, so no time zone (New
+// Zealand's UTC+13 included) moves them to another day.
+const rangeFmt = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** "Jan 27 – 31, 2028"-ish: a trip's dates, for the trip picker. */
+export function tripDates(t: { startDate: string; endDate: string }): string {
+  const at = (d: string) => {
+    const [y, m, day] = d.split('-').map(Number);
+    return Date.UTC(y!, m! - 1, day!, 12);
+  };
+  return rangeFmt.formatRange(at(t.startDate), at(t.endDate));
+}
+
 // ---- Filters ----
 
 export type MediaTypeFilter = 'all' | 'photo' | 'video';
@@ -146,6 +166,16 @@ export interface ViewerList {
   kind: 'timeline' | 'best' | 'trash' | 'other';
   /** The screen to go back to (with its filters). */
   from: string;
+}
+
+/** Best of as a list to step through, from a strip (Home, Past trip) or the Best of screen. */
+export function bestOfList(tiles: ReadonlyArray<Pick<MediaTile, 'id' | 'status'>>, from: string) {
+  const list: ViewerList = {
+    ids: tiles.filter((t) => t.status !== 'failed').map((t) => t.id),
+    kind: 'best',
+    from,
+  };
+  return list;
 }
 
 export function isViewerList(x: unknown): x is ViewerList {

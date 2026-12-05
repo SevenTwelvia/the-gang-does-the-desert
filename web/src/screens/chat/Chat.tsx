@@ -31,7 +31,7 @@ import { useMe, useNow } from '../../session';
 import { Composer } from './Composer';
 import { useChatController } from './controller';
 import { useChatExtras } from './extras';
-import { guestBanner, memberCountText, messageSummary } from './layout';
+import { dropNote, guestBanner, memberCountText, messageSummary } from './layout';
 import { MessageList, scrollToMessage } from './MessageList';
 import { isMuted } from './mute';
 import { MuteSheet } from './MuteSheet';
@@ -373,9 +373,7 @@ export function Chat() {
             <div className="drop-zone" aria-hidden="true">
               <ImagePlus size={32} />
               <p className="drop-zone-title">Drop to attach to your message</p>
-              <p className="drop-zone-sub">
-                Photos and videos also go to Media · switch that off in the + menu
-              </p>
+              <p className="drop-zone-sub">{dropNote(extras.addToMedia?.on ?? false)}</p>
             </div>
           ) : null}
         </section>
