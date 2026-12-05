@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather) and 3 (Money) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money default (Dec 5). Milestone 4 (Chat) is being built on `ccr-9ca18d5f-vlrjvk`. No NAS test install has been tried yet.
+Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather) and 3 (Money) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money default (Dec 5). Milestone 4 (Chat) is built on `ccr-9ca18d5f-vlrjvk`, waiting to be merged; its new defaults (requirements §12, "Set while building Chat") are waiting for the owner's veto. No NAS test install has been tried yet.
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build milestone 4: Chat."*
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build milestone 5: Media."*
 
 ## Where things are
 
@@ -77,24 +77,47 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Tested: 372 unit and server tests, and 51 end-to-end tests (23 new Money tests in `money.spec.ts`, `money-more.spec.ts` and `money-edges.spec.ts`, plus the Money screens and their sheets in the layout checks). All run on GitHub on every push.
   - New defaults are listed in requirements §12 ("Set while building Money") for the owner to veto.
 
+- **Milestone 4: Chat** (Dec 5):
+  - One group chat. Members see all of it; a guest sees what was written while they were going to their trip (from their RSVP to a week after the trip, or the day admins set in Trip setup), and posts only then.
+  - Messages: text with links and *bold* / _italic_ / ~strike~ / `code`, @mentions and @everyone, replies with quotes, threads, photos (up to 10, resized to 2,000 px on the phone), videos (converted on the server to MP4, location data removed), voice notes with Whisper transcripts made on the server, GIPHY and house GIFs, custom emoji and stickers, polls, live location (15 minutes, 1 hour or until stopped) and link previews fetched by the server.
+  - Late messages written with no signal go where they were written, with an "earlier message arrived" chip. Sends wait in an outbox on the phone and retry by themselves with no signal; photos, videos and voice notes upload in resumable pieces that survive closing the app.
+  - Reactions (quick six and any emoji, who reacted), edit (marked "edited"), unsend (30 days in the trash, Undo), admin removal, pins (newest three in a banner), bookmarks, "New messages" and "Jump to latest", unread badge, "Seen by", typing, per-person chat mute (or mentions only) and the Chat switch for pushes.
+  - Automatic posts: nickname changes, new pools (New pool's "Post in chat" switch), bought, collector hand-offs, Got it, new trips, trip changes, "starts soon" and the countdown.
+  - App-wide Search (chat, pools, people). Home's chat tile during a trip and chat card on desktop. Trip setup's guest chat windows, and a guest's window line in Members.
+  - Desktop: the chat with a side panel (Thread · Pins · Members), hover actions, drag and drop, and keys (Enter sends, Shift+Enter new line, ↑ edits your last message, Esc closes).
+  - The image now carries ffmpeg and whisper.cpp with the small English model (`WHISPER_MODEL=off` turns transcripts off). GIPHY needs `GIPHY_API_KEY` (SETUP §11); without one the picker shows House GIFs only.
+  - Built in waves by workflows: the server and the screens, then files, media, previews and automatic posts, then the e2e tests (which found and fixed 14 bugs), then an adversarial review (security, server, web and requirements).
+  - Tested: TESTCOUNT unit and server tests, and E2ECOUNT end-to-end tests (31 new Chat tests in `chat.spec.ts` and `chat-extras.spec.ts`, plus the chat screens and sheets, and dark desktop chat, in the layout checks).
+  - New defaults are listed in requirements §12 ("Set while building Chat") for the owner to veto.
+
 ## Next steps
 
-1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, and step 10 is Money, where collectors add their payment handles). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** read requirements §12, "Set while building Chat", and veto anything. Merge `ccr-9ca18d5f-vlrjvk`. Then try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
    2. ~~trips, Home and weather~~ (done)
    3. ~~Money~~ (done)
-   4. Chat (including the chat note for nickname changes)
+   4. ~~Chat~~ (done)
    5. Media
    6. Prizes and the ceremony
    7. Desert Wrapped
 3. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
 
+## Known risks from milestone 4
+
+- **The Docker image with ffmpeg and whisper.cpp hasn't been built here** (the cloud session can't reach Debian's mirrors). GitHub builds it; the first `edge` build after merging will show whether the whisper.cpp build and the model download (checked by its SHA-1, the only hash whisper.cpp publishes) work. The image build's time limit is now 45 minutes.
+- **Converting media runs as the app's own user.** ffmpeg and Whisper get a private temp folder, a minimal environment and time limits, but requirements §13 asks for a separate unprivileged user; do that with Media, which converts far more.
+- **Link previews have only met the fakes.** The real fetcher's address guard is unit-tested, but it has never fetched a real page from the internet. Try a few links on the test install.
+- **Whisper on the NAS:** small.en takes a few seconds per minute of audio on a modern CPU, longer on an old one. Language and thread count aren't settings yet.
+- **GIPHY from phones** hasn't been tried with a real key. Check search, trending and the "Powered by GIPHY" mark on the test install.
+- **A message is marked read 0.4 s after it shows**, so closing the app right away leaves it unread.
+- **Screen readers hear the hidden file pickers** as extra buttons in the composer.
+- **Automatic post sentences live twice:** in `server/src/chat/system.ts` (for search and pushes) and `web/src/screens/chat/system.ts` (for the screen, with "you"). Change both, or move them into shared.
+- **Waiting for later milestones:** "Also add to Media" is remembered with each photo and video, for Media to pick up. Nominating a chat message for Quote of the Trip comes with Prizes (add it to the message actions).
+
 ## Known risks from milestone 3
 
 - **Pay buttons haven't been tried on real phones.** The Venmo, Cash App and PayPal links follow each service's documented format, and every handle also has Copy. Check on an iPhone and an Android phone that each app opens with the amount filled in, and what happens without the app installed.
-- **Chat posts for money** (automatic updates, and New pool's "Post in chat" switch) arrive with Chat.
-- **App-wide search** isn't built yet. When it is, it must cover pools (requirements §4).
 - **Money rules decided while building** (requirements §12, "Set while building Money"): the owner kept all of them (Dec 5).
 
 ## Known risks from milestone 2
@@ -174,3 +197,11 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **Sheets scroll inside themselves**, so the layout checks measure each open sheet as well as the page (`sheetOverflow()` in `e2e/layout.spec.ts`).
   - **A `<dialog>`'s close event arrives late.** `Sheet` ignores one that arrives after the sheet has opened again; keep that guard if you change it.
   - **Workflows share one checkout.** Give each agent its own files, and have only the orchestrator commit.
+- Building (learned in milestone 4):
+  - **Two agents building or running e2e at once break each other** (one build deletes the other's `dist`). Take a lock: `flock -x <lock> npm run build`, then `E2E_SKIP_BUILD=1 flock -s <lock> npx playwright test …`. Playwright also empties `test-results` at the start, so give parallel runs their own `--output`.
+  - **Automatic posts change counts in tests.** Creating a trip or a pool, renaming someone or confirming a payment posts in chat, so unread counts and "the newest message" in tests include them. `chatKit.ts`'s gang starts from an empty chat.
+  - **Post to chat after the change commits**, with `postSystemSafely`, so a chat problem never undoes or fails the change. Use `postSystemOnce` with a key for anything a job could repeat.
+  - **Every new kind of change needs a live event**, or open apps miss it: messages bump `rev` (inside the same transaction); emoji, stickers and house GIFs send `chat-assets`.
+  - **Chat order is written time, then arrival** (`compareMessages`); unread counts and receipts use arrival (`seq`). Never sort by id.
+  - **Guests see by written time**: anything that lists messages must go through `visibleSql` / `canSeeMessage` in `chat/access.ts`, and answer 404 (not 403) for what they can't see.
+  - **ffmpeg must be installed** for the server tests (the CI job installs it); Whisper is faked by `server/test/fixtures/fake-whisper.mjs`, which must stay executable.
