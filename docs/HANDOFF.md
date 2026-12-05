@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys) and 2 (trips, Home and weather) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. Milestone 3 (Money) is under way on `claude/confident-faraday-4ufpi8`.
+Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys) and 2 (trips, Home and weather) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. Milestone 3 (Money) is finished on `claude/confident-faraday-4ufpi8` and ready to merge (no pull request is open yet).
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build the next milestone: Money."*
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build the next milestone: Chat."* (Merge milestone 3's branch into the default branch first.)
 
 ## Where things are
 
@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is ready to merge. |
 
 ## What's done
 
@@ -49,18 +49,53 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Tested: 188 unit and server tests, and 28 end-to-end tests (13 new trip steps, plus the trip screens in the layout checks). Tests never call the real weather, map or routing services.
   - New defaults are listed in requirements §12 ("Set while building trips") for the owner to veto.
 
+- **Milestone 3: Money** (Dec 5):
+  - Pools belong to a trip: pledge pools with a goal, even splits among everyone going, opt-in splits, and "Already bought" expenses with a receipt. Pools can also have items, a store link, photos, notes, comments, a pay-by date and a "Buys on" date. Any member starts one; guests pledge, opt in, pay and comment on their own trip.
+  - Every share and balance comes from one function, `poolMath()`:
+    - even splits follow the RSVP list;
+    - pledges above the final cost shrink in proportion, and overpayers are owed refunds;
+    - the collector's own share counts as paid;
+    - after a hand-off, the old collector owes what they took in;
+    - people who left before the trip stay out.
+  - "I paid":
+    - pay buttons for Venmo, Cash App and PayPal (amount filled in), and Copy for Zelle and Apple Cash;
+    - pay in parts, or pay for someone else; one payment covers a collector's pools, earliest pay-by date first;
+    - it counts only after "Got it". "Didn't get it" stays private to the people involved, and Got it can be undone;
+    - refunds, "Keep it", and forgiving all or part of a debt.
+  - Screens:
+    - My to-do, All pools, the pool page and New/Edit pool;
+    - the change history (filters, Undo Got it, deleted pools restorable for 30 days) and the pay sheet;
+    - Home's money card before and after a trip ("Money to-do" and "You're all square"), plus unread money alerts on Home;
+    - the Money badge, and a Money tab on past trips.
+  - Reminders run on the job queue, only in the daytime at camp:
+    - pay-by dates and a last call before a buy date;
+    - a weekly reminder of what's still owed;
+    - Got it nudges and "Didn't get it" follow-ups;
+    - organizers hear when a collector can't take payments anymore.
+  - Admins export a trip's money as CSV. Trips with confirmed payments can't be deleted, and guests with money on a trip can't be taken off it.
+  - A full review found 40 problems (2 critical, 6 high), all fixed. Three more review rounds checked the fixes and fixed what they found.
+  - Tested: 353 unit and server tests, and 48 end-to-end tests (20 new Money tests in `money.spec.ts`, `money-more.spec.ts` and `money-edges.spec.ts`, plus the Money screens and their sheets in the layout checks). All run on GitHub on every push.
+  - New defaults are listed in requirements §12 ("Set while building Money") for the owner to veto.
+
 ## Next steps
 
-1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`, now with step 9, the first trip). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** merge milestone 3's branch. Then try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, and step 10 is Money, where collectors add their payment handles). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
    2. ~~trips, Home and weather~~ (done)
-   3. Money
+   3. ~~Money~~ (done)
    4. Chat (including the chat note for nickname changes)
    5. Media
    6. Prizes and the ceremony
    7. Desert Wrapped
 3. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
+
+## Known risks from milestone 3
+
+- **Pay buttons haven't been tried on real phones.** The Venmo, Cash App and PayPal links follow each service's documented format, and every handle also has Copy. Check on an iPhone and an Android phone that each app opens with the amount filled in, and what happens without the app installed.
+- **Chat posts for money** (automatic updates, and New pool's "Post in chat" switch) arrive with Chat.
+- **App-wide search** isn't built yet. When it is, it must cover pools (requirements §4).
+- **Money rules decided while building** (requirements §12, "Set while building Money") are defaults, so the owner should skim them. The bigger ones: what happens when someone who can't open the trip anymore is owed money, the daytime-only reminders, and Keep it and forgiving never flipping a debt.
 
 ## Known risks from milestone 2
 
@@ -131,3 +166,11 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **Segmented controls are radio buttons with hidden inputs:** in tests, click the label (`pick()` in `e2e/support/trips.ts`).
   - **MapLibre:** import named exports (`Map`, `LngLatBounds`, `setWorkerUrl`); the worker file comes in with `?url`. Keep it out of the precache.
   - **Playwright's offline mode works with the service worker:** load the pages once online and wait for `navigator.serviceWorker.ready` before going offline.
+- Building (learned in milestone 3):
+  - **Balances come only from `poolMath()`** (`shared/src/money.ts`). The server's `loadMoney` feeds it, and every screen, alert, reminder and the CSV read its answer. Never add up payments anywhere else.
+  - **Money is in whole cents**, and dates for pay-by, buys-on and quiet hours are camp-time strings (`daytimeAt` for 9 AM to 9 PM).
+  - **A toast's text is in the page twice** (the toast and a screen-reader announcement). Find it with `getByRole('status')`.
+  - **`pick()` matches the option's whole label**, and escapes it, so labels with brackets like "Pledges (2)" work.
+  - **Sheets scroll inside themselves**, so the layout checks measure each open sheet as well as the page (`sheetOverflow()` in `e2e/layout.spec.ts`).
+  - **A `<dialog>`'s close event arrives late.** `Sheet` ignores one that arrives after the sheet has opened again; keep that guard if you change it.
+  - **Workflows share one checkout.** Give each agent its own files, and have only the orchestrator commit.
