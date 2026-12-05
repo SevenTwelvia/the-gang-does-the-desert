@@ -87,7 +87,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Desktop: the chat with a side panel (Thread · Pins · Members), hover actions, drag and drop, and keys (Enter sends, Shift+Enter starts a new line, Esc cancels an edit or closes the @mention list).
   - The image now carries ffmpeg and whisper.cpp with the small English model (`WHISPER_MODEL=off` turns transcripts off). GIPHY needs `GIPHY_API_KEY` (SETUP §11); without one the picker shows House GIFs only.
   - Built in waves by workflows: the server and the screens, then files, media, previews and automatic posts, then the e2e tests (which found and fixed 14 bugs), then an adversarial review (security, server, web and requirements: 33 findings confirmed by a skeptic each, 2 high, all fixed or answered). The two high ones: a link preview page built to make the parser crawl could freeze the server, and an uploaded "video" that was really a streaming manifest could make ffmpeg fetch addresses on the home network. Previews now read only the page's head with a linear parser, two at a time, ten new links a minute per person; ffmpeg only opens real video and sound containers from local files, and uploads are checked by their first bytes.
-  - Tested: TESTCOUNT unit and server tests, and E2ECOUNT end-to-end tests (31 new Chat tests in `chat.spec.ts` and `chat-extras.spec.ts`, plus the chat screens and sheets, and dark desktop chat, in the layout checks).
+  - Tested: 614 unit and server tests, and 83 end-to-end tests (31 new Chat tests in `chat.spec.ts` and `chat-extras.spec.ts`, plus the chat screens and sheets, and dark desktop chat, in the layout checks).
   - New defaults are listed in requirements §12 ("Set while building Chat") for the owner to veto.
 
 ## Next steps
