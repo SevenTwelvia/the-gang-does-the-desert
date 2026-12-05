@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { shortRange, tripDates, weekdayShort, type Trip } from '@dg/shared/client';
-import { Pencil } from 'lucide-react';
+import { CircleCheck, Download, History, Pencil } from 'lucide-react';
 import { errorMessage } from '../api/client';
-import { useTrip, useWeather } from '../api/queries';
+import { useMoney, useTrip, useWeather } from '../api/queries';
 import { Avatar } from '../components/art';
-import { Banner, NavBar, RowLink, Section, Segmented, Spinner } from '../components/ui';
+import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
+import { Chip, PoolRow, money, shortMoney, withTrip } from './money/parts';
 import {
   Faces,
   OfflineNote,
@@ -17,7 +18,7 @@ import {
   weatherLine,
 } from './trip/parts';
 
-type Tab = 'people' | 'weather';
+type Tab = 'people' | 'weather' | 'money';
 
 function TripWeather({ trip }: { trip: Trip }) {
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
@@ -87,6 +88,103 @@ function TripWeather({ trip }: { trip: Trip }) {
   );
 }
 
+/** The trip's money: what was pooled, whether it's settled, and every pool. */
+function TripMoneyTab({ trip }: { trip: Trip }) {
+  const query = useMoney(trip.id);
+  const m = query.data;
+  if (!m) {
+    return query.isPending ? (
+      <Spinner label="Loading the money" />
+    ) : (
+      <Banner tone="info" title="Money isn’t loading">
+        {errorMessage(query.error)}
+      </Banner>
+    );
+  }
+  const year = tripYear(trip);
+  const t = m.totals;
+  const mine = m.me.oweCents || m.me.owedCents || m.me.toConfirm.length;
+  return (
+    <div className="stack-sm">
+      <div className="section-header">
+        <h2 className="section-title">Money for {year}</h2>
+      </div>
+      {t.poolCount ? (
+        <div className="card money-past">
+          <p>
+            <span className="money-big">{shortMoney(t.totalCents)}</span>{' '}
+            <span className="callout">pooled across {plural(t.poolCount, 'pool')}</span>
+          </p>
+          {t.settled ? (
+            <Chip tone="success" icon={<CircleCheck size={14} aria-hidden="true" />}>
+              All settled
+            </Chip>
+          ) : (
+            <Chip tone="warning">Not settled yet</Chip>
+          )}
+        </div>
+      ) : (
+        <p className="callout muted">No pools on this trip.</p>
+      )}
+      {mine || t.poolCount ? (
+        <div className="list">
+          {mine ? (
+            <RowLink
+              to={withTrip('/money', trip.id)}
+              title={
+                m.me.oweCents
+                  ? `You still owe ${money(m.me.oweCents)}`
+                  : m.me.owedCents
+                    ? `You’re owed ${money(m.me.owedCents)}`
+                    : `${plural(m.me.toConfirm.length, 'payment')} to confirm`
+              }
+              sub="Unpaid debts get reminders until paid or forgiven"
+            />
+          ) : (
+            <Row
+              icon={<CircleCheck size={18} aria-hidden="true" />}
+              title={`Nothing left from ${year}`}
+              sub="Unpaid debts get reminders until paid or forgiven"
+            />
+          )}
+        </div>
+      ) : null}
+      {m.pools.length ? (
+        <section className="panel" aria-label={`Pools in ${year}`}>
+          <ul>
+            {m.pools.map((p) => (
+              <PoolRow key={p.id} pool={p} to={withTrip(`/money/pools/${p.id}`, trip.id)} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <div className="list">
+        <RowLink
+          to={withTrip('/money/history', trip.id)}
+          icon={<History size={18} aria-hidden="true" />}
+          title="Change history"
+          sub="Every pledge, payment and edit"
+        />
+        {m.canExport && t.poolCount ? (
+          <a
+            className="row"
+            href={`/api/money/export.csv?${new URLSearchParams({ trip: trip.id })}`}
+            download
+          >
+            <span className="row-icon">
+              <Download size={18} aria-hidden="true" />
+            </span>
+            <span className="row-main">
+              <span className="row-title">Export to CSV</span>
+              <span className="row-sub">Admins only · every pool, payment and change</span>
+            </span>
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function WhoWent({ trip }: { trip: Trip }) {
   const [names, setNames] = useState(true);
   const people = trip.rsvp.going;
@@ -113,6 +211,7 @@ function WhoWent({ trip }: { trip: Trip }) {
 function TripPage({ trip }: { trip: Trip }) {
   const [tab, setTab] = useState<Tab>('people');
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
+  const pools = useMoney(trip.id).data?.totals;
   const highs = weather.data?.days.map((d) => d.high).filter((n): n is number => n !== null) ?? [];
   const past = trip.status === 'past';
   return (
@@ -143,6 +242,12 @@ function TripPage({ trip }: { trip: Trip }) {
             <dt>days</dt>
             <dd>{trip.dayCount}</dd>
           </div>
+          {pools?.poolCount ? (
+            <div>
+              <dt>{plural(pools.poolCount, 'pool')}</dt>
+              <dd>{shortMoney(pools.totalCents)}</dd>
+            </div>
+          ) : null}
           {highs.length ? (
             <div>
               <dt>highs</dt>
@@ -159,10 +264,13 @@ function TripPage({ trip }: { trip: Trip }) {
           options={[
             { value: 'people', label: past ? 'Who went' : 'Who’s going' },
             { value: 'weather', label: 'Weather' },
+            { value: 'money', label: 'Money' },
           ]}
           onChange={setTab}
         />
-        {tab === 'people' ? <WhoWent trip={trip} /> : <TripWeather trip={trip} />}
+        {tab === 'people' ? <WhoWent trip={trip} /> : null}
+        {tab === 'weather' ? <TripWeather trip={trip} /> : null}
+        {tab === 'money' ? <TripMoneyTab trip={trip} /> : null}
         {trip.offRamp ? (
           <div className="list">
             <RowLink
@@ -173,7 +281,7 @@ function TripPage({ trip }: { trip: Trip }) {
           </div>
         ) : null}
         <p className="footnote muted center">
-          Winners, photos, money and Desert Wrapped show here once those parts of the app arrive.
+          Winners, photos and Desert Wrapped show here once those parts of the app arrive.
         </p>
         {trip.organizers.length ? (
           <div className="cluster footnote muted">

@@ -23,6 +23,7 @@ import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
 import { getUser, type UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
+import { homeMoney, poolFileIds, poolFileTrip } from '../money/repo';
 import { announceChange, announceOrganizer, announceTrip } from './alerts';
 import {
   canCreateTrip,
@@ -130,6 +131,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         canCreateTrip: canCreateTrip(s.db, user),
         alerts: [],
         hiddenAlerts: [],
+        money: null,
       };
     }
     const status = tripStatus(dates(current), now);
@@ -141,6 +143,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       canCreateTrip: canCreateTrip(s.db, user),
       alerts: alerts.shown,
       hiddenAlerts: alerts.hidden,
+      // The card is shown before and after the trip; the Money tab's badge always.
+      money: homeMoney(s.db, user, trips, now),
     };
   });
 
@@ -343,8 +347,11 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       throw new HttpError(409, 'conflict', 'Trips that have started stay in the app for good.');
     }
     tx(s.db, () => {
+      // Its pools go with it (their rows by cascade); their receipts and photos are files.
+      const poolFiles = poolFileIds(s.db, { tripId: trip.id });
       s.db.prepare('DELETE FROM trips WHERE id = ?').run(trip.id);
       if (trip.cover_file_id) s.files.remove(trip.cover_file_id);
+      for (const id of poolFiles) s.files.remove(id);
     });
     logSecurityEvent(
       s.db,
@@ -385,6 +392,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       )
       .run(trip.id, targetId, input.status, now, now, user.id);
     changed();
+    // Even splits follow who's going, and only people going pledge or opt in.
+    s.hub.broadcast({ type: 'money-changed', tripId: trip.id });
     return { trip: toTrip(s.db, trip, user, now) };
   });
 
@@ -419,6 +428,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       s.db.prepare('DELETE FROM rsvps WHERE trip_id = ? AND user_id = ?').run(trip.id, userId);
     });
     changed();
+    s.hub.broadcast({ type: 'money-changed', tripId: trip.id });
     return { guests: tripGuests(s.db, trip.id).map(toLite) };
   });
 
@@ -464,16 +474,20 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     );
   });
 
-  /** Stored files, for people who can see where they're used (trip covers for now). */
+  /**
+   * Stored files, for people who can see the trip where they're used: trip covers, and pool
+   * receipts and photos (not those of deleted pools). Everyone else gets a 404.
+   */
   app.get('/api/files/:id', async (req, reply) => {
     const { user } = requireAuth(req);
     const { id } = req.params as { id: string };
-    const trip = s.db.prepare('SELECT * FROM trips WHERE cover_file_id = ?').get(id) as
-      TripRow | undefined;
+    const trip =
+      (s.db.prepare('SELECT * FROM trips WHERE cover_file_id = ?').get(id) as
+        TripRow | undefined) ?? poolFileTrip(s.db, id);
     if (!trip || !canSeeTrip(s.db, user, trip, s.now())) throw notFound();
     const file = s.files.read(id);
     if (!file) throw notFound();
-    // A new cover is a new file, so this one never changes.
+    // A new cover, receipt or photo is a new file, so this one never changes.
     reply.header('cache-control', 'private, max-age=31536000, immutable');
     reply.type(file.row.mime);
     return reply.send(file.bytes);

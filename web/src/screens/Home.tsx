@@ -37,6 +37,7 @@ import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
+import { MoneyCard } from './money/HomeCard';
 import { usePushControls } from './pushControls';
 import { roleLine } from './shared';
 import {
@@ -356,9 +357,10 @@ function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
           {line ? ` · ${line}` : ''}
         </span>
         <span className="footnote muted">
-          Photos, winners, money and Desert Wrapped arrive with those parts of the app.
+          Photos, winners and Desert Wrapped arrive with those parts of the app.
         </span>
       </Link>
+      <MoneyCard home={home} />
       <NextTrip home={home} />
     </>
   );
@@ -409,6 +411,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
       <RsvpCard trip={trip} />
       <TripForecast trip={trip} />
       <GettingThere trip={trip} />
+      <MoneyCard home={home} />
     </>
   );
 }
@@ -485,7 +488,7 @@ export function Home() {
               <strong>Turn on notifications?</strong>
             </div>
             <p className="callout muted">
-              So you hear about trip changes and weather warnings, and chat and money later.
+              So you hear about trip changes, weather warnings and money, and chat later.
             </p>
             <Button small variant="secondary" busy={push.busy} onClick={push.turnOn}>
               Turn on

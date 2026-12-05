@@ -1,10 +1,21 @@
-import { MutationCache, QueryCache, QueryClient, useQuery } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import type {
   AdminMember,
   AppNotification,
   Bootstrap,
+  Debt,
   HomeData,
+  MoneyFilter,
+  MoneyHistoryPage,
+  PoolDetail,
   Trip,
+  TripMoney,
   TripSetupData,
   TripSummary,
   WeatherReport,
@@ -36,6 +47,14 @@ export const keys = {
   tripSetup: (id: string) => ['trips', id, 'setup'] as const,
   weather: (id: string, from?: string, to?: string) =>
     ['trips', id, 'weather', from ?? '', to ?? ''] as const,
+  /** Everything in Money starts with 'money', so one invalidation refreshes all of it. */
+  moneyAll: ['money'] as const,
+  /** A trip's money; no trip means the current one. */
+  money: (tripId?: string) => ['money', 'trip', tripId ?? ''] as const,
+  pool: (id: string) => ['money', 'pool', id] as const,
+  moneyHistory: (tripId: string | undefined, filter: MoneyFilter, pool?: string) =>
+    ['money', 'history', tripId ?? '', filter, pool ?? ''] as const,
+  owing: (tripId: string, to: string) => ['money', 'owing', tripId, to] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -210,4 +229,63 @@ export function useWeather(id: string | undefined, range?: { from: string; to: s
 export function tripsChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: keys.home });
   void client.invalidateQueries({ queryKey: keys.trips });
+  // Even splits follow who's going, so an RSVP can change everyone's share.
+  void client.invalidateQueries({ queryKey: keys.moneyAll });
+}
+
+// ---- Money ----
+
+/** A trip's money: the current trip's, or another trip's (a past trip's Money tab). */
+export function useMoney(tripId?: string | null, opts: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: keys.money(tripId ?? undefined),
+    enabled: opts.enabled ?? true,
+    queryFn: () =>
+      api.get<TripMoney>(
+        tripId ? `/api/money?${new URLSearchParams({ trip: tripId })}` : '/api/money',
+      ),
+  });
+}
+
+export function fetchPool(id: string): Promise<PoolDetail> {
+  return api.get<{ pool: PoolDetail }>(`/api/pools/${encodeURIComponent(id)}`).then((r) => r.pool);
+}
+
+export function usePool(id: string) {
+  return useQuery({ queryKey: keys.pool(id), queryFn: () => fetchPool(id) });
+}
+
+/** Everyone who owes one collector on a trip ("Paying for someone else?"). */
+export function useOwing(tripId: string, to: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.owing(tripId, to),
+    enabled,
+    queryFn: () =>
+      api
+        .get<{ debts: Debt[] }>(`/api/money/owing?${new URLSearchParams({ trip: tripId, to })}`)
+        .then((r) => r.debts),
+  });
+}
+
+/** The change history, newest first, a page at a time ("Show earlier changes"). */
+export function useMoneyHistory(tripId: string | undefined, filter: MoneyFilter, pool?: string) {
+  return useInfiniteQuery({
+    queryKey: keys.moneyHistory(tripId, filter, pool),
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam }) => {
+      const q = new URLSearchParams();
+      if (tripId) q.set('trip', tripId);
+      if (filter !== 'all') q.set('filter', filter);
+      if (pool) q.set('pool', pool);
+      if (pageParam) q.set('before', String(pageParam));
+      return api.get<MoneyHistoryPage>(`/api/money/history?${q}`);
+    },
+    getNextPageParam: (last) => last.nextBefore,
+  });
+}
+
+/** After any money change: every money screen and Home's card (and the tab badge) reload. */
+export function moneyChanged(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: keys.moneyAll });
+  void client.invalidateQueries({ queryKey: keys.home });
 }

@@ -11,6 +11,7 @@ import { registerAdminRoutes } from './admin/routes';
 import { HttpError } from './http/errors';
 import { maskUrl, registerSecurity } from './http/security';
 import { registerLiveRoutes } from './live/routes';
+import { registerMoneyRoutes } from './money/routes';
 import type { PushTransport } from './notifications/push';
 import { registerNotificationRoutes } from './notifications/routes';
 import { isScannerPath } from './security/blocker';
@@ -133,6 +134,7 @@ export async function buildApp(
     registerLiveRoutes(api, s);
     registerTripRoutes(api, s);
     registerWeatherRoutes(api, s);
+    registerMoneyRoutes(api, s);
   });
 
   const webDir = s.config.webDir;

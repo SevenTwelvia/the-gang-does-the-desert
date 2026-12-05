@@ -60,10 +60,56 @@ export function alertText(n: AppNotification, now: number): { title: string; bod
         title: `NWS ${str(n.data.event, 'weather alert')}`,
         body: str(n.data.headline, 'A weather warning for camp.'),
       };
+    case 'pool_created':
+    case 'money_paid':
+    case 'money_confirmed':
+    case 'money_disputed':
+    case 'money_paid_for_you':
+    case 'money_collector':
+    case 'money_bought':
+    case 'money_forgiven':
+    case 'money_due':
+    case 'money_last_call':
+    case 'money_debt':
+    case 'money_confirm_nudge':
+      return moneyText(n);
     default:
       return {
         title: 'Recovery code made for your account',
         body: `${str(n.data.by, 'An admin')} made a one-time recovery code for your account. Not expecting it? Tell an admin.`,
       };
   }
+}
+
+/**
+ * Money alerts carry the words they were sent with (the server writes the same title and text as
+ * the push), so they read the same in the app as on the lock screen.
+ */
+function moneyText(n: AppNotification): { title: string; body: string } {
+  const pool = str(n.data.name, 'A pool');
+  const fallback: Record<string, { title: string; body: string }> = {
+    pool_created: { title: `New pool: ${pool}`, body: 'Open Money to see how to chip in.' },
+    money_paid: { title: 'Someone says they paid you', body: 'Tap Got it once it arrives.' },
+    money_confirmed: { title: 'Your payment was confirmed', body: 'It counts as paid now.' },
+    money_disputed: {
+      title: 'A payment didn’t arrive',
+      body: 'Check your payment app, then tell them it’s sent or cancel it.',
+    },
+    money_paid_for_you: {
+      title: 'Someone paid for you',
+      body: 'It counts once the collector taps Got it.',
+    },
+    money_collector: { title: `You collect ${pool} now`, body: 'Payments for it come to you.' },
+    money_bought: { title: `${pool} was bought`, body: 'Open it to see your share.' },
+    money_forgiven: { title: 'Part of your share was forgiven', body: `${pool}.` },
+    money_due: { title: `${pool} is due soon`, body: 'Open Money to pay.' },
+    money_last_call: { title: `${pool} buys soon`, body: 'Chip in by then if you want in.' },
+    money_debt: { title: 'You still owe money', body: 'Open Money to pay.' },
+    money_confirm_nudge: {
+      title: 'A payment is waiting for your Got it',
+      body: 'Check your payment app, then tap Got it or Didn’t get it.',
+    },
+  };
+  const f = fallback[n.type] ?? { title: 'Money', body: 'Open Money for the details.' };
+  return { title: str(n.data.title, f.title), body: str(n.data.body, f.body) };
 }

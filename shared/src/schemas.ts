@@ -295,6 +295,8 @@ export const createPoolSchema = z
     buyOn: optionalDate,
     /** Who collects (the creator by default). */
     collectorId: id.optional(),
+    /** The trip it's for (the current trip, the one on Home, if left out). */
+    tripId: id.optional(),
     notes: poolNotesSchema.optional(),
     link: linkSchema.optional(),
     items: z.array(poolItemSchema).max(POOL_ITEMS_MAX).optional(),
@@ -340,6 +342,9 @@ export const createPaymentSchema = z.object({
 });
 
 export const moneyQuerySchema = z.object({ trip: id.optional() });
+
+/** Who owes one collector on a trip ("Paying for someone else?"). */
+export const owingQuerySchema = z.object({ trip: id.optional(), to: id });
 
 export const historyQuerySchema = z.object({
   filter: z.enum(['all', 'pledges', 'payments', 'edits']).default('all'),
