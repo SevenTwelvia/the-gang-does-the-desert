@@ -60,6 +60,8 @@ export function useLongPress(onHold: (() => void) | null) {
   return {
     onPointerDown: (e: ReactPointerEvent) => {
       if (e.pointerType === 'mouse') return;
+      // A hold on a reaction is for the reaction, not the message around it.
+      e.stopPropagation();
       held.current = false;
       start.current = { x: e.clientX, y: e.clientY };
       window.clearTimeout(timer.current);
@@ -79,6 +81,7 @@ export function useLongPress(onHold: (() => void) | null) {
     onContextMenu: (e: ReactMouseEvent) => {
       // Phones that send a context menu on a hold, and right-clicks on computers.
       e.preventDefault();
+      e.stopPropagation();
       if (held.current) return;
       cancel();
       onHold();

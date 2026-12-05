@@ -7,7 +7,6 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ChatAsset, ChatGif } from '@dg/shared/client';
 import { Archive, Ellipsis, Plus, Search, TriangleAlert, X } from 'lucide-react';
-import { useChatAssets } from '../../api/chat';
 import { Sheet } from '../../components/Sheet';
 import { Button, Segmented, Spinner } from '../../components/ui';
 import { useDebounced } from '../../lib/hooks';
@@ -20,7 +19,7 @@ import {
 } from '../../lib/giphy';
 import { useLongPress } from './Message';
 import { useAspect } from './parts';
-import { AddAssetForm, useRemoveAsset } from './assets';
+import { AddAssetForm, useFreshAssets, useRemoveAsset } from './assets';
 
 export type GifChoice =
   ReturnType<typeof giphyMessage> | { source: 'house'; id: string; asset: ChatAsset };
@@ -215,7 +214,7 @@ function HousePanel({
   limited: boolean;
   onPick: (a: ChatAsset) => void;
 }) {
-  const assets = useChatAssets();
+  const assets = useFreshAssets();
   const remove = useRemoveAsset();
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState<File | null>(null);
@@ -324,7 +323,10 @@ export function GifPicker({
   canAdd: boolean;
   onPick: (choice: GifChoice) => void;
 }) {
-  const [tab, setTab] = useState<'giphy' | 'house'>(giphy ? 'giphy' : 'house');
+  // The picker is made before the chat's state (with GIPHY's key) has loaded: until someone
+  // picks a tab, it opens on GIPHY when there's a key.
+  const [picked, setTab] = useState<'giphy' | 'house' | null>(null);
+  const tab = picked ?? (giphy ? 'giphy' : 'house');
   const [limited, setLimited] = useState(false);
   const onLimit = useCallback(() => {
     setLimited(true);

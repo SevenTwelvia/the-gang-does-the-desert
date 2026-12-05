@@ -71,6 +71,8 @@ export function MessageList({
   const [earlier, setEarlier] = useState<{ id: string; count: number } | null>(null);
   /** Following the newest messages (the list stays at the bottom as they arrive). */
   const atBottom = useRef(true);
+  /** On the way down after "Jump to latest": messages arriving meanwhile don't stop it. */
+  const following = useRef(false);
   /** The first message on screen and how far below the top it was, to keep it there. */
   const anchor = useRef<{ id: string; top: number } | null>(null);
   const placed = useRef(0);
@@ -133,8 +135,9 @@ export function MessageList({
     const el = scroller.current;
     if (!el) return;
     const below = el.scrollHeight - el.scrollTop - el.clientHeight;
-    atBottom.current = below < NEAR;
-    setShowJump(below > el.clientHeight / 2 || winRef.current.hasAfter);
+    if (below < NEAR) following.current = false;
+    atBottom.current = following.current || below < NEAR;
+    setShowJump(!following.current && (below > el.clientHeight / 2 || winRef.current.hasAfter));
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       saveAnchor();
@@ -176,6 +179,7 @@ export function MessageList({
       }
       const below = el.scrollHeight - el.scrollTop - el.clientHeight;
       atBottom.current = below < NEAR;
+      following.current = false;
       saveAnchor();
       requestAnimationFrame(() => {
         setShowJump(below > el.clientHeight / 2 || winRef.current.hasAfter);
@@ -185,9 +189,13 @@ export function MessageList({
       });
       return;
     }
-    // Same stretch, new or changed messages.
-    if (atBottom.current && !hadAfter.current) el.scrollTop = el.scrollHeight;
-    else restoreAnchor();
+    // Same stretch, new or changed messages. Sending one of your own while reading older
+    // messages takes you down to it.
+    const sentNow = shown.some((s) => s.pending && !known.current.has(s.m.id));
+    if ((atBottom.current || sentNow) && !hadAfter.current) {
+      el.scrollTop = el.scrollHeight;
+      atBottom.current = true;
+    } else restoreAnchor();
     hadAfter.current = win.hasAfter;
     // Messages that just arrived above what's on screen (late ones) get the chip.
     const fresh = shown.filter(
@@ -237,12 +245,26 @@ export function MessageList({
     const el = scroller.current;
     if (!el) return;
     if (winRef.current.hasAfter) await jumpToLatest(client);
-    else el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    else {
+      following.current = true;
+      atBottom.current = true;
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+  };
+  /** Scrolling by hand on the way down stops following. */
+  const stopFollowing = () => {
+    following.current = false;
   };
 
   return (
     <div className="chat-list-wrap">
-      <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
+      <div
+        className="chat-scroll"
+        ref={scroller}
+        onScroll={onScroll}
+        onWheel={stopFollowing}
+        onTouchStart={stopFollowing}
+      >
         <div className="chat-log-inner" ref={log}>
           {win.hasBefore ? (
             <div className="log-edge" role="status">

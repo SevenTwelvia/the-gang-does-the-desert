@@ -1065,8 +1065,12 @@ dialog.sheet::backdrop {
 }
 
 .sheet-title {
+  min-width: 0;
   font-weight: 600;
   text-align: center;
+  /* At the largest text size, a long word between the header's buttons breaks instead. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .sheet-body {

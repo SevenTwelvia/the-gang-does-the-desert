@@ -492,6 +492,12 @@
   pointer-events: none;
 }
 
+/* Your own bubbles sit on the right, so the toolbar goes left, clear of Undo and the text. */
+.msg-mine .msg-tools {
+  right: auto;
+  left: 8px;
+}
+
 .msg-tools .icon-button {
   width: 36px;
   height: 36px;
@@ -1566,19 +1572,22 @@
   gap: 12px;
 }
 
+/* Cells grow with the text size, so big emoji at the largest size stay inside the sheet. */
 .emoji-quick {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  justify-items: center;
 }
 
 .emoji-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(44px, 2.25rem), 1fr));
 }
 
 .emoji-cell {
-  width: 44px;
-  height: 44px;
+  width: max(44px, 2.25rem);
+  max-width: 100%;
+  height: max(44px, 2.25rem);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2587,8 +2596,11 @@ dialog.sheet:has(.gif-picker) {
   min-width: 0;
 }
 
-/* The live location bubble's small map (filled by MapLibre). */
-.location-minimap {
+/*
+ * The live location bubble's small map (filled by MapLibre). Two classes, so MapLibre's own
+ * `.maplibregl-map { position: relative }`, loaded later with the map, doesn't shrink it to 0.
+ */
+.location-map .location-minimap {
   position: absolute;
   inset: 0;
   border-radius: inherit;

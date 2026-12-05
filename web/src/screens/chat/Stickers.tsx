@@ -5,10 +5,9 @@
 import { useRef, useState } from 'react';
 import type { ChatAsset } from '@dg/shared/client';
 import { Ellipsis, Plus } from 'lucide-react';
-import { useChatAssets } from '../../api/chat';
 import { Button, Spinner } from '../../components/ui';
 import { useLongPress } from './Message';
-import { AddAssetForm, useRemoveAsset } from './assets';
+import { AddAssetForm, useFreshAssets, useRemoveAsset } from './assets';
 
 function StickerCell({
   a,
@@ -54,7 +53,7 @@ export function StickerTab({
   canAdd: boolean;
   onPick: (a: ChatAsset) => void;
 }) {
-  const assets = useChatAssets();
+  const assets = useFreshAssets();
   const remove = useRemoveAsset();
   const [adding, setAdding] = useState<File | null>(null);
   const [more, setMore] = useState<ChatAsset | null>(null);

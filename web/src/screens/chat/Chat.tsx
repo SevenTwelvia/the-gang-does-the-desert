@@ -107,9 +107,11 @@ function MuteButton({
   const now = useNow(60_000);
   const muted = state ? isMuted(state.mute, now) : false;
   const Icon = muted ? BellOff : Bell;
+  const mode = muted ? 'muted' : state?.mute.mentionsOnly ? 'mentions only' : null;
+  // Phones show only the bell, so its name says when it isn't the usual.
   const label = wide
-    ? `Chat notifications: ${muted ? 'muted' : state?.mute.mentionsOnly ? 'mentions only' : 'on'}`
-    : 'Mute and notifications';
+    ? `Chat notifications: ${mode ?? 'on'}`
+    : `Mute and notifications${mode ? `, ${mode}` : ''}`;
   return (
     <button type="button" className="icon-button" aria-label={label} onClick={onClick}>
       <Icon size={22} aria-hidden="true" />

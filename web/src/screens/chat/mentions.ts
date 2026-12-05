@@ -38,6 +38,15 @@ export function mentionOptions(
   max = 6,
 ): MentionOption[] {
   const out: MentionOption[] = [];
+  // A finished mention ("@Marisol " just picked or typed) suggests nothing more, though
+  // "marisol " still starts "Marisol Vega".
+  const whole = q.trimEnd();
+  if (
+    whole !== q &&
+    (whole === 'everyone' || people.some((p) => p.nickname.toLocaleLowerCase() === whole))
+  ) {
+    return out;
+  }
   if ('everyone'.startsWith(q)) out.push({ kind: 'everyone' });
   const starts = (s: string) => s.toLocaleLowerCase().startsWith(q);
   const words = (s: string) =>

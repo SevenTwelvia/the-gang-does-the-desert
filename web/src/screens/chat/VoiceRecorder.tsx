@@ -30,7 +30,7 @@ export function MicButton({ session }: { session: VoiceSession }) {
   const st = useVoice(session);
   const hold = useRef<{ x: number; y: number; at: number } | null>(null);
   /** When a touch last ended: the click that follows it isn't a second tap. */
-  const touchedAt = useRef(0);
+  const touchedAt = useRef(-Infinity);
   const holding = (st.phase === 'starting' || st.phase === 'recording') && !st.locked;
   const busy = !holding && st.phase !== 'idle' && st.phase !== 'error';
 
@@ -45,8 +45,9 @@ export function MicButton({ session }: { session: VoiceSession }) {
 
   const end = (e: ReactPointerEvent, stop: boolean) => {
     const h = hold.current;
-    touchedAt.current = performance.now();
+    // A mouse's pointer-up isn't a hold ending: the click that follows starts a recording.
     if (!h) return;
+    touchedAt.current = performance.now();
     hold.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);

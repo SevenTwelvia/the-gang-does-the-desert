@@ -84,6 +84,8 @@ export function Composer({
   const [dismissed, setDismissed] = useState<number | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const lastTyping = useRef(0);
+  const caretTo = useRef<number | null>(null);
+  const [caretTick, setCaretTick] = useState(0);
 
   // The box grows with its text, up to a few lines, then scrolls.
   useLayoutEffect(() => {
@@ -92,6 +94,17 @@ export function Composer({
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
+
+  // After a mention or emoji goes in, the cursor goes just after it.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const at = caretTo.current;
+    if (!el || at === null) return;
+    caretTo.current = null;
+    el.focus();
+    el.setSelectionRange(at, at);
+    setCaret(at);
+  }, [caretTick]);
 
   // Replying or editing puts the cursor in the box.
   useEffect(() => {
@@ -107,20 +120,18 @@ export function Composer({
     return (
       <div className="composer composer-closed">
         <p className="muted">
-          Your chat window has closed. You can still read what you saw while it was open.
+          {ui.state?.isGuest && !ui.state.guestWindows.length
+            ? 'You’ll see the chat from when you RSVP going.'
+            : 'Your chat window has closed. You can still read what you saw while it was open.'}
         </p>
       </div>
     );
   }
 
   const placeCaret = (at: number) => {
-    requestAnimationFrame(() => {
-      const el = box.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(at, at);
-      setCaret(at);
-    });
+    // Placed as soon as the new text is in the box (before anything else typed lands).
+    caretTo.current = at;
+    setCaretTick((t) => t + 1);
   };
 
   const pickMention = (o: MentionOption) => {

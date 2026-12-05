@@ -16,7 +16,7 @@ import {
   type ChatAsset,
   type ChatAssets,
 } from '@dg/shared/client';
-import { chatKeys } from '../../api/chat';
+import { chatKeys, useChatAssets } from '../../api/chat';
 import { api, errorMessage } from '../../api/client';
 import { Button, Field, FormError } from '../../components/ui';
 import { imageSize, resizeImage, videoInfo } from '../../lib/images';
@@ -145,6 +145,19 @@ function useAssetsChanged() {
     client.setQueryData<ChatAssets>(chatKeys.assets, (a) => (a ? change(a) : a));
     void client.invalidateQueries({ queryKey: chatKeys.assets });
   };
+}
+
+/**
+ * The group's emoji, stickers and House GIFs for a picker: asked for again each time the picker
+ * opens, since others may have added or removed some since (no live event says so).
+ */
+export function useFreshAssets() {
+  const client = useQueryClient();
+  const assets = useChatAssets();
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey: chatKeys.assets });
+  }, [client]);
+  return assets;
 }
 
 const LIST: Record<AssetKind, keyof ChatAssets> = {

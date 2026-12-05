@@ -44,6 +44,24 @@ export const FAKE_GIF = Uint8Array.from(
   atob('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=='),
   (c) => c.charCodeAt(0),
 );
+/** A tiny real MP4 (16×12, H.264, one second), for GIPHY's "MP4" GIFs. */
+export const FAKE_MP4 = Uint8Array.from(
+  atob(
+    'AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAALzbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAA' +
+      'AQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' +
+      'AAAAAgAAAkJ0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAA' +
+      'AAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAMAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAG6' +
+      'bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRl' +
+      'b0hhbmRsZXIAAAABZW1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAA' +
+      'AQAAASVzdGJsAAAAwXN0c2QAAAAAAAAAAQAAALFhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAADABIAAAASAAAAAAA' +
+      'AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGP//AAAAN2F2Y0MBZAAK/+EAGWdkAAqscgRf7wEQAAADABAA' +
+      'AAMAIPEiWEYBAAdo6EODksiw/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAABZQAAAAuAAAABhzdHRzAAAAAAAA' +
+      'AAEAAAABAABAAAAAABxzdHNjAAAAAAAAAAEAAAABAAAAAQAAAAEAAAAUc3RzegAAAAAAAAAXAAAAAQAAABRzdGNvAAAAAAAA' +
+      'AAEAAAMjAAAAPXVkdGEAAAA1bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAIaWxzdAAAAAhm' +
+      'cmVlAAAAH21kYXQAAAATZYiBAAK//p674FKBUwgTAIIOKw==',
+  ),
+  (c) => c.charCodeAt(0),
+);
 /** A tiny real PNG (1×1), for link preview pictures. */
 export const FAKE_PNG = Uint8Array.from(
   atob(
@@ -365,12 +383,13 @@ export class FakeServices {
         headers: cors,
       };
     }
-    // GIPHY's pictures: the same tiny GIF for every one (and its "MP4" and "WebP").
+    // GIPHY's pictures: the same tiny GIF for every one (and its "WebP"), and a tiny MP4.
     if (service === 'giphy-media' && /^\/[A-Za-z0-9]+\.(gif|mp4|webp)$/.test(path)) {
+      const mp4 = path.endsWith('.mp4');
       return {
         status: 200,
-        type: 'image/gif',
-        body: FAKE_GIF,
+        type: mp4 ? 'video/mp4' : 'image/gif',
+        body: mp4 ? FAKE_MP4 : FAKE_GIF,
         headers: { 'access-control-allow-origin': '*' },
       };
     }
