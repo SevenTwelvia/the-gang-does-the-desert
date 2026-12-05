@@ -83,27 +83,31 @@ export function exifTiff(jpeg: Buffer): Buffer {
 }
 
 /**
- * A multi-picture JPEG (MPF, like a phone's depth or gain map): the picture, then a second
- * copy of it, which carries its own EXIF GPS.
+ * A multi-picture JPEG (MPF, like a phone's depth or gain map): the picture, then a second one
+ * (a copy of it unless given), which carries its own EXIF GPS. `copies`: how many of the MPF
+ * index's entries point at the second picture.
  */
-export function multiPicture(jpeg: Buffer): Buffer {
-  // MPF: "MPF\0", then a big-endian TIFF header, one IFD holding the MP entries (2 × 16 bytes).
-  const tiff = Buffer.alloc(8 + 2 + 12 + 4 + 32);
+export function multiPicture(jpeg: Buffer, second = jpeg, copies = 1): Buffer {
+  const entries = 1 + copies;
+  // MPF: "MPF\0", then a big-endian TIFF header, one IFD holding the MP entries (16 bytes each).
+  const tiff = Buffer.alloc(8 + 2 + 12 + 4 + 16 * entries);
   tiff.write('MM\0*', 0, 'latin1');
   tiff.writeUInt32BE(8, 4);
   tiff.writeUInt16BE(1, 8);
   tiff.writeUInt16BE(0xb002, 10);
   tiff.writeUInt16BE(7, 12);
-  tiff.writeUInt32BE(32, 14);
+  tiff.writeUInt32BE(16 * entries, 14);
   tiff.writeUInt32BE(26, 18);
   const app2 = segment(0xe2, Buffer.concat([Buffer.from('MPF\0', 'latin1'), tiff]));
   const first = Buffer.concat([jpeg.subarray(0, 2), app2, jpeg.subarray(2)]);
-  // The second entry: its size and offset, counted from the MPF TIFF header (after SOI, the
-  // APP2 header and "MPF\0"); the entries start 26 bytes into the TIFF.
+  // The other entries: the second picture's size and offset, counted from the MPF TIFF header
+  // (after SOI, the APP2 header and "MPF\0"); the entries start 26 bytes into the TIFF.
   const tiffAt = 2 + 4 + 4;
-  first.writeUInt32BE(jpeg.length, tiffAt + 26 + 16 + 4);
-  first.writeUInt32BE(first.length - tiffAt, tiffAt + 26 + 16 + 8);
-  return Buffer.concat([first, jpeg]);
+  for (let k = 1; k <= copies; k++) {
+    first.writeUInt32BE(second.length, tiffAt + 26 + 16 * k + 4);
+    first.writeUInt32BE(first.length - tiffAt, tiffAt + 26 + 16 * k + 8);
+  }
+  return Buffer.concat([first, second]);
 }
 
 // ---- PNG ----
@@ -194,6 +198,86 @@ export function box(type: string, ...parts: Buffer[]): Buffer {
   head.writeUInt32BE(8 + body.length, 0);
   head.write(type, 4, 'latin1');
   return Buffer.concat([head, body]);
+}
+
+/** A full box (version and flags first). */
+export function fullBox(type: string, version: number, ...parts: Buffer[]): Buffer {
+  return box(type, Buffer.from([version, 0, 0, 0]), ...parts);
+}
+
+const u32s = (...values: number[]) => {
+  const out = Buffer.alloc(values.length * 4);
+  values.forEach((v, i) => out.writeUInt32BE(v, i * 4));
+  return out;
+};
+
+/**
+ * A track whose samples are all `size` bytes, `perChunk` to a chunk, in chunks at `chunks`
+ * (handler and sample format: a subtitle track's by default). `chapters`: the ids its tref/chap
+ * names as chapter tracks.
+ */
+export function sampleTrack(args: {
+  id?: number;
+  handler?: string;
+  format?: string;
+  size: number;
+  count: number;
+  perChunk: number;
+  chunks: number[];
+  chapters?: number[];
+}): Buffer {
+  const { id = 1, handler = 'sbtl', format = 'tx3g', size, count, perChunk, chunks } = args;
+  // tkhd v0: times (8 bytes), then the track id.
+  const tkhd = fullBox('tkhd', 0, u32s(0, 0, id), Buffer.alloc(72));
+  const hdlr = fullBox('hdlr', 0, u32s(0), Buffer.from(handler, 'latin1'), Buffer.alloc(13));
+  const stsd = fullBox('stsd', 0, u32s(1), box(format, Buffer.alloc(8)));
+  const stbl = box(
+    'stbl',
+    stsd,
+    fullBox('stsz', 0, u32s(size, count)),
+    fullBox('stsc', 0, u32s(1, 1, perChunk, 1)),
+    fullBox('stco', 0, u32s(chunks.length, ...chunks)),
+  );
+  const tref = args.chapters ? [box('tref', box('chap', u32s(...args.chapters)))] : [];
+  return box('trak', tkhd, ...tref, box('mdia', hdlr, box('minf', stbl)));
+}
+
+/** A `udta` box with an iTunes-style location (meta/ilst/©xyz), as ffmpeg writes it. */
+export function itunesLocation(): Buffer {
+  const zero4 = Buffer.alloc(4);
+  const hdlr = box(
+    'hdlr',
+    zero4,
+    zero4,
+    Buffer.from('mdir', 'latin1'),
+    Buffer.alloc(12),
+    Buffer.from([0]),
+  );
+  const value = Buffer.from(`+${LAT}${LON}/`, 'latin1');
+  const data = box('data', Buffer.from([0, 0, 0, 1]), zero4, value);
+  return box('udta', box('meta', zero4, hdlr, box('ilst', box('\xa9xyz', data))));
+}
+
+/**
+ * A big file made on demand, without holding it: zeros, with `pieces` (each at its position)
+ * written over them. `counted`: the bytes read from it so far.
+ */
+export function sparseFile(size: number, pieces: Array<[at: number, bytes: Buffer]>) {
+  const sorted = [...pieces].sort((a, b) => a[0] - b[0]);
+  const counted = { bytes: 0 };
+  const read = (start: number, end: number) => {
+    const last = Math.min(end, size - 1);
+    const out = Buffer.alloc(Math.max(0, last - start + 1));
+    counted.bytes += out.length;
+    for (const [at, bytes] of sorted) {
+      if (at > last) break;
+      if (at + bytes.length <= start) continue;
+      const from = Math.max(at, start);
+      bytes.copy(out, from - start, from - at, Math.min(at + bytes.length, last + 1) - at);
+    }
+    return out;
+  };
+  return { read, size, counted };
 }
 
 /**

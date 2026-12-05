@@ -13,13 +13,17 @@ import {
   LON,
   PLACES,
   blanked,
+  box,
   exifTiff,
   gifWithXmp,
   imagemagickPng,
+  itunesLocation,
   jpegWithXmp,
   mp4WithPlaces,
   multiPicture,
   pngChunks,
+  sampleTrack,
+  sparseFile,
 } from './locationKit';
 
 // Where a photo or video was taken, blanked in downloads of originals
@@ -69,13 +73,18 @@ function webpWithXmp(xmp: Buffer): Buffer {
   return Buffer.concat([head, xmp, Buffer.alloc(xmp.length % 2)]);
 }
 
-describe('crafted XMP', () => {
-  const timed = (file: Buffer) => {
-    const started = performance.now();
-    const patches = locationPatches((a, b) => file.subarray(a, b + 1), file.length);
-    return { ms: performance.now() - started, patches };
-  };
+/** Blanks a file, timing it and counting the bytes read. */
+const timed = (file: Buffer) => {
+  let read = 0;
+  const started = performance.now();
+  const patches = locationPatches((a, b) => {
+    read += Math.min(b + 1, file.length) - a;
+    return file.subarray(a, b + 1);
+  }, file.length);
+  return { ms: performance.now() - started, patches, read };
+};
 
+describe('crafted XMP', () => {
   it('is blanked in linear time, and a huge block whole', () => {
     // Location elements that never close, over and over.
     const open = (n: number) => Buffer.from('<exif:GPSA>'.repeat(Math.floor(n / 11)), 'latin1');
@@ -111,6 +120,190 @@ describe('crafted XMP', () => {
   });
 });
 
+/** An MP4's start: ftyp, then an mdat holding `samples`; answers it and where the samples are. */
+function movieStart(samples: Buffer): { head: Buffer; samplesAt: number } {
+  const ftyp = box('ftyp', Buffer.from('isom\0\0\x02\0isom', 'latin1'));
+  return { head: Buffer.concat([ftyp, box('mdat', samples)]), samplesAt: ftyp.length + 8 };
+}
+
+/** An EBML element (its size always 8 bytes long; -1: unknown). */
+function ebml(id: number, data: Buffer | number): Buffer {
+  const idBytes = Buffer.from(id.toString(16).padStart(2, '0'), 'hex');
+  const size = Buffer.alloc(8);
+  const n = typeof data === 'number' ? data : data.length;
+  if (n < 0) size.fill(0xff);
+  else size.writeBigUInt64BE(BigInt(n));
+  size[0] = 0x01;
+  return Buffer.concat([idBytes, size, typeof data === 'number' ? Buffer.alloc(0) : data]);
+}
+
+describe('crafted files stay within one budget', () => {
+  it('a sample table claiming millions of samples, in hundreds of tracks, costs little', () => {
+    const { head, samplesAt } = movieStart(Buffer.alloc(1000, 1));
+    for (const [handler, format, chunk] of [
+      ['text', 'tx3g', samplesAt],
+      ['text', 'tx3g', 0x7fffff00],
+      ['meta', 'gpmd', samplesAt],
+    ] as const) {
+      const trak = sampleTrack({
+        handler,
+        format,
+        size: 3,
+        count: 2_000_000,
+        perChunk: 2_000_000,
+        chunks: [chunk],
+      });
+      const traks = (n: number) => Array<Buffer>(n).fill(trak);
+      // In moov, and nested in its udta boxes.
+      const file = Buffer.concat([head, box('moov', ...traks(250), box('udta', ...traks(250)))]);
+      expect(timed(file).ms, `${format} at ${chunk}`).toBeLessThan(1000);
+    }
+  });
+
+  it('a long subtitle track is blanked whole, and so is the location next to it', () => {
+    // 150,000 subtitles of 5 characters (2-byte length, then the text): more patches than a
+    // function's arguments can hold.
+    const N = 150_000;
+    const cue = Buffer.from('\0\x0534.12', 'latin1');
+    const { head, samplesAt } = movieStart(Buffer.concat(Array<Buffer>(N).fill(cue)));
+    const track = sampleTrack({ size: 7, count: N, perChunk: N, chunks: [samplesAt] });
+    const file = Buffer.concat([head, box('moov', track, itunesLocation())]);
+    const { bytes, patches } = blanked(file);
+    expect(patches).toBeGreaterThanOrEqual(N);
+    expect(bytes.includes(`+${LAT}${LON}/`)).toBe(false);
+    expect(bytes.includes('34.12')).toBe(false);
+    // The lengths stay.
+    expect(bytes.subarray(samplesAt, samplesAt + 14).toString('latin1')).toBe(
+      '\0\x05     \0\x05     ',
+    );
+  });
+
+  it('makes a bounded number of patches, however many tracks point at the same samples', () => {
+    const { head, samplesAt } = movieStart(Buffer.alloc(300_000, 1));
+    const track = sampleTrack({ size: 3, count: 100_000, perChunk: 100_000, chunks: [samplesAt] });
+    const udta = box('udta', track);
+    const file = Buffer.concat([head, ...Array<Buffer>(50).fill(udta)]);
+    const { ms, patches } = timed(file);
+    expect(ms).toBeLessThan(1000);
+    expect(patches.length).toBeLessThanOrEqual(500_000);
+    // The same samples blanked again and again are one patch each.
+    expect(new Set(patches.map((p) => p.at)).size).toBe(patches.length);
+  });
+
+  it("makes patches that don't overlap, so a download writes each byte once", () => {
+    // Telemetry chunks of 100 KB starting every 2 bytes (zeroed), with a subtitle's text between
+    // each two (spaces): a later patch wins where they overlap.
+    const { head, samplesAt } = movieStart(Buffer.alloc(300_000, 1));
+    const starts = (from: number) => Array.from({ length: 2000 }, (_, k) => from + 2 * k);
+    const zeroed = sampleTrack({
+      handler: 'meta',
+      format: 'gpmd',
+      size: 100_000,
+      count: 2000,
+      perChunk: 1,
+      chunks: starts(samplesAt),
+    });
+    const text = sampleTrack({ size: 3, count: 2000, perChunk: 1, chunks: starts(samplesAt + 1) });
+    const file = Buffer.concat([head, box('moov', zeroed, text)]);
+    const { bytes } = blanked(file);
+    const { patches } = timed(file);
+    for (let i = 1; i < patches.length; i++) {
+      expect(patches[i]!.at).toBeGreaterThanOrEqual(patches[i - 1]!.at + patches[i - 1]!.length);
+    }
+    expect(patches.length).toBeLessThan(5000);
+    const expected = Buffer.alloc(2 * 1999 + 100_000);
+    for (let q = 3; q <= 2 * 1999 + 3; q += 2) expected[q] = 0x20;
+    expect(bytes.subarray(samplesAt, samplesAt + expected.length).equals(expected)).toBe(true);
+    expect(bytes[samplesAt + expected.length]).toBe(1);
+  });
+
+  it('looks at each picture of a multi-picture JPEG once', () => {
+    const open = Buffer.from('<a b="c">'.repeat(7000), 'latin1');
+    // A picture with 100 XMP segments of 63 KB.
+    const segment = jpegWithXmp(Buffer.from([0xff, 0xd8]), open).subarray(2);
+    const second = Buffer.concat([
+      EXIF_JPEG.subarray(0, 2),
+      ...Array<Buffer>(100).fill(segment),
+      EXIF_JPEG.subarray(2),
+    ]);
+    // Sixteen entries of the index, all at the second picture.
+    const file = multiPicture(EXIF_JPEG, second, 16);
+    const { ms, read } = timed(file);
+    expect(read).toBeLessThan(1.5 * file.length);
+    expect(ms).toBeLessThan(1000);
+    // Its GPS is still blanked.
+    const bytes = noPlaces(file, []);
+    if (HAVE_VIPS) {
+      expect(vipsFields(bytes.subarray(file.length - second.length), 'jpg')).not.toMatch(/GPS/);
+    }
+  });
+
+  it('reads little of a long fragmented MP4 or Matroska recording', () => {
+    const MB = 1024 * 1024;
+    // A 2 GB fragmented MP4: its moov (with a location), then a fragment every megabyte.
+    const moov = box('moov', itunesLocation());
+    const ftyp = box('ftyp', Buffer.from('isom\0\0\x02\0isom', 'latin1'));
+    const fragments: Array<[number, Buffer]> = [];
+    const size = 2048 * MB;
+    for (let at = ftyp.length + moov.length; at + MB <= size; at += MB) {
+      const mdat = Buffer.alloc(8);
+      mdat.writeUInt32BE(MB - 100);
+      mdat.write('mdat', 4, 'latin1');
+      fragments.push([at, box('moof', Buffer.alloc(92))], [at + 100, mdat]);
+    }
+    const mp4 = sparseFile(size, [[0, ftyp], [ftyp.length, moov], ...fragments]);
+    const found = locationPatches(mp4.read, mp4.size);
+    expect(found.length).toBeGreaterThan(0);
+    expect(mp4.counted.bytes).toBeLessThan(MB);
+
+    // A 4 GB Matroska recording: clusters of a megabyte, then its tags (a location), found
+    // through the index (SeekHead) at its start, or without one by walking the clusters.
+    const tags = ebml(
+      0x1254c367,
+      ebml(
+        0x7373,
+        ebml(
+          0x67c8,
+          Buffer.concat([ebml(0x45a3, Buffer.from('LOCATION')), ebml(0x4487, Buffer.from(LAT))]),
+        ),
+      ),
+    );
+    const mkv = (indexed: boolean) => {
+      const total = 4096 * MB;
+      const header = ebml(0x1a45dfa3, ebml(0x4282, Buffer.from('matroska')));
+      const segmentAt = header.length + 12;
+      const clustersFrom = segmentAt + 100;
+      const clusters = Math.floor((total - clustersFrom - tags.length) / MB);
+      const tagsAt = clustersFrom + clusters * MB;
+      const position = Buffer.alloc(8);
+      position.writeBigUInt64BE(BigInt(tagsAt - segmentAt));
+      const seek = ebml(
+        0x4dbb,
+        Buffer.concat([ebml(0x53ab, Buffer.from('1254c367', 'hex')), ebml(0x53ac, position)]),
+      );
+      const index = ebml(0x114d9b74, seek);
+      // What's left before the clusters: a Void element.
+      const used = indexed ? index.length : 0;
+      const pieces: Array<[number, Buffer]> = [
+        [0, header],
+        [header.length, ebml(0x18538067, tagsAt + tags.length - segmentAt)],
+        [segmentAt, indexed ? index : Buffer.alloc(0)],
+        [segmentAt + used, ebml(0xec, clustersFrom - segmentAt - used - 9)],
+        [tagsAt, tags],
+      ];
+      for (let k = 0; k < clusters; k++)
+        pieces.push([clustersFrom + k * MB, ebml(0x1f43b675, MB - 12)]);
+      return sparseFile(tagsAt + tags.length, pieces);
+    };
+    const withIndex = mkv(true);
+    expect(locationPatches(withIndex.read, withIndex.size).length).toBe(1);
+    expect(withIndex.counted.bytes).toBeLessThan(MB);
+    const without = mkv(false);
+    locationPatches(without.read, without.size);
+    expect(without.counted.bytes).toBeLessThanOrEqual(128 * MB);
+  });
+});
+
 describe('photos', () => {
   it('blanks location in XMP under any prefix (DJI, IPTC) and the EXIF GPS, nothing else', () => {
     const file = jpegWithXmp(EXIF_JPEG, DJI_XMP);
@@ -126,6 +319,33 @@ describe('photos', () => {
       expect(fields).toMatch(/TestCam/);
       expect(fields).toMatch(/width: 400\nheight: 300/);
     }
+  });
+
+  it('keeps the RDF structure of a location struct (its parseType and languages)', () => {
+    // IPTC Extension's place structs, as exiftool writes them.
+    const xmp = Buffer.from(
+      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF ' +
+        "xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>" +
+        "<rdf:Description rdf:about='' xmlns:Iptc4xmpExt='http://iptc.org/std/Iptc4xmpExt/2008-02-29/'>" +
+        "<Iptc4xmpExt:LocationCreated><rdf:Bag><rdf:li rdf:parseType='Resource'>" +
+        `<Iptc4xmpExt:City>JoshuaTree</Iptc4xmpExt:City><Iptc4xmpExt:GPSLatitude>${LAT}</Iptc4xmpExt:GPSLatitude>` +
+        '</rdf:li></rdf:Bag></Iptc4xmpExt:LocationCreated>' +
+        "<Iptc4xmpExt:LocationShown><rdf:Bag><rdf:li rdf:parseType='Resource' Iptc4xmpExt:Sublocation='Hidden'>" +
+        "<Iptc4xmpExt:LocationName><rdf:Alt><rdf:li xml:lang='x-default'>Secret Spot</rdf:li></rdf:Alt></Iptc4xmpExt:LocationName>" +
+        '</rdf:li></rdf:Bag></Iptc4xmpExt:LocationShown>' +
+        '</rdf:Description></rdf:RDF></x:xmpmeta>',
+      'latin1',
+    );
+    const bytes = noPlaces(jpegWithXmp(EXIF_JPEG, xmp), [
+      LAT,
+      'JoshuaTree',
+      'Hidden',
+      'Secret Spot',
+    ]);
+    const kept = bytes.toString('latin1');
+    expect(kept.split("rdf:parseType='Resource'").length - 1).toBe(2);
+    expect(kept).toContain("xml:lang='x-default'");
+    expect(kept).toContain("rdf:about=''");
   });
 
   it.skipIf(!HAVE_VIPS)('blanks the GPS of every picture in a multi-picture JPEG', () => {
@@ -237,6 +457,43 @@ describe.skipIf(!HAVE_FFMPEG)('videos', () => {
     ]);
     expect(srt.toString()).toMatch(/^1\n00:00:00,000 --> 00:00:01,000\n\s*\n/);
     expect(srt.toString()).not.toMatch(/\d\d\.\d/);
+  });
+
+  it('keeps chapter titles (a text track the video names as its chapters)', () => {
+    fs.writeFileSync(
+      path.join(work, 'chapters.txt'),
+      ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=Intro at the trailhead\n' +
+        '[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=2000\ntitle=Summit\n',
+    );
+    fs.writeFileSync(
+      path.join(work, 'where.srt'),
+      `1\n00:00:00,000 --> 00:00:02,000\n[latitude: ${LAT}]\n`,
+    );
+    for (const name of ['chapters.mp4', 'chapters.mov']) {
+      ffmpeg(
+        ...['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=10', '-i', 'where.srt'],
+        ...['-i', 'chapters.txt', '-map', '0', '-map', '1', '-map_chapters', '2'],
+        ...['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:s', 'mov_text'],
+        name,
+      );
+      const titles = (file: string) =>
+        (
+          JSON.parse(
+            execFileSync('ffprobe', [
+              '-v',
+              'error',
+              '-of',
+              'json',
+              '-show_chapters',
+              file,
+            ]).toString(),
+          ) as { chapters: Array<{ tags?: { title?: string } }> }
+        ).chapters.map((c) => c.tags?.title);
+      const file = fs.readFileSync(path.join(work, name));
+      expect(titles(path.join(work, name))).toEqual(['Intro at the trailhead', 'Summit']);
+      const after = save(noPlaces(file, [LAT]), name.slice(-3));
+      expect(titles(after), name).toEqual(['Intro at the trailhead', 'Summit']);
+    }
   });
 
   it('blanks location tags in Matroska and WebM', () => {

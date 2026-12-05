@@ -308,6 +308,8 @@ export type TabMessage =
       progress: Array<[string, number]>;
       /** Ids from 'add' messages handled since the last state (taken on, or already removed). */
       took: string[];
+      /** Which tab sent it, and its turn running the queue (a new one after a takeover). */
+      leader?: string;
     }
   /** A tab that doesn't run the queue added files: the running tab takes them on. */
   | {
@@ -380,7 +382,10 @@ export function browserTabs(): QueueTabs | undefined {
   };
 }
 
-/** A tab hands files added in it to the running tab this many times at most (then keeps them). */
+/**
+ * A tab hands files added in it to each running tab this many times at most (then keeps them, and
+ * hands them over again only if another tab takes over).
+ */
 const HAND_OVER_TRIES = 5;
 
 /** Looks again this long after saving for a duplicate the server found while processing. */
@@ -416,11 +421,22 @@ export class MediaQueueEngine {
   private taking = false;
   private held: TabMessage[] = [];
   /**
-   * Entries added here and handed to the running tab that no 'state' has shown yet: kept (with
-   * their files) through older states, and handed over again if a state still lacks them (the
-   * tab that got them closed, or none ran the queue just then).
+   * Entries added here and handed to the running tab, until a 'state' shows them finished or
+   * removed: kept (with their files) through states that lack them, and handed over again to a
+   * running tab that hasn't shown them yet (the tab that had them closed before writing them
+   * down, or none ran the queue just then). `entry` is as the last state showed it.
    */
-  private readonly unseen = new Map<string, { entry: StoredEntry; sent: number }>();
+  private readonly own = new Map<
+    string,
+    { entry: StoredEntry; shownBy: Set<string>; to: string | null; sent: number }
+  >();
+  /** This tab's turn running the queue (sent with each state), and the last one heard from. */
+  private readonly tabId = newClientId();
+  private turns = 0;
+  private turn = '';
+  private lastLeader: string | null = null;
+  /** 'needs-file' entries whose file this tab sent to the running tab (`lastLeader`). */
+  private readonly repicked = new Set<string>();
   /** Removed here: a late hand-over from another tab doesn't bring them back. */
   private readonly removed = new Set<string>();
   /** Ids handed over by other tabs since the last state (the next state says so). */
@@ -472,7 +488,7 @@ export class MediaQueueEngine {
       if (m.type !== 'state') this.held.push(m);
       return;
     }
-    if (m.type === 'state') this.mirror(m.entries, m.progress, m.took);
+    if (m.type === 'state') this.mirror(m.entries, m.progress, m.took, m.leader ?? '?');
   }
 
   /** What other tabs sent while this one was taking over, now that it runs the queue. */
@@ -486,7 +502,9 @@ export class MediaQueueEngine {
   /** Runs a change here (this tab runs the queue) or passes it on (another tab does). */
   private pass(call: TabCall): boolean {
     if (this.leading || !this.deps.tabs) return false;
-    this.deps.tabs.post({ type: 'call', userId: this.userId, call });
+    // Taking over: no other tab runs the queue, so it runs here once this tab does.
+    if (this.taking) this.held.push({ type: 'call', userId: this.userId, call });
+    else this.deps.tabs.post({ type: 'call', userId: this.userId, call });
     return true;
   }
 
@@ -514,22 +532,42 @@ export class MediaQueueEngine {
         entries: this.items,
         progress: [...this.progress],
         took: this.took,
+        leader: this.turn,
       });
       this.took = [];
     }, 200);
   }
 
-  /** The running tab's entries, shown here. Files this tab holds stay until they're sent. */
+  /**
+   * The running tab's entries, shown here. Entries added here stay (with their files) until a
+   * state shows them finished, or lacks them after showing them (removed); a running tab that
+   * lacks them, or asks for a file this tab has, gets it.
+   */
   private mirror(
     entries: StoredEntry[],
     progress: Array<[string, number]>,
-    took: string[] = [],
+    took: string[],
+    leader: string,
   ): void {
-    const shown = new Set([...entries.map((e) => e.id), ...took]);
+    if (leader !== this.lastLeader) this.repicked.clear();
+    this.lastLeader = leader;
+    const listed = new Map(entries.map((e) => [e.id, e]));
     const lacking: StoredEntry[] = [];
-    for (const [id, u] of [...this.unseen]) {
-      if (shown.has(id)) this.unseen.delete(id);
-      else lacking.push(u.entry);
+    for (const [id, u] of [...this.own]) {
+      const e = listed.get(id);
+      if (e) {
+        if (FINISHED.has(e.status)) this.own.delete(id);
+        else {
+          u.shownBy.add(leader);
+          // As a tab taking over would read it back (this tab has its file).
+          u.entry = restored(e, true);
+        }
+      } else if (u.shownBy.has(leader) || took.includes(id)) {
+        // That tab had it and doesn't now: removed (there or in another tab).
+        this.own.delete(id);
+      } else {
+        lacking.push(u.entry);
+      }
     }
     this.items = [...entries, ...lacking];
     this.progress.clear();
@@ -542,15 +580,21 @@ export class MediaQueueEngine {
       }
     }
     this.changed();
-    this.handOver(lacking);
+    this.handOver(lacking, leader);
+    this.giveFiles(entries);
   }
 
-  /** Hands entries added here to the running tab (again, a few times at most). */
-  private handOver(entries: StoredEntry[]): void {
+  /** Hands entries added here to the running tab (again, a few times at most per running tab). */
+  private handOver(entries: StoredEntry[], leader: string): void {
     const tabs = this.deps.tabs;
     const send = entries.filter((e) => {
-      const u = this.unseen.get(e.id);
-      if (!u || u.sent >= HAND_OVER_TRIES || !this.files.has(e.id)) return false;
+      const u = this.own.get(e.id);
+      if (!u || !this.files.has(e.id)) return false;
+      if (u.to !== leader) {
+        u.to = leader;
+        u.sent = 0;
+      }
+      if (u.sent >= HAND_OVER_TRIES) return false;
       u.sent++;
       return true;
     });
@@ -562,6 +606,19 @@ export class MediaQueueEngine {
       files: send.map((e) => [e.id, this.files.get(e.id)!]),
       holdMs: 0,
     });
+  }
+
+  /** The running tab lost a file this tab has (it couldn't keep it): this tab picks it again. */
+  private giveFiles(entries: StoredEntry[]): void {
+    const tabs = this.deps.tabs;
+    if (!tabs) return;
+    for (const e of entries) {
+      const file = this.files.get(e.id);
+      if (e.status !== 'needs-file' || !file || this.repicked.has(e.id)) continue;
+      if (!(file instanceof File) || !fileMatches(e, file)) continue;
+      this.repicked.add(e.id);
+      tabs.post({ type: 'call', userId: this.userId, call: { name: 'repick', id: e.id, file } });
+    }
   }
 
   /** Becomes the tab that runs the queue: picks it up from the store, plus files added here. */
@@ -595,8 +652,7 @@ export class MediaQueueEngine {
       );
       // Let go meanwhile (signed out, or the app closed).
       if (this.stopped || !this.letGo) return;
-      this.leading = true;
-      this.unseen.clear();
+      this.becomeLeader();
       // (Still as added: nothing ran them here.)
       this.items = [...back, ...mine];
       for (const id of [...this.files.keys()]) {
@@ -611,10 +667,16 @@ export class MediaQueueEngine {
     } catch {
       // Storage unreadable: carry on with what this tab has.
       if (this.stopped || !this.letGo) return;
-      this.leading = true;
-      this.unseen.clear();
+      this.becomeLeader();
     }
     this.kick();
+  }
+
+  private becomeLeader(): void {
+    this.leading = true;
+    this.turn = `${this.tabId}:${++this.turns}`;
+    this.own.clear();
+    this.repicked.clear();
   }
 
   private async load(): Promise<void> {
@@ -814,7 +876,9 @@ export class MediaQueueEngine {
       // Another tab runs the queue: it gets the entries and their files (this tab keeps the
       // files too, in case it has to take over).
       this.items = [...this.items, ...added];
-      for (const e of added) this.unseen.set(e.id, { entry: e, sent: 1 });
+      for (const e of added) {
+        this.own.set(e.id, { entry: e, shownBy: new Set(), to: this.lastLeader, sent: 1 });
+      }
       this.changed();
       this.deps.tabs.post({
         type: 'add',
@@ -962,7 +1026,7 @@ export class MediaQueueEngine {
   remove = (id: string): void => {
     if (this.pass({ name: 'remove', id })) {
       // Gone from the list at once; the running tab confirms.
-      this.unseen.delete(id);
+      this.own.delete(id);
       this.items = this.items.filter((i) => i.id !== id);
       this.files.delete(id);
       this.dropPreview(id);
@@ -1385,7 +1449,8 @@ export class MediaQueueEngine {
     this.timer = null;
     for (const id of [...this.previews.keys()]) this.dropPreview(id);
     this.files.clear();
-    this.unseen.clear();
+    this.own.clear();
+    this.repicked.clear();
     this.held = [];
   }
 

@@ -16,13 +16,17 @@ import type { Services } from '../services';
 // - MP4/MOV: QuickTime's location atoms (©xyz, loci) become `free` space, Apple's
 //   com.apple.quicktime.location.* and iTunes-style ©xyz values are blanked, XMP (a `uuid` or
 //   `XMP_` box) as for photos, and the samples of subtitle and telemetry tracks (DJI, GoPro,
-//   Google's camm) are zeroed. Matroska/WebM: location tags.
+//   Google's camm) are zeroed (not chapter titles). Matroska/WebM: location tags.
 //
 // Not covered (downloaded as uploaded): AVI, MPEG-TS, Ogg and sound files, telemetry in
-// fragmented MP4s, and anything past the limits below.
+// fragmented MP4s and anything after their first fragment, and anything past the limits below.
 //
 // Nothing here runs any tool: it reads box, chunk and segment headers (bounded) through the
-// store, and every scan is linear in what it reads.
+// store, and every scan is linear in what it reads. It runs on the main thread, so each file
+// also has one budget for the whole scan (bytes read, steps taken, patches made, XMP looked
+// into): when it runs out the scan stops, and what it found until then is still blanked. Work
+// that can't say where a file was taken comes last (subtitle and telemetry samples), so a file
+// that runs out there still has its location atoms and XMP blanked.
 
 /** Bytes to write over the file's own, at a position: given ones, or `length` copies of `fill`. */
 export type Patch = { at: number; length: number } & ({ bytes: Buffer } | { fill: number });
@@ -41,41 +45,110 @@ function patchInto(buf: Buffer, base: number, patches: Patch[]): void {
   }
 }
 
-/** Reads a stored file in blocks (the same block is rarely decrypted twice). */
-class Reader {
+// One file's budget (§12, "Location in downloads, the limits").
+/** Bytes read (decrypted) from the store. */
+const READ_MAX = 128 * 1024 * 1024;
+/** Boxes, chunks, segments, elements, samples and entries looked at. */
+const WORK_MAX = 4_000_000;
+/** Patches made (one per blanked piece). */
+const PATCH_MAX = 500_000;
+/** XMP text looked into; past it, each further XMP block is blanked whole. */
+const XMP_TOTAL = 16 * 1024 * 1024;
+
+/** The scan has spent its budget: it stops, keeping what it found. */
+class Spent extends Error {}
+
+/**
+ * One file's scan: reads the stored file in blocks (the same block is rarely decrypted twice),
+ * keeps the patches found, and counts what it spends.
+ */
+class Scan {
   private block = -1;
   private data: Buffer = Buffer.alloc(0);
-  static readonly BLOCK = 256 * 1024;
+  /** The store's chunk: each block costs one decryption. */
+  static readonly BLOCK = 64 * 1024;
+  patches: Patch[] = [];
+  private spentRead = 0;
+  private spentWork = 0;
+  private xmpLeft = XMP_TOTAL;
 
   constructor(
-    private readonly read: (start: number, end: number) => Buffer | null,
+    private readonly reader: (start: number, end: number) => Buffer | null,
     readonly size: number,
   ) {}
 
+  private read(start: number, end: number): Buffer | null {
+    // The store decrypts every chunk a read touches, whole.
+    const chunks = Math.floor(end / Scan.BLOCK) - Math.floor(start / Scan.BLOCK) + 1;
+    this.spentRead += chunks * Scan.BLOCK;
+    if (this.spentRead > READ_MAX) throw new Spent();
+    return this.reader(start, end);
+  }
+
   private load(b: number): void {
     if (b === this.block) return;
-    this.data = this.read(b * Reader.BLOCK, (b + 1) * Reader.BLOCK - 1) ?? Buffer.alloc(0);
+    this.data = this.read(b * Scan.BLOCK, (b + 1) * Scan.BLOCK - 1) ?? Buffer.alloc(0);
     this.block = b;
+  }
+
+  /** Counts `n` steps of work. */
+  spend(n = 1): void {
+    this.spentWork += n;
+    if (this.spentWork > WORK_MAX) throw new Spent();
+  }
+
+  /** Whether `n` more bytes of XMP can be looked into. */
+  xmpFits(n: number): boolean {
+    return n <= this.xmpLeft;
+  }
+
+  /** Takes `n` bytes of XMP to look into from the budget; false when there's not enough left. */
+  takeXmp(n: number): boolean {
+    if (!this.xmpFits(n)) return false;
+    this.xmpLeft -= n;
+    return true;
+  }
+
+  /** The patches `make` finds, set aside (not kept) so they can be kept with others at once. */
+  aside(make: () => void): Patch[] {
+    const kept = this.patches;
+    this.patches = [];
+    try {
+      make();
+      return this.patches;
+    } finally {
+      this.patches = kept;
+    }
+  }
+
+  /** Keeps these patches: all of them, or none when that's past the budget. */
+  add(...ps: Patch[]): void {
+    this.addAll(ps);
+  }
+
+  addAll(ps: Patch[]): void {
+    if (this.patches.length + ps.length > PATCH_MAX) throw new Spent();
+    for (const p of ps) this.patches.push(p);
   }
 
   /** The byte at `at` (-1 past the end). */
   u8(at: number): number {
     if (at < 0 || at >= this.size) return -1;
-    const b = Math.floor(at / Reader.BLOCK);
+    const b = Math.floor(at / Scan.BLOCK);
     this.load(b);
-    return this.data[at - b * Reader.BLOCK] ?? -1;
+    return this.data[at - b * Scan.BLOCK] ?? -1;
   }
 
   /** Up to `n` bytes from `at` (fewer at the end of the file). */
   bytes(at: number, n: number): Buffer {
     if (at < 0 || n <= 0 || at >= this.size) return Buffer.alloc(0);
     const end = Math.min(this.size, at + n);
-    if (end - at > Reader.BLOCK) return this.read(at, end - 1) ?? Buffer.alloc(0);
+    if (end - at > Scan.BLOCK) return this.read(at, end - 1) ?? Buffer.alloc(0);
     const parts: Buffer[] = [];
     for (let pos = at; pos < end;) {
-      const b = Math.floor(pos / Reader.BLOCK);
+      const b = Math.floor(pos / Scan.BLOCK);
       this.load(b);
-      const from = pos - b * Reader.BLOCK;
+      const from = pos - b * Scan.BLOCK;
       const take = Math.min(end - pos, this.data.length - from);
       if (take <= 0) break;
       parts.push(this.data.subarray(from, from + take));
@@ -107,27 +180,29 @@ const TIFF_SIZES: Record<number, number> = {
  * Empties the GPS block of a TIFF structure (EXIF) held in `tiff`, which starts at `base` in the
  * file: the GPS IFD's entries (count 0) and the values they point to are zeroed.
  */
-function tiffPatches(tiff: Buffer, base: number): Patch[] {
-  if (tiff.length < 8) return [];
+function tiffPatches(s: Scan, tiff: Buffer, base: number): void {
+  if (tiff.length < 8) return;
   const order = tiff.toString('latin1', 0, 2);
-  if (order !== 'II' && order !== 'MM') return [];
+  if (order !== 'II' && order !== 'MM') return;
   const le = order === 'II';
   const u16 = (o: number) => (le ? tiff.readUInt16LE(o) : tiff.readUInt16BE(o));
   const u32 = (o: number) => (le ? tiff.readUInt32LE(o) : tiff.readUInt32BE(o));
-  if (u16(2) !== 42) return [];
+  if (u16(2) !== 42) return;
   const ifd0 = u32(4);
-  if (ifd0 + 2 > tiff.length) return [];
+  if (ifd0 + 2 > tiff.length) return;
   const count = u16(ifd0);
   let gps: number | null = null;
   for (let i = 0; i < count && i < 1000; i++) {
+    s.spend();
     const e = ifd0 + 2 + i * 12;
     if (e + 12 > tiff.length) break;
     if (u16(e) === 0x8825) gps = u32(e + 8);
   }
-  if (gps === null || gps + 2 > tiff.length) return [];
+  if (gps === null || gps + 2 > tiff.length) return;
   const n = Math.min(u16(gps), 1000);
   const patches: Patch[] = [];
   for (let i = 0; i < n; i++) {
+    s.spend();
     const e = gps + 2 + i * 12;
     if (e + 12 > tiff.length) break;
     const size = (TIFF_SIZES[u16(e + 2)] ?? 1) * u32(e + 4);
@@ -138,7 +213,7 @@ function tiffPatches(tiff: Buffer, base: number): Patch[] {
     }
   }
   patches.push(fillAt(base + gps, Math.min(2 + n * 12 + 4, tiff.length - gps)));
-  return patches;
+  s.addAll(patches);
 }
 
 // ---- XMP ----
@@ -152,6 +227,13 @@ const XMP_PIECES = 2000;
 const PLACE =
   /^(?:gps\w*|\w*location\w*|latitude|longitude|city|state|province\w*|country\w*|absolutealtitude)$/i;
 const isPlace = (name: string) => PLACE.test(name.slice(name.lastIndexOf(':') + 1));
+/**
+ * Attributes that hold RDF's and XML's own structure, not a value: kept even inside a location
+ * element, so the XMP stays valid RDF (strict readers drop a packet with a blank parseType).
+ */
+const STRUCTURAL = /^(?:xmlns(?::.*)?|xml:.*|rdf:(?:parseType|about|ID|nodeID|datatype))$/;
+
+const space = (c: number | undefined) => c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0d;
 
 /** Letters, digits and `_ - . :` (XML names, with their prefix). */
 function nameChar(c: number): boolean {
@@ -169,13 +251,14 @@ function nameChar(c: number): boolean {
 /**
  * Location fields in XMP text held in `text` (at `base` in the file): attribute values and the
  * text inside location elements (and everything nested in them) become spaces. One pass, no
- * backtracking; too big or too many pieces, and the whole block becomes spaces.
+ * backtracking; too big, too many pieces or past the file's XMP budget, and the whole block
+ * becomes spaces.
  */
-function xmpPatches(text: Buffer, base: number): Patch[] {
-  const whole = [fillAt(base, text.length, 0x20)];
-  if (text.length > XMP_MAX) return whole;
-  const s = text;
-  const n = s.length;
+function xmpPatches(s: Scan, text: Buffer, base: number): void {
+  if (!text.length) return;
+  const whole = fillAt(base, text.length, 0x20);
+  if (text.length > XMP_MAX || !s.takeXmp(text.length)) return s.add(whole);
+  const n = text.length;
   const patches: Patch[] = [];
   const blank = (from: number, to: number) => {
     if (to > from) patches.push(fillAt(base + from, to - from, 0x20));
@@ -187,17 +270,17 @@ function xmpPatches(text: Buffer, base: number): Patch[] {
   let inside = 0;
   let i = 0;
   while (i < n) {
-    if (patches.length > XMP_PIECES) return whole;
-    let lt = s.indexOf(LT, i);
+    if (patches.length > XMP_PIECES) return s.add(whole);
+    let lt = text.indexOf(LT, i);
     if (lt < 0) lt = n;
     if (inside) blank(i, lt);
     if (lt >= n) break;
     let j = lt + 1;
-    const c = s[j];
+    const c = text[j];
     // Comments, CDATA, processing instructions and declarations: up to their end.
     if (c === 0x21 || c === 0x3f) {
-      const cdata = s.toString('latin1', j, j + 8) === '![CDATA[';
-      const close = cdata ? s.indexOf(']]>', j) : s.indexOf(GT, j);
+      const cdata = text.toString('latin1', j, j + 8) === '![CDATA[';
+      const close = cdata ? text.indexOf(']]>', j) : text.indexOf(GT, j);
       const end = close < 0 ? n : close;
       if (inside && cdata) blank(j + 8, end);
       i = close < 0 ? n : end + (cdata ? 3 : 1);
@@ -206,49 +289,50 @@ function xmpPatches(text: Buffer, base: number): Patch[] {
     const closing = c === SLASH;
     if (closing) j++;
     const nameAt = j;
-    while (j < n && nameChar(s[j]!)) j++;
-    const name = s.toString('latin1', nameAt, j);
+    while (j < n && nameChar(text[j]!)) j++;
+    const name = text.toString('latin1', nameAt, j);
     // Attributes, up to the tag's end (or a stray "<", where the next tag starts).
     let selfClosing = false;
-    while (j < n && s[j] !== GT && s[j] !== LT) {
-      if (s[j] === SLASH) {
+    while (j < n && text[j] !== GT && text[j] !== LT) {
+      if (text[j] === SLASH) {
         selfClosing = true;
         j++;
         continue;
       }
-      if (!nameChar(s[j]!)) {
+      if (!nameChar(text[j]!)) {
         j++;
         continue;
       }
       selfClosing = false;
       const attrAt = j;
-      while (j < n && nameChar(s[j]!)) j++;
-      const attr = s.toString('latin1', attrAt, j);
-      while (j < n && (s[j] === 0x20 || s[j] === 0x09 || s[j] === 0x0a || s[j] === 0x0d)) j++;
-      if (s[j] !== 0x3d) continue;
+      while (j < n && nameChar(text[j]!)) j++;
+      const attr = text.toString('latin1', attrAt, j);
+      while (j < n && space(text[j])) j++;
+      if (text[j] !== 0x3d) continue;
       j++;
-      while (j < n && (s[j] === 0x20 || s[j] === 0x09 || s[j] === 0x0a || s[j] === 0x0d)) j++;
-      const q = s[j];
+      while (j < n && space(text[j])) j++;
+      const q = text[j];
       if (q !== 0x22 && q !== 0x27) continue;
-      let end = s.indexOf(q, j + 1);
+      let end = text.indexOf(q, j + 1);
       if (end < 0) end = n;
-      if (inside || isPlace(attr)) blank(j + 1, end);
+      if (!STRUCTURAL.test(attr) && (inside || isPlace(attr))) blank(j + 1, end);
       j = end + 1;
     }
     if (!closing && !selfClosing && name) {
       if (inside) inside++;
       else if (isPlace(name)) inside = 1;
     } else if (closing && inside) inside--;
-    i = j < n && s[j] === GT ? j + 1 : j;
+    i = j < n && text[j] === GT ? j + 1 : j;
   }
-  return patches.length > XMP_PIECES ? whole : patches;
+  if (patches.length > XMP_PIECES) s.add(whole);
+  else s.addAll(patches);
 }
 
-/** XMP of `len` bytes at `at` in the file (read only when it's small enough to look into). */
-function xmpAt(r: Reader, at: number, len: number): Patch[] {
-  if (len <= 0) return [];
-  if (len > XMP_MAX) return [fillAt(at, len, 0x20)];
-  return xmpPatches(r.bytes(at, len), at);
+/** XMP of `len` bytes at `at` in the file (read only when it will be looked into). */
+function xmpAt(s: Scan, at: number, len: number): void {
+  if (len <= 0) return;
+  if (len > XMP_MAX || !s.xmpFits(len)) return s.add(fillAt(at, len, 0x20));
+  xmpPatches(s, s.bytes(at, len), at);
 }
 
 const XMP_ID = 'http://ns.adobe.com/xap/1.0/\0';
@@ -262,12 +346,13 @@ const JPEG_SEGMENTS = 2000;
 /** Pictures looked at in a multi-picture JPEG (MPF: depth maps, gain maps, 3D pairs). */
 const JPEG_PICTURES = 16;
 
-function jpegPatches(r: Reader, start = 0, depth = 0): Patch[] {
-  const patches: Patch[] = [];
-  if (r.u8(start) !== 0xff || r.u8(start + 1) !== 0xd8) return patches;
+/** One picture of a JPEG, from `start`; answers where its metadata ends. */
+function jpegPatches(s: Scan, start = 0, depth = 0): number {
+  if (s.u8(start) !== 0xff || s.u8(start + 1) !== 0xd8) return start;
   let at = start + 2;
-  for (let i = 0; i < JPEG_SEGMENTS && at + 4 <= r.size; i++) {
-    const h = r.bytes(at, 4);
+  for (let i = 0; i < JPEG_SEGMENTS && at + 4 <= s.size; i++) {
+    s.spend();
+    const h = s.bytes(at, 4);
     if (h.length < 4 || h[0] !== 0xff) break;
     const marker = h[1]!;
     if (marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
@@ -283,26 +368,33 @@ function jpegPatches(r: Reader, start = 0, depth = 0): Patch[] {
     const len = h.readUInt16BE(2);
     if (len < 2) break;
     if (marker === 0xe1 || marker === 0xe2) {
-      const seg = r.bytes(at + 4, len - 2);
-      const id = (s: string) => seg.toString('latin1', 0, s.length) === s;
+      // What the segment is, from its start; the rest is read only when it's looked into.
+      const head = s.bytes(at + 4, Math.min(len - 2, 64));
+      const id = (x: string) => head.toString('latin1', 0, x.length) === x;
       if (marker === 0xe1 && id('Exif\0\0')) {
-        patches.push(...tiffPatches(seg.subarray(6), at + 10));
+        tiffPatches(s, s.bytes(at + 10, len - 8), at + 10);
       } else if (marker === 0xe1 && id(XMP_ID)) {
-        patches.push(...xmpPatches(seg.subarray(XMP_ID.length), at + 4 + XMP_ID.length));
+        xmpAt(s, at + 4 + XMP_ID.length, len - 2 - XMP_ID.length);
       } else if (marker === 0xe1 && id(XMP_EXT_ID)) {
         const skip = XMP_EXT_ID.length + 40;
-        patches.push(...xmpPatches(seg.subarray(skip), at + 4 + skip));
+        xmpAt(s, at + 4 + skip, len - 2 - skip);
       } else if (marker === 0xe2 && id('MPF\0') && depth === 0) {
-        // The other pictures, at offsets from the MPF block's TIFF header.
-        for (const off of mpfOffsets(seg.subarray(4)).slice(0, JPEG_PICTURES)) {
+        // The other pictures, at offsets from the MPF block's TIFF header: each once, in the
+        // file's order, and only past where the last one's metadata ended.
+        const offsets = [...new Set(mpfOffsets(s.bytes(at + 8, len - 6)))]
+          .filter((off) => off > 0)
+          .sort((a, b) => a - b)
+          .slice(0, JPEG_PICTURES);
+        let done = at + 2 + len;
+        for (const off of offsets) {
           const pic = at + 8 + off;
-          if (off > 0 && pic > at && pic < r.size) patches.push(...jpegPatches(r, pic, 1));
+          if (pic >= done && pic < s.size) done = jpegPatches(s, pic, 1);
         }
       }
     }
     at += 2 + len;
   }
-  return patches;
+  return at;
 }
 
 /** The pictures' offsets in a JPEG's MPF index (from its MP entries). */
@@ -333,57 +425,61 @@ const PNG_META_MAX = 16 * 1024 * 1024;
 /** Text chunks that hold a whole metadata block (hex or compressed). */
 const PNG_PROFILE = /^(?:raw profile type (?:exif|xmp|app1|iptc|8bim)|xml:com\.adobe\.xmp)$/i;
 
-function pngPatches(r: Reader): Patch[] {
-  const patches: Patch[] = [];
+function pngPatches(s: Scan): void {
   let at = 8;
-  for (let i = 0; i < PNG_CHUNKS && at + 12 <= r.size; i++) {
-    const h = r.bytes(at, 8);
+  for (let i = 0; i < PNG_CHUNKS && at + 12 <= s.size; i++) {
+    s.spend();
+    const h = s.bytes(at, 8);
     const len = h.readUInt32BE(0);
     const type = h.toString('latin1', 4, 8);
     if (type === 'IEND') break;
     const text = type === 'tEXt' || type === 'zTXt' || type === 'iTXt';
     if (type === 'eXIf' || text) {
       const data = at + 8;
-      // What to change: patches inside the chunk's data, or the whole chunk made private.
-      let mine: Patch[] = [];
+      // What to change: patches inside the chunk's data, or the whole chunk made private. Set
+      // aside, and kept with the chunk's new CRC or not at all.
       let hide = false;
-      if (len > PNG_META_MAX) hide = true;
-      else if (type === 'eXIf') mine = tiffPatches(r.bytes(data, len), data);
-      else {
-        const head = r.bytes(data, Math.min(len, 200));
-        let kw = head.indexOf(0);
-        if (kw < 0) kw = head.length;
-        const keyword = head.toString('latin1', 0, kw);
-        // Where the text starts, and whether it's compressed.
-        let from = kw + 1;
-        let compressed = type === 'zTXt';
-        if (type === 'iTXt') {
-          compressed = head[kw + 1] !== 0;
-          const lang = head.indexOf(0, kw + 3);
-          const tr = lang >= 0 ? head.indexOf(0, lang + 1) : -1;
-          from = tr >= 0 ? tr + 1 : -1;
-        }
-        const xmp = keyword === 'XML:com.adobe.xmp';
-        if (PNG_PROFILE.test(keyword) || isPlace(keyword)) {
-          if (compressed || from < 0 || (!xmp && /^raw profile/i.test(keyword))) hide = true;
-          else if (xmp) mine = xmpAt(r, data + from, len - from);
-          else mine = [fillAt(data + from, len - from, 0x20)];
-        }
-      }
+      let patches = s.aside(() => {
+        if (len > PNG_META_MAX) hide = true;
+        else if (type === 'eXIf') tiffPatches(s, s.bytes(data, len), data);
+        else hide = pngText(s, type, data, len);
+      });
       if (hide) {
         // An ancillary, private, safe-to-copy type that no reader knows: skipped, data zeroed.
-        mine = [put(at + 4, Buffer.from('blNk', 'latin1'))];
-        if (len) mine.push(fillAt(data, len));
+        patches = [put(at + 4, Buffer.from('blNk', 'latin1'))];
+        if (len) patches.push(fillAt(data, len));
       }
-      if (mine.length) patches.push(...mine, put(data + len, pngCrc(r, at, len, mine)));
+      if (patches.length) s.addAll([...patches, put(data + len, pngCrc(s, at, len, patches))]);
     }
     at += 12 + len;
   }
-  return patches;
+}
+
+/** A PNG text chunk's location (its data: `len` bytes at `data`); true: hide the whole chunk. */
+function pngText(s: Scan, type: string, data: number, len: number): boolean {
+  const head = s.bytes(data, Math.min(len, 200));
+  let kw = head.indexOf(0);
+  if (kw < 0) kw = head.length;
+  const keyword = head.toString('latin1', 0, kw);
+  // Where the text starts, and whether it's compressed.
+  let from = kw + 1;
+  let compressed = type === 'zTXt';
+  if (type === 'iTXt') {
+    compressed = head[kw + 1] !== 0;
+    const lang = head.indexOf(0, kw + 3);
+    const tr = lang >= 0 ? head.indexOf(0, lang + 1) : -1;
+    from = tr >= 0 ? tr + 1 : -1;
+  }
+  const xmp = keyword === 'XML:com.adobe.xmp';
+  if (!PNG_PROFILE.test(keyword) && !isPlace(keyword)) return false;
+  if (compressed || from < 0 || (!xmp && /^raw profile/i.test(keyword))) return true;
+  if (xmp) xmpAt(s, data + from, len - from);
+  else s.add(fillAt(data + from, len - from, 0x20));
+  return false;
 }
 
 /** A PNG chunk's CRC (over its type and data) once the patches are applied. */
-function pngCrc(r: Reader, at: number, len: number, patches: Patch[]): Buffer {
+function pngCrc(s: Scan, at: number, len: number, patches: Patch[]): Buffer {
   let crc = 0;
   const STEP = 1024 * 1024;
   for (let pos = at + 4; pos < at + 8 + len; pos += STEP) {
@@ -392,7 +488,7 @@ function pngCrc(r: Reader, at: number, len: number, patches: Patch[]): Buffer {
     const zeroed = patches.some(
       (p) => 'fill' in p && p.fill === 0 && p.at <= pos && p.at + p.length >= pos + n,
     );
-    const piece = zeroed ? Buffer.alloc(n) : Buffer.from(r.bytes(pos, n));
+    const piece = zeroed ? Buffer.alloc(n) : Buffer.from(s.bytes(pos, n));
     patchInto(piece, pos, patches);
     crc = zlib.crc32(piece, crc);
   }
@@ -404,57 +500,55 @@ function pngCrc(r: Reader, at: number, len: number, patches: Patch[]): Buffer {
 /** WebP chunks looked at (an animation has one per frame before its metadata). */
 const WEBP_CHUNKS = 100_000;
 
-function webpPatches(r: Reader): Patch[] {
-  const patches: Patch[] = [];
+function webpPatches(s: Scan): void {
   let at = 12;
-  for (let i = 0; i < WEBP_CHUNKS && at + 8 <= r.size; i++) {
-    const h = r.bytes(at, 8);
+  for (let i = 0; i < WEBP_CHUNKS && at + 8 <= s.size; i++) {
+    s.spend();
+    const h = s.bytes(at, 8);
     const type = h.toString('latin1', 0, 4);
     const len = h.readUInt32LE(4);
-    if (type === 'XMP ') patches.push(...xmpAt(r, at + 8, len));
+    if (type === 'XMP ') xmpAt(s, at + 8, len);
     else if (type === 'EXIF') {
-      if (len > 16 * 1024 * 1024) patches.push(fillAt(at + 8, len));
+      if (len > 16 * 1024 * 1024) s.add(fillAt(at + 8, len));
       else {
-        const data = r.bytes(at + 8, len);
+        const data = s.bytes(at + 8, len);
         const skip = data.toString('latin1', 0, 6) === 'Exif\0\0' ? 6 : 0;
-        patches.push(...tiffPatches(data.subarray(skip), at + 8 + skip));
+        tiffPatches(s, data.subarray(skip), at + 8 + skip);
       }
     }
     at += 8 + len + (len % 2);
   }
-  return patches;
 }
 
 /** GIF: location in an XMP application extension ("XMP DataXMP"). */
-function gifPatches(r: Reader): Patch[] {
-  const patches: Patch[] = [];
-  const packed = r.u8(10);
+function gifPatches(s: Scan): void {
+  const packed = s.u8(10);
   let at = 13 + (packed & 0x80 ? 3 * 2 ** ((packed & 7) + 1) : 0);
   // Skips sub-blocks from `p` (each a length byte, then that many bytes); answers the position
   // after the terminating empty one, or -1.
-  let steps = 0;
   const skipBlocks = (p: number): number => {
     for (;;) {
-      if (++steps > 5_000_000) return -1;
-      const n = r.u8(p);
+      s.spend();
+      const n = s.u8(p);
       if (n < 0) return -1;
       if (n === 0) return p + 1;
       p += 1 + n;
     }
   };
-  for (let i = 0; i < 1_000_000 && at < r.size; i++) {
-    const b = r.u8(at);
+  for (let i = 0; i < 1_000_000 && at < s.size; i++) {
+    s.spend();
+    const b = s.u8(at);
     if (b === 0x2c) {
       // An image: its descriptor, local colour table, then the picture's sub-blocks.
-      const local = r.u8(at + 9);
+      const local = s.u8(at + 9);
       const p = at + 10 + (local & 0x80 ? 3 * 2 ** ((local & 7) + 1) : 0) + 1;
       at = skipBlocks(p);
     } else if (b === 0x21) {
-      const label = r.u8(at + 1);
+      const label = s.u8(at + 1);
       const isXmp =
         label === 0xff &&
-        r.u8(at + 2) === 11 &&
-        r.bytes(at + 3, 11).toString('latin1') === 'XMP DataXMP';
+        s.u8(at + 2) === 11 &&
+        s.bytes(at + 3, 11).toString('latin1') === 'XMP DataXMP';
       const start = at + 2;
       at = skipBlocks(start);
       if (isXmp && at > 0) {
@@ -463,13 +557,12 @@ function gifPatches(r: Reader): Patch[] {
         // whatever the text's bytes are, so blanking the text keeps the GIF readable.
         const from = start + 12;
         const trailer = at - 258;
-        const magic = r.bytes(trailer, 4).equals(Buffer.from([0x01, 0xff, 0xfe, 0xfd]));
-        if (magic && trailer >= from) patches.push(...xmpAt(r, from, trailer - from));
+        const magic = s.bytes(trailer, 4).equals(Buffer.from([0x01, 0xff, 0xfe, 0xfd]));
+        if (magic && trailer >= from) xmpAt(s, from, trailer - from);
       }
     } else break;
     if (at < 0) break;
   }
-  return patches;
 }
 
 // ---- ISO base media (HEIC, AVIF, MP4, MOV) ----
@@ -483,10 +576,11 @@ interface Box {
 }
 
 /** The boxes in data[from..to) (offsets within `data`). */
-function boxesIn(data: Buffer, from: number, to: number): Box[] {
+function boxesIn(s: Scan, data: Buffer, from: number, to: number): Box[] {
   const out: Box[] = [];
   let at = from;
   while (at + 8 <= to && out.length < 10000) {
+    s.spend();
     let size = data.readUInt32BE(at);
     const type = data.toString('latin1', at + 4, at + 8);
     let head = 8;
@@ -502,12 +596,17 @@ function boxesIn(data: Buffer, from: number, to: number): Box[] {
   return out;
 }
 
-/** The top-level boxes of a file, from their headers only. */
-function topBoxes(r: Reader): Box[] {
+/**
+ * The top-level boxes of a file, from their headers only. A movie's stop at its first fragment
+ * after `moov` (a fragmented recording: the rest is fragments, one header read each).
+ */
+function topBoxes(s: Scan, movie = false): Box[] {
   const out: Box[] = [];
   let at = 0;
-  while (at + 8 <= r.size && out.length < 10000) {
-    const h = r.bytes(at, 16);
+  let moov = false;
+  while (at + 8 <= s.size && out.length < 10000) {
+    s.spend();
+    const h = s.bytes(at, 16);
     if (h.length < 8) break;
     let size = h.readUInt32BE(0);
     let head = 8;
@@ -515,9 +614,12 @@ function topBoxes(r: Reader): Box[] {
       if (h.length < 16) break;
       size = Number(h.readBigUInt64BE(8));
       head = 16;
-    } else if (size === 0) size = r.size - at;
+    } else if (size === 0) size = s.size - at;
     if (size < head) break;
-    out.push({ type: h.toString('latin1', 4, 8), at, head, size });
+    const type = h.toString('latin1', 4, 8);
+    if (movie && moov && type === 'moof') break;
+    moov ||= type === 'moov';
+    out.push({ type, at, head, size });
     at += size;
   }
   return out;
@@ -529,19 +631,19 @@ const MAX_META = 64 * 1024 * 1024;
 const XMP_UUID = 'be7acfcb97a942e89c71999491e3afac';
 
 /** HEIC/AVIF: the Exif item's GPS block, and location in an XMP item. */
-function heifPatches(r: Reader): Patch[] {
-  const meta = topBoxes(r).find((b) => b.type === 'meta');
-  if (!meta || meta.size > MAX_META) return [];
-  const data = r.bytes(meta.at, meta.size);
+function heifPatches(s: Scan): void {
+  const meta = topBoxes(s).find((b) => b.type === 'meta');
+  if (!meta || meta.size > MAX_META) return;
+  const data = s.bytes(meta.at, meta.size);
   // A full box: version and flags after the header.
-  const children = boxesIn(data, meta.head + 4, data.length);
+  const children = boxesIn(s, data, meta.head + 4, data.length);
   const iinf = children.find((b) => b.type === 'iinf');
   const iloc = children.find((b) => b.type === 'iloc');
-  if (!iinf || !iloc) return [];
+  if (!iinf || !iloc) return;
   // Item ids of the Exif item(s) and XMP ("mime" items of type application/rdf+xml).
   const kinds = new Map<number, 'exif' | 'xmp'>();
   const v = data[iinf.at + iinf.head]!;
-  const infes = boxesIn(data, iinf.at + iinf.head + 4 + (v === 0 ? 2 : 4), iinf.at + iinf.size);
+  const infes = boxesIn(s, data, iinf.at + iinf.head + 4 + (v === 0 ? 2 : 4), iinf.at + iinf.size);
   for (const infe of infes.filter((b) => b.type === 'infe')) {
     const o = infe.at + infe.head;
     const ver = data[o]!;
@@ -556,7 +658,7 @@ function heifPatches(r: Reader): Patch[] {
       if (ctype === 'application/rdf+xml') kinds.set(id, 'xmp');
     }
   }
-  if (!kinds.size) return [];
+  if (!kinds.size) return;
   // iloc: where each item's bytes are (one extent, construction method 0: in the file).
   const o = iloc.at + iloc.head;
   const ver = data[o]!;
@@ -570,8 +672,8 @@ function heifPatches(r: Reader): Patch[] {
   let p = o + 6;
   const count = ver < 2 ? data.readUInt16BE(p) : data.readUInt32BE(p);
   p += ver < 2 ? 2 : 4;
-  const patches: Patch[] = [];
   for (let i = 0; i < count && i < 10000 && p < iloc.at + iloc.size; i++) {
+    s.spend();
     const id = ver < 2 ? data.readUInt16BE(p) : data.readUInt32BE(p);
     p += ver < 2 ? 2 : 4;
     const method = ver === 1 || ver === 2 ? data.readUInt16BE(p) & 15 : 0;
@@ -583,6 +685,7 @@ function heifPatches(r: Reader): Patch[] {
     p += 2;
     let first: { at: number; len: number } | null = null;
     for (let e = 0; e < extents && e < 10000; e++) {
+      s.spend();
       p += idxSize;
       const off = read(p, offSize);
       p += offSize;
@@ -592,16 +695,15 @@ function heifPatches(r: Reader): Patch[] {
     }
     const kind = kinds.get(id);
     if (!kind || method !== 0 || extents !== 1 || !first) continue;
-    if (kind === 'xmp') patches.push(...xmpAt(r, first.at, first.len));
+    if (kind === 'xmp') xmpAt(s, first.at, first.len);
     else if (first.len <= MAX_META) {
-      const item = r.bytes(first.at, first.len);
+      const item = s.bytes(first.at, first.len);
       if (item.length < 4) continue;
       // The Exif item starts with the offset of its TIFF header.
       const skip = 4 + item.readUInt32BE(0);
-      patches.push(...tiffPatches(item.subarray(skip), first.at + skip));
+      tiffPatches(s, item.subarray(skip), first.at + skip);
     }
   }
-  return patches;
 }
 
 /** Track handlers and sample formats whose samples are zeroed (subtitles and telemetry). */
@@ -609,31 +711,55 @@ const TEXT_HANDLERS = new Set(['sbtl', 'text', 'subt', 'camm']);
 const TELEMETRY_FORMATS = new Set(['gpmd', 'djmd', 'dbgi', 'camm', 'tx3g', 'text', 'wvtt', 'stpp']);
 /** Chunks and samples looked at in one track. */
 const TRACK_ITEMS = 2_000_000;
+/** Tracks looked at in one file. */
+const TRACKS = 1000;
+
+/** A track found in a movie's metadata, looked at once the rest is done. */
+interface Track {
+  /** The bytes of the top-level box it's in, and its `trak` box there. */
+  data: Buffer;
+  trak: Box;
+  /** The ids of that box's chapter tracks (named by another track's tref/chap). */
+  chapters: Set<number>;
+}
+
+/** A track's id (from its tkhd), or -1. */
+function trackId(s: Scan, t: Track): number {
+  const { data, trak } = t;
+  const tkhd = boxesIn(s, data, trak.at + trak.head, trak.at + trak.size).find(
+    (b) => b.type === 'tkhd',
+  );
+  if (!tkhd) return -1;
+  const at = tkhd.at + tkhd.head + (data[tkhd.at + tkhd.head] === 1 ? 20 : 12);
+  return at + 4 <= tkhd.at + tkhd.size ? data.readUInt32BE(at) : -1;
+}
 
 /**
- * A subtitle or telemetry track's samples (`data`: `moov`'s bytes), blanked in place, found
- * from its sample table (sizes, chunks and their offsets in the file). Text samples (a 2-byte
- * length, then the text) keep their length and get spaces; anything else is zeroed.
+ * A subtitle or telemetry track's samples (`data`: its top-level box's bytes), blanked in place,
+ * found from its sample table (sizes, chunks and their offsets in the file). Text samples (a
+ * 2-byte length, then the text) keep their length and get spaces; anything else is zeroed.
  */
-function trackPatches(r: Reader, data: Buffer, trak: Box): Patch[] {
+function trackPatches(s: Scan, data: Buffer, trak: Box): void {
   const child = (b: Box | undefined, type: string, skip = 0) =>
-    b ? boxesIn(data, b.at + b.head + skip, b.at + b.size).find((k) => k.type === type) : undefined;
+    b
+      ? boxesIn(s, data, b.at + b.head + skip, b.at + b.size).find((k) => k.type === type)
+      : undefined;
   const mdia = child(trak, 'mdia');
   const hdlr = child(mdia, 'hdlr');
   const stbl = child(child(mdia, 'minf'), 'stbl');
   const stsd = child(stbl, 'stsd');
-  if (!hdlr || !stbl || !stsd) return [];
+  if (!hdlr || !stbl || !stsd) return;
   const handler = data.toString('latin1', hdlr.at + hdlr.head + 8, hdlr.at + hdlr.head + 12);
-  const entry = boxesIn(data, stsd.at + stsd.head + 8, stsd.at + stsd.size)[0];
+  const entry = boxesIn(s, data, stsd.at + stsd.head + 8, stsd.at + stsd.size)[0];
   const format = entry?.type ?? '';
   const appleLocation =
     format === 'mebx' && /location/i.test(data.toString('latin1', stsd.at, stsd.at + stsd.size));
-  if (!TEXT_HANDLERS.has(handler) && !TELEMETRY_FORMATS.has(format) && !appleLocation) return [];
+  if (!TEXT_HANDLERS.has(handler) && !TELEMETRY_FORMATS.has(format) && !appleLocation) return;
   const stsz = child(stbl, 'stsz');
   const stz2 = child(stbl, 'stz2');
   const stsc = child(stbl, 'stsc');
   const stco = child(stbl, 'stco') ?? child(stbl, 'co64');
-  if ((!stsz && !stz2) || !stsc || !stco) return [];
+  if ((!stsz && !stz2) || !stsc || !stco) return;
   // Sample sizes.
   let fixed = 0;
   let count: number;
@@ -672,76 +798,94 @@ function trackPatches(r: Reader, data: Buffer, trak: Box): Patch[] {
   const sc = stsc.at + stsc.head + 4;
   const runs = Math.min(data.readUInt32BE(sc), Math.floor((stsc.at + stsc.size - sc - 4) / 12));
   const text = format === 'tx3g' || format === 'text';
-  const patches: Patch[] = [];
   let sample = 0;
   for (let k = 0; k < runs && sample < count; k++) {
+    s.spend();
     const first = data.readUInt32BE(sc + 4 + k * 12) - 1;
     const perChunk = data.readUInt32BE(sc + 8 + k * 12);
     const next = k + 1 < runs ? data.readUInt32BE(sc + 4 + (k + 1) * 12) - 1 : chunks;
     for (let c = Math.max(first, 0); c < Math.min(next, chunks) && sample < count; c++) {
+      s.spend();
       let at = chunkAt(c);
       if (at < 0) break;
       if (!text) {
         let len = 0;
-        for (let s = 0; s < perChunk && sample < count; s++, sample++)
-          len += fixed || sizeOf(sample);
-        if (len > 0) patches.push(fillAt(at, len));
+        if (fixed) {
+          const n = Math.min(perChunk, count - sample);
+          len = fixed * n;
+          sample += n;
+        } else {
+          for (let i = 0; i < perChunk && sample < count; i++, sample++) {
+            s.spend();
+            len += sizeOf(sample);
+          }
+        }
+        if (len > 0) s.add(fillAt(at, len));
         continue;
       }
-      for (let s = 0; s < perChunk && sample < count; s++, sample++) {
+      for (let i = 0; i < perChunk && sample < count; i++, sample++) {
+        // Samples past the file's end: none of the chunk's others are in it either.
+        if (at < 0 || at >= s.size) {
+          sample += Math.min(perChunk - i, count - sample);
+          break;
+        }
+        s.spend();
         const size = fixed || sizeOf(sample);
-        const len = Math.min(r.u8(at) * 256 + r.u8(at + 1), size - 2);
-        if (len > 0) patches.push(fillAt(at + 2, len, 0x20));
+        const len = Math.min(s.u8(at) * 256 + s.u8(at + 1), size - 2);
+        if (len > 0) s.add(fillAt(at + 2, len, 0x20));
         at += size;
       }
     }
   }
-  return patches;
 }
 
 /**
  * QuickTime/MP4: location atoms become free space; Apple's and iTunes-style location values and
- * XMP are blanked; subtitle and telemetry tracks' samples are zeroed.
+ * XMP are blanked; subtitle and telemetry tracks' samples are zeroed (last: they're the most
+ * work, and say where only for the few cameras that write it there).
  */
-function moviePatches(r: Reader): Patch[] {
-  const patches: Patch[] = [];
-  for (const top of topBoxes(r)) {
+function moviePatches(s: Scan): void {
+  const tracks: Track[] = [];
+  for (const top of topBoxes(s, true)) {
     if (top.type === 'uuid') {
-      const id = r.bytes(top.at + top.head, 16).toString('hex');
+      const id = s.bytes(top.at + top.head, 16).toString('hex');
       const from = top.head + 16;
-      if (id === XMP_UUID) patches.push(...xmpAt(r, top.at + from, top.size - from));
+      if (id === XMP_UUID) xmpAt(s, top.at + from, top.size - from);
     } else if (['moov', 'meta', 'udta'].includes(top.type) && top.size <= MAX_META) {
-      patches.push(...moovPatches(r, r.bytes(top.at, top.size), top));
+      moovPatches(s, s.bytes(top.at, top.size), top, tracks);
     }
   }
-  return patches;
+  for (const t of tracks.slice(0, TRACKS)) {
+    if (!t.chapters.has(trackId(s, t))) trackPatches(s, t.data, t.trak);
+  }
 }
 
-/** One top-level box's patches (`data`: its bytes). */
-function moovPatches(r: Reader, data: Buffer, top: Box): Patch[] {
+/** One top-level box's patches (`data`: its bytes); its tracks are added to `tracks`. */
+function moovPatches(s: Scan, data: Buffer, top: Box, tracks: Track[]): void {
   const base = top.at;
-  const patches: Patch[] = [];
+  const chapters = new Set<number>();
   // The size stays; the type becomes "free" and what was inside is zeroed.
   const free = (b: Box) => {
-    patches.push(put(base + b.at + 4, Buffer.from('free', 'latin1')));
-    if (b.size > b.head) patches.push(fillAt(base + b.at + b.head, b.size - b.head));
+    const type = put(base + b.at + 4, Buffer.from('free', 'latin1'));
+    if (b.size > b.head) s.add(type, fillAt(base + b.at + b.head, b.size - b.head));
+    else s.add(type);
   };
   const xmp = (from: number, to: number) => {
-    if (to - from > XMP_MAX) patches.push(fillAt(base + from, to - from, 0x20));
-    else patches.push(...xmpPatches(data.subarray(from, to), base + from));
+    if (to - from > XMP_MAX) s.add(fillAt(base + from, to - from, 0x20));
+    else xmpPatches(s, data.subarray(from, to), base + from);
   };
   // A "data" box's value (after its type and locale) becomes spaces.
   const blankValues = (item: Box) => {
-    for (const d of boxesIn(data, item.at + item.head, item.at + item.size)) {
+    for (const d of boxesIn(s, data, item.at + item.head, item.at + item.size)) {
       const value = d.at + d.head + 8;
       const len = d.at + d.size - value;
-      if (d.type === 'data' && len > 0) patches.push(fillAt(base + value, len, 0x20));
+      if (d.type === 'data' && len > 0) s.add(fillAt(base + value, len, 0x20));
     }
   };
   const meta = (inner: number, end: number) => {
     // QuickTime's meta has no version and flags; MP4's has.
-    const full = boxesIn(data, inner, end)[0]?.type !== 'hdlr';
-    const kids = boxesIn(data, inner + (full ? 4 : 0), end);
+    const full = boxesIn(s, data, inner, end)[0]?.type !== 'hdlr';
+    const kids = boxesIn(s, data, inner + (full ? 4 : 0), end);
     const keys = kids.find((k) => k.type === 'keys');
     const ilst = kids.find((k) => k.type === 'ilst');
     for (const k of kids) {
@@ -751,16 +895,16 @@ function moovPatches(r: Reader, data: Buffer, top: Box): Patch[] {
     // Apple's keys: items are numbered after them.
     const located = new Set<number>();
     if (keys) {
-      boxesIn(data, keys.at + keys.head + 8, keys.at + keys.size).forEach((k, i) => {
+      boxesIn(s, data, keys.at + keys.head + 8, keys.at + keys.size).forEach((k, i) => {
         if (/location/i.test(data.toString('latin1', k.at + 8, k.at + k.size))) located.add(i + 1);
       });
     }
-    for (const item of boxesIn(data, ilst.at + ilst.head, ilst.at + ilst.size)) {
+    for (const item of boxesIn(s, data, ilst.at + ilst.head, ilst.at + ilst.size)) {
       const kind = data.readUInt32BE(item.at + 4);
       // iTunes-style: the item's type says what it is (©xyz), or a "----" item names itself.
       let place = located.has(kind) || item.type === '©xyz';
       if (item.type === '----') {
-        const name = boxesIn(data, item.at + item.head, item.at + item.size).find(
+        const name = boxesIn(s, data, item.at + item.head, item.at + item.size).find(
           (b) => b.type === 'name',
         );
         place =
@@ -772,7 +916,7 @@ function moovPatches(r: Reader, data: Buffer, top: Box): Patch[] {
   };
   const walk = (from: number, to: number, depth: number) => {
     if (depth > 8) return;
-    for (const b of boxesIn(data, from, to)) {
+    for (const b of boxesIn(s, data, from, to)) {
       const inner = b.at + b.head;
       const end = b.at + b.size;
       if (b.type === '©xyz' || b.type === 'loci') free(b);
@@ -781,14 +925,21 @@ function moovPatches(r: Reader, data: Buffer, top: Box): Patch[] {
         if (data.toString('hex', inner, inner + 16) === XMP_UUID) xmp(inner + 16, end);
       } else if (b.type === 'meta') meta(inner, end);
       else if (b.type === 'trak') {
-        patches.push(...trackPatches(r, data, b));
+        tracks.push({ data, trak: b, chapters });
         walk(inner, end, depth + 1);
+      } else if (b.type === 'tref') {
+        // Chapter tracks: their titles say nothing about where, and are kept.
+        for (const ref of boxesIn(s, data, inner, end).filter((k) => k.type === 'chap')) {
+          for (let p = ref.at + ref.head; p + 4 <= ref.at + ref.size; p += 4) {
+            s.spend();
+            chapters.add(data.readUInt32BE(p));
+          }
+        }
       } else if (['udta', 'mdia', 'minf'].includes(b.type)) walk(inner, end, depth + 1);
     }
   };
   if (top.type === 'meta') meta(top.head, top.size);
   else walk(top.head, top.size, 0);
-  return patches;
 }
 
 // ---- Matroska / WebM ----
@@ -799,6 +950,7 @@ const EBML = {
   seek: 0x4dbb,
   seekId: 0x53ab,
   seekPosition: 0x53ac,
+  cluster: 0x1f43b675,
   tags: 0x1254c367,
   tag: 0x7373,
   simpleTag: 0x67c8,
@@ -840,43 +992,47 @@ function ebmlAt(get: (at: number) => number, at: number): Element | null {
 }
 
 /** Matroska/WebM: the values of location tags. */
-function matroskaPatches(r: Reader): Patch[] {
-  const get = (at: number) => r.u8(at);
+function matroskaPatches(s: Scan): void {
+  const get = (at: number) => s.u8(at);
   const header = ebmlAt(get, 0);
-  if (!header || header.size < 0) return [];
+  if (!header || header.size < 0) return;
   const segment = ebmlAt(get, header.data + header.size);
-  if (!segment || segment.id !== EBML.segment) return [];
+  if (!segment || segment.id !== EBML.segment) return;
   const start = segment.data;
-  const end = segment.size < 0 ? r.size : Math.min(r.size, start + segment.size);
+  const end = segment.size < 0 ? s.size : Math.min(s.size, start + segment.size);
   const tagsAt = new Set<number>();
   // The segment's own elements, skipping clusters by their size (an unknown size ends the walk:
-  // the index, read first, still points at the tags).
+  // the index, read first, still points at the tags). Once the index has pointed at the tags,
+  // the walk ends at the first cluster: the rest is video, one header read each.
+  let indexed = false;
   for (let at = start, i = 0; at < end && i < 1_000_000; i++) {
+    s.spend();
     const e = ebmlAt(get, at);
     if (!e || e.size < 0) break;
+    if (e.id === EBML.cluster && indexed) break;
     if (e.id === EBML.tags) tagsAt.add(at);
     else if (e.id === EBML.seekHead && e.size <= MAX_META) {
-      const buf = r.bytes(e.data, e.size);
-      for (const seek of children(buf, 0, buf.length)) {
+      const buf = s.bytes(e.data, e.size);
+      for (const seek of children(s, buf, 0, buf.length)) {
         if (seek.id !== EBML.seek) continue;
-        const kids = children(buf, seek.data, seek.data + seek.size);
+        const kids = children(s, buf, seek.data, seek.data + seek.size);
         const id = kids.find((k) => k.id === EBML.seekId);
         const pos = kids.find((k) => k.id === EBML.seekPosition);
         if (id && pos && uint(buf, id.data, id.size) === EBML.tags) {
           tagsAt.add(start + uint(buf, pos.data, pos.size));
+          indexed = true;
         }
       }
     }
     at = e.data + e.size;
   }
-  const patches: Patch[] = [];
   for (const at of tagsAt) {
     const e = ebmlAt(get, at);
     if (!e || e.id !== EBML.tags || e.size < 0 || e.size > MAX_META) continue;
-    const buf = r.bytes(e.data, e.size);
+    const buf = s.bytes(e.data, e.size);
     const simple = (from: number, to: number, place: boolean, depth: number) => {
       if (depth > 8) return;
-      const kids = children(buf, from, to);
+      const kids = children(s, buf, from, to);
       const name = kids.find((k) => k.id === EBML.tagName);
       const here =
         place ||
@@ -886,18 +1042,17 @@ function matroskaPatches(r: Reader): Patch[] {
           ));
       for (const k of kids) {
         if (here && (k.id === EBML.tagString || k.id === EBML.tagBinary) && k.size > 0) {
-          patches.push(fillAt(e.data + k.data, k.size, k.id === EBML.tagString ? 0x20 : 0));
+          s.add(fillAt(e.data + k.data, k.size, k.id === EBML.tagString ? 0x20 : 0));
         } else if (k.id === EBML.simpleTag) simple(k.data, k.data + k.size, here, depth + 1);
       }
     };
-    for (const tag of children(buf, 0, buf.length)) {
+    for (const tag of children(s, buf, 0, buf.length)) {
       if (tag.id !== EBML.tag) continue;
-      for (const k of children(buf, tag.data, tag.data + tag.size)) {
+      for (const k of children(s, buf, tag.data, tag.data + tag.size)) {
         if (k.id === EBML.simpleTag) simple(k.data, k.data + k.size, false, 0);
       }
     }
   }
-  return patches;
 }
 
 /** An unsigned big-endian number of `n` bytes (up to 8). */
@@ -908,10 +1063,11 @@ function uint(buf: Buffer, at: number, n: number): number {
 }
 
 /** The elements in buf[from..to) (known sizes only). */
-function children(buf: Buffer, from: number, to: number): Element[] {
+function children(s: Scan, buf: Buffer, from: number, to: number): Element[] {
   const out: Element[] = [];
   const get = (at: number) => (at < to ? buf[at]! : -1);
   for (let at = from; at < to && out.length < 100_000;) {
+    s.spend();
     const e = ebmlAt(get, at);
     if (!e || e.size < 0 || e.data + e.size > to) break;
     out.push(e);
@@ -924,35 +1080,104 @@ const HEIF_BRANDS = /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1|avif|avis)$/;
 
 /**
  * What to blank in a stored file so it no longer says where it was taken (sorted, none
- * overlapping the file's end). Empty for files that don't say, or that can't be read.
+ * overlapping the file's end, touching fills of one value merged). Empty for files that don't
+ * say; for one whose layout doesn't add up, or that runs past its budget, what was found until
+ * then.
  */
 export function locationPatches(
   read: (start: number, end: number) => Buffer | null,
   size: number,
 ): Patch[] {
-  const r = new Reader(read, size);
-  const head = r.bytes(0, 16);
-  let patches: Patch[] = [];
+  const s = new Scan(read, size);
   try {
+    const head = s.bytes(0, 16);
     const four = (at: number) => head.toString('latin1', at, at + 4);
-    if (head[0] === 0xff && head[1] === 0xd8) patches = jpegPatches(r);
-    else if (head.toString('hex', 0, 8) === '89504e470d0a1a0a') patches = pngPatches(r);
-    else if (four(0) === 'RIFF' && four(8) === 'WEBP') patches = webpPatches(r);
-    else if (four(0) === 'GIF8') patches = gifPatches(r);
-    else if (head.toString('hex', 0, 4) === '1a45dfa3') patches = matroskaPatches(r);
+    if (head[0] === 0xff && head[1] === 0xd8) jpegPatches(s);
+    else if (head.toString('hex', 0, 8) === '89504e470d0a1a0a') pngPatches(s);
+    else if (four(0) === 'RIFF' && four(8) === 'WEBP') webpPatches(s);
+    else if (four(0) === 'GIF8') gifPatches(s);
+    else if (head.toString('hex', 0, 4) === '1a45dfa3') matroskaPatches(s);
     else if (four(4) === 'ftyp') {
-      patches = HEIF_BRANDS.test(four(8)) ? heifPatches(r) : moviePatches(r);
+      if (HEIF_BRANDS.test(four(8))) heifPatches(s);
+      else moviePatches(s);
     } else if (['moov', 'mdat', 'wide', 'free', 'skip'].includes(four(4))) {
-      patches = moviePatches(r);
+      moviePatches(s);
     }
   } catch {
-    // A file whose layout doesn't add up says nothing we can find.
-    return [];
+    // Past the budget, or a layout that doesn't add up: what was found until then is kept
+    // (each patch stands on its own).
   }
-  return patches
+  const sorted = s.patches
     .filter((p) => p.at >= 0 && p.at < size && p.length > 0)
     .map((p) => (p.at + p.length > size ? trim(p, size - p.at) : p))
     .sort((a, b) => a.at - b.at);
+  return flatten(sorted);
+}
+
+/**
+ * Patches sorted by where they start, as they'd be written one after the other (a later one
+ * wins where they overlap), made into pieces that don't overlap; touching fills of one value
+ * become one. So a download writes each byte once, however the patches overlapped.
+ */
+function flatten(sorted: Patch[]): Patch[] {
+  const n = sorted.length;
+  const endOf = (i: number) => sorted[i]!.at + sorted[i]!.length;
+  const out: Patch[] = [];
+  const emit = (i: number, from: number, to: number) => {
+    const p = sorted[i]!;
+    const last = out[out.length - 1];
+    if ('bytes' in p) out.push(put(from, p.bytes.subarray(from - p.at, to - p.at)));
+    else if (last && 'fill' in last && last.fill === p.fill && last.at + last.length === from) {
+      out[out.length - 1] = fillAt(last.at, to - last.at, p.fill);
+    } else out.push(fillAt(from, to - from, p.fill));
+  };
+  // Usually none overlap.
+  let i = 1;
+  while (i < n && sorted[i]!.at >= endOf(i - 1)) i++;
+  if (i >= n) {
+    sorted.forEach((p, k) => emit(k, p.at, p.at + p.length));
+    return out;
+  }
+  const byEnd = Array.from({ length: n }, (_, i) => i).sort((a, b) => endOf(a) - endOf(b));
+  const ended = new Uint8Array(n);
+  // The patches covering the sweep's position, the latest on top (a heap of their indexes).
+  const heap: number[] = [];
+  const up = (k: number) => {
+    while (k > 0 && heap[(k - 1) >> 1]! < heap[k]!) {
+      [heap[k], heap[(k - 1) >> 1]] = [heap[(k - 1) >> 1]!, heap[k]!];
+      k = (k - 1) >> 1;
+    }
+  };
+  const down = (k: number) => {
+    for (;;) {
+      let top = k;
+      for (const c of [2 * k + 1, 2 * k + 2]) if (c < heap.length && heap[c]! > heap[top]!) top = c;
+      if (top === k) return;
+      [heap[k], heap[top]] = [heap[top]!, heap[k]!];
+      k = top;
+    }
+  };
+  let next = 0;
+  let done = 0;
+  let pos = 0;
+  let winner = -1;
+  while (next < n || done < n) {
+    const x = Math.min(next < n ? sorted[next]!.at : Infinity, endOf(byEnd[done]!));
+    if (winner >= 0 && x > pos) emit(winner, pos, x);
+    while (done < n && endOf(byEnd[done]!) === x) ended[byEnd[done++]!] = 1;
+    while (next < n && sorted[next]!.at === x) {
+      heap.push(next++);
+      up(heap.length - 1);
+    }
+    while (heap.length && ended[heap[0]!]) {
+      heap[0] = heap[heap.length - 1]!;
+      heap.pop();
+      down(0);
+    }
+    winner = heap.length ? heap[0]! : -1;
+    pos = x;
+  }
+  return out;
 }
 
 const trim = (p: Patch, length: number): Patch =>
@@ -983,6 +1208,20 @@ export function applyPatches(source: Readable, patches: Patch[], start: number):
 /** Each stored original's patches, worked out once (originals never change). */
 const known = new Map<string, Patch[]>();
 const KNOWN_MAX = 500;
+/** Patches kept in `known` across all its files. */
+const KNOWN_PATCHES = 1_000_000;
+let knownPatches = 0;
+
+/** Remembers a file's patches, forgetting the oldest to stay within the limits. */
+function remember(fileId: string, patches: Patch[]): void {
+  while (known.size && (known.size >= KNOWN_MAX || knownPatches + patches.length > KNOWN_PATCHES)) {
+    const [oldest, its] = known.entries().next().value!;
+    known.delete(oldest);
+    knownPatches -= its.length;
+  }
+  known.set(fileId, patches);
+  knownPatches += patches.length;
+}
 
 /**
  * A stored original's bytes start..end, without where it was taken. Lazy: nothing is read until
@@ -1001,8 +1240,7 @@ export function originalStream(
     let patches = known.get(fileId);
     if (!patches) {
       patches = locationPatches((a, b) => s.files.readRange(fileId, a, b), row!.size);
-      if (known.size >= KNOWN_MAX) known.delete(known.keys().next().value!);
-      known.set(fileId, patches);
+      remember(fileId, patches);
     }
     const source = s.files.stream(fileId, start, end);
     if (!source) throw new Error('The file is gone.');

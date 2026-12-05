@@ -823,6 +823,10 @@ function fakeBrowser() {
   };
 }
 
+/** What reached the server: name@trip, in the order uploads started. */
+const names = (x: { uploads: ReturnType<typeof fakeUploads> }) =>
+  [...x.uploads.uploads.values()].map((u) => `${u.meta.name}@${u.meta.tripId}`);
+
 /** Lets both tabs' steps and broadcasts (a few times a second) go through. */
 async function settleTabs(...tabs: Array<{ settle: () => Promise<void> }>) {
   for (let i = 0; i < 4; i++) {
@@ -1137,6 +1141,112 @@ describe('the upload queue in several tabs, after review fixes', () => {
     expect(a.q.getView().entries.map((e) => e.name)).toEqual(['x.jpg']);
     expect(b.q.getView().entries.map((e) => e.name)).toEqual(['x.jpg']);
     expect((await store.entries('me')).map((e) => e.name)).toEqual(['x.jpg']);
+  });
+
+  it('runs taps made in the tab that is itself taking over, once it runs the queue', async () => {
+    const store = memoryQueueStore();
+    const slow = slowly(store);
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store: slow.store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    a.q.add([photo('gone.jpg', 'gggg'), photo('moved.jpg', 'mmmm')], TRIP);
+    await settleTabs(a, b);
+    expect(b.entry('gone.jpg').status).toBe('waiting');
+    slow.s.slow = true;
+    a.q.stop();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(b.q.isLeading).toBe(false);
+    // Tapped in tab B while it reads the queue back.
+    b.q.remove(b.entry('gone.jpg').id);
+    expect(b.q.moveTo([b.entry('moved.jpg').id], OTHER)).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 400));
+    await settleTabs(b);
+    expect(b.q.isLeading).toBe(true);
+    expect(names(a)).toEqual(['moved.jpg@trip-2']);
+    expect(b.q.getView().entries.map((e) => `${e.name}:${e.status}`)).toEqual(['moved.jpg:done']);
+  });
+
+  it('gives the next tab a file too big to keep, from the tab that added it', async () => {
+    const store = memoryQueueStore();
+    // Not kept on the device (as with a video over the keep limit).
+    const noFiles: MediaQueueStore = {
+      ...store,
+      putFile: async () => {
+        throw new Error('too big');
+      },
+    };
+    const browser = fakeBrowser();
+    // Tabs take the lock in the order A, C, B: C is next, not B.
+    const a = setup({ store: noFiles, tabs: browser.tab() });
+    const c = setup({ store: noFiles, tabs: browser.tab(), uploads: a.uploads });
+    const b = setup({ store: noFiles, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    c.q.lead();
+    b.q.lead();
+    await settleTabs(a, b, c);
+    b.q.add([video('big.MOV', 'vvvvvvvv')], TRIP);
+    await settleTabs(a, b, c);
+    expect(a.entry('big.MOV').status).toBe('waiting');
+    a.q.stop();
+    await settleTabs(b, c);
+    await settleTabs(b, c);
+    expect(c.q.isLeading).toBe(true);
+    expect(names(a)).toEqual(['big.MOV@trip-1']);
+    expect(c.entry('big.MOV').status).toBe('done');
+    expect(b.entry('big.MOV').status).toBe('done');
+  });
+
+  it('gives the next tab files the closed tab never wrote down', async () => {
+    // Each tab's own store (IndexedDB wouldn't open).
+    const browser = fakeBrowser();
+    const a = setup({ store: memoryQueueStore(), tabs: browser.tab() });
+    const c = setup({ store: memoryQueueStore(), tabs: browser.tab(), uploads: a.uploads });
+    const b = setup({ store: memoryQueueStore(), tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    c.q.lead();
+    b.q.lead();
+    await settleTabs(a, b, c);
+    b.q.add([photo('p.jpg', 'pppp')], TRIP);
+    await settleTabs(a, b, c);
+    expect(c.entry('p.jpg').status).toBe('waiting');
+    a.q.stop();
+    await settleTabs(b, c);
+    await settleTabs(b, c);
+    expect(c.q.isLeading).toBe(true);
+    expect(names(a)).toEqual(['p.jpg@trip-1']);
+    expect(b.entry('p.jpg').status).toBe('done');
+  });
+
+  it("doesn't give the next tab a file removed in another tab", async () => {
+    const browser = fakeBrowser();
+    const a = setup({ store: memoryQueueStore(), tabs: browser.tab() });
+    const c = setup({ store: memoryQueueStore(), tabs: browser.tab(), uploads: a.uploads });
+    const b = setup({ store: memoryQueueStore(), tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    c.q.lead();
+    b.q.lead();
+    await settleTabs(a, b, c);
+    b.q.add([photo('p.jpg', 'pppp')], TRIP);
+    await settleTabs(a, b, c);
+    // Removed in tab C; tab B, which added it, still has the file until a state says so.
+    c.q.remove(c.entry('p.jpg').id);
+    await settleTabs(a, b, c);
+    expect(a.q.getView().entries).toEqual([]);
+    expect(b.q.getView().entries).toEqual([]);
+    a.q.stop();
+    await settleTabs(b, c);
+    await settleTabs(b, c);
+    expect(c.q.isLeading).toBe(true);
+    expect(a.uploads.uploads.size).toBe(0);
+    expect(b.q.getView().entries).toEqual([]);
+    expect(c.q.getView().entries).toEqual([]);
   });
 
   it('retries waiting uploads at once when another tab comes back on screen', async () => {
