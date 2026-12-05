@@ -332,4 +332,137 @@ export const migrations: Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 4,
+    name: 'money',
+    sql: /* sql */ `
+      -- Money pools (requirements §6). Amounts are whole cents (USD). A pool belongs to a trip.
+      -- mode: pledge any amount, even split among everyone going, or opt-in split.
+      -- status: open until the collector marks it bought ("already bought" pools start bought).
+      CREATE TABLE pools (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        mode TEXT NOT NULL CHECK (mode IN ('pledge', 'even', 'optin')),
+        status TEXT NOT NULL CHECK (status IN ('open', 'bought')),
+        goal_cents INTEGER NOT NULL,
+        final_cents INTEGER,
+        bought_at INTEGER,
+        bought_by TEXT REFERENCES users(id),
+        -- Optional camp-local dates (YYYY-MM-DD).
+        pay_by TEXT,
+        buy_on TEXT,
+        notes TEXT NOT NULL DEFAULT '',
+        link TEXT,
+        -- The itemized list: JSON [{ name, qty, unitCents }].
+        items TEXT NOT NULL DEFAULT '[]',
+        collector_id TEXT NOT NULL REFERENCES users(id),
+        receipt_file_id TEXT REFERENCES files(id),
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        -- Deleted pools sit in the trash for 30 days, then they're erased.
+        deleted_at INTEGER,
+        deleted_by TEXT REFERENCES users(id)
+      ) STRICT;
+      CREATE INDEX pools_trip ON pools(trip_id, created_at);
+
+      CREATE TABLE pool_photos (
+        pool_id TEXT NOT NULL REFERENCES pools(id) ON DELETE CASCADE,
+        file_id TEXT NOT NULL REFERENCES files(id),
+        added_by TEXT REFERENCES users(id),
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (pool_id, file_id)
+      ) STRICT;
+
+      -- Pledges (pledge pools: pledge_cents) and opt-ins (opt-in pools: pledge_cents is NULL).
+      -- Even splits need no rows: everyone going shares them.
+      CREATE TABLE pool_members (
+        pool_id TEXT NOT NULL REFERENCES pools(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        pledge_cents INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (pool_id, user_id)
+      ) STRICT;
+
+      CREATE TABLE pool_comments (
+        id TEXT PRIMARY KEY,
+        pool_id TEXT NOT NULL REFERENCES pools(id) ON DELETE CASCADE,
+        author_id TEXT NOT NULL REFERENCES users(id),
+        body TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        deleted_at INTEGER,
+        deleted_by TEXT REFERENCES users(id)
+      ) STRICT;
+      CREATE INDEX pool_comments_pool ON pool_comments(pool_id, created_at);
+
+      -- "I paid": a payer sends money to a recipient, counted toward one person's share (pay) or
+      -- a collector pays back an overpayment (refund). It counts once the recipient taps Got it.
+      CREATE TABLE payments (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('pay', 'refund')),
+        payer_id TEXT NOT NULL REFERENCES users(id),
+        recipient_id TEXT NOT NULL REFERENCES users(id),
+        for_user_id TEXT NOT NULL REFERENCES users(id),
+        cents INTEGER NOT NULL,
+        app TEXT,
+        status TEXT NOT NULL CHECK (status IN ('waiting', 'confirmed', 'disputed', 'cancelled')),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        confirmed_at INTEGER,
+        -- When the recipient was reminded to confirm it.
+        nudged_at INTEGER
+      ) STRICT;
+      CREATE INDEX payments_trip ON payments(trip_id, status);
+      CREATE INDEX payments_recipient ON payments(recipient_id, status);
+
+      -- Which pools a payment covers, and how much of it each.
+      CREATE TABLE payment_parts (
+        payment_id TEXT NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+        pool_id TEXT NOT NULL REFERENCES pools(id) ON DELETE CASCADE,
+        cents INTEGER NOT NULL,
+        PRIMARY KEY (payment_id, pool_id)
+      ) STRICT;
+      CREATE INDEX payment_parts_pool ON payment_parts(pool_id);
+
+      -- A collector forgiving (part of) a debt, or someone letting the collector keep a refund.
+      CREATE TABLE pool_adjustments (
+        id TEXT PRIMARY KEY,
+        pool_id TEXT NOT NULL REFERENCES pools(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        kind TEXT NOT NULL CHECK (kind IN ('forgive', 'waive')),
+        cents INTEGER NOT NULL,
+        by_id TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX pool_adjustments_pool ON pool_adjustments(pool_id);
+
+      -- The change history, visible to everyone on the trip (visible_to, a JSON list of user
+      -- IDs, limits the few private entries such as "Didn't get it").
+      CREATE TABLE money_events (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+        pool_id TEXT REFERENCES pools(id) ON DELETE SET NULL,
+        pool_name TEXT,
+        payment_id TEXT,
+        actor_id TEXT REFERENCES users(id),
+        type TEXT NOT NULL,
+        data TEXT NOT NULL DEFAULT '{}',
+        visible_to TEXT,
+        created_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX money_events_trip ON money_events(trip_id, created_at);
+      CREATE INDEX money_events_pool ON money_events(pool_id, created_at);
+
+      -- Money reminders already sent: once-only ones by key, repeating ones by when.
+      CREATE TABLE money_reminders (
+        key TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        sent_at INTEGER NOT NULL,
+        PRIMARY KEY (key, user_id)
+      ) STRICT;
+    `,
+  },
 ];

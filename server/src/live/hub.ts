@@ -8,7 +8,9 @@ export type LiveEvent =
   | { type: 'me-changed' }
   | { type: 'people-changed' }
   /** A trip, its RSVPs or its weather warnings changed: Home and trip screens refetch. */
-  | { type: 'trips-changed' };
+  | { type: 'trips-changed' }
+  /** Pools, pledges, payments or the money history of a trip changed. */
+  | { type: 'money-changed'; tripId: string };
 
 /** Keeps each signed-in person's open live connections (phones, laptops, the TV). */
 export class LiveHub {

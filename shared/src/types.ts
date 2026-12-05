@@ -161,7 +161,19 @@ export interface AppNotification {
     | 'trip_organizer'
     | 'rsvp_nudge'
     | 'trip_reminder'
-    | 'weather_alert';
+    | 'weather_alert'
+    | 'pool_created'
+    | 'money_paid'
+    | 'money_confirmed'
+    | 'money_disputed'
+    | 'money_paid_for_you'
+    | 'money_collector'
+    | 'money_bought'
+    | 'money_forgiven'
+    | 'money_due'
+    | 'money_last_call'
+    | 'money_debt'
+    | 'money_confirm_nudge';
   createdAt: number;
   readAt: number | null;
   data: Record<string, unknown>;

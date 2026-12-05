@@ -7,6 +7,17 @@ import {
   PAY_APPS,
   USERNAME_MAX,
 } from './constants';
+import {
+  MONEY_MAX_CENTS,
+  POOL_ITEMS_MAX,
+  POOL_ITEM_QTY_MAX,
+  checkComment,
+  checkItemName,
+  checkLink,
+  checkPoolName,
+  checkPoolNotes,
+} from './money';
+
 import { FORBIDDEN_CHARS, INVITE_TOKEN_PATTERN, cleanLine, normalizeCode } from './text';
 import { daysBetween, isDate } from './dates';
 import { ORGANIZERS_MAX, ORGANIZERS_MIN, TRIP_DAYS_MAX, inUS, round } from './trips';
@@ -255,4 +266,83 @@ export const routeRequestSchema = z.object({
 
 export const coverQuerySchema = z.object({
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+
+// ---- Money ----
+
+const cents = z.number().int().min(1).max(MONEY_MAX_CENTS);
+const optionalDate = dateSchema.nullable().optional();
+
+export const poolNameSchema = fromCheck(checkPoolName);
+export const poolNotesSchema = fromCheck(checkPoolNotes);
+export const commentSchema = z.object({ body: fromCheck(checkComment) });
+export const linkSchema = fromCheck(checkLink).transform((s) => (s ? s : null));
+
+export const poolItemSchema = z.object({
+  name: fromCheck(checkItemName),
+  qty: z.number().int().min(1).max(POOL_ITEM_QTY_MAX),
+  unitCents: z.number().int().min(0).max(MONEY_MAX_CENTS),
+});
+
+export const createPoolSchema = z
+  .object({
+    name: poolNameSchema,
+    mode: z.enum(['pledge', 'even', 'optin']),
+    /** "Already bought": the goal is what was paid, and people pay the buyer back. */
+    bought: z.boolean().default(false),
+    goalCents: cents,
+    payBy: optionalDate,
+    buyOn: optionalDate,
+    /** Who collects (the creator by default). */
+    collectorId: id.optional(),
+    notes: poolNotesSchema.optional(),
+    link: linkSchema.optional(),
+    items: z.array(poolItemSchema).max(POOL_ITEMS_MAX).optional(),
+  })
+  .refine((p) => !(p.bought && p.mode === 'pledge'), {
+    message: 'Already-bought pools are split evenly or among people who opt in.',
+    path: ['mode'],
+  });
+
+export const updatePoolSchema = z.object({
+  name: poolNameSchema.optional(),
+  goalCents: cents.optional(),
+  payBy: optionalDate,
+  buyOn: optionalDate,
+  notes: poolNotesSchema.optional(),
+  link: linkSchema.nullable().optional(),
+  items: z.array(poolItemSchema).max(POOL_ITEMS_MAX).optional(),
+  removeReceipt: z.literal(true).optional(),
+});
+
+export const pledgeSchema = z.object({ cents });
+export const optInSchema = z.object({ in: z.boolean() });
+export const boughtSchema = z.object({ finalCents: cents });
+export const collectorSchema = z.object({ userId: id });
+export const forgiveSchema = z.object({ userId: id, cents: cents.optional() });
+
+export const createPaymentSchema = z.object({
+  tripId: id,
+  /** pay: a share or pledge to its collector. refund: a collector paying back an overpayment. */
+  kind: z.enum(['pay', 'refund']).default('pay'),
+  /** Who gets the money (and taps Got it). */
+  to: id,
+  /** Paying for someone else (pay only). */
+  forUserId: id.optional(),
+  cents,
+  app: z.enum(PAY_APPS).optional(),
+  /** Which pools it covers; by default the earliest pay-by date first. */
+  parts: z
+    .array(z.object({ poolId: id, cents }))
+    .min(1)
+    .max(50)
+    .optional(),
+});
+
+export const moneyQuerySchema = z.object({ trip: id.optional() });
+
+export const historyQuerySchema = z.object({
+  filter: z.enum(['all', 'pledges', 'payments', 'edits']).default('all'),
+  pool: id.optional(),
+  before: z.coerce.number().int().positive().optional(),
 });

@@ -2,6 +2,7 @@ import { contrastRatio, mix } from './people';
 import { addDays, daysBetween, todayIn } from './dates';
 import type { Person } from './types';
 import type { WeatherAlert } from './weather';
+import type { HomeMoney } from './money';
 
 export type RsvpStatus = 'going' | 'not_going';
 /** Where a trip is, by camp's calendar. */
@@ -103,6 +104,8 @@ export interface HomeData {
   alerts: WeatherAlert[];
   /** Alerts this person hid (so "Undo" can show them again). */
   hiddenAlerts: WeatherAlert[];
+  /** The money card (current trip) and the Money tab's badge; null with no trip. */
+  money: HomeMoney | null;
 }
 
 export interface RoutePreview {
