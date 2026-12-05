@@ -103,8 +103,12 @@ export function decodeEntities(s: string): string {
 
 /** One line of plain text: entities decoded, control characters and extra spaces gone, cut short. */
 export function cleanText(s: string, max: number): string {
-  const flat = decodeEntities(s)
-    .replace(/<[^>]*>/g, ' ')
+  // Cut first: everything after is linear, but there's no need to read more than can show.
+  let raw = s.slice(0, max * 8);
+  if (/[\ud800-\udbff]$/.test(raw)) raw = raw.slice(0, -1);
+  const flat = decodeEntities(raw)
+    // [^<>] keeps this linear even with many '<' and no '>'.
+    .replace(/<[^<>]*>/g, ' ')
     // Control characters and direction overrides have no place in a preview.
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ')
@@ -131,26 +135,86 @@ function attributes(tag: string): Map<string, string> {
   return out;
 }
 
+/** Only this much of a page is read: its head is near the top. */
+export const PREVIEW_HEAD_MAX = 64 * 1024;
+/** A <meta> tag longer than this is skipped. */
+const META_TAG_MAX = 2048;
+/** At most this much of a <title> is read. */
+const TITLE_RAW_MAX = 4096;
+/** Tags whose insides aren't the page's head (their text may look like tags). */
+const SKIPPED = new Set(['script', 'style', 'noscript', 'template', 'svg']);
+
+/** Lower-cases A–Z only, so every index still lines up with the original. */
+const asciiLower = (s: string) => s.replace(/[A-Z]+/g, (c) => c.toLowerCase());
+
+/** The tag name starting at `at` ("meta" in "<meta property=…"), lower case, or ''. */
+function tagNameAt(lower: string, at: number): string {
+  let end = at;
+  while (end < lower.length) {
+    const c = lower.charCodeAt(end);
+    const letter = c >= 97 && c <= 122;
+    const digit = c >= 48 && c <= 57;
+    if (!letter && !(digit && end > at)) break;
+    end++;
+  }
+  return lower.slice(at, end);
+}
+
 /**
  * Reads a page's preview: Open Graph (og:title, og:description, og:site_name, og:image), then
  * Twitter's tags, then <title> and the meta description. Tolerant of messy HTML: it only looks
- * at <meta> tags and the first <title>, ignoring scripts, styles and comments.
+ * at <meta> tags and the first <title> in the head (the first 64 KB, up to </head> or <body>),
+ * skipping scripts, styles and comments. One pass with indexOf, never a regex that can go back
+ * over the page: a hostile page can't keep the server busy.
  */
 export function parsePreview(html: string): PagePreview {
-  const clean = html
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, ' ')
-    .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ');
+  const src = html.slice(0, PREVIEW_HEAD_MAX);
+  const lower = asciiLower(src);
   const meta = new Map<string, string>();
-  for (const m of clean.matchAll(/<meta\b[^>]*>/gi)) {
-    const a = attributes(m[0]);
-    const key = (a.get('property') ?? a.get('name') ?? a.get('itemprop') ?? '').toLowerCase();
-    const content = a.get('content');
-    if (!key || !content || !decodeEntities(content).trim()) continue;
-    // The first of each wins (pages often repeat og:image with smaller sizes after).
-    if (!meta.has(key)) meta.set(key, content);
+  let titleTag: string | null = null;
+  for (let i = lower.indexOf('<'); i >= 0; i = lower.indexOf('<', i)) {
+    if (lower.startsWith('<!--', i)) {
+      const end = lower.indexOf('-->', i + 4);
+      if (end < 0) break;
+      i = end + 3;
+      continue;
+    }
+    if (lower.startsWith('</head', i)) break;
+    const name = tagNameAt(lower, i + 1);
+    if (name === 'body') break;
+    if (name !== 'meta' && name !== 'title' && !SKIPPED.has(name)) {
+      i += 1 + name.length;
+      continue;
+    }
+    const close = lower.indexOf('>', i);
+    // No '>' anywhere after: there are no more whole tags to read.
+    if (close < 0) break;
+    if (SKIPPED.has(name)) {
+      const end = lower.indexOf(`</${name}`, close);
+      if (end < 0) break;
+      i = end + 2 + name.length;
+      continue;
+    }
+    if (name === 'title') {
+      if (titleTag === null) {
+        const end = lower.indexOf('</title', close);
+        if (end < 0) break;
+        titleTag = src.slice(close + 1, Math.min(end, close + 1 + TITLE_RAW_MAX));
+        i = end + 7;
+        continue;
+      }
+    } else if (close - i <= META_TAG_MAX) {
+      const a = attributes(src.slice(i, close + 1));
+      const key = (a.get('property') ?? a.get('name') ?? a.get('itemprop') ?? '').toLowerCase();
+      const content = a.get('content');
+      // The first of each wins (pages often repeat og:image with smaller sizes after).
+      if (key && content && decodeEntities(content).trim() && !meta.has(key)) {
+        meta.set(key, content);
+      }
+    }
+    i = close + 1;
   }
   const first = (...keys: string[]) => keys.map((k) => meta.get(k)).find((v) => !!v) ?? '';
-  const titleTag = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(clean)?.[1] ?? '';
   const image = first(
     'og:image:secure_url',
     'og:image:url',
@@ -159,13 +223,13 @@ export function parsePreview(html: string): PagePreview {
     'twitter:image:src',
   );
   return {
-    title: cleanText(first('og:title', 'twitter:title') || titleTag, PREVIEW_TITLE_MAX),
+    title: cleanText(first('og:title', 'twitter:title') || (titleTag ?? ''), PREVIEW_TITLE_MAX),
     description: cleanText(
       first('og:description', 'twitter:description', 'description'),
       PREVIEW_DESCRIPTION_MAX,
     ),
     siteName: cleanText(first('og:site_name', 'application-name'), SITE_MAX),
-    image: image ? decodeEntities(image).trim() : null,
+    image: image ? decodeEntities(image.slice(0, 4096)).trim() : null,
   };
 }
 
@@ -195,36 +259,69 @@ export function siteOf(url: string): string {
 
 // ---- Fetching and storing ----
 
-/** Fetches in progress, one per link address, per server. */
-const inFlight = new WeakMap<Services, Map<string, Promise<void>>>();
+/** Previews fetched at once, server-wide (each one downloads and reads a page). */
+export const PREVIEWS_AT_ONCE = 2;
+/** Previews waiting for a turn; past this they stay 'pending' and maintenance retries them. */
+export const PREVIEW_QUEUE_MAX = 50;
 
-function flights(s: Services): Map<string, Promise<void>> {
-  let m = inFlight.get(s);
-  if (!m) inFlight.set(s, (m = new Map()));
-  return m;
+interface Flights {
+  /** One per link address, waiting or being fetched. */
+  byUrl: Map<string, Promise<void>>;
+  active: number;
+  waiting: Array<() => void>;
+}
+
+const inFlight = new WeakMap<Services, Flights>();
+
+function flights(s: Services): Flights {
+  let f = inFlight.get(s);
+  if (!f) inFlight.set(s, (f = { byUrl: new Map(), active: 0, waiting: [] }));
+  return f;
+}
+
+/** Waits for one of the PREVIEWS_AT_ONCE turns. */
+function turn(f: Flights): Promise<void> {
+  if (f.active < PREVIEWS_AT_ONCE) {
+    f.active++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => f.waiting.push(resolve));
+}
+
+function release(f: Flights): void {
+  const next = f.waiting.shift();
+  if (next) next();
+  else f.active--;
 }
 
 /**
  * Queues a link's preview (the chat calls this through `s.chat.onPreviewNeeded` just after a
  * message is saved). It runs in the background, so sending never waits for it; a link already
- * being fetched isn't fetched twice.
+ * being fetched isn't fetched twice, only PREVIEWS_AT_ONCE run at a time, and when too many are
+ * waiting the rest stay 'pending' for maintenance to pick up later.
  */
 export function queuePreview(s: Services, url: string): Promise<void> {
-  const running = flights(s);
-  const existing = running.get(url);
+  const f = flights(s);
+  const existing = f.byUrl.get(url);
   if (existing) return existing;
-  const p = fetchPreview(s, url)
-    .catch((err: unknown) => {
-      s.log.warn({ err: (err as Error).message }, 'Link preview failed');
-    })
-    .finally(() => running.delete(url));
-  running.set(url, p);
+  if (f.waiting.length >= PREVIEW_QUEUE_MAX) return Promise.resolve();
+  const p = turn(f)
+    .then(() =>
+      fetchPreview(s, url)
+        .catch((err: unknown) => {
+          s.log.warn({ err: (err as Error).message }, 'Link preview failed');
+        })
+        .finally(() => release(f)),
+    )
+    .finally(() => f.byUrl.delete(url));
+  f.byUrl.set(url, p);
   return p;
 }
 
 /** Waits for every preview being fetched (tests, and a clean shutdown). */
 export async function previewsSettled(s: Services): Promise<void> {
-  while (flights(s).size) await Promise.all([...flights(s).values()]);
+  const f = flights(s);
+  while (f.byUrl.size) await Promise.all([...f.byUrl.values()]);
 }
 
 /** Wires the chat's preview hook to the fetcher. */
@@ -243,6 +340,30 @@ export function retryPendingPreviews(s: Services): number {
     .all(s.now() - 10 * 60_000) as { url: string }[];
   for (const r of stuck) void queuePreview(s, r.url);
   return stuck.length;
+}
+
+/**
+ * Drops previews no message shows anymore (the last one with the link was erased, or edited to
+ * another link), with their pictures: the address someone posted can carry a private share
+ * token, and erased means gone (requirements §4 and §8). Messages in the trash keep theirs, as
+ * they may be restored. Returns how many went.
+ */
+export function dropOrphanPreviews(s: Services): number {
+  const orphans = s.db
+    .prepare(
+      `SELECT url, image_file_id FROM link_previews WHERE url NOT IN (
+         SELECT json_extract(data, '$.link') FROM messages
+         WHERE erased_at IS NULL AND json_extract(data, '$.link') IS NOT NULL)`,
+    )
+    .all() as { url: string; image_file_id: string | null }[];
+  for (const p of orphans) {
+    tx(s.db, () => {
+      // The row first: it points at the picture's file.
+      s.db.prepare('DELETE FROM link_previews WHERE url = ?').run(p.url);
+      if (p.image_file_id) s.files.remove(p.image_file_id);
+    });
+  }
+  return orphans.length;
 }
 
 interface PreviewRow {

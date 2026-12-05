@@ -1,5 +1,5 @@
-import { mediaJob } from './chat/media';
-import { retryPendingPreviews } from './chat/previews';
+import { mediaJob, voiceJob } from './chat/media';
+import { dropOrphanPreviews, retryPendingPreviews } from './chat/previews';
 import { endExpiredLocations } from './chat/repo';
 import { eraseChatTrash } from './chat/trash';
 import { sendMoneyReminders } from './money/reminders';
@@ -35,7 +35,9 @@ export function runMaintenance(s: Services): void {
   eraseChatTrash(s);
   endExpiredLocations(s);
   purgeUploads(db, s.files, now);
-  // Link previews left waiting when the server stopped mid-fetch.
+  // Link previews no message shows anymore (an edit took the link out), and those left
+  // waiting when the server stopped mid-fetch.
+  dropOrphanPreviews(s);
   retryPendingPreviews(s);
 }
 
@@ -60,4 +62,5 @@ export function registerJobs(s: Services): void {
   // Converting chat videos and voice notes, and transcripts: kicked when one is sent, and every
   // few minutes in case a kick was missed (a restart mid-way, a failure to try again).
   s.jobs.register(mediaJob(s));
+  s.jobs.register(voiceJob(s));
 }

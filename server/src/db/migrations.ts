@@ -663,4 +663,14 @@ export const migrations: Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 6,
+    name: 'chat-about-trip',
+    sql: /* sql */ `
+      -- Which trip an automatic post is about, kept after the trip is deleted (trip_id is
+      -- cleared then), so guests who couldn't see that trip never see its posts (§12).
+      ALTER TABLE messages ADD COLUMN about_trip TEXT;
+      UPDATE messages SET about_trip = trip_id WHERE trip_id IS NOT NULL;
+    `,
+  },
 ];

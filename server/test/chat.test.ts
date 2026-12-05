@@ -7,7 +7,7 @@ import {
   type SeenBy,
   type ThreadView,
 } from '@dg/shared';
-import { DAY, HOUR, MIN, type Client, type TestApp } from './helpers';
+import { DAY, HOUR, MIN, addMember, type Client, type TestApp } from './helpers';
 import {
   changes,
   chatState,
@@ -431,6 +431,31 @@ describe('read receipts and unread', () => {
     st = await chatState(mari);
     expect(st.unread).toBe(1);
     expect((await ok(mari.get<{ unread: number }>('/api/chat/badge'))).unread).toBe(1);
+  });
+
+  it('starts a new member at the newest message, without listing them in "Seen by"', async () => {
+    const old: ChatMessage[] = [];
+    for (let i = 0; i < 5; i++) old.push(await say(mari, `old ${i}`));
+    t.clock.advance(MIN);
+    const kai = (
+      await addMember(t, owner, { firstName: 'Kai', lastName: 'Lee', username: 'kai.lee' })
+    ).client;
+    let st = await chatState(kai);
+    expect(st).toMatchObject({ unread: 0, firstUnreadId: null, lastReadSeq: old.at(-1)!.seq });
+    expect((await ok(kai.get<{ unread: number }>('/api/chat/badge'))).unread).toBe(0);
+    // They can still scroll all of it.
+    expect(texts(await messages(kai))).toEqual(expect.arrayContaining(['old 0', 'old 4']));
+    // Muting before reading anything doesn't start them over.
+    await ok(kai.put('/api/chat/mute', { until: 'forever', mentionsOnly: false }));
+    expect((await chatState(kai)).unread).toBe(0);
+    // Nobody shows them as having seen the old messages.
+    const seen = await ok(mari.get<SeenBy>(`/api/chat/messages/${old[0]!.id}/seen`));
+    expect(seen.people.map((p) => p.nickname)).not.toContain('Kai');
+
+    t.clock.advance(MIN);
+    const fresh = await say(mari, 'Welcome Kai!');
+    st = await chatState(kai);
+    expect(st).toMatchObject({ unread: 1, firstUnreadId: fresh.id });
   });
 
   it('keeps the mute on the server', async () => {

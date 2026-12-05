@@ -84,9 +84,9 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Reactions (quick six and any emoji, who reacted), edit (marked "edited"), unsend (30 days in the trash, Undo), admin removal, pins (newest three in a banner), bookmarks, "New messages" and "Jump to latest", unread badge, "Seen by", typing, per-person chat mute (or mentions only) and the Chat switch for pushes.
   - Automatic posts: nickname changes, new pools (New pool's "Post in chat" switch), bought, collector hand-offs, Got it, new trips, trip changes, "starts soon" and the countdown.
   - App-wide Search (chat, pools, people). Home's chat tile during a trip and chat card on desktop. Trip setup's guest chat windows, and a guest's window line in Members.
-  - Desktop: the chat with a side panel (Thread · Pins · Members), hover actions, drag and drop, and keys (Enter sends, Shift+Enter new line, ↑ edits your last message, Esc closes).
+  - Desktop: the chat with a side panel (Thread · Pins · Members), hover actions, drag and drop, and keys (Enter sends, Shift+Enter starts a new line, Esc cancels an edit or closes the @mention list).
   - The image now carries ffmpeg and whisper.cpp with the small English model (`WHISPER_MODEL=off` turns transcripts off). GIPHY needs `GIPHY_API_KEY` (SETUP §11); without one the picker shows House GIFs only.
-  - Built in waves by workflows: the server and the screens, then files, media, previews and automatic posts, then the e2e tests (which found and fixed 14 bugs), then an adversarial review (security, server, web and requirements).
+  - Built in waves by workflows: the server and the screens, then files, media, previews and automatic posts, then the e2e tests (which found and fixed 14 bugs), then an adversarial review (security, server, web and requirements: 33 findings confirmed by a skeptic each, 2 high, all fixed or answered). The two high ones: a link preview page built to make the parser crawl could freeze the server, and an uploaded "video" that was really a streaming manifest could make ffmpeg fetch addresses on the home network. Previews now read only the page's head with a linear parser, two at a time, ten new links a minute per person; ffmpeg only opens real video and sound containers from local files, and uploads are checked by their first bytes.
   - Tested: TESTCOUNT unit and server tests, and E2ECOUNT end-to-end tests (31 new Chat tests in `chat.spec.ts` and `chat-extras.spec.ts`, plus the chat screens and sheets, and dark desktop chat, in the layout checks).
   - New defaults are listed in requirements §12 ("Set while building Chat") for the owner to veto.
 
@@ -112,7 +112,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **GIPHY from phones** hasn't been tried with a real key. Check search, trending and the "Powered by GIPHY" mark on the test install.
 - **A message is marked read 0.4 s after it shows**, so closing the app right away leaves it unread.
 - **Screen readers hear the hidden file pickers** as extra buttons in the composer.
-- **Automatic post sentences live twice:** in `server/src/chat/system.ts` (for search and pushes) and `web/src/screens/chat/system.ts` (for the screen, with "you"). Change both, or move them into shared.
+- **A message is marked read only up to the first unread one that hasn't been on screen**, but when the chat was opened at an older message (`?m=`) unread messages above it can still be passed over: the read point is one number. A server-side cap (`upToId`) would close it.
 - **Waiting for later milestones:** "Also add to Media" is remembered with each photo and video, for Media to pick up. Nominating a chat message for Quote of the Trip comes with Prizes (add it to the message actions).
 
 ## Known risks from milestone 3

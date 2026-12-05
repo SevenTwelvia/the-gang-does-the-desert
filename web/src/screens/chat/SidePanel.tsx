@@ -110,6 +110,7 @@ export function SidePanel({
   tab,
   onTab,
   threadId,
+  threadFocusId = null,
   pinsTab,
   onPinsTab,
   onOpenMessage,
@@ -118,6 +119,8 @@ export function SidePanel({
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   threadId: string | null;
+  /** A reply to show (and mark) in the open thread. */
+  threadFocusId?: string | null;
   pinsTab: PinsTab;
   onPinsTab: (tab: PinsTab) => void;
   onOpenMessage: (m: ChatMessage) => void;
@@ -143,7 +146,13 @@ export function SidePanel({
       <div className="chat-panel-body">
         {tab === 'thread' ? (
           threadId ? (
-            <ThreadPane key={threadId} id={threadId} onJumpOut={onJumpOut} panel />
+            <ThreadPane
+              key={threadId}
+              id={threadId}
+              focusId={threadFocusId}
+              onJumpOut={onJumpOut}
+              panel
+            />
           ) : (
             <p className="pins-empty muted">
               Pick “Reply in thread” on a message, or a message’s replies, to open its thread here.

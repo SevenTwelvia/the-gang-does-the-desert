@@ -222,16 +222,31 @@ export class FileStore {
     const last = Math.min(end, row.size - 1);
     const step = 16 * CHUNK;
     const decrypt = (from: number, to: number) => this.decryptRange(fd, row, from, to);
+    // Closed exactly once, however the stream ends: read to the end, failed, or destroyed
+    // before the first read (a player that gave up on a range: a generator that never started
+    // never runs its finally).
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      try {
+        fs.closeSync(fd);
+      } catch {
+        /* already gone */
+      }
+    };
     function* pieces(): Generator<Buffer> {
       try {
         for (let at = start; at <= last; at += step) {
           yield decrypt(at, Math.min(last, at + step - 1));
         }
       } finally {
-        fs.closeSync(fd);
+        close();
       }
     }
-    return Readable.from(pieces(), { objectMode: false });
+    const out = Readable.from(pieces(), { objectMode: false });
+    out.once('close', close);
+    return out;
   }
 
   /** Decrypts a whole file to a path (a private temporary copy for ffmpeg or Whisper). */
@@ -329,6 +344,29 @@ export function sniffImage(bytes: Buffer): 'image/jpeg' | 'image/png' | 'image/w
   )
     return 'image/webp';
   return null;
+}
+
+/** ISO-BMFF (MP4, MOV, 3GP, M4A) boxes a file can start with (old QuickTime starts oddly). */
+const BMFF_FIRST = new Set(['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip', 'pnot']);
+
+/**
+ * Checks the first bytes are a video or sound container ffmpeg should open: MP4/MOV, WebM or
+ * Matroska, Ogg, RIFF (AVI, WAV), MP3, AAC, FLAC or MPEG-TS. Anything else (a playlist, a DASH
+ * manifest, a text file) is refused before ffmpeg ever sees it.
+ */
+export function sniffMedia(bytes: Buffer): boolean {
+  if (bytes.length < 4) return false;
+  const at = (from: number, to: number) => bytes.subarray(from, to).toString('latin1');
+  if (bytes.length >= 8 && BMFF_FIRST.has(at(4, 8))) return true;
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return true;
+  const four = at(0, 4);
+  if (four === 'OggS' || four === 'RIFF' || four === 'fLaC') return true;
+  if (at(0, 3) === 'ID3') return true;
+  // MPEG audio and ADTS AAC frames start with an 11-bit sync.
+  if (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0) return true;
+  // MPEG-TS packets start with 0x47.
+  if (bytes[0] === 0x47) return true;
+  return false;
 }
 
 /** Custom emoji, stickers and house GIFs may also be GIFs, and house GIFs MP4 videos. */

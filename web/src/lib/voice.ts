@@ -255,8 +255,13 @@ export class VoiceSession {
     if (elapsedMs >= VOICE_MAX_MS) this.stop();
   }
 
+  /**
+   * Keeps recording without holding the button. Also while the microphone is still starting:
+   * a quick tap often ends before it answers, and the recording then starts already locked.
+   */
   lock(): void {
-    if (this.state.phase === 'recording' && !this.state.locked) this.set({ locked: true });
+    const { phase, locked } = this.state;
+    if ((phase === 'starting' || phase === 'recording') && !locked) this.set({ locked: true });
   }
 
   /** Stops recording and goes to "Listen before sending". */

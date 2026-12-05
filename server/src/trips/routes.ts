@@ -22,7 +22,8 @@ import {
 import { requireAdmin, requireAuth } from '../auth/guards';
 import { chatFileAllowed, sendRanged } from '../chat/files';
 import { postSystemSafely } from '../chat/posts';
-import { currentRev } from '../chat/repo';
+import { canPost, viewerFor } from '../chat/access';
+import { currentRev, endUserLocations } from '../chat/repo';
 import { tx } from '../db';
 import { sniffImage } from '../files/store';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
@@ -298,6 +299,17 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         announce.push('dates');
         t.start_date = start;
         t.end_date = end;
+        // A custom guest chat end can't fall before the trip starts (guests would lose the
+        // chat before it began): it goes back to a week after the trip.
+        if (t.guest_chat_end !== null && t.guest_chat_end < start) {
+          const was = guestChatLastDay(before);
+          t.guest_chat_end = null;
+          changes.push({
+            field: 'Guest chat ends',
+            from: dayLabel(was),
+            to: dayLabel(guestChatLastDay(t)),
+          });
+        }
       }
       if (input.description !== undefined && input.description !== t.description) {
         changes.push({ field: 'Description', from: t.description, to: input.description });
@@ -340,14 +352,16 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       if (!changes.length) return;
       s.db
         .prepare(
-          `UPDATE trips SET name = ?, start_date = ?, end_date = ?, description = ?, offramp_name = ?,
-             offramp_lat = ?, offramp_lon = ?, cover_file_id = ?, accent = ?, updated_at = ?
+          `UPDATE trips SET name = ?, start_date = ?, end_date = ?, guest_chat_end = ?,
+             description = ?, offramp_name = ?, offramp_lat = ?, offramp_lon = ?,
+             cover_file_id = ?, accent = ?, updated_at = ?
            WHERE id = ?`,
         )
         .run(
           t.name,
           t.start_date,
           t.end_date,
+          t.guest_chat_end,
           t.description,
           t.offramp_name,
           t.offramp_lat,
@@ -374,6 +388,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       }
       for (const p of newOrganizers) announceOrganizer(s, trip, user, p);
       if (announce.includes('off-ramp') || announce.includes('dates')) s.jobs.kick('weather');
+      // New dates move guests' chat windows: their apps reload the chat.
+      if (announce.includes('dates')) s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
       changed();
     }
     return { trip: toTrip(s.db, trip, user, now) };
@@ -586,6 +602,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         .run(trip.id, userId);
       s.db.prepare('DELETE FROM rsvps WHERE trip_id = ? AND user_id = ?').run(trip.id, userId);
     });
+    // A guest without a window can't see (or stop) a share they started in it.
+    const guest = getUser(s.db, userId);
+    if (guest && !canPost(viewerFor(s.db, guest, now))) endUserLocations(s, userId, now);
     changed();
     // They drop out of its splits (the guest themself hears through trips-changed).
     moneyChanged(s, trip);

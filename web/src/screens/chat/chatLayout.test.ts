@@ -8,6 +8,8 @@ import {
   lateText,
   memberCountText,
   messageSummary,
+  newArrivals,
+  readUpTo,
   seenTarget,
   typingText,
   type Row,
@@ -212,5 +214,81 @@ describe('the message list layout', () => {
         }),
       ),
     ).toBe('Poll: Ceremony start time Sat?');
+  });
+});
+
+describe('marking the chat read', () => {
+  // Dusty last read at seq 110. Mike's 111–115 arrived, then Sandy's phone delivered a message
+  // written two hours earlier (seq 150): it sits above them in the chat.
+  const late = msg({ id: 'late', seq: 150, author: SANDY, writtenAt: at(28, 12, 0), late: true });
+  const after = [111, 112, 113, 114, 115].map((seq, i) =>
+    msg({ id: `m${seq}`, seq, author: MIKE, writtenAt: at(28, 14, i) }),
+  );
+  const list = shown(msg({ id: 'old', seq: 110, writtenAt: at(28, 11, 0) }), late, ...after);
+  const opts = (seen: string[], hasAfter = false) => ({
+    readSeq: 110,
+    seen: new Set(seen),
+    meId: DUSTY.id,
+    hasAfter,
+  });
+
+  it('doesn’t let a late message mark the unseen ones below it read', () => {
+    // Opened at the late message: only it (and the one above) is on screen.
+    expect(readUpTo(list, opts(['old', 'late']))).toBe(0);
+    // Read down to 113: up to 113, but not the late one's 150 yet.
+    expect(readUpTo(list, opts(['old', 'late', 'm111', 'm112', 'm113']))).toBe(113);
+    // Everything seen: up to the late one.
+    expect(readUpTo(list, opts(['old', 'late', ...after.map((m) => m.id)]))).toBe(150);
+  });
+
+  it('skips your own and deleted messages, and stays within what’s loaded', () => {
+    const mine = msg({ id: 'mine', seq: 116, author: DUSTY, writtenAt: at(28, 14, 6) });
+    const gone = msg({ id: 'gone', seq: 117, writtenAt: at(28, 14, 7), deleted: 'unsent' });
+    const next = msg({ id: 'm118', seq: 118, writtenAt: at(28, 14, 9) });
+    const all = [...list, ...shown(mine, gone, next)];
+    const seenAll = ['old', 'late', ...after.map((m) => m.id), 'm118'];
+    expect(readUpTo(all, opts(seenAll))).toBe(150);
+    // More to load below: the late message's seq doesn't reach past what's loaded.
+    expect(readUpTo(all, opts(seenAll, true))).toBe(118);
+    // Nothing new seen: nothing to send.
+    expect(readUpTo(all, { ...opts(['old']), readSeq: 150 })).toBe(0);
+  });
+});
+
+describe('the "earlier message arrived" chip', () => {
+  const a = msg({ id: 'a', seq: 10, writtenAt: at(28, 10, 0) });
+  const b = msg({ id: 'b', seq: 11, writtenAt: at(28, 11, 0) });
+  const older = [1, 2, 3].map((seq) => msg({ id: `o${seq}`, seq, writtenAt: at(27, 9, seq) }));
+
+  it('doesn’t count an older page loaded by scrolling up', () => {
+    const list = shown(...older, a, b);
+    const top = { first: a, hasBefore: true };
+    expect(newArrivals(list, { known: new Set(['a', 'b']), top, meId: DUSTY.id })).toEqual([]);
+  });
+
+  it('counts a late message from someone else, not yours or an automatic post', () => {
+    const lateOne = msg({ id: 'late', seq: 12, author: SANDY, writtenAt: at(28, 10, 30) });
+    const mine = msg({ id: 'mine', seq: 13, author: DUSTY, writtenAt: at(28, 10, 40) });
+    const auto = msg({
+      id: 'auto',
+      seq: 14,
+      author: null,
+      kind: 'system',
+      writtenAt: at(28, 10, 50),
+    });
+    const list = shown(a, lateOne, mine, auto, b);
+    const top = { first: a, hasBefore: true };
+    expect(
+      newArrivals(list, { known: new Set(['a', 'b']), top, meId: DUSTY.id }).map((s) => s.m.id),
+    ).toEqual(['late']);
+    // With the whole chat loaded, one above the first message is news too.
+    const early = msg({ id: 'early', seq: 15, author: SANDY, writtenAt: at(27, 8, 0) });
+    expect(
+      newArrivals(shown(early, a, b), {
+        known: new Set(['a', 'b']),
+        top: { first: a, hasBefore: false },
+        meId: DUSTY.id,
+      }).map((s) => s.m.id),
+    ).toEqual(['early']);
   });
 });

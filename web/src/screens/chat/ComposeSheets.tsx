@@ -1,7 +1,7 @@
 // The + menu's sheets: a new poll (a question and 2–10 options) and sharing live location (for
 // 15 minutes, an hour, or until stopped; the position is asked for inside the tap).
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   POLL_OPTIONS_MAX,
   POLL_OPTIONS_MIN,
@@ -163,6 +163,15 @@ function LocationForm({
   const [howLong, setHowLong] = useState<HowLong>('60');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cancelling while the position is still coming (Cancel, the backdrop, Escape) closes the
+  // sheet and unmounts this form: the position that arrives after that shares nothing.
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   return (
     <div className="stack location-form">
       <Segmented
@@ -179,18 +188,23 @@ function LocationForm({
         busy={busy}
         icon={<MapPin size={20} aria-hidden="true" />}
         onClick={() => {
+          if (busy) return;
           setBusy(true);
           setError(null);
           // Asked inside the tap, so the browser's permission prompt shows.
           currentPosition()
             .then((at) => {
+              if (!alive.current) return;
               onShare(minutesOf(howLong), at);
               onClose();
             })
-            .catch((err: unknown) =>
-              setError(err instanceof Error ? err.message : 'Your location isn’t available.'),
-            )
-            .finally(() => setBusy(false));
+            .catch((err: unknown) => {
+              if (alive.current)
+                setError(err instanceof Error ? err.message : 'Your location isn’t available.');
+            })
+            .finally(() => {
+              if (alive.current) setBusy(false);
+            });
         }}
       >
         Share

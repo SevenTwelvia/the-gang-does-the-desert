@@ -3,7 +3,7 @@ import type { LiveConnection } from '../live/hub';
 import type { Services } from '../services';
 import type { UserRow } from '../users/repo';
 import { activeViewers, canPost, canSeeMessage, viewerFor } from './access';
-import { getMessage } from './repo';
+import { seeThread } from './send';
 
 /** One "typing" relay per person every 2 seconds (the app sends one every 3 at most). */
 const TYPING_EVERY_MS = 2000;
@@ -53,13 +53,15 @@ export function onClientMessage(
   if (!canPost(v)) return;
   let threadId: string | null = null;
   if (m.threadId) {
-    const t = getMessage(s.db, m.threadId);
-    if (!t || !canSeeMessage(v, t)) return;
-    threadId = t.thread_id ?? t.id;
+    try {
+      threadId = seeThread(s, v, m.threadId).root.id;
+    } catch {
+      return;
+    }
   }
   s.limits.hit(key, TYPING_EVERY_MS);
   // Whatever is being typed lands now: people who can see a message written now.
-  const here = { written_at: now, trip_id: null };
+  const here = { written_at: now, about_trip: null };
   const others = new Set(
     activeViewers(s)
       .filter((x) => x.user.id !== userId && canSeeMessage(x, here))

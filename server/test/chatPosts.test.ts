@@ -6,10 +6,15 @@ import {
   type PersonLite,
   type SearchResults,
   type SystemPost,
+  systemText,
 } from '@dg/shared';
+
+const postsOf = (page: { messages: ChatMessage[] }) =>
+  page.messages.flatMap((m) => (m.system ? [m.system] : []));
 import { DAY, HOUR, MIN, type Client, type TestApp } from './helpers';
 import { JPEG, settle } from './moneyKit';
-import { postSystem, postSystemOnce, systemPostText } from '../src/chat/posts';
+import { postSystem, postSystemOnce, rewordSystemPosts, systemPostText } from '../src/chat/posts';
+import { indexMessage } from '../src/chat/repo';
 import { runMaintenance } from '../src/maintenance';
 import { changes, chatState, gang, messages, ok, say, upload, type Gang } from './chatKit';
 
@@ -120,7 +125,7 @@ describe('automatic post wording', () => {
         by: mike,
         finalCents: 34_012,
       },
-      'Big Mike marked Firewood bought · $340.12',
+      'Big Mike bought Firewood for $340.12',
     ],
     [
       {
@@ -190,13 +195,13 @@ describe('automatic post wording', () => {
         forecastCoversTrip: false,
         tripDays: 4,
       },
-      'Golden Hour: 30 days to go',
+      '30 days to go',
     ],
     [
       {
         type: 'trip_created',
         tripId: 't',
-        tripName: '2029 · Golden Hour',
+        tripName: 'Golden Hour',
         startDate: '2029-01-22',
         endDate: '2029-01-25',
       },
@@ -210,11 +215,11 @@ describe('automatic post wording', () => {
         fields: ['name', 'dates', 'offRamp'],
         by: dusty,
       },
-      'Dusty changed Golden Hour’s name, dates and off-ramp',
+      'Dusty changed the name, dates and off-ramp for Golden Hour',
     ],
     [
       { type: 'trip_starts_soon', tripId: 't', tripName: 'Golden Hour', startDate: '2027-01-27' },
-      'Golden Hour starts Wed, Jan 27. Check the forecast and grab directions before you lose signal',
+      'Golden Hour starts Wed, Jan 27',
     ],
   ];
   it.each(cases)('%# reads plainly', (post, text, viewer) => {
@@ -223,6 +228,35 @@ describe('automatic post wording', () => {
 });
 
 describe('automatic posts', () => {
+  it('stores the sentence the chat shows, so search matches what it says', async () => {
+    const soon = postSystem(
+      t.s,
+      {
+        type: 'trip_starts_soon',
+        tripId: g.trip.id,
+        tripName: 'Golden Hour',
+        startDate: '2027-01-27',
+      },
+      g.trip.id,
+    );
+    expect(soon.body).toBe(systemText(postsOf(await messages(theo)).at(-1)!, null));
+    const search = async (q: string) =>
+      (await ok(theo.get<SearchResults>(`/api/search?q=${q}&kind=chat`))).chat.map(
+        (r) => r.message.id,
+      );
+    expect(await search('directions')).toEqual([]);
+    expect(await search('starts')).toEqual([soon.id]);
+
+    // Bodies stored in an older wording are redone once at startup.
+    t.db.prepare('UPDATE messages SET body = ? WHERE id = ?').run('Grab directions', soon.id);
+    indexMessage(t.db, soon.id);
+    t.db.prepare("DELETE FROM app_state WHERE key = 'system_post_wording'").run();
+    expect(rewordSystemPosts(t.s)).toBe(1);
+    expect(rewordSystemPosts(t.s)).toBe(0);
+    expect(await search('directions')).toEqual([]);
+    expect(await search('starts')).toEqual([soon.id]);
+  });
+
   it('saves them with people resolved, counts them as unread, never pushes, and makes them searchable', async () => {
     const row = postSystem(
       t.s,
@@ -321,6 +355,25 @@ describe('live location', () => {
     await say(owner, { location: { minutes: 60, lat: 34.9, lon: -116.4 } });
     const old = (await messages(owner)).messages.find((x) => x.id === a.id)!;
     expect(old.location!.active).toBe(false);
+  });
+  it('ends the shares of someone removed or who left, erasing their position', async () => {
+    const theos = await say(theo, { location: { minutes: null, lat: 34.9, lon: -116.4 } });
+    const maris = await say(mari, { location: { minutes: 60, lat: 34.8, lon: -116.3 } });
+    expect((await ok(owner.get<ChatBadge>('/api/chat/badge'))).live).toHaveLength(2);
+    expect((await owner.post(`/api/admin/members/${g.id.theo}/remove`)).status).toBe(200);
+    expect((await mari.post('/api/me/leave')).status).toBe(200);
+    expect((await ok(owner.get<ChatBadge>('/api/chat/badge'))).live).toEqual([]);
+    const shown = (await messages(owner)).messages;
+    for (const id of [theos.id, maris.id]) {
+      expect(shown.find((x) => x.id === id)!.location).toMatchObject({
+        active: false,
+        lat: null,
+        lon: null,
+      });
+    }
+    expect(
+      t.db.prepare('SELECT count(*) AS n FROM live_locations WHERE lat IS NOT NULL').get(),
+    ).toEqual({ n: 0 });
   });
 });
 

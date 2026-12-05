@@ -27,7 +27,9 @@ import type {
   PushStatus,
   SecuritySummary,
 } from '@dg/shared/client';
+import { measureClock, serverNow } from '../lib/clock';
 import { forgetSaved, withSaved } from '../lib/saved';
+import { resetChatSession } from './chat';
 import { api, isApiError } from './client';
 
 export const keys = {
@@ -84,6 +86,7 @@ export function createQueryClient(): QueryClient {
 
 export function signedOut(client: QueryClient): void {
   forgetSaved();
+  resetChatSession();
   client.setQueryData<Bootstrap>(keys.bootstrap, (b) => (b ? { ...b, me: null } : b));
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'bootstrap' });
 }
@@ -94,13 +97,7 @@ export function setMe(client: QueryClient, me: Me): void {
   );
 }
 
-/** How far the server's clock is ahead of this device's, from the last bootstrap. */
-let clockSkew = 0;
-
-/** The server's idea of now: "recently confirmed" and expiry times come from its clock. */
-export function serverNow(): number {
-  return Date.now() + clockSkew;
-}
+export { serverNow };
 
 export function useBootstrap() {
   return useQuery({
@@ -109,7 +106,7 @@ export function useBootstrap() {
       withSaved('bootstrap', async () => {
         const sent = Date.now();
         const b = await api.get<Bootstrap>('/api/bootstrap');
-        clockSkew = b.serverTime - Math.round((sent + Date.now()) / 2);
+        measureClock(b.serverTime, sent);
         return b;
       }),
     staleTime: 60_000,

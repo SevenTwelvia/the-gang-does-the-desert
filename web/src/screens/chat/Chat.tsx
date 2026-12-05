@@ -16,6 +16,7 @@ import {
   Search,
 } from 'lucide-react';
 import {
+  chatKeys,
   jumpTo as loadAround,
   pendingFor,
   useChatState,
@@ -23,6 +24,7 @@ import {
   useOutbox,
   useTyping,
   withPending,
+  type ChatWindow,
 } from '../../api/chat';
 import { Button, Spinner, cx } from '../../components/ui';
 import { useMe, useNow } from '../../session';
@@ -158,18 +160,28 @@ export function Chat() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const target = params.get('m');
-  // The message asked for when the chat opened; later ones jump within the open chat.
-  const [opened] = useState(target);
+  // The message asked for when the chat opened; later ones jump within the open chat. Once
+  // loaded it's forgotten, so a reload of the window (after a long time away) opens at the
+  // first unread message, not back at this one.
+  const [opened, setOpened] = useState(target);
   const win = useChatWindow(opened);
+  if (win.data && opened !== null) setOpened(null);
   const state = useChatState();
   const { items } = useOutbox(me.id);
   const typing = useTyping(null, me.id);
   const [reply, setReply] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [muteOpen, setMuteOpen] = useState(false);
-  const [panel, setPanel] = useState<{ tab: PanelTab; threadId: string | null; pins: PinsTab }>({
+  const [panel, setPanel] = useState<{
+    tab: PanelTab;
+    threadId: string | null;
+    /** A reply to show in the open thread. */
+    focusId: string | null;
+    pins: PinsTab;
+  }>({
     tab: 'pins',
     threadId: null,
+    focusId: null,
     pins: 'pins',
   });
   const [panelHidden, setPanelHidden] = useState(false);
@@ -202,12 +214,16 @@ export function Chat() {
   }, []);
   const wideNow = useRef(false);
   const openThread = useCallback(
-    (id: string) => {
+    (id: string, focusId: string | null = null) => {
       if (wideNow.current) {
-        setPanel((p) => ({ ...p, tab: 'thread', threadId: id }));
+        setPanel((p) => ({ ...p, tab: 'thread', threadId: id, focusId }));
         setPanelHidden(false);
       } else {
-        void navigate(`/chat/thread/${encodeURIComponent(id)}`);
+        void navigate(
+          focusId
+            ? messagePath({ id: focusId, threadId: id, alsoInChat: false })
+            : `/chat/thread/${encodeURIComponent(id)}`,
+        );
       }
     },
     [navigate],
@@ -226,7 +242,7 @@ export function Chat() {
 
   // /chat?m=<id> while the chat is open (a pin, a bookmark, a notification): go there, then
   // tidy the address so going back doesn't jump again.
-  const handled = useRef<string | null>(opened);
+  const handled = useRef<string | null>(target);
   const loaded = Boolean(win.data);
   useEffect(() => {
     if (!target || !loaded) return;
@@ -241,6 +257,17 @@ export function Chat() {
     );
   }, [target, loaded, jumpTo, setParams]);
 
+  // A reply only in its thread (from a notification or a link): the chat shows the thread's
+  // first message, and the thread opens at the reply. (After the address is tidied above, so
+  // going back from the thread lands on the chat, not on the link again.)
+  const threadAsked = win.data?.thread ?? null;
+  useEffect(() => {
+    if (!threadAsked) return;
+    // Once: coming back to the chat shows the chat.
+    client.setQueryData<ChatWindow>(chatKeys.window, (w) => (w ? { ...w, thread: null } : w));
+    openThread(threadAsked.id, threadAsked.messageId);
+  }, [threadAsked, openThread, client]);
+
   const shown = useMemo(
     () => (win.data ? withPending(win.data.messages, pendingFor(items, null), ui.me) : []),
     [win.data, items, ui.me],
@@ -250,10 +277,8 @@ export function Chat() {
   const s = state.data;
   const banner = s ? s.pins.slice(0, PIN_BANNER_COUNT) : [];
   const openPinned = (m: ChatMessage) => {
-    if (m.threadId && !m.alsoInChat) {
-      if (ui.wide) openThread(m.threadId);
-      else void navigate(messagePath(m));
-    } else jumpTo(m.id);
+    if (m.threadId && !m.alsoInChat) openThread(m.threadId, m.id);
+    else jumpTo(m.id);
   };
 
   const header = ui.wide ? (
@@ -359,6 +384,7 @@ export function Chat() {
             tab={panel.tab}
             onTab={(tab) => setPanel((p) => ({ ...p, tab }))}
             threadId={panel.threadId}
+            threadFocusId={panel.focusId}
             pinsTab={panel.pins}
             onPinsTab={(pins) => setPanel((p) => ({ ...p, pins }))}
             onOpenMessage={openPinned}

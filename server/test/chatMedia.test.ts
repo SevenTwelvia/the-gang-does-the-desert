@@ -1,13 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
+import type net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ChatMessage, ChatState, SearchResults } from '@dg/shared';
-import { MEDIA_JOB, MEDIA_TRIES, findTool, fitVideo } from '../src/chat/media';
-import { chatState, messages, ok, say, upload } from './chatKit';
+import { MEDIA_JOB, MEDIA_TRIES, VOICE_JOB, findTool, fitVideo } from '../src/chat/media';
+import { eraseChatTrash } from '../src/chat/trash';
+import { chatState, junkVideo, junkVoice, messages, ok, say, upload } from './chatKit';
 import {
+  DAY,
   MARISOL,
   THEO,
   addMember,
@@ -135,7 +139,11 @@ afterEach(async () => {
   await t?.close();
 });
 
-const runJob = () => t.s.jobs.runNow(MEDIA_JOB);
+/** One run of each chat media job: voice notes (and transcripts), then videos. */
+const runJob = async () => {
+  await t.s.jobs.runNow(VOICE_JOB);
+  await t.s.jobs.runNow(MEDIA_JOB);
+};
 
 async function find(c: Client, id: string): Promise<ChatMessage> {
   const m = (await messages(c)).messages.find((x) => x.id === id);
@@ -255,7 +263,7 @@ describe.skipIf(!HAVE_FFMPEG)('chat videos', () => {
     await start();
     const sent = await sendVideo(mari, videoFile);
     // Not a video at all.
-    const junk = await upload(t, mari, crypto.randomBytes(4000), { mime: 'video/mp4' });
+    const junk = await upload(t, mari, junkVideo(4000), { mime: 'video/mp4' });
     const bad = await say(mari, { uploads: [{ id: junk }] });
     const source = (
       t.db
@@ -281,7 +289,44 @@ describe.skipIf(!HAVE_FFMPEG)('chat videos', () => {
     expect(tmpEntries()).toEqual([]);
   });
 
-  it('skips a video unsent before it converted, and drops the upload', async () => {
+  it('keeps a video unsent before it converted, converts it once restored, and drops it once erased', async () => {
+    await start();
+    const sent = await sendVideo(mari, videoFile);
+    const source = (
+      t.db.prepare('SELECT source_file_id FROM message_attachments').get() as {
+        source_file_id: string;
+      }
+    ).source_file_id;
+    expect((await mari.del(`/api/chat/messages/${sent.id}`)).status).toBe(200);
+    // In the trash it waits, upload and all (it may come back).
+    await runJob();
+    expect(fileExists(source)).toBe(true);
+    expect(t.db.prepare('SELECT status, tries FROM message_attachments').get()).toEqual({
+      status: 'processing',
+      tries: 0,
+    });
+    // Undo: it converts as if nothing happened.
+    expect((await mari.post(`/api/chat/messages/${sent.id}/restore`)).status).toBe(200);
+    await runJob();
+    const back = await find(theo, sent.id);
+    expect(back.attachments[0]).toMatchObject({ status: 'ready' });
+    expect(fileExists(source)).toBe(false);
+    const made = (
+      t.db.prepare('SELECT file_id FROM message_files WHERE message_id = ?').all(sent.id) as {
+        file_id: string;
+      }[]
+    ).map((r) => r.file_id);
+    expect(made).toHaveLength(2);
+
+    // Unsent again and erased after 30 days: everything goes.
+    expect((await mari.del(`/api/chat/messages/${sent.id}`)).status).toBe(200);
+    t.clock.advance(31 * DAY);
+    eraseChatTrash(t.s);
+    for (const id of made) expect(fileExists(id)).toBe(false);
+    expect(t.db.prepare('SELECT count(*) AS n FROM message_attachments').get()).toEqual({ n: 0 });
+  });
+
+  it('drops the upload of a video unsent and erased before it converted', async () => {
     await start();
     const sent = await sendVideo(mari, videoFile);
     const source = (
@@ -291,12 +336,51 @@ describe.skipIf(!HAVE_FFMPEG)('chat videos', () => {
     ).source_file_id;
     expect((await mari.del(`/api/chat/messages/${sent.id}`)).status).toBe(200);
     await runJob();
+    t.clock.advance(31 * DAY);
+    eraseChatTrash(t.s);
     expect(fileExists(source)).toBe(false);
-    expect(t.db.prepare('SELECT status, file_id FROM message_attachments').get()).toEqual({
-      status: 'failed',
-      file_id: null,
-    });
     expect(t.db.prepare('SELECT count(*) AS n FROM message_files').get()).toEqual({ n: 0 });
+  });
+
+  it('never lets ffmpeg fetch what a DASH manifest posing as a video points at', async () => {
+    await start();
+    // A listener standing in for something on the home network.
+    const asked: string[] = [];
+    const lan = http.createServer((req, res) => {
+      asked.push(req.url ?? '');
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((r) => lan.listen(0, '127.0.0.1', r));
+    const port = (lan.address() as net.AddressInfo).port;
+    try {
+      // Starts like an MP4 (so it passes the byte check), the rest is a manifest; and the
+      // manifest alone, put straight in the queue as if it had got past the check.
+      const mpd = `<?xml version="1.0"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT1S" minBufferTime="PT1S" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011">
+<BaseURL>http://127.0.0.1:${port}/</BaseURL>
+<Period><AdaptationSet mimeType="video/mp4"><Representation id="1" bandwidth="1000"><BaseURL>dash.mp4</BaseURL></Representation></AdaptationSet></Period></MPD>`;
+      const sent = await sendVideo(mari, videoFile);
+      const source = (
+        t.db.prepare('SELECT source_file_id FROM message_attachments').get() as {
+          source_file_id: string;
+        }
+      ).source_file_id;
+      const manifest = t.s.files.put(
+        { kind: 'upload', mime: 'video/mp4', bytes: Buffer.from(mpd), createdBy: null },
+        t.clock.now(),
+      );
+      t.db
+        .prepare('UPDATE message_attachments SET source_file_id = ? WHERE message_id = ?')
+        .run(manifest, sent.id);
+      t.s.files.remove(source);
+      for (let i = 0; i < MEDIA_TRIES; i++) await runJob();
+      expect((await find(mari, sent.id)).attachments[0]!.status).toBe('failed');
+      expect(asked).toEqual([]);
+    } finally {
+      lan.closeAllConnections();
+      await new Promise((r) => lan.close(r));
+    }
   });
 
   it('cleans up temporary copies a stopped run left behind', async () => {
@@ -390,7 +474,7 @@ describe.skipIf(!HAVE_FFMPEG)('voice notes', () => {
 
   it('marks a voice note that won’t convert as failed after three tries', async () => {
     await start();
-    const sent = await sendVoice(mari, crypto.randomBytes(3000));
+    const sent = await sendVoice(mari, junkVoice(3000));
     for (let i = 1; i < MEDIA_TRIES; i++) {
       await runJob();
       expect((await find(mari, sent.id)).voice!.status).toBe('processing');
@@ -408,19 +492,36 @@ describe.skipIf(!HAVE_FFMPEG)('voice notes', () => {
     expect(data.voice.sourceFileId).toBeNull();
   });
 
-  it('skips a voice note unsent before it converted', async () => {
+  it('keeps a voice note unsent before it converted, and converts it once restored', async () => {
     await start();
     const sent = await sendVoice(mari, fs.readFileSync(voiceFile));
     await mari.del(`/api/chat/messages/${sent.id}`);
     await runJob();
-    const data = JSON.parse(
-      (t.db.prepare('SELECT data FROM messages WHERE id = ?').get(sent.id) as { data: string })
-        .data,
-    ) as { voice: { status: string; sourceFileId: string | null; fileId: string | null } };
-    expect(data.voice).toMatchObject({ status: 'failed', sourceFileId: null, fileId: null });
-    // Restored, it shows as a voice note that couldn't be converted.
+    const stored = () =>
+      (
+        JSON.parse(
+          (t.db.prepare('SELECT data FROM messages WHERE id = ?').get(sent.id) as { data: string })
+            .data,
+        ) as { voice?: { status: string; sourceFileId: string | null; fileId: string | null } }
+      ).voice;
+    const source = stored()!.sourceFileId!;
+    expect(stored()).toMatchObject({ status: 'processing', fileId: null });
+    expect(fileExists(source)).toBe(true);
+    // Restored, it converts and plays.
     expect((await mari.post(`/api/chat/messages/${sent.id}/restore`)).status).toBe(200);
-    expect((await find(mari, sent.id)).voice!.status).toBe('failed');
+    await runJob();
+    expect((await find(mari, sent.id)).voice).toMatchObject({
+      status: 'ready',
+      transcript: { status: 'done' },
+    });
+    expect(fileExists(source)).toBe(false);
+    // Unsent and erased: the converted file goes too.
+    const fileId = stored()!.fileId!;
+    await mari.del(`/api/chat/messages/${sent.id}`);
+    t.clock.advance(31 * DAY);
+    eraseChatTrash(t.s);
+    expect(fileExists(fileId)).toBe(false);
+    expect(stored()).toBeUndefined();
   });
 
   it('tells open apps when a voice note is ready', async () => {
@@ -440,9 +541,9 @@ describe.skipIf(!HAVE_FFMPEG)('voice notes', () => {
 describe('without ffmpeg', () => {
   it('keeps videos waiting and fails voice notes after their tries', async () => {
     await start({ FFMPEG_BIN: '/nowhere/ffmpeg' });
-    const video = await upload(t, mari, crypto.randomBytes(2000), { mime: 'video/mp4' });
+    const video = await upload(t, mari, junkVideo(2000), { mime: 'video/mp4' });
     const v = await say(mari, { uploads: [{ id: video }] });
-    const voice = await sendVoice(mari, crypto.randomBytes(2000));
+    const voice = await sendVoice(mari, junkVoice(2000));
     for (let i = 0; i < MEDIA_TRIES + 2; i++) await runJob();
     expect((await find(mari, voice.id)).voice!.status).toBe('failed');
     expect((await find(mari, v.id)).attachments[0]!.status).toBe('processing');

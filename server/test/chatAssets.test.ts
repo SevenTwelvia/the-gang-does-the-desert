@@ -128,6 +128,13 @@ describe('search', () => {
     expect(ftsQuery(searchWords('  "" '))).toBeNull();
   });
 
+  it('finds nothing at all for a search of only symbols', async () => {
+    for (const q of ['"*"', '(', '[]']) {
+      const found = await ok(mari.get<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`));
+      expect(found).toEqual({ query: q, chat: [], pools: [], people: [] });
+    }
+  });
+
   it('finds chat, pools and people, only what the searcher can see, newest first', async () => {
     await say(mari, 'Firewood is in the truck');
     const p = await say(theo, { poll: { question: 'More firewood?', options: ['Yes', 'No'] } });

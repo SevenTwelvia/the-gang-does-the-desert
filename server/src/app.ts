@@ -26,6 +26,7 @@ import { registerUserRoutes } from './users/routes';
 import { registerTripRoutes } from './trips/routes';
 import { registerUploadRoutes } from './uploads/routes';
 import { registerWeatherRoutes } from './weather/routes';
+import { rewordSystemPosts } from './chat/posts';
 import { registerJobs } from './maintenance';
 import type { FetchFn } from './outside/http';
 
@@ -81,6 +82,8 @@ export async function buildApp(
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
   registerJobs(s);
+  // Automatic posts stored in an older wording: search should match what they show.
+  rewordSystemPosts(s);
 
   await app.register(fastifyCookie);
   await app.register(fastifyWebsocket, { options: { maxPayload: 64 * 1024 } });

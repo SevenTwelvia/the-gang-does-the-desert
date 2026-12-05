@@ -27,10 +27,21 @@ export function postSystem(s: Services, post: StoredSystemPost, tripId: string |
     const rev = nextRev(s.db);
     s.db
       .prepare(
-        `INSERT INTO messages (id, seq, rev, author_id, kind, body, data, trip_id, written_at, created_at)
-         VALUES (?, ?, ?, NULL, 'system', ?, ?, ?, ?, ?)`,
+        `INSERT INTO messages (id, seq, rev, author_id, kind, body, data, trip_id, about_trip,
+           written_at, created_at)
+         VALUES (?, ?, ?, NULL, 'system', ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, nextSeq(s.db), rev, body, JSON.stringify({ system: post }), tripId, now, now);
+      .run(
+        id,
+        nextSeq(s.db),
+        rev,
+        body,
+        JSON.stringify({ system: post }),
+        tripId,
+        tripId,
+        now,
+        now,
+      );
     indexMessage(s.db, id);
     return rev;
   });
@@ -71,4 +82,44 @@ export function postSystemSafely(
   } catch (err) {
     s.log.error({ post: post.type, err: (err as Error).message }, 'Automatic chat post failed');
   }
+}
+
+/** Bumped whenever the wording of automatic posts changes, so stored bodies are redone once. */
+const WORDING = '2';
+
+/**
+ * Rewrites stored automatic posts' bodies (what search matches) in the current wording, once
+ * per wording change, at startup: search then finds a post by the words it shows. Returns how
+ * many changed.
+ */
+export function rewordSystemPosts(s: Services): number {
+  const done = s.db
+    .prepare("SELECT value FROM app_state WHERE key = 'system_post_wording'")
+    .get() as { value: string } | undefined;
+  if (done?.value === WORDING) return 0;
+  const person = (personId: string) => {
+    const u = getUser(s.db, personId);
+    return u ? toLite(u) : undefined;
+  };
+  const rows = s.db
+    .prepare("SELECT id, body, data FROM messages WHERE kind = 'system' AND erased_at IS NULL")
+    .all() as { id: string; body: string; data: string }[];
+  let changed = 0;
+  tx(s.db, () => {
+    for (const r of rows) {
+      const stored = (JSON.parse(r.data) as { system?: StoredSystemPost }).system;
+      if (!stored) continue;
+      const body = systemPostText(resolveSystemPost(stored, person));
+      if (body === r.body) continue;
+      s.db.prepare('UPDATE messages SET body = ? WHERE id = ?').run(body, r.id);
+      indexMessage(s.db, r.id);
+      changed++;
+    }
+    s.db
+      .prepare(
+        "INSERT INTO app_state (key, value) VALUES ('system_post_wording', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      )
+      .run(WORDING);
+  });
+  return changed;
 }

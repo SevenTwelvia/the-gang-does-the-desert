@@ -50,6 +50,8 @@ export interface MessageRow {
   thread_id: string | null;
   in_chat: 0 | 1;
   trip_id: string | null;
+  /** The trip an automatic post is about (kept after the trip is deleted). */
+  about_trip: string | null;
   written_at: number;
   created_at: number;
   edited_at: number | null;
@@ -171,9 +173,12 @@ export function nextSeq(db: DB): number {
  */
 export function announce(
   s: Services,
-  m: Pick<MessageRow, 'written_at' | 'trip_id'>,
+  m: Pick<MessageRow, 'written_at' | 'about_trip'>,
   rev: number,
   onlyUserId?: string,
+  /** Only people who can post now (a live location's new position: not guests whose window
+   * has closed). */
+  postersOnly = false,
 ): void {
   const now = s.now();
   const users = new Map<string, UserRow | undefined>();
@@ -183,7 +188,9 @@ export function announce(
       if (onlyUserId && userId !== onlyUserId) return false;
       if (!users.has(userId)) users.set(userId, userStmt.get(userId) as UserRow | undefined);
       const u = users.get(userId);
-      return !!u && u.status === 'active' && canSeeMessage(viewerFor(s.db, u, now), m);
+      if (!u || u.status !== 'active') return false;
+      const view = viewerFor(s.db, u, now);
+      return canSeeMessage(view, m) && (!postersOnly || canPost(view));
     },
     { type: 'chat', rev },
   );
@@ -273,19 +280,34 @@ export function locationActive(l: LocationRow, now: number): boolean {
 }
 
 /**
- * Ends shares that ran out (past their end, or 12 hours without an update) and erases their
- * position. Runs on reads and from maintenance; each ended share is a change.
+ * Ends shares that ran out (past their end, or 12 hours without an update), and those of people
+ * no longer in the group, and erases their position. Runs on reads and from maintenance; each
+ * ended share is a change.
  */
 export function endExpiredLocations(s: Services): number {
   const now = s.now();
   const due = s.db
     .prepare(
-      `SELECT * FROM live_locations WHERE stopped_at IS NULL
-         AND ((ends_at IS NOT NULL AND ends_at <= ?) OR (ends_at IS NULL AND updated_at <= ?))`,
+      `SELECT l.* FROM live_locations l JOIN users u ON u.id = l.user_id
+       WHERE l.stopped_at IS NULL
+         AND ((l.ends_at IS NOT NULL AND l.ends_at <= ?)
+           OR (l.ends_at IS NULL AND l.updated_at <= ?)
+           OR u.status != 'active')`,
     )
     .all(now, now - IDLE_MS) as LocationRow[];
   for (const l of due) endLocation(s, l.message_id, now);
   return due.length;
+}
+
+/**
+ * Ends everything someone is sharing (they left, were removed, or lost the chat as a guest):
+ * they can't press Stop sharing anymore, so the server does it for them.
+ */
+export function endUserLocations(s: Services, userId: string, now: number): void {
+  const rows = s.db
+    .prepare('SELECT message_id FROM live_locations WHERE user_id = ? AND stopped_at IS NULL')
+    .all(userId) as { message_id: string }[];
+  for (const r of rows) endLocation(s, r.message_id, now);
 }
 
 /** Stops a share now and erases its position. */
@@ -675,7 +697,9 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
             })
           : null,
       location:
-        !gone && locations.has(r.id) ? locationOf(locations.get(r.id)!, me, now, offRamp) : null,
+        !gone && locations.has(r.id)
+          ? locationOf(locations.get(r.id)!, me, now, offRamp, viewerCanPost)
+          : null,
       preview: !gone && d.link ? previewOf(previews.get(d.link)) : null,
       system: !gone && d.system ? resolveSystemPost(d.system, (id) => lite(id) ?? undefined) : null,
       pinned: !gone && pin ? { by: lite(pin.pinned_by), at: pin.pinned_at } : null,
@@ -789,15 +813,18 @@ function locationOf(
   me: string,
   now: number,
   offRamp: { lat: number; lon: number } | null,
+  /** Guests whose window has closed still see the share, but not where the person is now. */
+  viewerCanPost: boolean,
 ): LiveLocation {
   const active = locationActive(l, now);
-  const here = active && l.lat !== null && l.lon !== null ? { lat: l.lat, lon: l.lon } : null;
+  const shown = active && (viewerCanPost || l.user_id === me);
+  const here = shown && l.lat !== null && l.lon !== null ? { lat: l.lat, lon: l.lon } : null;
   return {
     active,
     endsAt: l.ends_at,
     lat: here?.lat ?? null,
     lon: here?.lon ?? null,
-    accuracyM: active ? l.accuracy_m : null,
+    accuracyM: shown ? l.accuracy_m : null,
     updatedAt: l.updated_at,
     milesToOffRamp: here && offRamp ? Math.round(milesBetween(here, offRamp) * 10) / 10 : null,
     mine: l.user_id === me,
@@ -936,10 +963,23 @@ export function changedSince(
   return rows.length > CHANGES_MAX ? { rows: [], reset: true } : { rows, reset: false };
 }
 
+/**
+ * How far someone has read. Before they first read anything, it's where the chat was when they
+ * joined: new members can scroll all past chat, but it isn't new to them. (No row is stored for
+ * that, so "Seen by" on older messages doesn't list them.)
+ */
 export function lastReadSeq(db: DB, userId: string): number {
-  const row = db.prepare('SELECT last_read_seq FROM chat_members WHERE user_id = ?').get(userId) as
-    { last_read_seq: number } | undefined;
-  return row?.last_read_seq ?? 0;
+  const row = db
+    .prepare('SELECT last_read_seq, read_at FROM chat_members WHERE user_id = ?')
+    .get(userId) as { last_read_seq: number; read_at: number | null } | undefined;
+  if (row && row.read_at !== null) return row.last_read_seq;
+  const joined = db
+    .prepare(
+      `SELECT m.seq FROM messages m JOIN users u ON u.id = ?
+       WHERE m.created_at < u.created_at ORDER BY m.seq DESC LIMIT 1`,
+    )
+    .get(userId) as { seq: number } | undefined;
+  return Math.max(row?.last_read_seq ?? 0, joined?.seq ?? 0);
 }
 
 /** Unread: main-chat messages the viewer can see, after their read point, not theirs, not deleted. */

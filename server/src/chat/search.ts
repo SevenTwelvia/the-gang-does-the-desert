@@ -33,9 +33,10 @@ function fold(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
 }
 
+/** Every word is in it (and there's at least one word: nothing typed matches nothing). */
 function matchesAll(haystack: string, words: string[]): boolean {
   const h = fold(haystack);
-  return words.every((w) => h.includes(fold(w)));
+  return words.length > 0 && words.every((w) => h.includes(fold(w)));
 }
 
 export function searchChat(s: Services, v: Viewer, words: string[]): SearchResults['chat'] {
@@ -107,6 +108,8 @@ export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
     const v = chatViewer(s, requireAuth(req).user);
     const { q, kind } = parse(searchQuerySchema, req.query);
     const words = searchWords(q);
+    // Only symbols (`"*"`, `(`): there's nothing to look for.
+    if (!words.length) return { query: q, chat: [], pools: [], people: [] };
     const want = (k: 'chat' | 'money' | 'people') => kind === 'all' || kind === k;
     return {
       query: q,

@@ -144,6 +144,13 @@ export const MP4 = Buffer.concat([
   Buffer.alloc(40),
 ]);
 
+/** Bytes that start like a video (MP4) or a voice note (WebM) but aren't one: they pass the
+ * byte check on sending and fail in ffmpeg. */
+export const junkVideo = (size: number) =>
+  Buffer.concat([MP4.subarray(0, 12), crypto.randomBytes(size)]);
+export const junkVoice = (size: number) =>
+  Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), crypto.randomBytes(size)]);
+
 /** Adds a custom emoji, sticker or house GIF the way the app does. */
 export const addAsset = (
   t: TestApp,

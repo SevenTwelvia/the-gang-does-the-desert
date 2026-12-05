@@ -11,7 +11,7 @@ import {
 import { DAY, HOUR, type Client, type TestApp } from './helpers';
 import { JPEG, joinAsGuest } from './moneyKit';
 import { runMaintenance } from '../src/maintenance';
-import { gang, ok, piece, post, say, upload, type Gang } from './chatKit';
+import { gang, junkVideo, junkVoice, ok, piece, post, say, upload, type Gang } from './chatKit';
 
 // Resumable uploads (requirements §4) and chat photos, videos and voice notes, and serving
 // chat files with Range (requirements §8).
@@ -180,13 +180,31 @@ describe('photos, videos and voice notes in messages', () => {
     expect((await post(mari, { uploads: [{ id: fake }] })).status).toBe(400);
   });
 
+  it('refuses videos and voice notes that aren’t video or sound files (a DASH manifest)', async () => {
+    const mpd = Buffer.from(
+      '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011"><BaseURL>http://192.168.1.1/</BaseURL></MPD>',
+    );
+    const video = await upload(t, mari, mpd, { mime: 'video/mp4' });
+    const res = await post(mari, { uploads: [{ id: video }] });
+    expect(res.status).toBe(400);
+    expect(t.db.prepare('SELECT count(*) AS n FROM message_attachments').get()).toEqual({ n: 0 });
+    const voice = await upload(t, mari, mpd, { purpose: 'voice', mime: 'audio/webm' });
+    expect(
+      (await post(mari, { voice: { upload: voice, durationMs: 1000, peaks: [0.5] } })).status,
+    ).toBe(400);
+    // Neither upload was used up.
+    expect(
+      t.db.prepare('SELECT count(*) AS n FROM uploads WHERE used_at IS NOT NULL').get(),
+    ).toEqual({ n: 0 });
+  });
+
   it('queues videos and voice notes for the chat-media job', async () => {
     const runs: string[] = [];
     t.s.jobs.register({ name: 'chat-media', everyMs: HOUR, run: () => void runs.push('x') });
     t.db
       .prepare("UPDATE jobs SET next_run_at = ? WHERE name = 'chat-media'")
       .run(t.clock.now() + HOUR);
-    const video = await upload(t, mari, crypto.randomBytes(5000), { mime: 'video/mp4' });
+    const video = await upload(t, mari, junkVideo(5000), { mime: 'video/mp4' });
     const photo = await upload(t, mari, JPEG);
     const m = await say(mari, { uploads: [{ id: photo }, { id: video }] });
     expect(m.attachments.map((a) => [a.type, a.status, a.file])).toEqual([
@@ -204,7 +222,7 @@ describe('photos, videos and voice notes in messages', () => {
     };
     expect(job.next_run_at).toBe(t.clock.now());
 
-    const voice = await upload(t, theo, crypto.randomBytes(3000), {
+    const voice = await upload(t, theo, junkVoice(3000), {
       purpose: 'voice',
       mime: 'audio/webm',
     });

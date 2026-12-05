@@ -46,7 +46,7 @@ Mockups (in `design/mockups/`, text dumps of the default state can be made with 
 **Notifications** (category `chat`; chat messages are pushed only, not stored as alerts, since the chat itself is their list)
 - Every new chat message is pushed to everyone who can see it except the writer, unless: they turned Chat off in Settings, or muted the chat, or chose "Mentions only", or the chat is open on their screen right now (`viewing`). An `@mention` of them or `@everyone` breaks through all of those except being on screen.
 - Thread replies (not also in the chat) notify only the thread's first writer and the people who replied in it, under the same mute rules.
-- Push text: title "<nickname>", body the plain text (`plainText(parseMessage(…))`, spoilers hidden) or "Photo", "Video", "Voice note · 0:18", "GIF", "Sticker", "Poll: <question>", "Sharing live location"; `kind: 'message'`, `name: nickname`, url `/chat?m=<id>`, tag `chat`. Mentions: title "<nickname> mentioned you".
+- Push text: title "<nickname>", body the plain text (`plainText(parseMessage(…))`, spoilers hidden) or "Photo", "Video", "Voice note · 0:18", "GIF", "Sticker", "Poll: <question>", "Sharing live location"; `kind: 'message'`, `name: nickname`, url `/chat?m=<id>` (a thread-only reply: `/chat/thread/<threadId>?m=<id>`), tag `chat`. Mentions: title "<nickname> mentioned you".
 - Edits, reactions, pins and votes notify nobody. Automatic posts don't push either (the money or trip alert behind them already did; "an automatic chat post replaces a duplicate push" §12).
 - **Mute:** for 1 hour, 8 hours, until tomorrow (8 AM the next morning, the phone's local time, worked out on the phone), or until turned back on; and "Mentions only". Mutes live on the server (`chat_members`).
 

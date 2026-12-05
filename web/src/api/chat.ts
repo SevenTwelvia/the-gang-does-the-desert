@@ -21,6 +21,7 @@ import {
   type SeenBy,
   type ThreadView,
 } from '@dg/shared/client';
+import { serverNow } from '../lib/clock';
 import { outboxFor, type Outbox, type OutboxItem, type SendBody } from '../lib/outbox';
 import { api, isApiError } from './client';
 
@@ -147,6 +148,11 @@ export interface ChatWindow {
   focus: { id: string; highlight: boolean } | null;
   /** Changes each time the window is replaced, so the list knows to place itself again. */
   epoch: number;
+  /**
+   * The message asked for is a reply only in its thread: the window opened at the thread's
+   * first message, and the thread should open at the reply.
+   */
+  thread?: { id: string; messageId: string } | null;
 }
 
 /** Whether a message falls inside the loaded stretch of the chat. */
@@ -308,14 +314,31 @@ export async function loadWindow(client: QueryClient, around: string | null): Pr
     page = await api.get<MessagePage>(pagePath({}));
     focus = null;
   }
+  const messages = mergeMessages([], page.messages.filter(inMainChat));
+  let thread: ChatWindow['thread'] = null;
+  if (around && focus && !messages.some((m) => m.id === around)) {
+    // A reply only in its thread (a notification, an old link): the server opened the chat
+    // at the thread's first message. Show that, and say which thread to open.
+    const reply =
+      page.messages.find((m) => m.id === around) ??
+      (await api
+        .get<ThreadView>(`/api/chat/threads/${enc(around)}`)
+        .then((v) => v.replies.find((m) => m.id === around) ?? null)
+        .catch(() => null));
+    if (reply?.threadId && !reply.alsoInChat) {
+      thread = { id: reply.threadId, messageId: reply.id };
+      focus = { id: reply.threadId, highlight: true };
+    }
+  }
   return {
-    messages: mergeMessages([], page.messages.filter(inMainChat)),
+    messages,
     hasBefore: page.hasBefore,
     hasAfter: page.hasAfter,
     rev: state.rev,
     readSeqAtOpen: state.lastReadSeq,
     focus,
     epoch: ++epochs,
+    thread,
   };
 }
 
@@ -385,6 +408,7 @@ export async function jumpToLatest(client: QueryClient): Promise<void> {
           hasAfter: page.hasAfter,
           focus: null,
           epoch: ++epochs,
+          thread: null,
         }
       : w,
   );
@@ -465,6 +489,12 @@ let readSeqSent = 0;
 let readSeqWanted = 0;
 let readTimer: number | undefined;
 
+/** Where this person's read point is (or is about to be): marking read only goes past it. */
+export function readPoint(client: QueryClient): number {
+  const state = client.getQueryData<ChatState>(chatKeys.state);
+  return Math.max(readSeqSent, readSeqWanted, state?.lastReadSeq ?? 0);
+}
+
 /** Marks the chat read up to a message shown on screen (never moves back). */
 export function markRead(client: QueryClient, seq: number): void {
   if (seq <= readSeqSent || seq <= readSeqWanted || seq >= Number.MAX_SAFE_INTEGER) return;
@@ -490,6 +520,24 @@ export function markRead(client: QueryClient, seq: number): void {
 }
 
 let seenTimer: number | undefined;
+
+/**
+ * Someone signed out: forget the read point and typing state kept for them in this tab, so
+ * the next person to sign in here starts from their own (sign-in doesn't reload the page).
+ */
+export function resetChatSession(): void {
+  window.clearTimeout(readTimer);
+  readTimer = undefined;
+  readSeqSent = 0;
+  readSeqWanted = 0;
+  window.clearTimeout(seenTimer);
+  seenTimer = undefined;
+  typers.clear();
+  typingSnapshots.clear();
+  window.clearTimeout(typingTimer);
+  typingTimer = undefined;
+  typingListeners.forEach((l) => l());
+}
 
 /**
  * Someone read the chat: the "Seen by" count under the viewer's newest message may have grown.
@@ -633,6 +681,9 @@ export function chatOutbox(client: QueryClient, meId: string): Outbox {
   return outboxFor(meId, {
     send: (body) => api.post<ChatMessage>('/api/chat/messages', body),
     onSent: (m) => putMessage(client, m),
+    // The written time is stamped on the server's clock: one running a few minutes slow would
+    // otherwise make every message look written offline and slot it back in the chat.
+    now: serverNow,
   });
 }
 

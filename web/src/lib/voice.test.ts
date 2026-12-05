@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VOICE_PEAKS } from '@dg/shared/client';
 import {
   levelOf,
@@ -7,6 +7,7 @@ import {
   peaksFromLevels,
   peaksFromSamples,
   pickVoiceMime,
+  VoiceSession,
 } from './voice';
 
 describe('voice note waveforms', () => {
@@ -75,5 +76,49 @@ describe('microphone problems', () => {
     expect(micErrorText(err('NotFoundError'))).toBe('No microphone found on this device.');
     expect(micErrorText(err('NotReadableError'))).toBe('The microphone is busy with another app.');
     expect(micErrorText(err('Whatever'))).toBe('Recording didn’t start. Try again.');
+  });
+});
+
+describe('a quick tap on the mic', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'mediaDevices');
+  });
+
+  it('locks the recording even when the microphone answers after the finger is up', async () => {
+    let answer: (s: MediaStream) => void = () => undefined;
+    const track = { stop: vi.fn() };
+    const stream = { getTracks: () => [track] } as unknown as MediaStream;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: () => new Promise<MediaStream>((resolve) => (answer = resolve)),
+      },
+    });
+    class FakeRecorder {
+      static isTypeSupported = () => true;
+      state = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable: unknown = null;
+      onstop: unknown = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FakeRecorder);
+
+    const session = new VoiceSession();
+    // Pressed (MicButton starts unlocked) and let go before the microphone answered.
+    const started = session.start(false);
+    expect(session.get().phase).toBe('starting');
+    session.lock();
+    answer(stream);
+    await started;
+    expect(session.get()).toMatchObject({ phase: 'recording', locked: true });
+    session.cancel();
+    expect(track.stop).toHaveBeenCalled();
   });
 });

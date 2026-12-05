@@ -394,6 +394,12 @@ export interface ChatChanges {
 export interface ThreadView {
   root: ChatMessage;
   replies: ChatMessage[];
+  /**
+   * A guest whose window began after the thread started: they see the replies written in it,
+   * and `root` is only a stand-in (no author, text or extras; show "Started before your chat
+   * window").
+   */
+  rootHidden?: boolean;
 }
 
 export interface SeenBy {

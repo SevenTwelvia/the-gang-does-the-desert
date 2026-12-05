@@ -7,6 +7,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import type { ChatState, Me, MessagePage } from '@dg/shared/client';
+import { chatKeys } from '../../api/chat';
+import { measureClock } from '../../lib/clock';
+import { clearOutbox } from '../../lib/outbox';
 import { MeProvider, ToastProvider } from '../../session';
 import { Chat } from './Chat';
 import { Pins } from './Pins';
@@ -70,6 +73,17 @@ const state: ChatState = {
 };
 
 let posted: Array<Record<string, unknown>> = [];
+/** The message-page requests made, as their query strings. */
+let pages: string[] = [];
+
+const taco = msg({
+  id: 'r1',
+  seq: 3,
+  author: MIKE,
+  text: 'Taco bar is go',
+  threadId: 'm2',
+  writtenAt: NOON - 40_000,
+});
 
 function answer(path: string, init?: RequestInit): unknown {
   const url = new URL(path, 'http://app.test');
@@ -83,6 +97,8 @@ function answer(path: string, init?: RequestInit): unknown {
     case '/api/chat':
       return state;
     case '/api/chat/messages':
+      pages.push(url.search);
+      // ?around=r1, a reply only in its thread, gets the page around its thread's first message.
       return { messages: [pinned, tacos], hasBefore: false, hasAfter: false } satisfies MessagePage;
     case '/api/chat/assets':
       return { emoji: [], stickers: [], gifs: [] };
@@ -91,18 +107,10 @@ function answer(path: string, init?: RequestInit): unknown {
     case '/api/chat/bookmarks':
       return { messages: [] };
     case '/api/chat/threads/m2':
+    case '/api/chat/threads/r1':
       return {
         root: tacos,
-        replies: [
-          msg({
-            id: 'r1',
-            seq: 3,
-            author: MIKE,
-            text: 'Taco bar is go',
-            threadId: 'm2',
-            writtenAt: NOON - 40_000,
-          }),
-        ],
+        replies: [taco],
       };
     case '/api/chat/read':
       return { lastReadSeq: 2, unread: 0 };
@@ -134,7 +142,7 @@ function renderAt(path: string) {
     { initialEntries: [path] },
   );
   const app = createElement(RouterProvider, { router });
-  return render(
+  const view = render(
     createElement(QueryClientProvider, {
       client,
       children: createElement(ToastProvider, {
@@ -142,11 +150,15 @@ function renderAt(path: string) {
       }),
     }),
   );
+  return { ...view, client, router };
 }
 
 describe('the chat screen', () => {
   beforeEach(() => {
     posted = [];
+    pages = [];
+    // Each test starts with an empty outbox (an earlier test's send never finishes).
+    clearOutbox();
     vi.stubGlobal(
       'fetch',
       vi.fn(async (path: string, init?: RequestInit) => {
@@ -196,6 +208,41 @@ describe('the chat screen', () => {
     expect(posted[0]).toMatchObject({ text: 'On my way', mentions: [] });
     expect(posted[0]!.clientId).toEqual(expect.any(String));
     expect(posted[0]!.writtenAt).toEqual(expect.any(Number));
+  });
+
+  it('stamps the written time on the server’s clock, not a slow device clock', async () => {
+    // This device runs 5 minutes slow.
+    measureClock(Date.now() + 5 * 60_000, Date.now());
+    try {
+      renderAt('/chat');
+      await screen.findByRole('article', { name: /^Sandy, / });
+      const box = screen.getByRole('combobox', { name: 'Message The Gang' });
+      fireEvent.change(box, { target: { value: 'Clock check' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]!.writtenAt as number).toBeGreaterThan(Date.now() + 4 * 60_000);
+    } finally {
+      measureClock(Date.now(), Date.now());
+    }
+  });
+
+  it('opens a reply that’s only in its thread (from a notification) in its thread', async () => {
+    const { router } = renderAt('/chat?m=r1');
+    expect(await screen.findByText('Taco bar is go')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/chat/thread/m2');
+    expect(router.state.location.search).toBe('?m=r1');
+  });
+
+  it('reloads at the first unread message, not the one it opened at, after a reset', async () => {
+    const { client, router } = renderAt('/chat?m=m1');
+    await screen.findByRole('article', { name: /^Sandy, / });
+    expect(pages).toEqual(['?around=m1']);
+    // Opened: the address is tidied.
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    // Hours away: too much changed, so the open chat reloads.
+    await client.invalidateQueries({ queryKey: chatKeys.window });
+    await waitFor(() => expect(pages).toHaveLength(2));
+    expect(pages[1]).toBe('');
   });
 
   it('opens a thread with its replies and the "Also send to chat" switch', async () => {

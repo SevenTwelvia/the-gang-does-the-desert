@@ -6,16 +6,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import type { ChatMessage } from '@dg/shared/client';
 import {
   jumpToLatest,
   loadMore,
   markRead,
+  readPoint,
   type ChatWindow,
   type ShownMessage,
 } from '../../api/chat';
 import { plural } from '../../lib/format';
 import { useNow } from '../../session';
-import { buildRows, seenTarget, typingText } from './layout';
+import { buildRows, newArrivals, readUpTo, seenTarget, typingText } from './layout';
 import { MessageItem, messageDomId } from './Message';
 import { useChatUi } from './ui';
 
@@ -77,13 +79,22 @@ export function MessageList({
   const anchor = useRef<{ id: string; top: number } | null>(null);
   const placed = useRef(0);
   const known = useRef<Set<string>>(new Set());
+  /** Messages that have been on screen (what marking read may count). */
+  const seen = useRef<Set<string>>(new Set());
   const hadAfter = useRef(win.hasAfter);
+  /** The top of the loaded stretch, to tell an older page loading from late messages arriving. */
+  const topEdge = useRef<{ first: ChatMessage | undefined; hasBefore: boolean }>({
+    first: undefined,
+    hasBefore: false,
+  });
   const frame = useRef(0);
 
   const winRef = useRef(win);
+  const shownRef = useRef(shown);
   useEffect(() => {
     winRef.current = win;
-  }, [win]);
+    shownRef.current = shown;
+  }, [win, shown]);
 
   /** Remembers the first message on screen, so new content above doesn't move it. */
   const saveAnchor = () => {
@@ -108,17 +119,26 @@ export function MessageList({
     el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - a.top;
   };
 
-  /** Marks read up to the newest message that has been on screen (by arrival). */
+  /**
+   * Notes the messages on screen now, and marks the chat read as far as what's been seen
+   * allows (layout.ts readUpTo: a late message high up doesn't mark the unseen ones below it).
+   */
   const markShown = () => {
     const el = scroller.current;
     if (!el || document.visibilityState !== 'visible') return;
-    const bottom = el.getBoundingClientRect().bottom;
-    let max = 0;
+    const box = el.getBoundingClientRect();
     for (const row of el.querySelectorAll<HTMLElement>('[data-seq]')) {
-      if (row.getBoundingClientRect().top >= bottom) break;
-      max = Math.max(max, Number(row.dataset.seq));
+      const r = row.getBoundingClientRect();
+      if (r.top >= box.bottom) break;
+      if (r.bottom > box.top && row.dataset.row) seen.current.add(row.dataset.row);
     }
-    if (max) markRead(client, max);
+    const upTo = readUpTo(shownRef.current, {
+      readSeq: readPoint(client),
+      seen: seen.current,
+      meId: ui.meId,
+      hasAfter: winRef.current.hasAfter,
+    });
+    if (upTo) markRead(client, upTo);
   };
 
   /** Loads more when close to either end. */
@@ -163,6 +183,7 @@ export function MessageList({
       placed.current = win.epoch;
       known.current = new Set(shown.map((s) => s.m.id));
       hadAfter.current = win.hasAfter;
+      topEdge.current = { first: win.messages[0], hasBefore: win.hasBefore };
       const focus = win.focus;
       const target = focus ? document.getElementById(`m-${focus.id}`) : null;
       if (focus && target) {
@@ -198,10 +219,9 @@ export function MessageList({
     } else restoreAnchor();
     hadAfter.current = win.hasAfter;
     // Messages that just arrived above what's on screen (late ones) get the chip.
-    const fresh = shown.filter(
-      (s) => !s.pending && !known.current.has(s.m.id) && s.m.author?.id !== ui.meId,
-    );
+    const fresh = newArrivals(shown, { known: known.current, top: topEdge.current, meId: ui.meId });
     shown.forEach((s) => known.current.add(s.m.id));
+    topEdge.current = { first: win.messages[0], hasBefore: win.hasBefore };
     const top = el.getBoundingClientRect().top;
     const above = fresh.filter((s) => {
       const node = document.getElementById(`m-${s.m.id}`);

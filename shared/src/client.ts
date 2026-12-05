@@ -11,3 +11,4 @@ export * from './weather';
 export * from './trips';
 export * from './money';
 export * from './chat';
+export * from './systemText';

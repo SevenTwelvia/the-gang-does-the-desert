@@ -9,13 +9,13 @@ import {
 } from '@dg/shared';
 import { whisperReady } from '../config';
 import { tx } from '../db';
-import { sniffImage } from '../files/store';
+import { sniffImage, sniffMedia } from '../files/store';
 import { HttpError, badRequest, conflict, notFound, tooMany } from '../http/errors';
 import type { Services } from '../services';
 import { getUpload, type UploadRow } from '../uploads/repo';
 import type { UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
-import { canSeeMessage, requirePost, viewerFor, type Viewer } from './access';
+import { canSeeMessage, requirePost, viewerFor, visibleSql, type Viewer } from './access';
 import {
   announce,
   endLocation,
@@ -37,6 +37,11 @@ type SendInput = z.output<typeof sendMessageSchema>;
 const SENDS_PER_MINUTE = 60;
 /** Link previews are fetched again after a week. */
 const PREVIEW_STALE_MS = 7 * 24 * 3_600_000;
+/**
+ * New links one person may have fetched per minute. Past it the preview stays 'pending' and
+ * maintenance fetches it later, so a burst of links can't keep the server fetching pages.
+ */
+export const PREVIEWS_PER_MINUTE = 10;
 
 export const MESSAGE_NOT_FOUND = 'We couldn’t find that message.';
 
@@ -48,6 +53,31 @@ export function seeMessage(s: Services, v: Viewer, id: string): MessageRow {
 }
 
 /**
+ * The thread `id` belongs to (its first message), if the viewer can open it: they can see that
+ * first message, or a reply in it. A guest whose window began after a thread started still opens
+ * it through the replies written in their window (requirements §12: they see what was written
+ * from their RSVP on); `rootVisible` says whether they see its first message. Else a 404.
+ */
+export function seeThread(
+  s: Services,
+  v: Viewer,
+  id: string,
+): { root: MessageRow; rootVisible: boolean } {
+  const m = getMessage(s.db, id);
+  const root = m && (m.thread_id ? getMessage(s.db, m.thread_id) : m);
+  if (!m || !root) throw notFound(MESSAGE_NOT_FOUND);
+  if (canSeeMessage(v, root)) return { root, rootVisible: true };
+  // A reply named by id must itself be visible; the first message, through any reply.
+  if (m.id !== root.id && !canSeeMessage(v, m)) throw notFound(MESSAGE_NOT_FOUND);
+  const vis = visibleSql(v, 'm');
+  const reply = s.db
+    .prepare(`SELECT 1 FROM messages m WHERE m.thread_id = ? AND ${vis.sql} LIMIT 1`)
+    .get(root.id, ...vis.params);
+  if (!reply) throw notFound(MESSAGE_NOT_FOUND);
+  return { root, rootVisible: false };
+}
+
+/**
  * Who a message mentions: the ids sent, kept only for people who can see the message and whose
  * "@Nickname" is in the text, plus @everyone from the text.
  */
@@ -55,7 +85,7 @@ export function cleanMentions(
   s: Services,
   text: string,
   ids: string[],
-  m: Pick<MessageRow, 'written_at' | 'trip_id'>,
+  m: Pick<MessageRow, 'written_at' | 'about_trip'>,
 ): { everyone: boolean; ids: string[] } {
   const now = s.now();
   const people = [...new Set(ids)]
@@ -96,8 +126,9 @@ export function notePreview(s: Services, url: string | null): boolean {
 }
 
 /** Tells the preview fetcher (if any) about a link, without letting it break the send. */
-export function askPreview(s: Services, url: string | null, needed: boolean): void {
+export function askPreview(s: Services, userId: string, url: string | null, needed: boolean): void {
   if (!url || !needed) return;
+  if (s.limits.hit(`chat-preview:${userId}`, 60_000) > PREVIEWS_PER_MINUTE) return;
   try {
     s.chat.onPreviewNeeded(url);
   } catch {
@@ -105,9 +136,11 @@ export function askPreview(s: Services, url: string | null, needed: boolean): vo
   }
 }
 
-/** Starts the chat-media job (videos and voice notes) when it's there (wave 2 adds it). */
+/** Starts the chat-media (videos) and chat-voice (voice notes) jobs, when they're there. */
 export function kickMedia(s: Services): void {
-  if (s.db.prepare("SELECT 1 FROM jobs WHERE name = 'chat-media'").get()) s.jobs.kick('chat-media');
+  for (const name of ['chat-media', 'chat-voice']) {
+    if (s.db.prepare('SELECT 1 FROM jobs WHERE name = ?').get(name)) s.jobs.kick(name);
+  }
 }
 
 function finishedUpload(s: Services, userId: string, id: string, purpose: 'chat' | 'voice') {
@@ -151,13 +184,12 @@ export function sendMessage(
   const now = s.now();
   let writtenAt = clampWrittenAt(input.writtenAt, now);
   // A guest's late message still has to land inside their window, or they couldn't see it.
-  if (!canSeeMessage(v, { written_at: writtenAt, trip_id: null })) writtenAt = now;
+  if (!canSeeMessage(v, { written_at: writtenAt, about_trip: null })) writtenAt = now;
 
   let threadId: string | null = null;
   if (input.threadId) {
-    const t = seeMessage(s, v, input.threadId);
     // Replying to a reply stays in the same thread: threadId is always the first message.
-    threadId = (t.thread_id ? seeMessage(s, v, t.thread_id) : t).id;
+    threadId = seeThread(s, v, input.threadId).root.id;
   }
   if (input.replyTo) {
     const q = getMessage(s.db, input.replyTo);
@@ -166,7 +198,7 @@ export function sendMessage(
   }
 
   const kind = kindOf(input);
-  const place = { written_at: writtenAt, trip_id: null };
+  const place = { written_at: writtenAt, about_trip: null };
   const text = input.text;
   const data: MessageData = {};
   if (text) {
@@ -204,6 +236,17 @@ export function sendMessage(
     let voiceUpload: UploadRow | null = null;
     if (input.voice) {
       voiceUpload = finishedUpload(s, me, input.voice.upload, 'voice');
+      const head = s.files.readRange(voiceUpload.file_id, 0, 15);
+      if (!head || !sniffMedia(head)) {
+        throw new HttpError(
+          400,
+          'bad_request',
+          'That voice note couldn’t be read. Record it again.',
+          {
+            field: 'voice',
+          },
+        );
+      }
       data.voice = {
         durationMs: input.voice.durationMs,
         peaks: input.voice.peaks,
@@ -278,7 +321,7 @@ export function sendMessage(
   }
   pushNewMessage(s, row);
   if (needsMedia) kickMedia(s);
-  askPreview(s, data.link ?? null, previewNeeded);
+  askPreview(s, me, data.link ?? null, previewNeeded);
   return { row, created: true };
 }
 
@@ -297,8 +340,8 @@ function gifData(s: Services, gif: NonNullable<SendInput['gif']>): StoredGif {
 }
 
 /**
- * Adds one finished upload to a message: photos (checked by their first bytes) are ready at
- * once; videos wait for the chat-media job. Returns whether it needs converting.
+ * Adds one finished upload to a message: photos are ready at once; videos wait for the
+ * chat-media job. Both are checked by their first bytes. Returns whether it needs converting.
  */
 function attach(
   s: Services,
@@ -314,7 +357,14 @@ function attach(
        file_id, width, height, duration_ms, caption, add_to_media)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  const head = s.files.readRange(u.file_id, 0, 15);
   if (u.mime.startsWith('video/')) {
+    // Checked by its bytes too: ffmpeg must only ever open real video files.
+    if (!head || !sniffMedia(head)) {
+      throw new HttpError(400, 'bad_request', 'Videos must be MP4, MOV or WebM.', {
+        field: 'uploads',
+      });
+    }
     insert.run(
       attachmentId,
       messageId,
@@ -331,7 +381,6 @@ function attach(
     );
     return true;
   }
-  const head = s.files.readRange(u.file_id, 0, 15);
   const mime = head ? sniffImage(head) : null;
   if (!mime) {
     throw new HttpError(400, 'bad_request', 'Photos must be JPEG, PNG or WebP.', {

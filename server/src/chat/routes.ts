@@ -41,6 +41,7 @@ import {
   requirePost,
   visibleSql,
   type Viewer,
+  type VisibleRow,
 } from './access';
 import { registerLocationRoutes, liveShares } from './locations';
 import { isMuted } from './notify';
@@ -63,7 +64,15 @@ import {
   unreadCount,
   type MessageRow,
 } from './repo';
-import { askPreview, cleanMentions, notePreview, seeMessage, sendMessage } from './send';
+import {
+  askPreview,
+  cleanMentions,
+  kickMedia,
+  notePreview,
+  seeMessage,
+  seeThread,
+  sendMessage,
+} from './send';
 
 const DAY = 24 * 3_600_000;
 /** Reactions one person may leave on one message. */
@@ -141,6 +150,39 @@ function windowsFor(s: Services, v: Viewer): GuestWindow[] {
   return v.member ? openGuestWindows(s) : v.windows;
 }
 
+/** A thread's first message as a guest who can't see it gets it: no writer, words or extras. */
+function hiddenRoot(m: ChatMessage): ChatMessage {
+  return {
+    ...m,
+    clientId: null,
+    author: null,
+    kind: 'text',
+    text: '',
+    late: false,
+    editedAt: null,
+    deleted: null,
+    replyTo: null,
+    mentions: { everyone: false, people: [] },
+    mentionsMe: false,
+    reactions: [],
+    attachments: [],
+    voice: null,
+    gif: null,
+    sticker: null,
+    poll: null,
+    location: null,
+    preview: null,
+    system: null,
+    pinned: null,
+    bookmarked: false,
+    seenCount: null,
+    canEdit: false,
+    canUnsend: false,
+    canRemove: false,
+    canRestore: false,
+  };
+}
+
 export function registerChatRoutes(app: FastifyInstance, s: Services): void {
   const viewer = (req: Parameters<typeof requireAuth>[0]) => chatViewer(s, requireAuth(req).user);
   const message = (v: Viewer, id: string) => toMessage(s, v, getMessage(s.db, id)!);
@@ -162,7 +204,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
         .get(...visibleSql(v, 'm').params) as { n: number }
     ).n;
     return {
-      lastReadSeq: member?.last_read_seq ?? 0,
+      lastReadSeq: lastReadSeq(s.db, v.user.id),
       unread: unreadCount(s, v),
       firstUnreadId: firstUnreadId(s, v),
       pins: toMessages(s, v, pinnedRows(s, v, PIN_BANNER_COUNT)),
@@ -257,7 +299,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       indexMessage(s.db, m.id);
     });
     // Edits notify nobody.
-    askPreview(s, data.link ?? null, previewNeeded);
+    askPreview(s, v.user.id, data.link ?? null, previewNeeded);
     return message(v, m.id);
   });
 
@@ -303,6 +345,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
         .run(m.id);
       indexMessage(s.db, m.id);
     });
+    // Videos and voice notes wait in the trash; converting carries on now.
+    if (m.kind === 'voice' || m.kind === 'media') kickMedia(s);
     return message(v, m.id);
   });
 
@@ -472,8 +516,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
 
   app.get('/api/chat/threads/:id', async (req): Promise<ThreadView> => {
     const v = viewer(req);
-    const m = seeMessage(s, v, msgId(req));
-    const root = m.thread_id ? seeMessage(s, v, m.thread_id) : m;
+    const { root, rootVisible } = seeThread(s, v, msgId(req));
     const vis = visibleSql(v, 'm');
     const replies = s.db
       .prepare(
@@ -482,7 +525,10 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       )
       .all(root.id, ...vis.params) as MessageRow[];
     const [first, ...rest] = toMessages(s, v, [root, ...replies]);
-    return { root: first!, replies: rest };
+    if (rootVisible) return { root: first!, replies: rest };
+    // A guest sees the replies written in their window, but not the first message, written
+    // before it: only where it sits and its thread summary (of the replies they can see).
+    return { root: hiddenRoot(first!), replies: rest, rootHidden: true };
   });
 
   app.get('/api/chat/pins', async (req): Promise<{ messages: ChatMessage[] }> => {
@@ -499,10 +545,13 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
   app.post('/api/chat/read', async (req): Promise<{ lastReadSeq: number; unread: number }> => {
     const v = viewer(req);
     const { seq } = parse(readSchema, req.body);
+    // Never past the newest message this person can see (a guest learns nothing about what's
+    // written outside their window).
+    const vis = visibleSql(v, 'm');
     const top = (
-      s.db.prepare('SELECT coalesce(max(seq), 0) AS n FROM messages').get() as {
-        n: number;
-      }
+      s.db
+        .prepare(`SELECT coalesce(max(m.seq), 0) AS n FROM messages m WHERE ${vis.sql}`)
+        .get(...vis.params) as { n: number }
     ).n;
     const before = lastReadSeq(s.db, v.user.id);
     const next = Math.max(before, Math.min(seq, top));
@@ -514,12 +563,22 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
              read_at = excluded.read_at`,
         )
         .run(v.user.id, next, s.now());
+      // Only to people who can see the message at the new read point.
+      const at = s.db
+        .prepare(
+          'SELECT written_at, about_trip FROM messages WHERE seq <= ? ORDER BY seq DESC LIMIT 1',
+        )
+        .get(next) as VisibleRow | undefined;
       const viewers = new Map(activeViewers(s).map((x) => [x.user.id, x]));
-      s.hub.sendWhere((userId) => viewers.has(userId), {
-        type: 'chat-read',
-        userId: v.user.id,
-        seq: next,
-      });
+      if (at) {
+        s.hub.sendWhere(
+          (userId) => {
+            const x = viewers.get(userId);
+            return !!x && canSeeMessage(x, at);
+          },
+          { type: 'chat-read', userId: v.user.id, seq: next },
+        );
+      }
     }
     return { lastReadSeq: next, unread: unreadCount(s, v) };
   });

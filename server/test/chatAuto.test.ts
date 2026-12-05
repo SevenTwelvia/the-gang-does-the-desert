@@ -47,7 +47,7 @@ describe('trip posts', () => {
         endDate: '2027-01-30',
       },
     ]);
-    expect(await lastSentence()).toBe('Golden Hour is on: Jan 27 – 30. RSVP on Home');
+    expect(await lastSentence()).toBe('2027 · Golden Hour is on: Jan 27 – 30. RSVP on Home');
     // Everyone sees it, and it counts as unread (but isn't pushed).
     expect((await types(mari)).length).toBe(1);
     expect(t.pushes.filter((p) => p.message.tag === 'chat')).toEqual([]);
@@ -73,7 +73,7 @@ describe('trip posts', () => {
       fields: ['name', 'dates'],
       by: expect.objectContaining({ id: g.id.owner, nickname: 'Dustin' }),
     });
-    expect(await lastSentence()).toBe('Dustin changed Golden Hour II’s name and dates');
+    expect(await lastSentence()).toBe('Dustin changed the name and dates for Golden Hour II');
     await edit({ offRamp: { name: 'Exit 50', lat: 34.9, lon: -116.4 } });
     expect((await posts()).at(-1)!.system).toMatchObject({ fields: ['offRamp'] });
     expect(await types()).toEqual(['trip_created', 'trip_changed', 'trip_changed']);
@@ -160,7 +160,7 @@ describe('money posts', () => {
       by: { id: g.id.owner },
       finalCents: 4500,
     });
-    expect(await lastSentence()).toBe('Dustin marked Big tarp bought · $45');
+    expect(await lastSentence()).toBe('Dustin bought Big tarp for $45');
     // Changing the final cost later isn't news.
     await act(owner.post(`/api/pools/${pledge.id}/bought`, { finalCents: 4400 }));
 
@@ -263,7 +263,7 @@ describe('the countdown', () => {
         tripDays: 4,
       },
     ]);
-    expect(await lastSentence()).toBe('Golden Hour: 14 days to go');
+    expect(await lastSentence()).toBe('14 days to go');
 
     // A day that isn't a countdown day posts nothing.
     t.clock.t = at(2027, 1, 14, 9);

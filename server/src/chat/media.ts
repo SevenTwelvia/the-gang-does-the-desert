@@ -5,16 +5,22 @@ import path from 'node:path';
 import { UPLOAD_CHUNK_BYTES } from '@dg/shared';
 import { whisperReady } from '../config';
 import { tx } from '../db';
+import type { JobDef } from '../jobs/runner';
 import type { Services } from '../services';
 import { getMessage, parseData, touchMessages, type MessageData, type StoredVoice } from './repo';
 
-// The 'chat-media' job (requirements §8): converts chat videos to H.264/AAC MP4 with a poster
-// frame and voice notes to AAC, then transcribes voice notes with Whisper. One item at a time,
-// each on a private temporary copy in DATA_DIR/tmp (deleted afterwards whatever happens), with
-// ffmpeg and whisper-cli as child processes: no shell, only PATH in their environment, under
-// `nice`, each with a time limit. The uploads are deleted once converted.
+// Two jobs (requirements §8 and §13): 'chat-media' converts chat videos to H.264/AAC MP4 with a
+// poster frame; 'chat-voice' converts voice notes to AAC, then transcribes them with Whisper.
+// Each has its own lane in the job queue, so a long video never keeps a voice note (or the
+// light jobs) waiting. One item at a time per job, each on a private temporary copy in
+// DATA_DIR/tmp (deleted afterwards whatever happens), with ffmpeg and whisper-cli as child
+// processes: no shell, only PATH in their environment, under `nice`, each with a time limit.
+// The uploads are deleted once converted.
 
+/** Videos. */
 export const MEDIA_JOB = 'chat-media';
+/** Voice notes and their transcripts. */
+export const VOICE_JOB = 'chat-voice';
 /** The safety net: the job runs this often even when nothing kicks it. */
 export const MEDIA_EVERY_MS = 3 * 60_000;
 /** A video or voice note that fails this many times is marked failed. */
@@ -33,15 +39,28 @@ const VIDEO_SHORT = 1080;
 const WHISPER_THREADS = Math.max(1, Math.min(4, os.availableParallelism()));
 const TMP_PREFIX = 'media-';
 
-/** The run's job definition, for registerJobs. */
-export function mediaJob(s: Services) {
+/** The videos job's definition, for registerJobs. */
+export function mediaJob(s: Services): JobDef {
   return {
     name: MEDIA_JOB,
     everyMs: MEDIA_EVERY_MS,
     // A long video can take a while; the job queue shouldn't call that a failure.
     timeoutMs: VIDEO_LIMIT_MS + 15 * 60_000,
     firstDelayMs: 30_000,
-    run: () => runChatMedia(s),
+    lane: 'video',
+    run: () => runChatMedia(s, 'video'),
+  };
+}
+
+/** The voice notes job's definition, for registerJobs. */
+export function voiceJob(s: Services): JobDef {
+  return {
+    name: VOICE_JOB,
+    everyMs: MEDIA_EVERY_MS,
+    timeoutMs: RUN_BUDGET_MS + VOICE_LIMIT_MS + WHISPER_LIMIT_MS + 5 * 60_000,
+    firstDelayMs: 30_000,
+    lane: 'voice',
+    run: () => runChatMedia(s, 'voice'),
   };
 }
 
@@ -184,10 +203,32 @@ interface ProbeJson {
   }>;
 }
 
+/**
+ * What ffmpeg and ffprobe may open: plain video and sound containers, from local files only.
+ * Without it an "upload" could be a DASH manifest or playlist that makes ffmpeg fetch addresses
+ * on the home network (requirements §12). The protocol list alone doesn't stop DASH; the format
+ * list does, before anything is fetched.
+ */
+export const INPUT_FORMATS = [
+  '-format_whitelist',
+  'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,ogg,mp3,aac,wav,flac',
+  '-protocol_whitelist',
+  'file',
+];
+
 export async function probe(s: Services, file: string, cwd: string): Promise<Probe> {
   const { stdout } = await runTool(
     s.config.ffprobeBin,
-    ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file],
+    [
+      '-v',
+      'error',
+      ...INPUT_FORMATS,
+      '-print_format',
+      'json',
+      '-show_format',
+      '-show_streams',
+      file,
+    ],
     { cwd, timeoutMs: PROBE_LIMIT_MS },
   );
   let j: ProbeJson;
@@ -268,11 +309,16 @@ type Item =
   | { kind: 'transcript'; messageId: string }
   | { kind: 'video'; messageId: string; attachmentId: string };
 
-/** Voice notes first (they're short and people wait to hear them), then transcripts, then videos. */
-function nextItem(s: Services): Item | null {
+/**
+ * Voice notes first (they're short and people wait to hear them), then transcripts, then videos.
+ * Messages in the trash wait: they may be restored (then the job is kicked again), and erasing
+ * them after 30 days drops their uploads.
+ */
+function nextItem(s: Services, which: MediaWork): Item | null {
+  if (which === 'video') return nextVideo(s);
   const voice = s.db
     .prepare(
-      `SELECT id FROM messages WHERE kind = 'voice'
+      `SELECT id FROM messages WHERE kind = 'voice' AND deleted IS NULL
          AND json_extract(data, '$.voice.status') = 'processing'
        ORDER BY coalesce(json_extract(data, '$.voice.tries'), 0), seq LIMIT 1`,
     )
@@ -280,17 +326,21 @@ function nextItem(s: Services): Item | null {
   if (voice) return { kind: 'voice', messageId: voice.id };
   const transcript = s.db
     .prepare(
-      `SELECT id FROM messages WHERE kind = 'voice'
+      `SELECT id FROM messages WHERE kind = 'voice' AND deleted IS NULL
          AND json_extract(data, '$.voice.status') = 'ready'
          AND json_extract(data, '$.voice.transcript.status') = 'pending'
        ORDER BY seq LIMIT 1`,
     )
     .get() as { id: string } | undefined;
   if (transcript) return { kind: 'transcript', messageId: transcript.id };
+  return null;
+}
+
+function nextVideo(s: Services): Item | null {
   const video = s.db
     .prepare(
       `SELECT a.id, a.message_id FROM message_attachments a JOIN messages m ON m.id = a.message_id
-       WHERE a.type = 'video' AND a.status = 'processing'
+       WHERE a.type = 'video' AND a.status = 'processing' AND m.deleted IS NULL
        ORDER BY a.tries, m.seq, a.position LIMIT 1`,
     )
     .get() as { id: string; message_id: string } | undefined;
@@ -318,34 +368,50 @@ function updateVoice(
   return true;
 }
 
-const gone = (m: { deleted: string | null; erased_at: number | null } | undefined) =>
-  !m || m.deleted !== null || m.erased_at !== null;
+type Trashable = { deleted: string | null; erased_at: number | null } | undefined;
+/** Erased (or never there): its media will never be shown. */
+const missing = (m: Trashable) => !m || m.erased_at !== null;
+/** In the 30-day trash: it may come back, so its upload stays until it's erased. */
+const trashed = (m: Trashable) => !!m && m.deleted !== null;
 
-// ---- The job ----
+// ---- The jobs ----
 
-const running = new WeakMap<Services, Promise<void>>();
+/** What a job converts: videos, or voice notes and their transcripts. */
+export type MediaWork = 'video' | 'voice';
+
+const running = new WeakMap<Services, Map<MediaWork, Promise<void>>>();
+const cleared = new WeakSet<Services>();
 const warnedMissing = new WeakSet<Services>();
 
 /**
- * The 'chat-media' job: converts what's waiting, one item at a time, until nothing is left or
- * the run has gone on for a while. A failed item counts a try and fails the run, so the job
- * queue tries again after a wait; after MEDIA_TRIES it's marked failed. Without ffmpeg, videos
- * wait (it's logged once) and voice notes fail after their tries.
+ * The 'chat-media' (videos) and 'chat-voice' (voice notes, then transcripts) jobs: convert
+ * what's waiting, one item at a time, until nothing is left or the run has gone on for a while.
+ * The two run side by side. A failed item counts a try and fails the run, so the job queue tries
+ * again after a wait; after MEDIA_TRIES it's marked failed. Without ffmpeg, videos wait (it's
+ * logged once) and voice notes fail after their tries.
  */
-export function runChatMedia(s: Services): Promise<void> {
-  const busy = running.get(s);
+export function runChatMedia(s: Services, which: MediaWork): Promise<void> {
+  let runs = running.get(s);
+  if (!runs) running.set(s, (runs = new Map()));
+  const busy = runs.get(which);
   if (busy) return busy;
-  const run = (async () => {
+  // Folders a stopped server left behind: only before this server's first run, since the
+  // other job's folder may be in use from then on.
+  if (!cleared.has(s)) {
+    cleared.add(s);
     clearLeftovers(s);
+  }
+  const mine = runs;
+  const run = (async () => {
     const started = Date.now();
     for (;;) {
-      const item = nextItem(s);
+      const item = nextItem(s, which);
       if (!item) return;
       await processItem(s, item);
       if (Date.now() - started > RUN_BUDGET_MS) return;
     }
-  })().finally(() => running.delete(s));
-  running.set(s, run);
+  })().finally(() => mine.delete(which));
+  runs.set(which, run);
   return run;
 }
 
@@ -431,11 +497,13 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
   const a = row();
   if (!a || a.status !== 'processing') return;
   const m = getMessage(s.db, messageId);
-  // Unsent, removed or erased while it waited: nobody will see it, so the upload goes.
-  if (gone(m) || !a.source_file_id) {
+  // Erased while it waited: nobody will see it, so the upload goes.
+  if (missing(m) || !a.source_file_id) {
     markFailed(s, { kind: 'video', messageId, attachmentId });
     return;
   }
+  // In the trash: it waits (restoring it kicks the job again).
+  if (trashed(m)) return;
   const source = a.source_file_id;
   await withTemp(s, async (dir) => {
     const input = path.join(dir, 'input');
@@ -448,6 +516,7 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
     await ffmpeg(
       s,
       [
+        ...INPUT_FORMATS,
         '-i',
         input,
         '-map',
@@ -488,6 +557,7 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
         [
           '-ss',
           at,
+          ...INPUT_FORMATS,
           '-i',
           out,
           '-frames:v',
@@ -520,7 +590,11 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
     }
     const saved = tx(s.db, () => {
       const now = row();
-      if (!now || now.status !== 'processing' || gone(getMessage(s.db, messageId))) return false;
+      // Saved even for a message in the trash: restoring it brings the video back, and
+      // erasing it drops the files linked here.
+      if (!now || now.status !== 'processing' || missing(getMessage(s.db, messageId))) {
+        return false;
+      }
       s.db
         .prepare(
           `UPDATE message_attachments SET status = 'ready', file_id = ?, poster_file_id = ?,
@@ -543,7 +617,7 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
       return true;
     });
     if (!saved) {
-      // Unsent while it was converting: drop what was made, and the upload.
+      // Erased while it was converting: drop what was made, and the upload.
       s.files.remove(videoId);
       if (posterId) s.files.remove(posterId);
       if (row()?.status === 'processing') markFailed(s, { kind: 'video', messageId, attachmentId });
@@ -557,10 +631,11 @@ async function convertVoice(s: Services, messageId: string): Promise<void> {
   const m = getMessage(s.db, messageId);
   const voice = m ? (parseData(m.data).voice as JobVoice | undefined) : undefined;
   if (!voice || voice.status !== 'processing') return;
-  if (gone(m) || !voice.sourceFileId) {
+  if (missing(m) || !voice.sourceFileId) {
     markFailed(s, { kind: 'voice', messageId });
     return;
   }
+  if (trashed(m)) return;
   const source = voice.sourceFileId;
   await withTemp(s, async (dir) => {
     const input = path.join(dir, 'input');
@@ -569,6 +644,7 @@ async function convertVoice(s: Services, messageId: string): Promise<void> {
     await ffmpeg(
       s,
       [
+        ...INPUT_FORMATS,
         '-i',
         input,
         '-map',
@@ -599,7 +675,7 @@ async function convertVoice(s: Services, messageId: string): Promise<void> {
     });
     const transcribing = whisperReady(s.config);
     const saved = tx(s.db, () => {
-      if (gone(getMessage(s.db, messageId))) return false;
+      if (missing(getMessage(s.db, messageId))) return false;
       const ok = updateVoice(s, messageId, (v) => {
         if (v.status !== 'processing') return null;
         const rest = { ...v };
@@ -655,7 +731,9 @@ async function transcribe(s: Services, messageId: string): Promise<void> {
   const voice = m ? parseData(m.data).voice : undefined;
   if (!voice || voice.status !== 'ready' || voice.transcript.status !== 'pending') return;
   let text = '';
-  if (whisperReady(s.config) && !gone(m) && voice.fileId) {
+  // A voice note in the trash waits for its transcript (nextItem skips it).
+  if (trashed(m)) return;
+  if (whisperReady(s.config) && !missing(m) && voice.fileId) {
     const fileId = voice.fileId;
     try {
       text = await withTemp(s, async (dir) => {
@@ -664,7 +742,20 @@ async function transcribe(s: Services, messageId: string): Promise<void> {
         const wav = path.join(dir, 'speech.wav');
         await ffmpeg(
           s,
-          ['-i', input, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', '-f', 'wav', wav],
+          [
+            ...INPUT_FORMATS,
+            '-i',
+            input,
+            '-ar',
+            '16000',
+            '-ac',
+            '1',
+            '-c:a',
+            'pcm_s16le',
+            '-f',
+            'wav',
+            wav,
+          ],
           dir,
           VOICE_LIMIT_MS,
         );

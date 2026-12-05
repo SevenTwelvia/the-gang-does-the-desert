@@ -228,4 +228,59 @@ describe('the running outbox', () => {
     await box.flush();
     expect(bodies[0]!.uploads).toEqual([{ id: 'f1', caption: '' }]);
   });
+
+  it('writes nothing back once stopped (signing out while a message is still sending)', async () => {
+    const storage = memoryStorage();
+    let fail: (err: unknown) => void = () => undefined;
+    const box = new Outbox('u1', {
+      storage,
+      now: () => 1000,
+      send: () =>
+        new Promise<ChatMessage>((_, reject) => {
+          fail = reject;
+        }),
+      onSent: () => undefined,
+    });
+    await box.ready;
+    box.add({ body: { text: 'bye' }, show });
+    await vi.waitFor(() => expect(box.sending()).not.toBeNull());
+    // Signing out: the outbox stops and the device forgets what was waiting.
+    box.stop();
+    await storage.clear();
+    // The send in flight now fails (the session is gone): it isn't saved again.
+    fail(new ApiError(401, 'unauthorized', 'Sign in again'));
+    await box.settled();
+    expect(await storage.all('u1')).toEqual([]);
+  });
+
+  it('ends a running step and saves none of its progress once stopped', async () => {
+    const storage = memoryStorage();
+    let aborted = false;
+    let saveLater: () => Promise<void> = async () => undefined;
+    registerPrepare('test-slow-upload', async (_it, ctx) => {
+      saveLater = () => ctx.save({ uploadId: 'up2' });
+      await new Promise<void>((_, reject) => {
+        ctx.signal?.addEventListener('abort', () => {
+          aborted = true;
+          reject(ctx.signal?.reason);
+        });
+      });
+      return {};
+    });
+    const box = new Outbox('u1', {
+      storage,
+      now: () => 1000,
+      send: async (b) => sent(b),
+      onSent: () => undefined,
+    });
+    await box.ready;
+    box.add({ body: {}, show, prepare: { kind: 'test-slow-upload', data: { file: 'f2' } } });
+    await vi.waitFor(() => expect(box.sending()).not.toBeNull());
+    box.stop();
+    await storage.clear();
+    await saveLater();
+    await box.settled();
+    expect(aborted).toBe(true);
+    expect(await storage.all('u1')).toEqual([]);
+  });
 });

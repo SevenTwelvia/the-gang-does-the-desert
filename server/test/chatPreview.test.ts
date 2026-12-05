@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type net from 'node:net';
 import zlib from 'node:zlib';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '@dg/shared';
 import {
   PREVIEW_PAGE_BYTES,
@@ -20,7 +20,9 @@ import {
   previewsSettled,
   queuePreview,
 } from '../src/chat/previews';
-import { connect, gang, messages, say, type Gang } from './chatKit';
+import { connect, gang, messages, ok, say, type Gang } from './chatKit';
+import { eraseChatTrash } from '../src/chat/trash';
+import { runMaintenance } from '../src/maintenance';
 import { DAY, type Client, type TestApp } from './helpers';
 
 // Link previews (requirements §8): which addresses the server may fetch, reading pages, and the
@@ -189,6 +191,18 @@ describe('the guarded fetcher', () => {
   let server: http.Server;
   let port: number;
   const seen: string[] = [];
+  // Compression bombs: a few KB on the wire, 64 MB of zeros unpacked.
+  const zeros = Buffer.alloc(64 * 1024 * 1024);
+  const bombs: Record<string, { encoding: string; body: Buffer }> = {
+    '/bomb-br': {
+      encoding: 'br',
+      body: zlib.brotliCompressSync(zeros, {
+        params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+      }),
+    },
+    '/bomb-gzip': { encoding: 'gzip', body: zlib.gzipSync(zeros) },
+    '/bomb-deflate': { encoding: 'deflate', body: zlib.deflateSync(zeros) },
+  };
   beforeAll(async () => {
     server = http.createServer((req, res) => {
       seen.push(`${req.headers.host} ${req.url}`);
@@ -210,6 +224,12 @@ describe('the guarded fetcher', () => {
       } else if (url === '/gzip') {
         res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' });
         res.end(zlib.gzipSync('<title>Squeezed</title>'));
+      } else if (bombs[url]) {
+        res.writeHead(200, {
+          'content-type': 'text/html',
+          'content-encoding': bombs[url].encoding,
+        });
+        res.end(bombs[url].body);
       } else if (url === '/pdf') {
         res.writeHead(200, { 'content-type': 'application/pdf' });
         res.end('%PDF');
@@ -267,6 +287,34 @@ describe('the guarded fetcher', () => {
     expect(big.body.length).toBe(PREVIEW_PAGE_BYTES);
     const gz = await guardedGet(`http://127.0.0.1:${port}/gzip`, opts());
     expect(gz.body.toString()).toBe('<title>Squeezed</title>');
+  });
+
+  it('stops unpacking a compression bomb once it has enough, and keeps none of the rest', async () => {
+    for (const [path, make] of [
+      ['/bomb-br', 'createBrotliDecompress'],
+      ['/bomb-gzip', 'createGunzip'],
+      ['/bomb-deflate', 'createInflate'],
+    ] as const) {
+      const real = zlib[make];
+      let decoder: (zlib.Gunzip & { destroyed: boolean }) | null = null;
+      let unpacked = 0;
+      const spy = vi.spyOn(zlib, make).mockImplementation(((o?: zlib.ZlibOptions) => {
+        const d = (real as (o?: zlib.ZlibOptions) => zlib.Gunzip)(o);
+        d.on('data', (c: Buffer) => (unpacked += c.length));
+        decoder = d as typeof decoder;
+        return d;
+      }) as never);
+      try {
+        const r = await guardedGet(`http://127.0.0.1:${port}${path}`, opts());
+        expect(r.body.length).toBe(PREVIEW_PAGE_BYTES);
+        await new Promise((done) => setTimeout(done, 100));
+        expect([path, decoder!.destroyed]).toEqual([path, true]);
+        // A little past the limit (the chunk that crossed it), nowhere near 64 MB.
+        expect(unpacked).toBeLessThan(PREVIEW_PAGE_BYTES + 2 * 1024 * 1024);
+      } finally {
+        spy.mockRestore();
+      }
+    }
   });
 
   it('refuses pictures that are too big, pages that aren’t HTML, errors and slow sites', async () => {
@@ -340,6 +388,42 @@ describe('reading a page', () => {
     expect([...p.description].length).toBeLessThanOrEqual(300);
     expect(cleanText('a\u0000b\u202ec <b>bold</b>', 50)).toBe('a b c bold');
     expect(decodeEntities('&lt;b&gt; &#0; &#xD800; &bogus; &AMP;')).toBe('<b>   &bogus; &');
+  });
+
+  it('reads hostile pages quickly (nothing goes back over the page)', () => {
+    const big = 512 * 1024;
+    const fill = (s: string) => s.repeat(Math.ceil(big / s.length)).slice(0, big);
+    for (const [name, page] of [
+      ['<meta repeated', fill('<meta ')],
+      ['<title> repeated', fill('<title>')],
+      ['a meta content full of <', `<meta property="og:title" content="${fill('<')}">`],
+      ['an open meta content full of <', `<meta content="${fill('<')}`],
+      ['a title full of <', `<title>${fill('<')}</title>`],
+      ['an open title full of <', `<title>${fill('<')}`],
+      ['<script repeated', fill('<script ')],
+      ['comments that never close', fill('<!-- <meta ')],
+    ] as const) {
+      const started = performance.now();
+      parsePreview(page);
+      expect([name, performance.now() - started < 200]).toEqual([name, true]);
+    }
+    const started = performance.now();
+    cleanText(`<b ${fill('<')}`, 300);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  it('reads only the head', () => {
+    expect(
+      parsePreview(`<head><title>Head</title></head><body>
+        <meta property="og:title" content="In the body">`).title,
+    ).toBe('Head');
+    expect(
+      parsePreview(`<title>T</title><body><meta property="og:description" content="Body">`),
+    ).toMatchObject({ title: 'T', description: '' });
+    // A huge head: only the first 64 KB is read.
+    expect(
+      parsePreview(`${' '.repeat(70 * 1024)}<meta property="og:title" content="Late">`).title,
+    ).toBe('');
   });
 
   it('decodes pages in their character set', () => {
@@ -458,6 +542,37 @@ describe('link previews in the chat', () => {
     await previewsSettled(t.s);
   });
 
+  it('drops a preview and its picture once no message shows the link', async () => {
+    const url = 'https://example.com/x';
+    const a = await say(mari, `Private doc ${url}`);
+    const b = await say(theo, `Same ${url}`);
+    await previewsSettled(t.s);
+    const image = row(url).image_file_id!;
+    const fileThere = () => !!t.db.prepare('SELECT 1 FROM files WHERE id = ?').get(image);
+    expect(fileThere()).toBe(true);
+    // One unsent and erased: the other still shows it.
+    await ok(mari.del(`/api/chat/messages/${a.id}`));
+    t.clock.advance(31 * DAY);
+    eraseChatTrash(t.s);
+    expect(row(url)).toBeDefined();
+    // The other unsent: kept while it can be restored, gone once erased.
+    await ok(theo.del(`/api/chat/messages/${b.id}`));
+    runMaintenance(t.s);
+    expect(row(url)).toBeDefined();
+    t.clock.advance(31 * DAY);
+    eraseChatTrash(t.s);
+    expect(row(url)).toBeUndefined();
+    expect(fileThere()).toBe(false);
+
+    // An edit that takes the link out: maintenance drops it.
+    const c = await say(mari, 'https://example.com/plain');
+    await previewsSettled(t.s);
+    expect(row('https://example.com/plain')).toBeDefined();
+    await ok(mari.patch(`/api/chat/messages/${c.id}`, { text: 'Never mind' }));
+    runMaintenance(t.s);
+    expect(row('https://example.com/plain')).toBeUndefined();
+  });
+
   it('refreshes a preview a week later, and keeps it if the refresh fails', async () => {
     const url = 'https://example.com/news';
     const first = await say(mari, url);
@@ -490,5 +605,26 @@ describe('link previews in the chat', () => {
     await previewsSettled(t.s);
     expect((await find(theo, first.id)).preview!.title).toBe('Updated news');
     expect(row(url).status).toBe('ready');
+  });
+  it('fetches two previews at a time, and ten new links a minute from one person', async () => {
+    let open = 0;
+    let most = 0;
+    const real = t.s.outside.previewFetch.bind(t.s.outside);
+    t.s.outside.previewFetch = async (url, what) => {
+      open++;
+      most = Math.max(most, open);
+      await new Promise((done) => setTimeout(done, 5));
+      open--;
+      return real(url, what);
+    };
+    for (let i = 0; i < 12; i++) await say(mari, `https://example.com/plain?${i}`);
+    await previewsSettled(t.s);
+    expect(most).toBe(2);
+    const pending = t.db
+      .prepare("SELECT count(*) AS n FROM link_previews WHERE status = 'pending'")
+      .get() as { n: number };
+    // The two past the limit wait for maintenance.
+    expect(pending.n).toBe(2);
+    expect(previewCalls().filter((c) => c.includes('plain'))).toHaveLength(10);
   });
 });

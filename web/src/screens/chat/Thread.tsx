@@ -36,13 +36,17 @@ function notifyLine(root: ChatMessage, meId: string): string {
 /** The root, a "3 replies" line, then the replies grouped like the chat. */
 function threadRows(
   root: ChatMessage,
+  rootHidden: boolean,
   rows: Row[],
   now: number,
-): Array<Row | { type: 'count'; key: string }> {
-  const rootRows = buildRows([{ m: root, pending: null }], { readSeq: null, meId: '', now });
+): Array<Row | { type: 'count'; key: string } | { type: 'hidden'; key: string }> {
+  // A guest who sees replies from their window, but not the first message (written before it).
+  const rootRows: Array<Row | { type: 'hidden'; key: string }> = rootHidden
+    ? [{ type: 'hidden', key: 'hidden-root' }]
+    : buildRows([{ m: root, pending: null }], { readSeq: null, meId: '', now });
   // The replies' first day line repeats the root's day: drop it.
   const replies =
-    rows[0]?.type === 'day' && rows[0].key === `day-${dayKey(root.writtenAt)}`
+    !rootHidden && rows[0]?.type === 'day' && rows[0].key === `day-${dayKey(root.writtenAt)}`
       ? rows.slice(1)
       : rows;
   return [...rootRows, { type: 'count', key: 'count' }, ...replies];
@@ -109,7 +113,14 @@ export function ThreadPane({
   );
   const rows = useMemo(
     () =>
-      view ? threadRows(view.root, buildRows(shown, { readSeq: null, meId: me.id, now }), now) : [],
+      view
+        ? threadRows(
+            view.root,
+            view.rootHidden === true,
+            buildRows(shown, { readSeq: null, meId: me.id, now }),
+            now,
+          )
+        : [],
     [view, shown, me.id, now],
   );
   const seenId = useMemo(() => seenTarget(shown, me.id), [shown, me.id]);
@@ -165,6 +176,10 @@ export function ThreadPane({
                 <div key={row.key} className="day-line">
                   <span>{row.label}</span>
                 </div>
+              ) : row.type === 'hidden' ? (
+                <div key={row.key} className="thread-count-line">
+                  <span>Started before your chat window</span>
+                </div>
               ) : row.type === 'count' ? (
                 <div key={row.key} className="thread-count-line">
                   <span>
@@ -196,7 +211,11 @@ export function ThreadPane({
           onCancelEdit={() => setEditing(null)}
           placeholder="Reply in thread"
           extras={extras}
-          threadNote={ui.wide ? notifyLine(view.root, me.id) : undefined}
+          threadNote={
+            ui.wide
+              ? notifyLine(view.rootHidden ? { ...view.root, author: null } : view.root, me.id)
+              : undefined
+          }
         />
       </div>
       {sheets}

@@ -18,6 +18,7 @@ import { Button, Field, FormError, NavBar, Row, Section, Spinner } from '../comp
 import { formatDate, formatMonthYear, listNames } from '../lib/format';
 import { problemWith } from '../lib/hooks';
 import { shownError, useMe, useNow, useToast } from '../session';
+import { possessive } from './chat/system';
 import { NotFound } from './NotFound';
 import { roleLine } from './shared';
 
@@ -42,7 +43,7 @@ export function nicknamePostText(
 ): string {
   return by.id === person.id
     ? `${by.nickname} changed their nickname to ${next}`
-    : `${by.nickname} changed ${person.nickname}’s nickname to ${next}`;
+    : `${by.nickname} changed ${possessive(person.nickname)} nickname to ${next}`;
 }
 
 function NicknameSheet({ person, onClose }: { person: PersonProfile; onClose: () => void }) {

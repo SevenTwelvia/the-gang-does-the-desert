@@ -63,26 +63,31 @@ export async function prepareMedia(
     for (const f of files) {
       checkBlob(f.blob);
       const size = f.blob.size;
-      if (!(f.done && f.uploadId)) {
-        const id = await runUpload({
-          transport,
-          blob: f.blob,
-          meta: {
-            purpose: 'chat',
-            mime: f.mime,
-            ...(num(f.width) ? { width: num(f.width) } : {}),
-            ...(num(f.height) ? { height: num(f.height) } : {}),
-            ...(f.durationMs !== null && f.durationMs >= 0
-              ? { durationMs: Math.round(f.durationMs) }
-              : {}),
-          },
-          id: f.uploadId,
-          onStarted: async (newId) => {
-            f.uploadId = newId;
-            await save();
-          },
-          onProgress: (received) => setUploadProgress(item.clientId, (before + received) / total),
-        });
+      // Always asked again, even for a file that finished uploading: the server throws away
+      // a finished upload no message has used within a day, and then this starts it afresh
+      // (the file is still here). One that's still there answers "done" straight away.
+      const id = await runUpload({
+        transport,
+        blob: f.blob,
+        meta: {
+          purpose: 'chat',
+          mime: f.mime,
+          ...(num(f.width) ? { width: num(f.width) } : {}),
+          ...(num(f.height) ? { height: num(f.height) } : {}),
+          ...(f.durationMs !== null && f.durationMs >= 0
+            ? { durationMs: Math.round(f.durationMs) }
+            : {}),
+        },
+        id: f.uploadId,
+        signal: ctx.signal,
+        onStarted: async (newId) => {
+          f.uploadId = newId;
+          f.done = false;
+          await save();
+        },
+        onProgress: (received) => setUploadProgress(item.clientId, (before + received) / total),
+      });
+      if (f.uploadId !== id || !f.done) {
         f.uploadId = id;
         f.done = true;
         await save();
@@ -116,6 +121,7 @@ export async function prepareVoice(
       blob: data.blob,
       meta: { purpose: 'voice', mime: data.mime, durationMs: Math.round(data.durationMs) },
       id: uploadId,
+      signal: ctx.signal,
       onStarted: async (id) => {
         uploadId = id;
         await ctx.save({ ...data, uploadId: id });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
 import type { OutboxItem } from '../lib/outbox';
 import { DUSTY, msg } from '../screens/chat/testMessages';
 import {
@@ -6,12 +7,15 @@ import {
   applyPage,
   applyToThread,
   inMainChat,
+  markRead,
   mergeIntoWindow,
   mergeMessages,
   pendingFor,
+  resetChatSession,
   withPending,
   type ChatWindow,
 } from './chat';
+import { signedOut } from './queries';
 
 const win = (over: Partial<ChatWindow> = {}): ChatWindow => ({
   messages: [],
@@ -159,5 +163,35 @@ describe('the chat message store', () => {
     const items = [pending('main0000', 1), pending('thread00', 2, 'root')];
     expect(pendingFor(items, null).map((i) => i.clientId)).toEqual(['main0000']);
     expect(pendingFor(items, 'root').map((i) => i.clientId)).toEqual(['thread00']);
+  });
+});
+
+describe('marking read across sign-ins in one tab', () => {
+  afterEach(() => {
+    resetChatSession();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('forgets the last person’s read point when they sign out', async () => {
+    vi.useFakeTimers();
+    const sent: number[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_path: string, init?: RequestInit) => {
+        sent.push((JSON.parse(String(init?.body)) as { seq: number }).seq);
+        return new Response(JSON.stringify({ lastReadSeq: 0, unread: 0 }), { status: 200 });
+      }),
+    );
+    const client = new QueryClient();
+    // Big Mike reads up to 900.
+    markRead(client, 900);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sent).toEqual([900]);
+    // He signs out; Sandy signs in on the same tab and reads up to 500.
+    signedOut(client);
+    markRead(client, 500);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sent).toEqual([900, 500]);
   });
 });

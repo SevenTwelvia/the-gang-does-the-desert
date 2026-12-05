@@ -248,6 +248,8 @@ export async function openStorage(): Promise<OutboxStorage> {
 export interface PrepareContext {
   /** Saves new progress (an upload id, bytes sent) so a restart picks up from there. */
   save: (data: unknown) => Promise<void>;
+  /** Aborted when the outbox stops (signing out): uploads end at once. */
+  signal?: AbortSignal;
 }
 
 /** Runs before the POST and returns what it adds to the message (e.g. the finished uploads). */
@@ -280,6 +282,7 @@ export class Outbox {
   private flushing: Promise<void> | null = null;
   private again = false;
   private stopped = false;
+  private readonly abort = new AbortController();
   readonly ready: Promise<void>;
   private readonly now: () => number;
   private readonly online: () => boolean;
@@ -322,9 +325,18 @@ export class Outbox {
     this.listeners.forEach((l) => l());
   }
 
+  /**
+   * Saves an item. A stopped outbox (its person signed out) writes nothing more: a send still
+   * finishing would otherwise put the message, files and all, back on the device.
+   */
+  private persist(item: OutboxItem): Promise<void> {
+    if (this.stopped) return Promise.resolve();
+    return this.deps.storage.put(item).catch(() => undefined);
+  }
+
   private replace(item: OutboxItem): void {
     this.set(this.items.map((i) => (i.clientId === item.clientId ? item : i)));
-    void this.deps.storage.put(item).catch(() => undefined);
+    void this.persist(item);
   }
 
   /** Queues a message (writtenAt is now, the tap) and starts sending it. */
@@ -344,10 +356,7 @@ export class Outbox {
     };
     this.set([...this.items, item]);
     // Saved first, so closing the app straight after doesn't lose it.
-    void this.deps.storage
-      .put(item)
-      .catch(() => undefined)
-      .then(() => this.flush());
+    void this.persist(item).then(() => this.flush());
     return item;
   }
 
@@ -406,6 +415,7 @@ export class Outbox {
               if (current)
                 this.replace({ ...current, prepare: { kind: item.prepare!.kind, data } });
             },
+            signal: this.abort.signal,
           });
         }
         const message = await this.deps.send({
@@ -446,8 +456,15 @@ export class Outbox {
     };
   }
 
+  /** Stops sending and saving (signing out, or someone else signing in), and ends uploads. */
   stop(): void {
     this.stopped = true;
+    this.abort.abort();
+  }
+
+  /** Resolves once a send that was running has finished (or given up). */
+  settled(): Promise<void> {
+    return (this.flushing ?? Promise.resolve()).catch(() => undefined);
   }
 }
 
@@ -489,9 +506,23 @@ export function currentOutbox(): Outbox | null {
 
 /** Signing out: forget everything waiting on this device. */
 export function clearOutbox(): void {
-  current?.stop();
+  const prev = current;
+  prev?.stop();
   current = null;
   void sharedStorage()
     .then((s) => s.clear())
     .catch(() => undefined);
+  // A save already on its way when the outbox stopped could land after the clear: once the
+  // send that was running settles, drop that outbox's items again (by id, so anything a new
+  // sign-in has queued since stays).
+  if (prev) {
+    const ids = prev.snapshot().map((i) => i.clientId);
+    void prev
+      .settled()
+      .then(async () => {
+        const s = await sharedStorage();
+        await Promise.all(ids.map((id) => s.remove(id)));
+      })
+      .catch(() => undefined);
+  }
 }

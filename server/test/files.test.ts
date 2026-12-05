@@ -37,6 +37,31 @@ describe('file store', () => {
     expect(t.s.files.readRange('missing', 0, 1)).toBeNull();
   });
 
+  it.skipIf(!fs.existsSync('/proc/self/fd'))(
+    'closes a stream’s file however it ends, even destroyed before the first read',
+    async () => {
+      const bytes = crypto.randomBytes(2 * CHUNK);
+      const id = t.s.files.put(
+        { kind: 'test', mime: 'application/octet-stream', bytes, createdBy: null },
+        1,
+      );
+      const open = () => fs.readdirSync('/proc/self/fd').length;
+      const settle = () => new Promise((r) => setTimeout(r, 10));
+      await settle();
+      const before = open();
+      for (let i = 0; i < 20; i++) t.s.files.stream(id, 0, CHUNK)!.destroy();
+      await settle();
+      expect(open()).toBe(before);
+      // Read to the end, and destroyed half-way.
+      for await (const _ of t.s.files.stream(id, 0, 2 * CHUNK - 1)!) void _;
+      const half = t.s.files.stream(id, 0, 2 * CHUNK - 1)!;
+      half.once('data', () => half.destroy());
+      await new Promise((r) => half.once('close', r));
+      await settle();
+      expect(open()).toBe(before);
+    },
+  );
+
   it('writes pieces that read back like any file, and refuses tampering', () => {
     const bytes = crypto.randomBytes(2 * CHUNK + 10);
     const f = t.s.files.beginPieces();

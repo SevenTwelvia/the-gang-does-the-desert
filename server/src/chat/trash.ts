@@ -1,11 +1,13 @@
 import { CHAT_TRASH_DAYS } from '@dg/shared';
 import type { Services } from '../services';
+import { dropOrphanPreviews } from './previews';
 import { announce, getMessage, parseData, touch, type MessageRow } from './repo';
 
 /**
  * Empties the chat's 30-day trash (requirements §4 and §8): unsent and removed messages lose
  * their text, details, files, reactions, votes, pins, bookmarks, live location and search entry
- * for good. The trace ("Message deleted" / "Removed by admin") stays. Returns how many.
+ * for good, and their link's preview once no other message shows it. The trace ("Message
+ * deleted" / "Removed by admin") stays. Returns how many.
  */
 export function eraseChatTrash(s: Services): number {
   const cutoff = s.now() - CHAT_TRASH_DAYS * 24 * 3_600_000;
@@ -15,6 +17,8 @@ export function eraseChatTrash(s: Services): number {
     )
     .all(cutoff) as MessageRow[];
   for (const m of due) eraseMessage(s, m);
+  // Their links' previews go too, once no other message shows them.
+  if (due.length) dropOrphanPreviews(s);
   return due.length;
 }
 

@@ -120,6 +120,36 @@ describe('chat pushes', () => {
     expect(Object.keys(pushed()).sort()).toEqual(['mari', 'owner']);
   });
 
+  it('opens a thread-only reply in its thread, and @mentions reach people outside the thread', async () => {
+    const root = await say(mari, 'Firewood plan');
+    await settle();
+    pushed();
+    const reply = await say(theo, { text: 'I’ll bring some', threadId: root.id });
+    await settle();
+    expect(pushed().mari!.url).toBe(`/chat/thread/${root.id}?m=${reply.id}`);
+    // Dustin hasn't written in the thread, but he's mentioned by name.
+    const ask = await say(mari, {
+      text: 'Hey @Dustin can you bring the axe?',
+      threadId: root.id,
+      mentions: [g.id.owner],
+    });
+    await settle();
+    const got = pushed();
+    expect(Object.keys(got).sort()).toEqual(['owner', 'theo']);
+    expect(got.owner).toMatchObject({
+      title: 'Marisol mentioned you',
+      url: `/chat/thread/${root.id}?m=${ask.id}`,
+    });
+    // @everyone in a thread-only reply stays with the thread (Dustin still hasn't written in it).
+    await say(theo, { text: '@everyone look', threadId: root.id });
+    await settle();
+    expect(Object.keys(pushed())).toEqual(['mari']);
+    // Messages in the chat open there.
+    const plain = await say(theo, 'Back in the chat');
+    await settle();
+    expect(pushed().mari!.url).toBe(`/chat?m=${plain.id}`);
+  });
+
   it('skips people with the chat on screen, and guests outside their window', async () => {
     const live = await connect(t, theo);
     await live.next('hello');
@@ -205,6 +235,26 @@ describe('the live channel', () => {
       seq: reply.seq,
     });
     a.close();
+    b.close();
+  });
+
+  it('sends read points only to people who can see that place in the chat', async () => {
+    // Jess is a guest who isn't going: she has no window.
+    const jess = await joinAsGuest(t, owner, g.trip.id);
+    const guestLive = await connect(t, jess.client);
+    const b = await connect(t, theo);
+    await guestLive.next('hello');
+    await b.next('hello');
+    const m = await say(owner, 'Members only');
+    await ok(mari.post('/api/chat/read', { seq: m.seq }));
+    expect(await b.next('chat-read')).toMatchObject({ userId: g.id.mari, seq: m.seq });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(guestLive.events.filter((x) => x.type === 'chat-read')).toEqual([]);
+    // And her own read point can't go past what she can see.
+    expect(await ok(jess.client.post('/api/chat/read', { seq: 10_000 }))).toMatchObject({
+      lastReadSeq: 0,
+    });
+    guestLive.close();
     b.close();
   });
 });

@@ -5,7 +5,7 @@ import { conflict, forbidden, parse, tooMany } from '../http/errors';
 import type { Services } from '../services';
 import { currentTrip, toLite } from '../trips/repo';
 import type { UserRow } from '../users/repo';
-import { chatViewer, visibleSql, type Viewer } from './access';
+import { canPost, chatViewer, visibleSql, type Viewer } from './access';
 import {
   announce,
   endLocation,
@@ -28,12 +28,15 @@ function shareOf(s: Services, messageId: string): LocationRow | undefined {
 
 /** Live locations shared now that the viewer can see (Home during the trip, the badge). */
 export function liveShares(s: Services, v: Viewer): ChatBadge['live'] {
+  // Guests see where people are only while their window is open.
+  if (!canPost(v)) return [];
   const now = s.now();
   const vis = visibleSql(v, 'm');
   const rows = s.db
     .prepare(
       `SELECT l.* FROM live_locations l JOIN messages m ON m.id = l.message_id
-       WHERE l.stopped_at IS NULL AND m.deleted IS NULL AND ${vis.sql}
+       JOIN users u ON u.id = l.user_id
+       WHERE l.stopped_at IS NULL AND m.deleted IS NULL AND u.status = 'active' AND ${vis.sql}
        ORDER BY l.updated_at DESC`,
     )
     .all(...vis.params) as LocationRow[];
@@ -94,7 +97,8 @@ export function registerLocationRoutes(app: FastifyInstance, s: Services): void 
         .run(input.lat, input.lon, input.accuracyM, now, m.id);
       return touch(s.db, m.id);
     });
-    announce(s, m, rev);
+    // The new position goes only to people who may see it now.
+    announce(s, m, rev, undefined, true);
     return toMessage(s, v, getMessage(s.db, m.id)!);
   });
 

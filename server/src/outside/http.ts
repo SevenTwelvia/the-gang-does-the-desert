@@ -441,14 +441,17 @@ function requestOnce(
                 return;
               }
               const encoding = (header('content-encoding') ?? '').toLowerCase();
-              const stream =
+              // A few KB of brotli can unpack to gigabytes: the decoder is torn down the moment
+              // we have enough, and nothing it makes after that is kept.
+              const decoder =
                 encoding === 'gzip' || encoding === 'x-gzip'
-                  ? res.pipe(zlib.createGunzip())
+                  ? zlib.createGunzip()
                   : encoding === 'deflate'
-                    ? res.pipe(zlib.createInflate())
+                    ? zlib.createInflate()
                     : encoding === 'br'
-                      ? res.pipe(zlib.createBrotliDecompress())
-                      : res;
+                      ? zlib.createBrotliDecompress()
+                      : null;
+              const stream = decoder ? res.pipe(decoder) : res;
               const parts: Buffer[] = [];
               let size = 0;
               let settled = false;
@@ -456,21 +459,25 @@ function requestOnce(
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
+                stream.removeAllListeners('data');
+                if (decoder) {
+                  res.unpipe(decoder);
+                  decoder.destroy();
+                }
+                req.destroy();
                 if (err) fail(err);
                 else done(Buffer.concat(parts).subarray(0, opts.maxBytes));
+                parts.length = 0;
               };
               const timer = setTimeout(
-                () => {
-                  req.destroy();
-                  finish(new PreviewRefused('timed out'));
-                },
+                () => finish(new PreviewRefused('timed out')),
                 Math.max(1, deadline - Date.now()),
               );
               stream.on('data', (chunk: Buffer) => {
+                if (settled) return;
                 parts.push(chunk);
                 size += chunk.length;
                 if (size > opts.maxBytes) {
-                  req.destroy();
                   finish(opts.truncate ? null : new PreviewRefused('too big'));
                 }
               });

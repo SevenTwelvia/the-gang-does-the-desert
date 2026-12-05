@@ -84,13 +84,14 @@ export function requirePost(v: Viewer): void {
 
 export interface VisibleRow {
   written_at: number;
-  trip_id: string | null;
+  /** The trip an automatic post is about (kept even once the trip is deleted). */
+  about_trip: string | null;
 }
 
 export function canSeeMessage(v: Viewer, m: VisibleRow): boolean {
   if (v.user.status !== 'active') return false;
   if (v.member) return true;
-  if (m.trip_id !== null && !v.tripIds.has(m.trip_id)) return false;
+  if (m.about_trip !== null && !v.tripIds.has(m.about_trip)) return false;
   return v.windows.some((w) => w.from <= m.written_at && m.written_at <= w.to);
 }
 
@@ -105,8 +106,8 @@ export function visibleSql(v: Viewer, alias = 'm'): { sql: string; params: (numb
   const windows = v.windows.map(() => `${alias}.written_at BETWEEN ? AND ?`).join(' OR ');
   const trips = [...v.tripIds];
   const tripSql = trips.length
-    ? `${alias}.trip_id IS NULL OR ${alias}.trip_id IN (${trips.map(() => '?').join(', ')})`
-    : `${alias}.trip_id IS NULL`;
+    ? `${alias}.about_trip IS NULL OR ${alias}.about_trip IN (${trips.map(() => '?').join(', ')})`
+    : `${alias}.about_trip IS NULL`;
   return {
     sql: `((${windows}) AND (${tripSql}))`,
     params: [...v.windows.flatMap((w) => [w.from, w.to]), ...trips],

@@ -23,6 +23,7 @@ import {
   userPasskeys,
 } from '../auth/webauthn';
 import { postSystemSafely } from '../chat/posts';
+import { endUserLocations } from '../chat/repo';
 import { tx } from '../db';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
 import { requestOrigin } from '../http/origin';
@@ -268,6 +269,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
       now,
     );
     s.hub.signOut(auth.user.id);
+    endUserLocations(s, auth.user.id, now);
     s.hub.broadcast({ type: 'people-changed' });
     clearSessionCookie(req, reply);
     return { ok: true };

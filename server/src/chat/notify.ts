@@ -19,9 +19,10 @@ export function isMuted(row: Pick<MuteRow, 'muted_until'> | undefined, now: numb
 
 /**
  * Who gets a push for a new message (requirements §8 and §12): everyone who can see it except
- * the writer (thread-only replies: just the thread's first writer and its repliers), unless the
- * chat is on their screen now, or (without an @mention of them or @everyone) they turned Chat
- * off, muted the chat or chose mentions only. Guests only for messages inside their window.
+ * the writer (thread-only replies: just the thread's first writer and its repliers, plus anyone
+ * @mentioned by name, since @mentions always notify), unless the chat is on their screen now, or
+ * (without an @mention of them or @everyone) they turned Chat off, muted the chat or chose
+ * mentions only. Guests only for messages inside their window.
  */
 export function pushRecipients(
   s: Services,
@@ -48,7 +49,8 @@ export function pushRecipients(
   for (const v of activeViewers(s)) {
     const u = v.user;
     if (u.id === m.author_id) continue;
-    if (inThread && !inThread.has(u.id)) continue;
+    // @everyone in a thread-only reply stays with the thread; a personal @mention doesn't.
+    if (inThread && !inThread.has(u.id) && !ids.has(u.id)) continue;
     if (!canSeeMessage(v, m)) continue;
     if (s.hub.isViewing(u.id)) continue;
     const mentioned = everyone || ids.has(u.id);
@@ -59,6 +61,17 @@ export function pushRecipients(
     out.push({ user: u, mentioned });
   }
   return out;
+}
+
+/**
+ * Where tapping a message's push opens: the message in the chat, or, for a reply only in its
+ * thread, the thread at that reply (the web app's messagePath does the same).
+ */
+export function messageUrl(m: Pick<MessageRow, 'id' | 'thread_id' | 'in_chat'>): string {
+  const id = encodeURIComponent(m.id);
+  return m.thread_id && m.in_chat === 0
+    ? `/chat/thread/${encodeURIComponent(m.thread_id)}?m=${id}`
+    : `/chat?m=${id}`;
 }
 
 /** What the lock screen shows: who, and the text (spoilers hidden) or what was sent. */
@@ -72,7 +85,7 @@ export function pushFor(
   return {
     title: mentioned ? `${author.nickname} mentioned you` : author.nickname,
     body: body.slice(0, Math.min(MESSAGE_MAX, 300)),
-    url: `/chat?m=${m.id}`,
+    url: messageUrl(m),
     tag: 'chat',
     kind: 'message',
     name: author.nickname,

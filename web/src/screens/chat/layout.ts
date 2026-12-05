@@ -3,6 +3,7 @@
 // the chat shows (late messages, typing, member counts, guest banners, one-line summaries).
 
 import {
+  compareMessages,
   formatClock,
   monthDay,
   parseMessage,
@@ -112,6 +113,61 @@ export function firstUnread(
     ({ m, pending }) => !pending && m.seq > readSeq && m.author?.id !== meId && m.deleted === null,
   );
   return hit?.m.id ?? null;
+}
+
+/**
+ * How far the chat can be marked read, given the messages that have been on screen (by id).
+ * The read point is one arrival number (seq) while the list is in written order, so a late
+ * message (written long ago, arrived last) sits high up with the highest seq: marking read up
+ * to it would skip everything below it that hasn't been seen. So the read point stops just
+ * before the first unread message (by arrival) that hasn't been on screen, and never goes past
+ * the newest one that has. With more to load below (`hasAfter`), it also stays at or below the
+ * last loaded message's seq: messages not loaded yet usually arrived after it. 0: nothing to mark.
+ */
+export function readUpTo(
+  list: readonly ShownMessage[],
+  opts: { readSeq: number; seen: ReadonlySet<string>; meId: string; hasAfter: boolean },
+): number {
+  let seenMax = 0;
+  let unseen = Infinity;
+  let last = 0;
+  for (const { m, pending } of list) {
+    if (pending) continue;
+    last = m.seq;
+    if (opts.seen.has(m.id)) seenMax = Math.max(seenMax, m.seq);
+    else if (m.seq > opts.readSeq && m.author?.id !== opts.meId && m.deleted === null) {
+      unseen = Math.min(unseen, m.seq);
+    }
+  }
+  let target = Math.min(seenMax, unseen - 1);
+  if (opts.hasAfter) target = Math.min(target, last);
+  return target > opts.readSeq ? target : 0;
+}
+
+/**
+ * Messages from other people that showed up in the list since it was last laid out (`known`):
+ * candidates for "1 earlier message arrived". Not an older page loaded by scrolling up: while
+ * there's more to load above, a message arriving live is only merged in at or below the top of
+ * the loaded stretch (api/chat.ts mergeIntoWindow), so anything new above that top (`top.first`
+ * before the change) came with the page.
+ */
+export function newArrivals(
+  list: readonly ShownMessage[],
+  opts: {
+    known: ReadonlySet<string>;
+    top: { first: ChatMessage | undefined; hasBefore: boolean };
+    meId: string;
+  },
+): ShownMessage[] {
+  const { first, hasBefore } = opts.top;
+  return list.filter(
+    ({ m, pending }) =>
+      !pending &&
+      !opts.known.has(m.id) &&
+      m.author !== null &&
+      m.author.id !== opts.meId &&
+      !(hasBefore && first !== undefined && compareMessages(m, first) < 0),
+  );
 }
 
 /** The rows of the message list, top to bottom. */
