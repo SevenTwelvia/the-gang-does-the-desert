@@ -98,6 +98,7 @@ The app's image is private, so TrueNAS needs a read-only key to your GitHub pack
 
      The `/data` line gets the `desert-gang` dataset and the `/keys` line gets `desert-gang-keys`. Don't swap them, and don't use the same path for both.
    - `TZ` to your time zone, if it isn't `America/Los_Angeles`;
+   - if port `30080` is already taken on your NAS (or you'd rather use another), the number before the colon in `'30080:8080'`, for example `'31080:8080'`. Leave `8080` as it is, and use your number as the Forward Port in step 4;
    - while the app is still being built (before the first release), `:latest` at the end of the `image` line to `:edge`. That's the test version, updated with every change.
 2. In TrueNAS: **Apps**, **Discover Apps**, **Custom App**, **Install via YAML**.
    - Name: `desert-gang`
@@ -115,7 +116,7 @@ In NPM: **Hosts**, **Proxy Hosts**, **Add Proxy Host**.
   - Domain Names: `desert.yourdomain.com`
   - Scheme: `http`
   - Forward Hostname / IP: your NAS's address on your home network (like `192.168.1.10`)
-  - Forward Port: `30080`
+  - Forward Port: `30080` (or the number you chose in step 3)
   - **Websockets Support: on.** Without it, new alerts and changes only show up after a refresh.
   - Block Common Exploits: on
 - **SSL** tab:

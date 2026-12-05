@@ -6,7 +6,8 @@ services:
     image: ghcr.io/seventwelvia/the-gang-does-the-desert:latest
     restart: unless-stopped
     ports:
-      # Nginx Proxy Manager sends your web address to this port on the NAS.
+      # Nginx Proxy Manager sends your web address to this port on the NAS. To use another
+      # port, change only 30080 (and NPM's Forward Port to match); leave 8080 as it is.
       - '30080:8080'
     environment:
       # Your time zone, for times in the logs and the server tools.
