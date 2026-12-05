@@ -1,15 +1,10 @@
-import { Images, MessageCircle, Trophy } from 'lucide-react';
+import { Images, Trophy } from 'lucide-react';
 
 const TABS = {
   media: {
     title: 'Media',
     icon: Images,
     text: 'Everyone’s photos and videos, by day, are on the way.',
-  },
-  chat: {
-    title: 'Chat',
-    icon: MessageCircle,
-    text: 'The group chat, with GIFs, voice notes, polls and pins, is on the way.',
   },
   prizes: {
     title: 'Prizes',

@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 
-/** Events the server pushes over the live channel. Chat, typing, ceremony etc. arrive later. */
+/** Events the server pushes over the live channel. The ceremony etc. arrive later. */
 export type LiveEvent =
   | { type: 'hello'; userId: string; serverTime: number }
   | { type: 'notification'; id: string }
@@ -13,21 +13,38 @@ export type LiveEvent =
    * Pools, pledges, payments or the money history of a trip changed. Only people still in the
    * group who can see that trip get it (guests don't learn of other trips).
    */
-  | { type: 'money-changed'; tripId: string };
+  | { type: 'money-changed'; tripId: string }
+  /**
+   * A chat message changed (new, edited, reacted to…): the app catches up with
+   * GET /api/chat/changes?since=. Only people who can see the message get it.
+   */
+  | { type: 'chat'; rev: number }
+  /** Someone is typing in the chat (threadId null) or in a thread. */
+  | { type: 'typing'; userId: string; nickname: string; threadId: string | null }
+  /** Someone's read point moved ("Seen by"). */
+  | { type: 'chat-read'; userId: string; seq: number };
+
+/** One open app. `viewing` is set while the chat (or a thread) is on its screen. */
+export interface LiveConnection {
+  ws: WebSocket;
+  sessionId: string;
+  viewing: boolean;
+}
 
 /** Keeps each signed-in person's open live connections (phones, laptops, the TV). */
 export class LiveHub {
-  private readonly sockets = new Map<string, Set<{ ws: WebSocket; sessionId: string }>>();
+  private readonly sockets = new Map<string, Set<LiveConnection>>();
 
-  add(userId: string, sessionId: string, ws: WebSocket): void {
+  add(userId: string, sessionId: string, ws: WebSocket): LiveConnection {
     let set = this.sockets.get(userId);
     if (!set) this.sockets.set(userId, (set = new Set()));
-    const entry = { ws, sessionId };
+    const entry: LiveConnection = { ws, sessionId, viewing: false };
     set.add(entry);
     ws.on('close', () => {
       set.delete(entry);
       if (!set.size) this.sockets.delete(userId);
     });
+    return entry;
   }
 
   send(userId: string, event: LiveEvent): void {
@@ -49,6 +66,19 @@ export class LiveHub {
       if (!allow(userId)) continue;
       for (const { ws } of set) if (ws.readyState === ws.OPEN) ws.send(data);
     }
+  }
+
+  /** People with at least one open app. */
+  connectedUsers(): string[] {
+    return [...this.sockets.keys()];
+  }
+
+  /** Whether the chat is on one of this person's screens now (so a chat push isn't needed). */
+  isViewing(userId: string): boolean {
+    for (const c of this.sockets.get(userId) ?? []) {
+      if (c.viewing && c.ws.readyState === c.ws.OPEN) return true;
+    }
+    return false;
   }
 
   /** Tells and disconnects a person's connections, e.g. when their access ends. */

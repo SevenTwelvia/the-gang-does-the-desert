@@ -9,6 +9,7 @@ import { registerServiceWorker } from './lib/updates';
 import { ToastProvider } from './session';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/chat.css';
 
 applyAppearance(storedAppearance());
 listenForInstallPrompt();

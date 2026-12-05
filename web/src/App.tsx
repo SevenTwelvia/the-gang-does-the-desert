@@ -21,6 +21,7 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
+import { useChatBadge, useOutboxRunner } from './api/chat';
 import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
 import { AppIcon, Avatar } from './components/art';
 import { Button, Spinner, cx } from './components/ui';
@@ -69,6 +70,9 @@ const NewPool = lazy(() =>
 const EditPool = lazy(() =>
   import('./screens/money/PoolForm').then((m) => ({ default: m.EditPool })),
 );
+const Chat = lazy(() => import('./screens/chat/Chat').then((m) => ({ default: m.Chat })));
+const ChatThread = lazy(() => import('./screens/chat/Thread').then((m) => ({ default: m.Thread })));
+const ChatPins = lazy(() => import('./screens/chat/Pins').then((m) => ({ default: m.Pins })));
 const RecoverySheet = lazy(() =>
   import('./screens/RecoverySheet').then((m) => ({ default: m.RecoverySheet })),
 );
@@ -110,6 +114,8 @@ function Offline({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
 function SignedInEffects({ me }: { me: Me }) {
   const client = useQueryClient();
   useLiveUpdates(me.id);
+  // Chat messages written with no signal keep trying to send, whichever screen is open.
+  useOutboxRunner(me.id);
   const push = usePushStatus();
   const home = useHome();
   const cover = home.data?.mode === 'none' ? null : (home.data?.current?.cover ?? null);
@@ -204,11 +210,19 @@ function Root() {
   );
 }
 
-/** Counts on the tabs: Money shows who the viewer owes plus payments waiting for their Got it. */
+/**
+ * Counts on the tabs: Money shows who the viewer owes plus payments waiting for their Got it;
+ * Chat shows unread messages (kept fresh by live updates).
+ */
 function useTabBadges(): Record<string, { count: number; label: string }> {
   const home = useHome();
+  const chat = useChatBadge();
+  const badges: Record<string, { count: number; label: string }> = {};
   const money = home.data?.money?.badge ?? 0;
-  return money ? { '/money': { count: money, label: `Money, ${money} to do` } } : {};
+  if (money) badges['/money'] = { count: money, label: `Money, ${money} to do` };
+  const unread = chat.data?.unread ?? 0;
+  if (unread) badges['/chat'] = { count: unread, label: `Chat, ${unread} unread` };
+  return badges;
 }
 
 function TabBar({ highlight }: { highlight: string | null }) {
@@ -333,7 +347,9 @@ const routes: RouteObject[] = [
           { path: 'money/pools/:id', element: <Pool /> },
           { path: 'money/pools/:id/edit', element: <EditPool /> },
           { path: 'media', element: <ComingSoon tab="media" /> },
-          { path: 'chat', element: <ComingSoon tab="chat" /> },
+          { path: 'chat', element: <Chat /> },
+          { path: 'chat/thread/:id', element: <ChatThread /> },
+          { path: 'chat/pins', element: <ChatPins /> },
           { path: 'prizes', element: <ComingSoon tab="prizes" /> },
           { path: 'settings', element: <Settings /> },
           { path: 'settings/passkeys', element: <PasskeySettings /> },

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -27,7 +28,13 @@ const EnvSchema = z.object({
   SETUP_CODE: z.string().optional(),
   LOG_LEVEL: LogLevel.default('info'),
   APP_VERSION: z.string().default('dev'),
+  /** GIPHY key for GIF search, which phones do straight with GIPHY (requirements §4). */
   GIPHY_API_KEY: z.string().optional(),
+  /** whisper.cpp's whisper-cli and its model file, for voice-note transcripts. */
+  WHISPER_BIN: z.string().optional(),
+  WHISPER_MODEL: z.string().optional(),
+  /** ffmpeg, for converting chat videos and voice notes. */
+  FFMPEG_BIN: z.string().optional(),
   /** OpenRouteService key, for the in-app route preview (free account). */
   ORS_API_KEY: z.string().optional(),
   /**
@@ -50,6 +57,13 @@ export interface Config {
   logLevel: z.infer<typeof LogLevel>;
   version: string;
   orsApiKey: string | null;
+  /** GIPHY: the key phones search with, and the API they call (the fake one in tests). */
+  giphyApiKey: string | null;
+  giphyBase: string;
+  /** Voice-note transcripts need both (see whisperReady); ffmpeg converts chat media. */
+  whisperBin: string | null;
+  whisperModel: string | null;
+  ffmpegBin: string;
   /** Tests only: one address that stands in for every outside service. */
   outsideServicesUrl: string | null;
 }
@@ -68,6 +82,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .map((x) => x.trim())
       .filter(Boolean);
   const allowed = list(e.ALLOWED_HOSTS).map((h) => h.toLowerCase());
+  const outside = e.OUTSIDE_SERVICES_URL?.replace(/\/+$/, '') || null;
   return {
     production,
     port: e.PORT,
@@ -82,6 +97,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel: e.LOG_LEVEL,
     version: e.APP_VERSION,
     orsApiKey: e.ORS_API_KEY?.trim() || null,
-    outsideServicesUrl: e.OUTSIDE_SERVICES_URL?.replace(/\/+$/, '') || null,
+    giphyApiKey: e.GIPHY_API_KEY?.trim() || null,
+    giphyBase: outside ? `${outside}/giphy` : 'https://api.giphy.com',
+    whisperBin: e.WHISPER_BIN?.trim() || null,
+    whisperModel: e.WHISPER_MODEL?.trim() || null,
+    ffmpegBin: e.FFMPEG_BIN?.trim() || 'ffmpeg',
+    outsideServicesUrl: outside,
   };
+}
+
+/** Transcripts are made only when whisper-cli and its model are both really there. */
+export function whisperReady(config: Pick<Config, 'whisperBin' | 'whisperModel'>): boolean {
+  if (!config.whisperBin || !config.whisperModel) return false;
+  return fs.existsSync(config.whisperBin) && fs.existsSync(config.whisperModel);
 }

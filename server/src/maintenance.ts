@@ -1,12 +1,18 @@
+import { endExpiredLocations } from './chat/repo';
+import { eraseChatTrash } from './chat/trash';
 import { sendMoneyReminders } from './money/reminders';
 import { purgeDeletedComments, purgeDeletedPools } from './money/repo';
 import type { Services } from './services';
 import { sendTripReminders } from './trips/reminders';
+import { purgeUploads } from './uploads/repo';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Hourly tidy-up of expired sign-in data and old logs, and emptying the 30-day trash. */
+/**
+ * Hourly tidy-up of expired sign-in data and old logs, emptying the 30-day trash (pools,
+ * comments, chat messages), ending live locations and dropping stale uploads.
+ */
 export function runMaintenance(s: Services): void {
   const now = s.now();
   const { db } = s;
@@ -23,6 +29,10 @@ export function runMaintenance(s: Services): void {
   s.limits.sweep(DAY);
   purgeDeletedPools(db, s.files, now);
   purgeDeletedComments(db, now);
+  // Chat: the 30-day trash, live locations that ran out, and uploads nobody finished or used.
+  eraseChatTrash(s);
+  endExpiredLocations(s);
+  purgeUploads(db, s.files, now);
 }
 
 /**

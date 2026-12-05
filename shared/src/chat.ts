@@ -193,6 +193,8 @@ export type SystemPost =
       mode: 'pledge' | 'even' | 'optin';
       bought: boolean;
       goalCents: number;
+      /** An even split's share when it was posted ("$25 each"). */
+      eachCents?: number | null;
       payBy: string | null;
     }
   | {
@@ -324,6 +326,11 @@ export interface GuestWindow {
   person: PersonLite;
   tripId: string;
   tripName: string;
+  /**
+   * False: a guest on the trip who hasn't RSVP'd going yet ("Hasn't RSVP'd going yet"); `from`
+   * is 0 then, and `to` and `lastDay` say where the window would end.
+   */
+  going: boolean;
   /** When they RSVP'd going. */
   from: number;
   /** The end of the window's last day, camp time. */

@@ -6,6 +6,7 @@ import {
   coverQuerySchema,
   createTripSchema,
   dayLabel,
+  guestChatEndSchema,
   formatCoordinates,
   rsvpSchema,
   todayIn,
@@ -19,6 +20,8 @@ import {
   type TripSummary,
 } from '@dg/shared';
 import { requireAdmin, requireAuth } from '../auth/guards';
+import { chatFileAllowed, sendRanged } from '../chat/files';
+import { currentRev } from '../chat/repo';
 import { tx } from '../db';
 import { sniffImage } from '../files/store';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
@@ -36,6 +39,7 @@ import {
   canSeeTrip,
   dates,
   getTrip,
+  guestChatLastDay,
   isTripGuest,
   organizers,
   rsvpOf,
@@ -404,18 +408,64 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     } else if (!canRsvp(s.db, user, trip, now)) {
       throw new HttpError(409, 'conflict', 'This trip is over, so answers are final.');
     }
+    // going_at starts a guest's chat window (requirements §12): kept while they stay going,
+    // cleared by "not going", so going again opens a new window from then.
     s.db
       .prepare(
-        `INSERT INTO rsvps (trip_id, user_id, status, first_at, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO rsvps (trip_id, user_id, status, first_at, updated_at, updated_by, going_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (trip_id, user_id) DO UPDATE SET status = excluded.status,
-           updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+           updated_at = excluded.updated_at, updated_by = excluded.updated_by,
+           going_at = CASE WHEN excluded.status = 'going'
+             THEN coalesce(rsvps.going_at, excluded.going_at) ELSE NULL END`,
       )
-      .run(trip.id, targetId, input.status, now, now, user.id);
+      .run(
+        trip.id,
+        targetId,
+        input.status,
+        now,
+        now,
+        user.id,
+        input.status === 'going' ? now : null,
+      );
     changed();
     // Even splits follow who's going, and only people going pledge or opt in.
     moneyChanged(s, trip);
     return { trip: toTrip(s.db, trip, user, now) };
+  });
+
+  // ---- The guest chat window (admins move its last day; null goes back to a week after) ----
+
+  app.put('/api/trips/:id/guest-chat', async (req): Promise<{ trip: Trip }> => {
+    const auth = requireAdmin(req);
+    const trip = seeTrip(s, auth.user, (req.params as { id: string }).id);
+    const { guestChatEnd } = parse(guestChatEndSchema, req.body);
+    if (guestChatEnd !== null && guestChatEnd < trip.start_date) {
+      throw badRequest('The guest chat window can’t end before the trip starts.', 'guestChatEnd');
+    }
+    const now = s.now();
+    if (guestChatEnd !== trip.guest_chat_end) {
+      const before = guestChatLastDay(trip);
+      tx(s.db, () => {
+        s.db
+          .prepare('UPDATE trips SET guest_chat_end = ?, updated_at = ? WHERE id = ?')
+          .run(guestChatEnd, now, trip.id);
+        const after = guestChatLastDay({ ...trip, guest_chat_end: guestChatEnd });
+        if (after !== before) {
+          logEdit(
+            s,
+            trip.id,
+            auth.user.id,
+            [{ field: 'Guest chat ends', from: dayLabel(before), to: dayLabel(after) }],
+            now,
+          );
+        }
+      });
+      changed();
+      // Guests' views of the chat change: their apps reload it.
+      s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
+    }
+    return { trip: toTrip(s.db, getTrip(s.db, trip.id)!, auth.user, now) };
   });
 
   // ---- Guests (admins) ----
@@ -556,11 +606,16 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
 
   /**
    * Stored files, for people who can see the trip where they're used: trip covers, and pool
-   * receipts and photos (not those of deleted pools). Everyone else gets a 404.
+   * receipts and photos (not those of deleted pools); and chat files for people who can see
+   * them. Everyone else gets a 404.
    */
   app.get('/api/files/:id', async (req, reply) => {
     const { user } = requireAuth(req);
     const { id } = req.params as { id: string };
+    // Chat photos, videos, voice notes, emoji, stickers, GIFs and preview pictures (with Range).
+    const chat = chatFileAllowed(s, user, id);
+    if (chat === false) throw notFound();
+    if (chat === true) return sendRanged(s, req, reply, id);
     const trip =
       (s.db.prepare('SELECT * FROM trips WHERE cover_file_id = ?').get(id) as
         TripRow | undefined) ?? poolFileTrip(s.db, id);

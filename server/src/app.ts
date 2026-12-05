@@ -8,6 +8,9 @@ import type { ApiErrorBody } from '@dg/shared';
 import { registerAuthLoader } from './auth/guards';
 import { registerAuthRoutes } from './auth/routes';
 import { registerAdminRoutes } from './admin/routes';
+import { registerAssetRoutes } from './chat/assets';
+import { registerChatRoutes } from './chat/routes';
+import { registerSearchRoutes } from './chat/search';
 import { HttpError } from './http/errors';
 import { maskUrl, registerSecurity } from './http/security';
 import { registerLiveRoutes } from './live/routes';
@@ -21,6 +24,7 @@ import { createServices, type Services } from './services';
 import { registerSystemRoutes } from './system/routes';
 import { registerUserRoutes } from './users/routes';
 import { registerTripRoutes } from './trips/routes';
+import { registerUploadRoutes } from './uploads/routes';
 import { registerWeatherRoutes } from './weather/routes';
 import { registerJobs } from './maintenance';
 import type { FetchFn } from './outside/http';
@@ -135,6 +139,10 @@ export async function buildApp(
     registerTripRoutes(api, s);
     registerWeatherRoutes(api, s);
     registerMoneyRoutes(api, s);
+    registerChatRoutes(api, s);
+    registerAssetRoutes(api, s);
+    registerSearchRoutes(api, s);
+    registerUploadRoutes(api, s);
   });
 
   const webDir = s.config.webDir;

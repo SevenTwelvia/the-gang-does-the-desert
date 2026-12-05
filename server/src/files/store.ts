@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import type { DB } from '../db';
 import { newId } from '../util/crypto';
 
@@ -15,7 +16,7 @@ import { newId } from '../util/crypto';
  * reordered or cut off without the read failing.
  */
 const MAGIC = Buffer.from('DGF1');
-const CHUNK = 64 * 1024;
+export const CHUNK = 64 * 1024;
 const TAG = 16;
 
 export interface FileRow {
@@ -63,11 +64,7 @@ export class FileStore {
     const id = newId();
     const key = crypto.randomBytes(32);
     const prefix = crypto.randomBytes(8);
-    const header = Buffer.alloc(16);
-    MAGIC.copy(header, 0);
-    header.writeUInt32BE(CHUNK, 4);
-    prefix.copy(header, 8);
-    const parts: Buffer[] = [header];
+    const parts: Buffer[] = [header(prefix)];
     const count = Math.max(1, Math.ceil(args.bytes.length / CHUNK));
     for (let i = 0; i < count; i++) {
       const plain = args.bytes.subarray(i * CHUNK, (i + 1) * CHUNK);
@@ -126,6 +123,186 @@ export class FileStore {
     this.db.prepare('DELETE FROM files WHERE id = ?').run(id);
     fs.rmSync(this.pathFor(id), { force: true });
   }
+
+  // ---- Resumable uploads: the same format, written a piece at a time ----
+
+  /**
+   * Starts a file that arrives in pieces (chat videos, voice notes). The header goes on disk now;
+   * the key (wrapped) and nonce prefix are for the caller to keep (the `uploads` row) until the
+   * last piece is in. The partial file survives restarts.
+   */
+  beginPieces(): PiecesFile {
+    const id = newId();
+    const key = crypto.randomBytes(32);
+    const noncePrefix = crypto.randomBytes(8);
+    const file = this.pathFor(id);
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file, header(noncePrefix), { mode: 0o600 });
+    return { fileId: id, wrappedKey: this.wrap(id, key), noncePrefix };
+  }
+
+  /**
+   * Writes one piece at `offset` (a multiple of 64 KiB). Each 64 KiB chunk goes to its own place
+   * in the file, so writing the same piece again after a dropped connection is harmless. The
+   * declared size tells which chunk is the last.
+   */
+  writePiece(f: PiecesFile & { size: number }, offset: number, bytes: Buffer): void {
+    if (offset % CHUNK !== 0) throw new Error('Pieces must start on a chunk boundary.');
+    if (offset + bytes.length > f.size) throw new Error('The piece runs past the file’s size.');
+    const key = this.unwrap(f.fileId, f.wrappedKey);
+    const lastIndex = chunkCount(f.size) - 1;
+    const fd = fs.openSync(this.pathFor(f.fileId), 'r+');
+    try {
+      for (let at = 0; at < bytes.length; at += CHUNK) {
+        const index = (offset + at) / CHUNK;
+        const plain = bytes.subarray(at, at + CHUNK);
+        // Only the file's last chunk may be short.
+        if (plain.length < CHUNK && index !== lastIndex) throw new Error('Short piece.');
+        const c = crypto.createCipheriv('aes-256-gcm', key, nonce(f.noncePrefix, index));
+        c.setAAD(chunkAad(f.fileId, index, index === lastIndex));
+        const sealed = Buffer.concat([c.update(plain), c.final(), c.getAuthTag()]);
+        fs.writeSync(fd, sealed, 0, sealed.length, HEADER + index * (CHUNK + TAG));
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  /** Records a finished file, so it can be read like any other. */
+  finishPieces(
+    f: PiecesFile,
+    args: { kind: string; mime: string; size: number; createdBy: string | null },
+    now: number,
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO files (id, kind, mime, size, wrapped_key, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(f.fileId, args.kind, args.mime, args.size, f.wrappedKey, args.createdBy, now);
+  }
+
+  /** Throws away a file that never finished (it has no record yet). */
+  discardPieces(fileId: string): void {
+    fs.rmSync(this.pathFor(fileId), { force: true });
+  }
+
+  /**
+   * Bytes start..end (inclusive) of a stored file, decrypting only the chunks they touch.
+   * Null when the file is gone.
+   */
+  readRange(id: string, start: number, end: number): Buffer | null {
+    const row = this.row(id);
+    if (!row) return null;
+    const last = Math.min(end, row.size - 1);
+    if (start > last) return Buffer.alloc(0);
+    let fd: number;
+    try {
+      fd = fs.openSync(this.pathFor(id), 'r');
+    } catch {
+      return null;
+    }
+    try {
+      return this.decryptRange(fd, row, start, last);
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  /** A stream of bytes start..end (inclusive), for serving videos and voice notes. */
+  stream(id: string, start: number, end: number): Readable | null {
+    const row = this.row(id);
+    if (!row) return null;
+    let fd: number;
+    try {
+      fd = fs.openSync(this.pathFor(id), 'r');
+    } catch {
+      return null;
+    }
+    const last = Math.min(end, row.size - 1);
+    const step = 16 * CHUNK;
+    const decrypt = (from: number, to: number) => this.decryptRange(fd, row, from, to);
+    function* pieces(): Generator<Buffer> {
+      try {
+        for (let at = start; at <= last; at += step) {
+          yield decrypt(at, Math.min(last, at + step - 1));
+        }
+      } finally {
+        fs.closeSync(fd);
+      }
+    }
+    return Readable.from(pieces(), { objectMode: false });
+  }
+
+  /** Decrypts a whole file to a path (a private temporary copy for ffmpeg or Whisper). */
+  decryptToFile(id: string, target: string): boolean {
+    const row = this.row(id);
+    if (!row) return false;
+    let fd: number;
+    try {
+      fd = fs.openSync(this.pathFor(id), 'r');
+    } catch {
+      return false;
+    }
+    const out = fs.openSync(target, 'w', 0o600);
+    try {
+      const step = 16 * CHUNK;
+      for (let at = 0; at < row.size; at += step) {
+        const part = this.decryptRange(fd, row, at, Math.min(row.size - 1, at + step - 1));
+        fs.writeSync(out, part);
+      }
+    } finally {
+      fs.closeSync(fd);
+      fs.closeSync(out);
+    }
+    return true;
+  }
+
+  private decryptRange(fd: number, row: FileRow, start: number, last: number): Buffer {
+    const head = Buffer.alloc(HEADER);
+    fs.readSync(fd, head, 0, HEADER, 0);
+    if (!head.subarray(0, 4).equals(MAGIC)) throw new Error(`File ${row.id} is not readable.`);
+    const chunk = head.readUInt32BE(4);
+    const prefix = head.subarray(8, 16);
+    const key = this.unwrap(row.id, row.wrapped_key);
+    const lastIndex = Math.max(1, Math.ceil(row.size / chunk)) - 1;
+    const out: Buffer[] = [];
+    for (let i = Math.floor(start / chunk); i <= Math.floor(last / chunk); i++) {
+      const plainLen = i === lastIndex ? row.size - i * chunk : chunk;
+      const sealed = Buffer.alloc(plainLen + TAG);
+      const got = fs.readSync(fd, sealed, 0, sealed.length, HEADER + i * (chunk + TAG));
+      if (got !== sealed.length) throw new Error(`File ${row.id} is cut short.`);
+      const d = crypto.createDecipheriv('aes-256-gcm', key, nonce(prefix, i));
+      d.setAAD(chunkAad(row.id, i, i === lastIndex));
+      d.setAuthTag(sealed.subarray(plainLen));
+      const plain = Buffer.concat([d.update(sealed.subarray(0, plainLen)), d.final()]);
+      const from = i === Math.floor(start / chunk) ? start - i * chunk : 0;
+      const to = i === Math.floor(last / chunk) ? last - i * chunk + 1 : plain.length;
+      out.push(plain.subarray(from, to));
+    }
+    return Buffer.concat(out);
+  }
+}
+
+/** A file being written in pieces: what the uploads row keeps until it's finished. */
+export interface PiecesFile {
+  fileId: string;
+  wrappedKey: Buffer;
+  noncePrefix: Buffer;
+}
+
+const HEADER = 16;
+
+function header(prefix: Buffer): Buffer {
+  const h = Buffer.alloc(HEADER);
+  MAGIC.copy(h, 0);
+  h.writeUInt32BE(CHUNK, 4);
+  prefix.copy(h, 8);
+  return h;
+}
+
+function chunkCount(size: number): number {
+  return Math.max(1, Math.ceil(size / CHUNK));
 }
 
 function nonce(prefix: Buffer, index: number): Buffer {
@@ -151,5 +328,17 @@ export function sniffImage(bytes: Buffer): 'image/jpeg' | 'image/png' | 'image/w
     bytes.subarray(8, 12).toString('latin1') === 'WEBP'
   )
     return 'image/webp';
+  return null;
+}
+
+/** Custom emoji, stickers and house GIFs may also be GIFs, and house GIFs MP4 videos. */
+export function sniffAsset(
+  bytes: Buffer,
+): 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif' | 'video/mp4' | null {
+  const image = sniffImage(bytes);
+  if (image) return image;
+  const start = bytes.subarray(0, 6).toString('latin1');
+  if (start === 'GIF87a' || start === 'GIF89a') return 'image/gif';
+  if (bytes.length > 12 && bytes.subarray(4, 8).toString('latin1') === 'ftyp') return 'video/mp4';
   return null;
 }
