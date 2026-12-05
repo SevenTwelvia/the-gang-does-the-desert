@@ -161,6 +161,8 @@ export interface MediaTile {
   /** A chat photo or video sent with "Also add to Media". */
   fromChat: boolean;
   mine: boolean;
+  /** When it went to the trash (trash tiles; erased MEDIA_TRASH_DAYS later), else null. */
+  deletedAt?: number | null;
 }
 
 export interface MediaComment {

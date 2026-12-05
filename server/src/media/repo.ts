@@ -192,6 +192,7 @@ function tileOf(d: TileData, v: MediaViewer, r: MediaRow): MediaTile {
     hidden: r.hidden_at !== null,
     fromChat: r.source === 'chat',
     mine: r.uploader_id === v.user.id,
+    deletedAt: r.deleted_at,
   };
 }
 
