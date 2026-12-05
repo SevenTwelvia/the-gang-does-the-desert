@@ -125,6 +125,7 @@ function answer(path: string, init?: RequestInit): unknown {
         alerts: [],
         hiddenAlerts: [],
         money: null,
+        media: null,
       };
     default:
       return {};

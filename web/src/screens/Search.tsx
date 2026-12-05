@@ -1,6 +1,6 @@
 // Search (design/mockups/Search.dc.html): one box for the whole app, across all trips. Results
-// come grouped Chat (text, voice-note transcripts, GIF titles, polls, automatic posts), Money
-// (pools) and People, with tabs to see one group, and recent searches kept on this phone.
+// come grouped Chat (text, voice-note transcripts, GIF titles, polls, automatic posts), Media
+// (captions, hashtags, people tagged), Money (pools) and People, with tabs to see one group, and recent searches kept on this phone.
 
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -11,6 +11,7 @@ import {
   CircleDollarSign,
   CircleX,
   History,
+  Images,
   Megaphone,
   MessageCircle,
   Search as SearchIcon,
@@ -31,6 +32,8 @@ import {
   excerpt,
   highlight,
   loadRecent,
+  mediaResultLine,
+  mediaResultTitle,
   personResultLine,
   planSection,
   poolResultLines,
@@ -41,7 +44,7 @@ import {
   type SearchTab,
 } from './search';
 
-const TABS: readonly SearchTab[] = ['all', 'chat', 'money', 'people'];
+const TABS: readonly SearchTab[] = ['all', 'chat', 'media', 'money', 'people'];
 
 function Marked({ text, words }: { text: string; words: readonly string[] }) {
   return (
@@ -163,6 +166,7 @@ export function Search() {
   const words = searchWordsOf(data?.query ?? q);
   const typed = text.trim();
   const chat = data ? planSection(data.chat, tab, 'chat') : null;
+  const media = data ? planSection(data.media, tab, 'media') : null;
   const pools = data ? planSection(data.pools, tab, 'money') : null;
   const people = data ? planSection(data.people, tab, 'people') : null;
   const any = data ? totalResults(data) > 0 : false;
@@ -213,8 +217,8 @@ export function Search() {
 
       {!typed ? (
         <p className="search-hint">
-          Searches chat (including voice-note transcripts and GIF titles), pools and people, across
-          all trips.
+          Searches chat (including voice-note transcripts and GIF titles), photo captions and tags,
+          pools and people, across all trips.
         </p>
       ) : results.isError && !data ? (
         <Banner tone="warning">{errorMessage(results.error)}</Banner>
@@ -224,7 +228,9 @@ export function Search() {
         <div className="search-none" role="status">
           <SearchIcon size={28} aria-hidden="true" />
           <span className="search-none-title">No matches for “{data.query}”</span>
-          <span className="search-none-sub">Not even a tumbleweed. Try a name or a pool.</span>
+          <span className="search-none-sub">
+            Not even a tumbleweed. Try a name, a #hashtag or a pool.
+          </span>
         </div>
       ) : (
         <>
@@ -259,6 +265,57 @@ export function Search() {
                           <Marked text={chatText(hit, me.id, words)} words={words} />
                         </span>
                         <span className="row-sub">{chatResultLine(hit, me.id, now)}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </Group>
+          ) : null}
+          {media ? (
+            <Group
+              icon={<Images size={16} aria-hidden="true" />}
+              title="Media"
+              count={`${media.total} · captions and tags`}
+              onSeeAll={media.seeAll ? () => setTab('media') : null}
+            >
+              {media.shown.map((hit) => {
+                const t = hit.item;
+                const to = `/media/item/${encodeURIComponent(t.id)}`;
+                return (
+                  <li key={t.id}>
+                    <Link
+                      className="row search-row"
+                      to={to}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        open(to);
+                      }}
+                    >
+                      {t.thumb ? (
+                        <img className="search-media-thumb" src={t.thumb} alt="" loading="lazy" />
+                      ) : (
+                        <span className="search-media-thumb" aria-hidden="true" />
+                      )}
+                      <span className="row-main">
+                        <span className="row-title search-row-strong">
+                          {t.type === 'video' && t.caption.trim() ? (
+                            <span className="visually-hidden">Video: </span>
+                          ) : null}
+                          <Marked text={mediaResultTitle(hit)} words={words} />
+                        </span>
+                        <span className="row-sub">
+                          <Marked
+                            text={mediaResultLine(
+                              hit,
+                              me.id,
+                              currentTripId,
+                              data?.people ?? [],
+                              words,
+                            )}
+                            words={words}
+                          />
+                        </span>
                       </span>
                     </Link>
                   </li>

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { shortRange, tripDates, weekdayShort, type Trip } from '@dg/shared/client';
-import { CircleCheck, Download, History, Pencil } from 'lucide-react';
+import { CircleCheck, Download, History, Images, Pencil } from 'lucide-react';
 import { errorMessage } from '../api/client';
+import { useBestOf } from '../api/media';
 import { useMoney, useTrip, useWeather } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
+import { MediaTileLink } from './media/Tile';
 import { cantConfirm, didntArrive } from './money/HomeCard';
 import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/parts';
 import {
@@ -208,6 +210,56 @@ function TripMoneyTab({ trip }: { trip: Trip }) {
   );
 }
 
+/** Shown in the strip; Best of keeps up to 24. */
+const STRIP_MAX = 6;
+
+/** The trip's Best of (Past-Trip mockup), and the way into its Media. */
+function TripBestOf({ trip }: { trip: Trip }) {
+  const best = useBestOf(trip.id);
+  const items = best.data ?? [];
+  const year = tripYear(trip);
+  const mediaLink = `/media?trip=${encodeURIComponent(trip.id)}`;
+  if (!items.length) {
+    if (best.isPending) return null;
+    return (
+      <div className="list">
+        <RowLink
+          to={mediaLink}
+          icon={<Images size={18} aria-hidden="true" />}
+          title="Photos & videos"
+          sub={`Open ${year} in Media`}
+        />
+      </div>
+    );
+  }
+  return (
+    <section className="best-strip" aria-labelledby="past-best-h">
+      <div className="best-strip-head">
+        <div>
+          <h2 id="past-best-h">Best of {year}</h2>
+          <span className="footnote muted">Most-favorited photos & videos</span>
+        </div>
+        <Link to={mediaLink} className="card-link best-strip-link">
+          Open in Media
+        </Link>
+      </div>
+      <div className="past-best-row">
+        {items.slice(0, STRIP_MAX).map((t, i) => (
+          <MediaTileLink key={t.id} tile={t} className={i === 0 ? 'best-tile-wide' : 'best-tile'} />
+        ))}
+      </div>
+      {items.length > STRIP_MAX ? (
+        <Link
+          to={`/media/best?trip=${encodeURIComponent(trip.id)}`}
+          className="footnote past-best-all"
+        >
+          See all {items.length} in Best of
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
 function WhoWent({ trip }: { trip: Trip }) {
   const [names, setNames] = useState(true);
   const people = trip.rsvp.going;
@@ -291,7 +343,12 @@ function TripPage({ trip }: { trip: Trip }) {
           ]}
           onChange={setTab}
         />
-        {tab === 'people' ? <WhoWent trip={trip} /> : null}
+        {tab === 'people' ? (
+          <>
+            <TripBestOf trip={trip} />
+            <WhoWent trip={trip} />
+          </>
+        ) : null}
         {tab === 'weather' ? <TripWeather trip={trip} /> : null}
         {tab === 'money' ? <TripMoneyTab trip={trip} /> : null}
         {trip.offRamp ? (
@@ -304,7 +361,7 @@ function TripPage({ trip }: { trip: Trip }) {
           </div>
         ) : null}
         <p className="footnote muted center">
-          Winners, photos and Desert Wrapped show here once those parts of the app arrive.
+          Winners and Desert Wrapped show here once those parts of the app arrive.
         </p>
         {trip.organizers.length ? (
           <div className="cluster footnote muted">

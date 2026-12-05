@@ -14,8 +14,9 @@ import {
   type Trip,
   type TripSetupData,
 } from '@dg/shared/client';
-import { ChevronLeft, ChevronRight, ImagePlus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImagePlus, Images, Trash2 } from 'lucide-react';
 import { api, errorMessage, isApiError } from '../api/client';
+import { mediaApi, useMediaTimeline } from '../api/media';
 import { keys, tripsChanged, useHome, usePeople, useTripSetup } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
@@ -41,6 +42,7 @@ import {
   guestEndRelative,
   guestWindowLine,
 } from './guestWindow';
+import { tileLabel } from './media/Tile';
 import { RsvpListSheet, rsvpLine, tripYear } from './trip/parts';
 
 const MapView = lazy(() => import('./trip/MapView'));
@@ -355,11 +357,78 @@ function TripForm({
   );
 }
 
+/** "Pick from Media": the trip's photos (ready, not hidden), newest first. */
+function MediaCoverSheet({
+  trip,
+  open,
+  onClose,
+  onPicked,
+}: {
+  trip: Trip;
+  open: boolean;
+  onClose: () => void;
+  onPicked: (t: Trip) => void;
+}) {
+  const timeline = useMediaTimeline(trip.id, { enabled: open });
+  const pick = useMutation({
+    mutationFn: (mediaId: string) => mediaApi.setCover(trip.id, mediaId),
+    onSuccess: (t) => {
+      onPicked(t);
+      onClose();
+    },
+  });
+  const photos = (timeline.data?.items ?? [])
+    .filter((i) => i.type === 'photo' && i.status === 'ready' && !i.hidden && i.thumb)
+    .reverse();
+  return (
+    <Sheet open={open} onClose={onClose} title="Pick a cover">
+      {timeline.data ? (
+        photos.length ? (
+          <div className="stack-sm">
+            <ul className="cover-media-grid" aria-label={`Photos in ${trip.name}`}>
+              {photos.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    className="cover-media-tile"
+                    aria-label={`Use as cover: ${tileLabel(p)}`}
+                    disabled={pick.isPending}
+                    onClick={() => pick.mutate(p.id)}
+                  >
+                    <img src={p.thumb!} alt="" loading="lazy" decoding="async" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <FormError message={pick.error ? errorMessage(pick.error) : null} />
+          </div>
+        ) : (
+          <p className="callout muted">
+            No photos in {trip.name}’s Media yet. Upload some, then pick one here.
+          </p>
+        )
+      ) : timeline.isPending ? (
+        <Spinner label="Loading the photos" />
+      ) : (
+        <Banner tone="info" title="Photos aren’t loading">
+          {errorMessage(timeline.error)}
+        </Banner>
+      )}
+    </Sheet>
+  );
+}
+
 /** The cover: picked on the phone, resized (which also drops the photo's location). */
 function CoverSection({ trip }: { trip: Trip }) {
   const client = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{ url: string; accent: string } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const saved = (t: Trip) => {
+    client.setQueryData<TripSetupData>(keys.tripSetup(trip.id), (s) => (s ? { ...s, trip: t } : s));
+    void client.invalidateQueries({ queryKey: keys.tripSetup(trip.id) });
+    tripsChanged(client);
+  };
   const upload = useMutation({
     mutationFn: async (file: File) => {
       const photo = await preparePhoto(file, COVER_MAX_PX);
@@ -388,7 +457,10 @@ function CoverSection({ trip }: { trip: Trip }) {
   const shown = preview?.url ?? trip.cover?.url ?? null;
   const colours = trip.cover ?? (preview ? { ...accentFrom(preview.accent) } : null);
   return (
-    <Section title="Cover photo" foot="The app takes its accent colour from the photo.">
+    <Section
+      title="Cover photo"
+      foot="The app takes its accent colour from the photo. No cover? The most-favorited photo is used."
+    >
       <div className="card stack">
         <div className="cover-pick">
           <span className="cover-thumb">
@@ -435,6 +507,14 @@ function CoverSection({ trip }: { trip: Trip }) {
           <Button
             small
             variant="secondary"
+            onClick={() => setPicking(true)}
+            icon={<Images size={18} aria-hidden="true" />}
+          >
+            Pick from Media
+          </Button>
+          <Button
+            small
+            variant="secondary"
             busy={upload.isPending}
             onClick={() => input.current?.click()}
             icon={<ImagePlus size={18} aria-hidden="true" />}
@@ -459,6 +539,12 @@ function CoverSection({ trip }: { trip: Trip }) {
           }
         />
       </div>
+      <MediaCoverSheet
+        trip={trip}
+        open={picking}
+        onClose={() => setPicking(false)}
+        onPicked={saved}
+      />
     </Section>
   );
 }
@@ -674,7 +760,13 @@ function ChangeLog({ data }: { data: TripSetupData }) {
   );
 }
 
-function DeleteTrip({ trip }: { trip: Trip }) {
+/** "and its 12 photos and videos" for the deletion confirmation. */
+function mediaGoes(n: number): string {
+  if (!n) return '';
+  return n === 1 ? ', and its one photo or video' : `, and its ${n} photos and videos`;
+}
+
+function DeleteTrip({ trip, mediaCount }: { trip: Trip; mediaCount: number }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
@@ -701,9 +793,9 @@ function DeleteTrip({ trip }: { trip: Trip }) {
       <Sheet open={confirm} onClose={() => setConfirm(false)} title="Delete this trip?">
         <div className="stack">
           <p className="callout">
-            {trip.name} goes away for good, with everyone’s RSVPs and its pools and payments. Only
-            trips that haven’t started can be deleted, and not once a payment on the trip is
-            confirmed: refund or forgive in Money instead.
+            {trip.name} goes away for good, with everyone’s RSVPs, its pools and payments
+            {mediaGoes(mediaCount)}. Only trips that haven’t started can be deleted, and not once a
+            payment on the trip is confirmed: refund or forgive in Money instead.
           </p>
           <FormError message={del.error ? errorMessage(del.error) : null} />
           <Button variant="danger" busy={del.isPending} onClick={() => del.mutate()}>
@@ -768,7 +860,7 @@ export function TripSetup() {
             }}
           />
           <ChangeLog data={data} />
-          <DeleteTrip trip={data.trip} />
+          <DeleteTrip trip={data.trip} mediaCount={data.mediaCount} />
         </>
       )}
     </div>

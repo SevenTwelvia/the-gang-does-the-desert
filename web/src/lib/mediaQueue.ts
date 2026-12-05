@@ -382,6 +382,11 @@ export class MediaQueueEngine {
 
   private hasFile = (id: string) => this.files.has(id);
 
+  /** Who uploaded it first: their nickname, or "you". */
+  private nameOf(p: { id: string; nickname: string }): string {
+    return p.id === this.userId ? 'you' : p.nickname;
+  }
+
   // ---- Saving ----
 
   private persist(e: StoredEntry): void {
@@ -705,7 +710,7 @@ export class MediaQueueEngine {
     if (item.status === 'duplicate') {
       this.update(id, {
         status: 'duplicate',
-        duplicateOf: item.duplicateOf?.uploader.nickname ?? null,
+        duplicateOf: item.duplicateOf ? this.nameOf(item.duplicateOf.uploader) : null,
         mediaId: item.duplicateOf?.id ?? item.id,
         error: null,
         offline: false,
@@ -768,7 +773,7 @@ export class MediaQueueEngine {
         if (dup) {
           this.update(id, {
             status: 'duplicate',
-            duplicateOf: dup.uploader.nickname,
+            duplicateOf: this.nameOf(dup.uploader),
             mediaId: dup.mediaId,
             checked: true,
           });
@@ -804,7 +809,7 @@ export class MediaQueueEngine {
         if (item.status === 'duplicate') {
           this.update(e.id, {
             status: 'duplicate',
-            duplicateOf: item.duplicateOf?.uploader.nickname ?? null,
+            duplicateOf: item.duplicateOf ? this.nameOf(item.duplicateOf.uploader) : null,
             followUpAt: null,
           });
         } else {
@@ -953,6 +958,11 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 const getView = () => current?.getView() ?? EMPTY;
+
+/** The queue as it is right now (for effects and handlers that run later). */
+export function mediaQueueNow(): MediaQueue {
+  return getView();
+}
 
 /** The signed-in person's queue, live. */
 export function useMediaQueue(): MediaQueue {

@@ -1,0 +1,108 @@
+// Words for the Upload screen and the drop zone (Media-Upload mockup): sizes, each file's status,
+// the queue's heading and the "Add details to all" summary. Pure, so they're tested
+// (uploadText.test.ts).
+
+import { listNames, plural } from '../../lib/format';
+import type { BatchDetails, QueueEntry } from '../../lib/mediaQueue';
+
+/** "640 KB", "2.8 MB", "486 MB", "1.2 GB". */
+export function fileSize(bytes: number): string {
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let n = bytes / 1024;
+  let unit = 0;
+  while (n >= 1000 && unit < units.length - 1) {
+    n /= 1024;
+    unit++;
+  }
+  if (bytes < 1024) return `${bytes} bytes`;
+  const shown = n >= 100 || unit === 0 ? Math.round(n) : Math.round(n * 10) / 10;
+  return `${shown} ${units[unit]}`;
+}
+
+const whenFmt = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/** "Fri, 9:58 AM": the file's own time, in the viewer's time zone. */
+export function fileTime(ms: number): string {
+  return whenFmt.format(ms);
+}
+
+export type StatusTone = 'done' | 'active' | 'muted' | 'danger';
+
+/** Not finished and not stopped: still on its way up. */
+const PENDING = new Set(['waiting', 'checking', 'uploading', 'saving', 'needs-file']);
+
+/** The line under a file in the queue ("Uploading 64%", "Video waits for photos first"…). */
+export function statusLine(
+  e: QueueEntry,
+  all: readonly QueueEntry[],
+): { text: string; tone: StatusTone } {
+  switch (e.status) {
+    case 'done':
+      return { text: 'Uploaded', tone: 'done' };
+    case 'uploading':
+      return { text: `Uploading ${Math.floor(e.progress * 100)}%`, tone: 'active' };
+    case 'checking':
+      return { text: 'Checking for duplicates…', tone: 'active' };
+    case 'saving':
+      return { text: 'Finishing…', tone: 'active' };
+    case 'duplicate':
+      return {
+        text: e.duplicateOf ? `Already uploaded by ${e.duplicateOf}` : 'Already uploaded',
+        tone: 'muted',
+      };
+    case 'failed':
+      return { text: e.error ?? 'This one didn’t upload.', tone: 'danger' };
+    case 'needs-file':
+      return { text: `Pick ${e.name} again to finish`, tone: 'danger' };
+    case 'waiting':
+      if (e.offline) return { text: 'Waiting for signal', tone: 'muted' };
+      if (e.kind === 'video' && all.some((o) => o.kind === 'photo' && PENDING.has(o.status))) {
+        return { text: 'Video waits for photos first', tone: 'muted' };
+      }
+      return { text: 'Waiting', tone: 'muted' };
+  }
+}
+
+/** The queue's heading: "3 waiting to upload", "1 didn’t upload", "All uploaded". */
+export function queueHeading(entries: readonly QueueEntry[], waiting: number): string {
+  if (waiting) return `${waiting} waiting to upload`;
+  const failed = entries.filter((e) => e.status === 'failed').length;
+  if (failed) return `${failed} didn’t upload`;
+  return entries.length ? 'All uploaded' : 'Nothing waiting to upload';
+}
+
+/** "Skipped 2 duplicates" with "Already uploaded by Sandy and Chef". */
+export function duplicatesNote(dups: readonly QueueEntry[]): { title: string; sub: string } {
+  const names = [...new Set(dups.map((d) => d.duplicateOf).filter((n): n is string => !!n))];
+  const sub = names.length
+    ? `Already uploaded by ${names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} others` : listNames(names)}`
+    : 'Already in this trip’s Media';
+  return { title: `Skipped ${plural(dups.length, 'duplicate')}`, sub };
+}
+
+/**
+ * Under "Add details to all": "No caption yet · You, Rattler · #dust", or what it's for when
+ * nothing is set.
+ */
+export function detailsSummary(
+  d: BatchDetails,
+  names: (id: string) => string,
+  count: number,
+): string {
+  const parts: string[] = [d.caption.trim() ? `“${d.caption.trim()}”` : 'No caption yet'];
+  if (d.tags.length) parts.push(d.tags.map(names).join(', '));
+  if (d.hashtags.length) parts.push(d.hashtags.map((h) => `#${h}`).join(' '));
+  if (parts.length > 1 || d.caption.trim()) return parts.join(' · ');
+  return count ? `Caption, people and hashtags for all ${count}` : 'Caption, people and hashtags';
+}
+
+/** "Copied to each of the 5. Edit any one later." */
+export function copiedNote(count: number): string {
+  if (count === 1) return 'Copied to the one waiting. Edit it later.';
+  if (count > 1) return `Copied to each of the ${count}. Edit any one later.`;
+  return 'Copied to each photo and video you add next. Edit any one later.';
+}

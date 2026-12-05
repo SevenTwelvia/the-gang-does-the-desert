@@ -1,7 +1,7 @@
 // The viewer's sheets: edit the caption and hashtags, tag people, share to the chat, and ask
 // for a take-down. Each answers the item as the server now has it (onDone), or shows the error.
 
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -42,6 +42,23 @@ export function EditSheet({
   onClose: () => void;
   tripHashtags: ReadonlyArray<{ tag: string }>;
 }) {
+  // The form mounts with each opening, so it starts from what's saved.
+  return (
+    <Sheet open={open} onClose={onClose} title="Edit caption">
+      <EditForm item={item} onClose={onClose} tripHashtags={tripHashtags} />
+    </Sheet>
+  );
+}
+
+function EditForm({
+  item,
+  onClose,
+  tripHashtags,
+}: {
+  item: MediaItem;
+  onClose: () => void;
+  tripHashtags: ReadonlyArray<{ tag: string }>;
+}) {
   const client = useQueryClient();
   const toast = useToast();
   const [caption, setCaption] = useState(item.caption);
@@ -50,14 +67,6 @@ export function EditSheet({
   const [busy, setBusy] = useState(false);
   const captionId = useId();
   const tagsId = useId();
-
-  // Each opening starts from what's saved.
-  useEffect(() => {
-    if (!open) return;
-    setCaption(item.caption);
-    setTags(hashtagText(item.hashtags));
-    setError(null);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const suggestions = hashtagSuggestions(tags, tripHashtags);
   const captionCheck = checkCaption(caption);
@@ -83,76 +92,65 @@ export function EditSheet({
   };
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title="Edit caption"
-      trailing={
-        <Button small variant="plain" busy={busy} onClick={() => void save()}>
-          Save
-        </Button>
-      }
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
     >
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <div className="field">
-          <label className="label" htmlFor={captionId}>
-            Caption
-          </label>
-          <textarea
-            id={captionId}
-            className="input textarea"
-            value={caption}
-            maxLength={MEDIA_CAPTION_MAX + 50}
-            placeholder={`Say something about this ${kindOf(item)}`}
-            onChange={(e) => setCaption(e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label className="label" htmlFor={tagsId}>
-            Hashtags
-          </label>
-          <input
-            id={tagsId}
-            className="input"
-            value={tags}
-            placeholder="#stars #firstnight"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-describedby={`${tagsId}-hint`}
-            onChange={(e) => setTags(e.target.value)}
-          />
-          <p className="hint" id={`${tagsId}-hint`}>
-            Letters, numbers and _, up to 10.
-          </p>
-          {suggestions.length ? (
-            <div className="media-suggest" role="group" aria-label="Hashtags in this trip">
-              {suggestions.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className="media-chip"
-                  aria-label={`Add #${t}`}
-                  onClick={() => setTags((s) => addHashtag(s, t))}
-                >
-                  #{t}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-        <FormError message={error} />
-        <Button type="submit" busy={busy}>
-          Save
-        </Button>
-      </form>
-    </Sheet>
+      <div className="field">
+        <label className="label" htmlFor={captionId}>
+          Caption
+        </label>
+        <textarea
+          id={captionId}
+          className="input textarea"
+          value={caption}
+          maxLength={MEDIA_CAPTION_MAX + 50}
+          placeholder={`Say something about this ${kindOf(item)}`}
+          onChange={(e) => setCaption(e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label className="label" htmlFor={tagsId}>
+          Hashtags
+        </label>
+        <input
+          id={tagsId}
+          className="input"
+          value={tags}
+          placeholder="#stars #firstnight"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-describedby={`${tagsId}-hint`}
+          onChange={(e) => setTags(e.target.value)}
+        />
+        <p className="hint" id={`${tagsId}-hint`}>
+          Letters, numbers and _, up to 10.
+        </p>
+        {suggestions.length ? (
+          <div className="media-suggest" role="group" aria-label="Hashtags in this trip">
+            {suggestions.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className="media-chip"
+                aria-label={`Add #${t}`}
+                onClick={() => setTags((s) => addHashtag(s, t))}
+              >
+                #{t}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <FormError message={error} />
+      <Button type="submit" busy={busy}>
+        Save
+      </Button>
+    </form>
   );
 }
 
@@ -239,22 +237,38 @@ export function ShareSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  const [sent, setSent] = useState<string | null>(null);
+  return (
+    <Sheet
+      open={open}
+      onClose={() => {
+        onClose();
+        setSent(null);
+      }}
+      title="Share to chat"
+      closeLabel={sent ? 'Done' : 'Cancel'}
+    >
+      <ShareForm item={item} sent={sent} onSent={setSent} />
+    </Sheet>
+  );
+}
+
+function ShareForm({
+  item,
+  sent,
+  onSent,
+}: {
+  item: MediaItem;
+  sent: string | null;
+  onSent: (messageId: string) => void;
+}) {
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
   // One id per message being written, so a retry after a network hiccup doesn't post twice.
-  const [clientId, setClientId] = useState(randomClientId);
+  const [clientId] = useState(randomClientId);
   const id = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    setText('');
-    setError(null);
-    setSent(null);
-    setClientId(randomClientId());
-  }, [open]);
 
   const send = async () => {
     const checked = checkMessageText(text);
@@ -263,7 +277,7 @@ export function ShareSheet({
     setError(null);
     try {
       const m = await mediaApi.share(item.id, clientId, checked.value);
-      setSent(m.id);
+      onSent(m.id);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -271,48 +285,44 @@ export function ShareSheet({
     }
   };
 
-  return (
-    <Sheet open={open} onClose={onClose} title="Share to chat" closeLabel={sent ? 'Done' : 'Cancel'}>
-      {sent ? (
-        <div className="stack" role="status">
-          <p className="lede">Shared in the chat.</p>
-          <Button onClick={() => void navigate(`/chat?m=${encodeURIComponent(sent)}`)}>
-            Open chat
-          </Button>
-        </div>
-      ) : (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          <div className="media-share-preview">
-            {item.thumb ? <img src={item.thumb} alt="" /> : null}
-            <span>
-              {item.caption ||
-                `${item.type === 'video' ? 'A video' : 'A photo'} by ${item.uploader.nickname}`}
-            </span>
-          </div>
-          <div className="field">
-            <label className="label" htmlFor={id}>
-              Add a message (optional)
-            </label>
-            <textarea
-              id={id}
-              className="input textarea"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </div>
-          <FormError message={error} />
-          <Button type="submit" busy={busy}>
-            Share to chat
-          </Button>
-        </form>
-      )}
-    </Sheet>
+  return sent ? (
+    <div className="stack" role="status">
+      <p className="lede">Shared in the chat.</p>
+      <Button onClick={() => void navigate(`/chat?m=${encodeURIComponent(sent)}`)}>
+        Open chat
+      </Button>
+    </div>
+  ) : (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      <div className="media-share-preview">
+        {item.thumb ? <img src={item.thumb} alt="" /> : null}
+        <span>
+          {item.caption ||
+            `${item.type === 'video' ? 'A video' : 'A photo'} by ${item.uploader.nickname}`}
+        </span>
+      </div>
+      <div className="field">
+        <label className="label" htmlFor={id}>
+          Add a message (optional)
+        </label>
+        <textarea
+          id={id}
+          className="input textarea"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      <FormError message={error} />
+      <Button type="submit" busy={busy}>
+        Share to chat
+      </Button>
+    </form>
   );
 }
 
@@ -326,18 +336,20 @@ export function TakedownSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Request take-down">
+      <TakedownForm item={item} onClose={onClose} />
+    </Sheet>
+  );
+}
+
+function TakedownForm({ item, onClose }: { item: MediaItem; onClose: () => void }) {
   const client = useQueryClient();
   const toast = useToast();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const id = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    setReason('');
-    setError(null);
-  }, [open]);
 
   const send = async () => {
     const checked = checkTakedownReason(reason);
@@ -355,34 +367,32 @@ export function TakedownSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Request take-down">
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <p className="callout muted">
-          Only {item.uploader.nickname} and the admins see who asked and why. You’ll hear what
-          they decide.
-        </p>
-        <div className="field">
-          <label className="label" htmlFor={id}>
-            Why? (optional)
-          </label>
-          <textarea
-            id={id}
-            className="input textarea"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </div>
-        <FormError message={error} />
-        <Button type="submit" busy={busy}>
-          Send request
-        </Button>
-      </form>
-    </Sheet>
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      <p className="callout muted">
+        Only {item.uploader.nickname} and the admins see who asked and why. You’ll hear what they
+        decide.
+      </p>
+      <div className="field">
+        <label className="label" htmlFor={id}>
+          Why? (optional)
+        </label>
+        <textarea
+          id={id}
+          className="input textarea"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </div>
+      <FormError message={error} />
+      <Button type="submit" busy={busy}>
+        Send request
+      </Button>
+    </form>
   );
 }

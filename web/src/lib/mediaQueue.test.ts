@@ -388,7 +388,11 @@ describe('the upload queue', () => {
 
   it('stops at a refusal until Retry', async () => {
     const t = setup();
-    t.uploads.failNext = new ApiError(400, 'bad_request', 'That isn’t a photo or video Media takes.');
+    t.uploads.failNext = new ApiError(
+      400,
+      'bad_request',
+      'That isn’t a photo or video Media takes.',
+    );
     t.q.add([photo('a.jpg')], TRIP);
     await t.settle();
     expect(t.entry('a.jpg')).toMatchObject({

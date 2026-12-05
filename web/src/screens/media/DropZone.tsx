@@ -1,17 +1,151 @@
-// STUB (wave 2, the queue agent replaces the implementation; keep this interface): drag and drop
-// photos and videos anywhere inside it to add them to the upload queue for `trip` (desktop).
-// Shows "Drop to upload to <trip>" while dragging, then "5 added to the upload queue for <trip>
-// · Change trip".
-import type { ReactNode } from 'react';
+// Drag and drop photos and videos anywhere inside it to add them to the upload queue for `trip`
+// (desktop; design/briefs/MEDIA-BUILD.md). Shows "Drop to upload to <trip>" while dragging, then
+// "5 added to the upload queue for <trip> · Change trip": the dropped files wait a few seconds
+// before starting, so Change trip can still move them. Drags without files are left alone.
+
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { CloudUpload, X } from 'lucide-react';
+import { useMediaQueue, refusedNote } from '../../lib/mediaQueue';
+import { cx } from '../../components/ui';
+import { UploadTripSheet, type UploadTrip } from './uploadParts';
+
+/** Dropped files wait this long before they start, while "Change trip" shows. */
+export const DROP_HOLD_MS = 10_000;
+
+const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
+
+interface Dropped {
+  ids: string[];
+  trip: UploadTrip;
+  refused: string;
+}
 
 export function MediaDropZone({
-  children,
+  trip,
   className,
+  children,
+  overlay = 'screen',
 }: {
   /** The trip files go to (null: no trip, dropping does nothing). */
   trip: { id: string; name: string } | null;
   className?: string;
   children: ReactNode;
+  /** Where "Drop to upload" shows: over the whole window (a screen), or over this box (a card). */
+  overlay?: 'screen' | 'box';
 }) {
-  return <div className={className}>{children}</div>;
+  const queue = useMediaQueue();
+  const [over, setOver] = useState(false);
+  const depth = useRef(0);
+  const [dropped, setDropped] = useState<Dropped | null>(null);
+  const [choosing, setChoosing] = useState(false);
+
+  // The note goes once the files have started (unless a trip is being picked).
+  useEffect(() => {
+    if (!dropped || choosing) return;
+    const t = window.setTimeout(() => setDropped(null), DROP_HOLD_MS);
+    return () => window.clearTimeout(t);
+  }, [dropped, choosing]);
+
+  if (!trip) return <div className={className}>{children}</div>;
+
+  const enter = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth.current++;
+    setOver(true);
+  };
+  const leave = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    depth.current = Math.max(0, depth.current - 1);
+    if (!depth.current) setOver(false);
+  };
+  const drop = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth.current = 0;
+    setOver(false);
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    const r = queue.add(files, trip, undefined, { holdMs: DROP_HOLD_MS });
+    const refused = r.refused.length
+      ? refusedNote(files.filter((f) => r.refused.includes(f.name)))
+      : '';
+    setDropped({ ids: r.ids, trip, refused });
+  };
+
+  // Over the whole window, it goes on <body> so no card or grid can cover it.
+  const dropOverlay = (
+    <div className={cx('drop-overlay', overlay === 'box' && 'drop-overlay-box')}>
+      <div className="drop-overlay-card">
+        <CloudUpload size={32} aria-hidden="true" />
+        <p>
+          Drop to upload to <strong>{trip.name}</strong>
+        </p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      className={cx('drop-zone', overlay === 'box' && 'drop-zone-box', className)}
+      onDragEnter={enter}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={leave}
+      onDrop={drop}
+    >
+      {children}
+      {over ? (overlay === 'box' ? dropOverlay : createPortal(dropOverlay, document.body)) : null}
+      {dropped
+        ? createPortal(
+            <div className="drop-note" role="status">
+              <p>
+                {dropped.ids.length ? (
+                  <>
+                    {dropped.ids.length} added to the upload queue for{' '}
+                    <strong>{dropped.trip.name}</strong>
+                  </>
+                ) : null}
+                {dropped.ids.length && dropped.refused ? ' · ' : null}
+                {dropped.refused}
+              </p>
+              {dropped.ids.length ? (
+                <button
+                  type="button"
+                  className="drop-note-button"
+                  onClick={() => setChoosing(true)}
+                >
+                  Change trip
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="drop-note-button"
+                onClick={() => setDropped(null)}
+                aria-label="Close"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>,
+            document.body,
+          )
+        : null}
+      <UploadTripSheet
+        open={choosing}
+        onClose={() => setChoosing(false)}
+        currentId={dropped?.trip.id ?? trip.id}
+        title="Upload these to"
+        onPick={(t) => {
+          setChoosing(false);
+          if (!dropped) return;
+          queue.moveTo(dropped.ids, t);
+          setDropped({ ...dropped, trip: t });
+        }}
+      />
+    </div>
+  );
 }

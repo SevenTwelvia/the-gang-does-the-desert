@@ -77,8 +77,9 @@ describe('filters', () => {
     expect(matchesFilter(t, { ...NO_FILTER, tag: 'firstnight' }, names, 'dusty')).toBe(true);
     expect(matchesFilter(t, { ...NO_FILTER, tag: 'stars' }, names, 'dusty')).toBe(false);
     expect(matchesFilter(t, { ...NO_FILTER, favOnly: true }, names, 'dusty')).toBe(false);
-    expect(matchesFilter(tile({ favorited: true }), { ...NO_FILTER, favOnly: true }, names, 'd'))
-      .toBe(true);
+    expect(
+      matchesFilter(tile({ favorited: true }), { ...NO_FILTER, favOnly: true }, names, 'd'),
+    ).toBe(true);
     expect(matchesFilter(t, { ...NO_FILTER, type: 'video' }, names, 'dusty')).toBe(false);
     expect(matchesFilter(t, { ...NO_FILTER, type: 'photo' }, names, 'dusty')).toBe(true);
     expect(isFiltered({ ...NO_FILTER, type: 'video' })).toBe(true);
@@ -97,7 +98,14 @@ describe('filters', () => {
   });
 
   it('round-trips through the URL, keeping the trip', () => {
-    const f = { by: 'sandy', who: null, tag: 'stars', favOnly: true, type: 'video' as const, q: 'x' };
+    const f = {
+      by: 'sandy',
+      who: null,
+      tag: 'stars',
+      favOnly: true,
+      type: 'video' as const,
+      q: 'x',
+    };
     const p = filterToParams(f, new URLSearchParams('trip=t1'));
     expect(p.get('trip')).toBe('t1');
     expect(filterFromParams(p)).toEqual(f);

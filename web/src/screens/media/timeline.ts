@@ -2,6 +2,8 @@
 // viewer, hashtags as typed, sizes and the trash's days left. Tested in timeline.test.ts.
 
 import {
+  dayLabel,
+  tripDayNumber,
   HASHTAGS_PER_ITEM_MAX,
   HASHTAG_MAX,
   MEDIA_TRASH_DAYS,
@@ -175,6 +177,15 @@ export function positionLabel(
   return `${where}${index + 1} of ${list.ids.length}`;
 }
 
+/** "Day 1" inside the trip's dates; other days keep their date ("Wed, Jan 26"). */
+export function dayShortName(
+  day: string,
+  trip: { startDate: string; endDate: string } | null | undefined,
+): string {
+  if (!trip || day < trip.startDate || day > trip.endDate) return dayLabel(day);
+  return `Day ${tripDayNumber(trip.startDate, day)}`;
+}
+
 /** A swipe's direction from where the finger went down and came up (null: not a swipe). */
 export function swipeDirection(dx: number, dy: number, min = 50): 'prev' | 'next' | null {
   if (Math.abs(dx) < min || Math.abs(dx) < Math.abs(dy) * 1.5) return null;
@@ -242,6 +253,11 @@ export function hashtagText(tags: readonly string[]): string {
   return tags.length ? `${tags.map((t) => `#${t}`).join(' ')} ` : '';
 }
 
+/** "Best of 2028": the trip's year. */
+export function bestOfTitle(trip: { startDate: string }): string {
+  return `Best of ${trip.startDate.slice(0, 4)}`;
+}
+
 // ---- Sizes and days ----
 
 /** "2.4 GB", "830 MB", "12 KB". */
@@ -277,5 +293,8 @@ export function trashLeftLabel(deletedAt: number, now: number): string {
 export function randomClientId(): string {
   const bytes = new Uint8Array(12);
   crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'[b & 63]).join('');
+  return Array.from(
+    bytes,
+    (b) => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'[b & 63],
+  ).join('');
 }

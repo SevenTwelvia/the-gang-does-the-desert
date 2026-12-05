@@ -288,6 +288,11 @@ export function messageSummary(m: ChatMessage, meId: string | null = null): stri
     case 'system':
       return m.system ? systemText(m.system, meId) : text();
     default:
+      // A Media item shared to the chat, with no words of its own.
+      if (m.media && !text()) {
+        const kind = m.media.type === 'video' ? 'Video' : 'Photo';
+        return m.media.caption.trim() ? `${kind} · ${m.media.caption.trim()}` : kind;
+      }
       return text();
   }
 }

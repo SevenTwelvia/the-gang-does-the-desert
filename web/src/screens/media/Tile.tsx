@@ -4,7 +4,15 @@
 
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Check, EyeOff, LoaderCircle, MessageCircle, Play, Star, TriangleAlert } from 'lucide-react';
+import {
+  Check,
+  EyeOff,
+  LoaderCircle,
+  MessageCircle,
+  Play,
+  Star,
+  TriangleAlert,
+} from 'lucide-react';
 import type { MediaTile as Tile } from '@dg/shared/client';
 import { cx } from '../../components/ui';
 
@@ -67,43 +75,43 @@ function TileFace({
       {tile.thumb ? (
         <img src={tile.thumb} alt="" loading="lazy" decoding="async" draggable={false} />
       ) : tile.status === 'failed' ? null : (
-        <span className="media-tile-state" aria-hidden="true">
+        <span className="mtile-state" aria-hidden="true">
           <LoaderCircle size={20} className="media-spin" />
           <span>Processing…</span>
         </span>
       )}
       {tile.hidden ? (
-        <span className="media-tile-hidden" aria-hidden="true">
+        <span className="mtile-hidden" aria-hidden="true">
           <EyeOff size={12} />
           Hidden
         </span>
       ) : null}
-      <span className="media-tile-marks" aria-hidden="true">
+      <span className="mtile-marks" aria-hidden="true">
         {showFavorites ? (
-          <span className="media-tile-pill">
+          <span className="mtile-pill">
             <Star size={10} fill="currentColor" />
             {tile.favorites}
           </span>
         ) : tile.favorited ? (
-          <span className="media-tile-dot">
+          <span className="mtile-dot">
             <Star size={12} fill="currentColor" />
           </span>
         ) : null}
         {showComments && tile.comments ? (
-          <span className="media-tile-pill">
+          <span className="mtile-pill">
             <MessageCircle size={11} />
             {tile.comments}
           </span>
         ) : null}
       </span>
       {tile.type === 'video' && tile.durationMs ? (
-        <span className="media-tile-duration" aria-hidden="true">
+        <span className="mtile-duration" aria-hidden="true">
           <Play size={10} fill="currentColor" />
           {formatDuration(tile.durationMs)}
         </span>
       ) : null}
       {check !== undefined ? (
-        <span className={cx('media-tile-check', check && 'is-on')} aria-hidden="true">
+        <span className={cx('mtile-check', check && 'is-on')} aria-hidden="true">
           {check ? <Check size={14} strokeWidth={3} /> : null}
         </span>
       ) : null}
@@ -132,7 +140,7 @@ export function MediaTileLink({
     <Link
       to={to ?? `/media/item/${encodeURIComponent(tile.id)}`}
       state={state}
-      className={cx('media-tile', tile.status !== 'ready' && 'is-pending', className)}
+      className={cx('mtile', tile.status !== 'ready' && 'is-pending', className)}
       aria-label={label ?? tileLabel(tile, { favoritesCount: showFavorites })}
     >
       <TileFace tile={tile} showFavorites={showFavorites} />
@@ -165,7 +173,7 @@ export function MediaTileButton({
     <button
       type="button"
       className={cx(
-        'media-tile',
+        'mtile',
         tile.status !== 'ready' && 'is-pending',
         (selecting ? selected : current) && 'is-marked',
       )}
@@ -187,8 +195,8 @@ export function MediaTileButton({
 /** The uploader's own file that couldn't be read: "Couldn't read this file", with Delete. */
 export function FailedTile({ tile, action }: { tile: Tile; action: ReactNode }) {
   return (
-    <div className="media-tile is-failed" role="group" aria-label={tileLabel(tile)}>
-      <span className="media-tile-state">
+    <div className="mtile is-failed" role="group" aria-label={tileLabel(tile)}>
+      <span className="mtile-state">
         <TriangleAlert size={18} aria-hidden="true" />
         <span>Couldn’t read this file</span>
         {action}

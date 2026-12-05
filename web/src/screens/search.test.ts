@@ -8,6 +8,8 @@ import {
   excerpt,
   highlight,
   loadRecent,
+  mediaResultLine,
+  mediaResultTitle,
   personResultLine,
   planSection,
   poolResultLines,
@@ -69,6 +71,7 @@ describe('search tabs and sections', () => {
     expect(searchTabs(results()).map((t) => t.label)).toEqual([
       'All 5',
       'Chat 3',
+      'Media 0',
       'Money 1',
       'People 1',
     ]);
@@ -127,6 +130,42 @@ describe('result lines', () => {
     expect(personResultLine(TUMBLE, 'p-me')).toBe('Member');
     expect(personResultLine({ ...TUMBLE, kind: 'guest' }, 'p-me')).toBe('Guest');
     expect(personResultLine(TUMBLE, 'p-tumble')).toBe('You');
+  });
+});
+
+describe('media results', () => {
+  const tile = {
+    id: 'i1',
+    tripId: 't28',
+    type: 'photo',
+    caption: 'Golden hour from the ridge\nwith everyone',
+    uploader: SUNNY,
+    day: '2028-01-27',
+    tagged: ['p-tumble'],
+    hashtags: ['sunset', 'ridge'],
+  } as unknown as SearchResults['media'][number]['item'];
+
+  it('says who, which day and what matched', () => {
+    const hit = { item: tile, tripName: 'Golden Hour', matchedIn: 'person' as const };
+    expect(mediaResultLine(hit, 'p-me', 't28', [TUMBLE], ['tumbleweed'])).toBe(
+      'Sunny · Thu, Jan 27 · tagged Tumbleweed',
+    );
+    expect(mediaResultLine({ ...hit, matchedIn: 'hashtag' }, 'p-sunny', 't29', [], ['#sun'])).toBe(
+      'You · Thu, Jan 27 · Golden Hour · #sunset',
+    );
+    expect(mediaResultLine({ ...hit, matchedIn: 'caption' }, 'p-me', 't28', [], ['ridge'])).toBe(
+      'Sunny · Thu, Jan 27',
+    );
+    expect(mediaResultTitle(hit)).toBe('Golden hour from the ridge');
+    expect(mediaResultTitle({ ...hit, item: { ...tile, caption: '', type: 'video' } })).toBe(
+      'Video',
+    );
+  });
+
+  it('counts media in All', () => {
+    const r = results({ media: [{ item: tile, tripName: 'Golden Hour', matchedIn: 'caption' }] });
+    expect(searchTabs(r)[0]!.label).toBe('All 6');
+    expect(totalResults(r)).toBe(6);
   });
 });
 
