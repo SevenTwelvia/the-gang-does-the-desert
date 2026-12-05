@@ -25,6 +25,7 @@ import {
   type TripMoney,
 } from '@dg/shared';
 import { requireAdmin, requireAuth } from '../auth/guards';
+import { postSystemSafely } from '../chat/posts';
 import { tx } from '../db';
 import { sniffImage } from '../files/store';
 import { badRequest, conflict, forbidden, notFound, parse } from '../http/errors';
@@ -128,6 +129,24 @@ function detail(s: Services, user: UserRow, poolId: string): { pool: PoolDetail 
 }
 
 const params = (req: FastifyRequest) => req.params as Record<string, string>;
+
+/**
+ * An even split's share for the chat post ("$25 each"), from the pool math: what most people
+ * going pay (the first to RSVP may pay a cent more). Null while nobody's going yet.
+ */
+function evenShare(ps: PoolState): number | null {
+  const counts = new Map<number, number>();
+  for (const p of ps.math.people) {
+    if (p.isParticipant) counts.set(p.shareCents, (counts.get(p.shareCents) ?? 0) + 1);
+  }
+  let best: number | null = null;
+  for (const [cents, n] of counts) {
+    if (best === null || n > counts.get(best)! || (n === counts.get(best)! && cents < best)) {
+      best = cents;
+    }
+  }
+  return best || null;
+}
 const dateText = (d: string | null) => (d ? dayLabel(d) : 'none');
 
 function itemsText(items: PoolItem[]): string {
@@ -368,6 +387,25 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     const state = loadMoney(s.db, trip, now);
     announcePool(s, state, row, user);
     changed(trip);
+    if (input.postInChat) {
+      postSystemSafely(
+        s,
+        {
+          type: 'pool_created',
+          tripId: trip.id,
+          poolId: id,
+          poolName: row.name,
+          byId: user.id,
+          collectorId: collector.id,
+          mode: row.mode,
+          bought,
+          goalCents: row.goal_cents,
+          eachCents: row.mode === 'even' ? evenShare(poolState(state, id)) : null,
+          payBy: row.pay_by,
+        },
+        trip.id,
+      );
+    }
     return { pool: poolDetail(s.db, state, poolState(state, id), user, now) };
   });
 
@@ -726,6 +764,20 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     const after = poolState(loadMoney(s.db, trip, now), pool.id);
     tellShares(s, after.row, user, finalCents, firstTime, before.byUser, after.math.people);
     changed(trip);
+    if (firstTime) {
+      postSystemSafely(
+        s,
+        {
+          type: 'pool_bought',
+          tripId: trip.id,
+          poolId: pool.id,
+          poolName: pool.name,
+          byId: user.id,
+          finalCents,
+        },
+        trip.id,
+      );
+    }
     return detail(s, user, pool.id);
   });
 
@@ -756,6 +808,18 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     });
     tellCollector(s, pool, user, to);
     changed(trip);
+    postSystemSafely(
+      s,
+      {
+        type: 'collector_changed',
+        tripId: trip.id,
+        poolId: pool.id,
+        poolName: pool.name,
+        byId: user.id,
+        collectorId: to.id,
+      },
+      trip.id,
+    );
     return detail(s, user, pool.id);
   });
 

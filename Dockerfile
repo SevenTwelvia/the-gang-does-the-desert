@@ -37,18 +37,56 @@ RUN npm ci --omit=dev --workspace=@dg/server --no-audit --no-fund \
   && rm -rf deps src \
   && find prebuilds -type f ! -name "$(node -p "process.platform + '-' + process.arch").node" -delete
 
+# ---- whisper.cpp's whisper-cli, for voice-note transcripts (built on the same Debian) ----
+FROM ${NODE_IMAGE} AS whisper
+ARG WHISPER_CPP_VERSION=v1.9.6
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends build-essential cmake git ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /whisper
+# A static whisper-cli for any x86-64 with AVX2 (no -march=native: the NAS isn't the builder),
+# without OpenMP, so the binary needs nothing beyond what the app's image already has.
+RUN git clone --depth 1 --branch "${WHISPER_CPP_VERSION}" https://github.com/ggml-org/whisper.cpp.git src \
+  && cmake -S src -B build -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON \
+    -DGGML_OPENMP=OFF \
+    -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF \
+    -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF \
+  && cmake --build build --config Release --target whisper-cli -j "$(nproc)" \
+  && install -m 755 build/bin/whisper-cli /whisper/whisper-cli \
+  && /whisper/whisper-cli --help > /dev/null
+
+# ---- The English small.en model (466 MB), checked against whisper.cpp's published SHA-1 ----
+FROM ${NODE_IMAGE} AS whisper-model
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+# From whisper.cpp's models/README.md at the version above.
+ARG WHISPER_MODEL_SHA1=db8a495a91d927739e50b3fc1cc4c6b8f6c2d022
+RUN curl -fsSL --retry 5 -o /ggml-small.en.bin \
+    https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin \
+  && echo "${WHISPER_MODEL_SHA1}  /ggml-small.en.bin" | sha1sum -c - \
+  && [ "$(stat -c %s /ggml-small.en.bin)" -gt 400000000 ]
+
 # ---- The app ----
 FROM ${NODE_IMAGE}
-# tini passes stop signals on and cleans up child processes (media jobs run as children later).
+# tini passes stop signals on and cleans up child processes (the chat-media job runs ffmpeg and
+# whisper-cli as children); ffmpeg converts chat videos and voice notes.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends tini \
+  && apt-get install -y --no-install-recommends tini ffmpeg \
   && rm -rf /var/lib/apt/lists/*
+COPY --from=whisper /whisper/whisper-cli /opt/whisper/whisper-cli
+COPY --from=whisper-model /ggml-small.en.bin /opt/whisper/ggml-small.en.bin
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
   APP_VERSION=${APP_VERSION} \
   PORT=8080 \
   DATA_DIR=/data \
-  KEYS_DIR=/keys
+  KEYS_DIR=/keys \
+  FFMPEG_BIN=/usr/bin/ffmpeg \
+  WHISPER_BIN=/opt/whisper/whisper-cli \
+  WHISPER_MODEL=/opt/whisper/ggml-small.en.bin
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /src/server/dist ./server/dist

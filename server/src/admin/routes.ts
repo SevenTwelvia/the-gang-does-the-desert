@@ -23,6 +23,7 @@ import {
   listInvites,
   toInviteSummary,
 } from '../invites/service';
+import { endUserLocations } from '../chat/repo';
 import { toRecoverySheet } from '../keys';
 import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
@@ -101,6 +102,7 @@ export function registerAdminRoutes(app: FastifyInstance, s: Services): void {
         .run(now, auth.user.id, target.id);
       deleteUserSessions(s.db, target.id);
       s.hub.signOut(target.id);
+      endUserLocations(s, target.id, now);
       s.hub.broadcast({ type: 'people-changed' });
       logSecurityEvent(
         s.db,

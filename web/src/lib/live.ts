@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { LiveClientMessage } from '@dg/shared/client';
+import { catchUp, chatChanged, chatKeys, chatRead, typingStarted } from '../api/chat';
 import { keys, moneyChanged, signedOut, tripsChanged } from '../api/queries';
 
 type LiveEvent =
@@ -9,9 +11,37 @@ type LiveEvent =
   | { type: 'me-changed' }
   | { type: 'people-changed' }
   | { type: 'trips-changed' }
-  | { type: 'money-changed'; tripId: string };
+  | { type: 'money-changed'; tripId: string }
+  | { type: 'chat'; rev: number }
+  | { type: 'typing'; userId: string; nickname: string; threadId: string | null }
+  | { type: 'chat-read'; userId: string; seq: number }
+  | { type: 'chat-assets' };
 
-function handle(client: QueryClient, event: LiveEvent): void {
+// ---- Sending over the open connection ----
+
+let openSocket: WebSocket | null = null;
+/** The chat is on screen: said again after a reconnect, so pushes stay quiet meanwhile. */
+let viewing = false;
+
+/** Sends a message to the server over the live connection, if it's open (else it's dropped). */
+export function sendLive(message: LiveClientMessage): boolean {
+  if (openSocket?.readyState !== WebSocket.OPEN) return false;
+  try {
+    openSocket.send(JSON.stringify(message));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Tells the server whether the chat (or a thread) is on screen now. */
+export function setViewing(on: boolean): void {
+  if (viewing === on) return;
+  viewing = on;
+  sendLive({ type: 'viewing', chat: on });
+}
+
+function handle(client: QueryClient, event: LiveEvent, meId: string): void {
   switch (event.type) {
     case 'notification':
       void client.invalidateQueries({ queryKey: keys.notifications });
@@ -35,6 +65,20 @@ function handle(client: QueryClient, event: LiveEvent): void {
     case 'signed-out':
       signedOut(client);
       break;
+    case 'chat':
+      // A message arrived or changed: the open chat fetches what changed; badges recount.
+      chatChanged(client);
+      break;
+    case 'chat-assets':
+      // Someone added or removed a custom emoji, sticker or house GIF.
+      void client.invalidateQueries({ queryKey: chatKeys.assets });
+      break;
+    case 'typing':
+      typingStarted(event);
+      break;
+    case 'chat-read':
+      chatRead(client, meId, event.userId);
+      break;
     default:
       break;
   }
@@ -57,8 +101,13 @@ export function useLiveUpdates(userId: string): void {
     const connect = () => {
       if (stopped || document.visibilityState === 'hidden') return;
       const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      socket = new WebSocket(`${scheme}://${window.location.host}/api/live`);
-      socket.onmessage = (msg) => {
+      const ws = new WebSocket(`${scheme}://${window.location.host}/api/live`);
+      socket = ws;
+      ws.onopen = () => {
+        openSocket = ws;
+        if (viewing) sendLive({ type: 'viewing', chat: true });
+      };
+      ws.onmessage = (msg) => {
         try {
           const event = JSON.parse(String(msg.data)) as LiveEvent;
           if (event.type === 'hello') {
@@ -67,16 +116,19 @@ export function useLiveUpdates(userId: string): void {
               void client.invalidateQueries({ queryKey: keys.bootstrap });
               void client.invalidateQueries({ queryKey: keys.notifications });
               tripsChanged(client);
+              void client.invalidateQueries({ queryKey: chatKeys.badge });
+              void catchUp(client);
             }
             attempts = 0;
           }
-          handle(client, event);
+          handle(client, event, userId);
         } catch {
           // Ignore anything we can't read.
         }
       };
-      socket.onclose = (ev) => {
+      ws.onclose = (ev) => {
         socket = null;
+        if (openSocket === ws) openSocket = null;
         if (stopped) return;
         // 4001: signed out; 4003: not allowed. Check who we are instead of retrying.
         if (ev.code === 4001 || ev.code === 4003) {

@@ -465,4 +465,212 @@ export const migrations: Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 5,
+    name: 'chat',
+    sql: /* sql */ `
+      -- Guests see the chat from when they RSVP'd going (requirements §3).
+      ALTER TABLE rsvps ADD COLUMN going_at INTEGER;
+      UPDATE rsvps SET going_at = updated_at WHERE status = 'going';
+      -- The guest chat window's last day (YYYY-MM-DD, camp time). NULL: a week after the trip.
+      ALTER TABLE trips ADD COLUMN guest_chat_end TEXT;
+
+      -- One group chat (requirements §8). seq is arrival order (unread counts, catching up);
+      -- written_at is where it sits (late messages go back where they were written).
+      -- rev changes whenever anything about the message changes (edits, reactions, votes,
+      -- pins, processing), so open apps fetch only what changed.
+      CREATE TABLE messages (
+        id TEXT PRIMARY KEY,
+        seq INTEGER NOT NULL UNIQUE,
+        rev INTEGER NOT NULL,
+        client_id TEXT,
+        -- NULL for automatic posts.
+        author_id TEXT REFERENCES users(id),
+        kind TEXT NOT NULL CHECK (kind IN ('text', 'media', 'voice', 'gif', 'sticker', 'poll', 'location', 'system')),
+        body TEXT NOT NULL DEFAULT '',
+        -- Kind-specific details (JSON): gif, sticker id, poll question and options, voice
+        -- length, peaks and transcript, the automatic post's details, mentions, link preview.
+        data TEXT NOT NULL DEFAULT '{}',
+        reply_to TEXT REFERENCES messages(id),
+        thread_id TEXT REFERENCES messages(id),
+        -- Thread replies show only in their thread unless also sent to the chat.
+        in_chat INTEGER NOT NULL DEFAULT 1 CHECK (in_chat IN (0, 1)),
+        -- Automatic posts about one trip (guests see them only if they can see that trip).
+        trip_id TEXT REFERENCES trips(id) ON DELETE SET NULL,
+        written_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        edited_at INTEGER,
+        -- Unsent by the writer ('unsent') or removed by an admin ('removed'): 30-day trash.
+        deleted TEXT CHECK (deleted IN ('unsent', 'removed')),
+        deleted_at INTEGER,
+        deleted_by TEXT REFERENCES users(id),
+        -- Set once the trash is emptied: the text and files are gone for good.
+        erased_at INTEGER
+      ) STRICT;
+      CREATE UNIQUE INDEX messages_client ON messages(author_id, client_id) WHERE client_id IS NOT NULL;
+      CREATE INDEX messages_place ON messages(written_at, seq);
+      CREATE INDEX messages_rev ON messages(rev);
+      CREATE INDEX messages_thread ON messages(thread_id, written_at);
+
+      -- Stored files a message uses (photos, videos and posters, voice notes, link preview
+      -- pictures), so a file is served only to people who can see the message.
+      CREATE TABLE message_files (
+        file_id TEXT PRIMARY KEY REFERENCES files(id),
+        message_id TEXT NOT NULL REFERENCES messages(id),
+        role TEXT NOT NULL CHECK (role IN ('photo', 'video', 'poster', 'voice', 'preview')),
+        attachment_id TEXT
+      ) STRICT;
+      CREATE INDEX message_files_message ON message_files(message_id);
+
+      -- Photos and videos in a message, in order. A video waits for conversion (status).
+      CREATE TABLE message_attachments (
+        id TEXT PRIMARY KEY,
+        message_id TEXT NOT NULL REFERENCES messages(id),
+        position INTEGER NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('photo', 'video')),
+        status TEXT NOT NULL CHECK (status IN ('ready', 'processing', 'failed')),
+        -- The upload still to be converted (videos), then the finished files.
+        source_file_id TEXT REFERENCES files(id),
+        file_id TEXT REFERENCES files(id),
+        poster_file_id TEXT REFERENCES files(id),
+        width INTEGER,
+        height INTEGER,
+        duration_ms INTEGER,
+        caption TEXT NOT NULL DEFAULT '',
+        add_to_media INTEGER NOT NULL DEFAULT 0,
+        tries INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+      CREATE INDEX message_attachments_message ON message_attachments(message_id, position);
+
+      CREATE TABLE message_reactions (
+        message_id TEXT NOT NULL REFERENCES messages(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        emoji TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (message_id, user_id, emoji)
+      ) STRICT;
+
+      CREATE TABLE poll_votes (
+        message_id TEXT NOT NULL REFERENCES messages(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        option_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (message_id, user_id)
+      ) STRICT;
+
+      -- Anyone can pin; the 3 newest rotate in the banner.
+      CREATE TABLE message_pins (
+        message_id TEXT PRIMARY KEY REFERENCES messages(id),
+        pinned_by TEXT REFERENCES users(id),
+        pinned_at INTEGER NOT NULL
+      ) STRICT;
+
+      -- Private bookmarks.
+      CREATE TABLE message_bookmarks (
+        user_id TEXT NOT NULL REFERENCES users(id),
+        message_id TEXT NOT NULL REFERENCES messages(id),
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, message_id)
+      ) STRICT;
+
+      -- How far each person has read (read receipts and unread counts), and their chat mute.
+      -- muted_until: ms, or -1 for good; NULL when not muted.
+      CREATE TABLE chat_members (
+        user_id TEXT PRIMARY KEY REFERENCES users(id),
+        last_read_seq INTEGER NOT NULL DEFAULT 0,
+        read_at INTEGER,
+        muted_until INTEGER,
+        mentions_only INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+
+      -- Live location: the sharer's last position, erased when sharing ends.
+      CREATE TABLE live_locations (
+        message_id TEXT PRIMARY KEY REFERENCES messages(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        lat REAL,
+        lon REAL,
+        accuracy_m REAL,
+        started_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        -- NULL: until stopped.
+        ends_at INTEGER,
+        stopped_at INTEGER
+      ) STRICT;
+
+      -- Link previews fetched by the server, shared by every message with the same link.
+      CREATE TABLE link_previews (
+        url TEXT PRIMARY KEY,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'ready', 'none')),
+        site TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        image_file_id TEXT REFERENCES files(id),
+        fetched_at INTEGER NOT NULL
+      ) STRICT;
+
+      -- Custom emoji, stickers and house GIFs: any member adds, admins (or whoever added it)
+      -- remove. Removed ones stay readable in old messages.
+      CREATE TABLE chat_assets (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('emoji', 'sticker', 'gif')),
+        name TEXT NOT NULL,
+        file_id TEXT NOT NULL REFERENCES files(id),
+        mime TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        added_by TEXT REFERENCES users(id),
+        added_at INTEGER NOT NULL,
+        removed_at INTEGER,
+        removed_by TEXT REFERENCES users(id)
+      ) STRICT;
+      CREATE UNIQUE INDEX chat_assets_emoji ON chat_assets(name) WHERE kind = 'emoji' AND removed_at IS NULL;
+
+      -- Resumable uploads in progress. The file is written encrypted as pieces arrive.
+      CREATE TABLE uploads (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        purpose TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        received INTEGER NOT NULL DEFAULT 0,
+        file_id TEXT NOT NULL,
+        -- The file's key (wrapped) and nonce prefix, until it's finished.
+        wrapped_key BLOB NOT NULL,
+        nonce_prefix BLOB NOT NULL,
+        width INTEGER,
+        height INTEGER,
+        duration_ms INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        done_at INTEGER,
+        -- Set once a message uses it.
+        used_at INTEGER
+      ) STRICT;
+      CREATE INDEX uploads_user ON uploads(user_id);
+
+      -- Search inside the encrypted database (requirements §4): text, transcripts, GIF titles.
+      CREATE VIRTUAL TABLE chat_search USING fts5(
+        text,
+        message_id UNINDEXED,
+        source UNINDEXED,
+        tokenize = 'unicode61 remove_diacritics 2'
+      );
+
+      -- Automatic posts already made (countdown, reminders), each once.
+      CREATE TABLE chat_posts_sent (
+        key TEXT PRIMARY KEY,
+        sent_at INTEGER NOT NULL
+      ) STRICT;
+    `,
+  },
+  {
+    version: 6,
+    name: 'chat-about-trip',
+    sql: /* sql */ `
+      -- Which trip an automatic post is about, kept after the trip is deleted (trip_id is
+      -- cleared then), so guests who couldn't see that trip never see its posts (§12).
+      ALTER TABLE messages ADD COLUMN about_trip TEXT;
+      UPDATE messages SET about_trip = trip_id WHERE trip_id IS NOT NULL;
+    `,
+  },
 ];

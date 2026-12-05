@@ -14,7 +14,7 @@ import {
   type Trip,
   type TripSetupData,
 } from '@dg/shared/client';
-import { ImagePlus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImagePlus, Trash2 } from 'lucide-react';
 import { api, errorMessage, isApiError } from '../api/client';
 import { keys, tripsChanged, useHome, usePeople, useTripSetup } from '../api/queries';
 import { Avatar } from '../components/art';
@@ -34,6 +34,13 @@ import { preparePhoto } from '../lib/accent';
 import { formatDateTime, listNames } from '../lib/format';
 import { useOfflineSince } from '../lib/saved';
 import { useMe, useNow } from '../session';
+import {
+  canEndEarlier,
+  defaultLastDay,
+  guestEndDate,
+  guestEndRelative,
+  guestWindowLine,
+} from './guestWindow';
 import { RsvpListSheet, rsvpLine, tripYear } from './trip/parts';
 
 const MapView = lazy(() => import('./trip/MapView'));
@@ -553,6 +560,89 @@ function PeopleSection({ data }: { data: TripSetupData }) {
   );
 }
 
+/**
+ * The guest chat window (admins move its last day; others see it): guests see the chat from
+ * their RSVP to a week after the trip, unless an admin moves the end.
+ */
+function GuestChatSection({ trip, onSaved }: { trip: Trip; onSaved: (t: Trip) => void }) {
+  const g = trip.guestChat;
+  const save = useMutation({
+    mutationFn: (guestChatEnd: string | null) =>
+      api.put<{ trip: Trip }>(`/api/trips/${trip.id}/guest-chat`, { guestChatEnd }),
+    onSuccess: (r) => onSaved(r.trip),
+  });
+  if (!g) return null;
+  const lastDay = save.isPending && save.variables ? save.variables : g.lastDay;
+  const usual = defaultLastDay(trip.endDate);
+  const move = (days: number) => {
+    const next = addDays(lastDay, days);
+    save.mutate(next === usual ? null : next);
+  };
+  return (
+    <Section title="Guest chat window">
+      <div className="list guest-window">
+        <p className="guest-window-intro">From each guest’s RSVP to a week after the trip</p>
+        <div className="row guest-window-end">
+          <span className="row-main">
+            <span className="row-sub">{guestEndRelative(lastDay, trip.endDate)}</span>
+            <span className="row-title guest-window-date" aria-live="polite">
+              {guestEndDate(lastDay)}
+            </span>
+          </span>
+          {g.canEdit ? (
+            <span className="guest-window-steppers">
+              <button
+                type="button"
+                className="stepper-button"
+                aria-label="End one day earlier"
+                disabled={!canEndEarlier(lastDay, trip.startDate) || save.isPending}
+                onClick={() => move(-1)}
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="stepper-button"
+                aria-label="End one day later"
+                disabled={save.isPending}
+                onClick={() => move(1)}
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </span>
+          ) : null}
+        </div>
+        {g.canEdit && g.custom ? (
+          <div className="row guest-window-reset">
+            <Button
+              small
+              variant="quiet"
+              disabled={save.isPending}
+              onClick={() => save.mutate(null)}
+            >
+              Back to a week after
+            </Button>
+          </div>
+        ) : null}
+        {g.guests.map((w) => (
+          <Row
+            key={w.person.id}
+            leading={<Avatar person={w.person} size={28} />}
+            title={
+              <>
+                {w.person.nickname} <span className="muted">· guest</span>
+              </>
+            }
+            sub={guestWindowLine(w)}
+          />
+        ))}
+      </div>
+      <FormError message={save.error ? errorMessage(save.error) : null} />
+      {!g.canEdit ? <p className="section-foot">Admins set the guest chat window.</p> : null}
+    </Section>
+  );
+}
+
 function ChangeLog({ data }: { data: TripSetupData }) {
   const now = useNow();
   const [all, setAll] = useState(false);
@@ -650,6 +740,7 @@ export function TripSetup() {
             <p className="callout muted">
               Organized by {listNames(data.trip.organizers.map((o) => o.nickname))}. Organizers and
               admins edit this trip.
+              {data.trip.guestChat ? ' Admins set the guest chat window.' : ''}
             </p>
           </div>
           <TripForm
@@ -666,6 +757,16 @@ export function TripSetup() {
           />
           <CoverSection trip={data.trip} />
           <PeopleSection data={data} />
+          <GuestChatSection
+            trip={data.trip}
+            onSaved={(t) => {
+              client.setQueryData<TripSetupData>(keys.tripSetup(t.id), (s) =>
+                s ? { ...s, trip: t } : s,
+              );
+              void client.invalidateQueries({ queryKey: keys.tripSetup(t.id) });
+              tripsChanged(client);
+            }}
+          />
           <ChangeLog data={data} />
           <DeleteTrip trip={data.trip} />
         </>

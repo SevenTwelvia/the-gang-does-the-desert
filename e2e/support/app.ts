@@ -9,6 +9,9 @@ import { startFakeServices } from './fakeServer';
 
 export const repoRoot = path.resolve(import.meta.dirname, '../..');
 
+/** A stand-in for whisper-cli that always hears the same words (see the script). */
+export const FAKE_WHISPER = path.join(repoRoot, 'server/test/fixtures/fake-whisper.mjs');
+
 /** The first-run setup code every test server starts with. */
 export const SETUP_CODE = 'DESERT-SETUP-1234';
 
@@ -60,6 +63,13 @@ export async function startApp(): Promise<TestApp> {
       // Every outside service goes to the fakes; nothing leaves this machine.
       OUTSIDE_SERVICES_URL: fake.url,
       ORS_API_KEY: 'e2e-ors-key',
+      // GIF search goes from the browser to the fake GIPHY (OUTSIDE_SERVICES_URL/giphy).
+      GIPHY_API_KEY: 'e2e-giphy-key',
+      // Voice notes are transcribed by a stand-in for whisper-cli (its "model" just has to be
+      // a file that exists); ffmpeg comes from PATH.
+      WHISPER_BIN: FAKE_WHISPER,
+      WHISPER_MODEL: FAKE_WHISPER,
+      FFMPEG_BIN: process.env.FFMPEG_BIN ?? 'ffmpeg',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

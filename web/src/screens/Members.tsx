@@ -21,7 +21,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { keys, useInvites, useMembers, useSecurity, useTrips } from '../api/queries';
+import { keys, useHome, useInvites, useMembers, useSecurity, useTrips } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
 import {
@@ -37,6 +37,7 @@ import {
 import { formatAgo, formatDate, formatDateTime, formatIn, listNames, plural } from '../lib/format';
 import { shownError, useMe, useNow, useRecentAuth, useToast } from '../session';
 import { NotFound } from './NotFound';
+import { memberChatLine } from './guestWindow';
 import { roleLine } from './shared';
 
 async function copyText(text: string): Promise<boolean> {
@@ -467,13 +468,20 @@ function MembersAdmin() {
   const admins = active.filter((m) => m.isAdmin).map((m) => (m.id === me.id ? 'you' : m.nickname));
   const guests = active.filter((m) => m.kind === 'guest').length;
   const openMember = all.find((m) => m.id === open) ?? null;
+  // Guests' chat windows on the current trip: "chat Jan 9 – Feb 6".
+  const home = useHome();
+  const windows = home.data?.current?.guestChat?.guests ?? [];
 
   const personRow = (m: AdminMember) => (
     <RowButton
       key={m.id}
       leading={<Avatar person={m} size={40} />}
       title={m.id === me.id ? `${m.nickname} (you)` : m.nickname}
-      sub={[roleLine(m), m.lastSeenAt ? `seen ${formatAgo(m.lastSeenAt, now)}` : null]
+      sub={[
+        roleLine(m),
+        m.kind === 'guest' ? memberChatLine(windows.find((w) => w.person.id === m.id)) : null,
+        m.lastSeenAt ? `seen ${formatAgo(m.lastSeenAt, now)}` : null,
+      ]
         .filter(Boolean)
         .join(' · ')}
       onClick={() => setOpen(m.id)}

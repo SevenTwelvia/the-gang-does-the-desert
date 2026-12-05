@@ -357,9 +357,11 @@ test('a guest who collects a deleted pool comes off the trip once it’s handed 
   await expect(handOff).toBeHidden();
   await expect(o.getByRole('region', { name: 'Pool summary' })).toContainText('You collect');
   await o.goto(`/trips/${tripId}/setup`);
-  await expect(o.getByText('Jess · guest')).toBeVisible();
+  // The People section (the guest chat window lists guests too).
+  const people = o.getByRole('region', { name: 'People' });
+  await expect(people.getByText('Jess · guest')).toBeVisible();
   await remove.click();
-  await expect(o.getByText('Jess · guest')).toHaveCount(0);
+  await expect(people.getByText('Jess · guest')).toHaveCount(0);
   await expect(remove).toHaveCount(0);
   await expect(o.getByText(/Jess collects/)).toHaveCount(0);
 });

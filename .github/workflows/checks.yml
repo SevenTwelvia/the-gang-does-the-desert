@@ -22,6 +22,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Install ffmpeg (chat video and voice-note tests)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
@@ -39,6 +41,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Install ffmpeg (chat videos and voice notes)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium

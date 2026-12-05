@@ -1,5 +1,7 @@
 import {
+  GUEST_CHAT_DAYS_AFTER,
   accentFrom,
+  addDays,
   daysBetween,
   todayIn,
   tripStatus,
@@ -10,6 +12,8 @@ import {
   type TripEdit,
   type TripRsvps,
   type TripSummary,
+  type GuestWindow,
+  zonedTime,
 } from '@dg/shared';
 import type { DB } from '../db';
 import { avatarUrl, type UserRow } from '../users/repo';
@@ -29,6 +33,8 @@ export interface TripRow {
   time_zone: string | null;
   cover_file_id: string | null;
   accent: string | null;
+  /** The guest chat window's last day (YYYY-MM-DD, camp time); null: a week after the trip. */
+  guest_chat_end: string | null;
   created_by: string;
   created_at: number;
   updated_at: number;
@@ -222,6 +228,49 @@ export function toSummary(db: DB, row: TripRow, now: number): TripSummary {
   };
 }
 
+// ---- The guest chat window (requirements §3) ----
+
+/** The window's last day: the one an admin set, or a week after the trip ends. */
+export function guestChatLastDay(trip: Pick<TripRow, 'guest_chat_end' | 'end_date'>): string {
+  return trip.guest_chat_end ?? addDays(trip.end_date, GUEST_CHAT_DAYS_AFTER);
+}
+
+/** The last moment of the window: the end of its last day, camp time. */
+export function guestChatEnd(
+  trip: Pick<TripRow, 'guest_chat_end' | 'end_date' | 'time_zone'>,
+): number {
+  return zonedTime(addDays(guestChatLastDay(trip), 1), 0, tz(trip)) - 1;
+}
+
+/**
+ * Each guest's window on this trip: from when they RSVP'd going (rsvps.going_at) to the end of
+ * the last day. Guests who aren't going have `going: false` and no start.
+ */
+export function tripGuestWindows(db: DB, trip: TripRow): GuestWindow[] {
+  const rows = db
+    .prepare(
+      `SELECT u.*, r.status AS rsvp_status, r.going_at FROM trip_guests g
+       JOIN users u ON u.id = g.user_id
+       LEFT JOIN rsvps r ON r.trip_id = g.trip_id AND r.user_id = g.user_id
+       WHERE g.trip_id = ? AND u.status = 'active' ORDER BY u.nickname COLLATE NOCASE`,
+    )
+    .all(trip.id) as (UserRow & { rsvp_status: RsvpStatus | null; going_at: number | null })[];
+  const lastDay = guestChatLastDay(trip);
+  const to = guestChatEnd(trip);
+  return rows.map((r) => {
+    const going = r.rsvp_status === 'going' && r.going_at !== null;
+    return {
+      person: toLite(r),
+      tripId: trip.id,
+      tripName: trip.name,
+      going,
+      from: going ? r.going_at! : 0,
+      to,
+      lastDay,
+    };
+  });
+}
+
 export function toTrip(db: DB, row: TripRow, viewer: UserRow, now: number): Trip {
   const summary = toSummary(db, row, now);
   const dayCount = daysBetween(row.start_date, row.end_date) + 1;
@@ -240,6 +289,16 @@ export function toTrip(db: DB, row: TripRow, viewer: UserRow, now: number): Trip
     rsvp: rsvps(db, row, viewer, now),
     canEdit: canEditTrip(db, viewer, row),
     canRsvp: canRsvp(db, viewer, row, now),
+    // Members see (and admins move) the guest chat window; guests don't see others' windows.
+    guestChat:
+      viewer.kind === 'member'
+        ? {
+            lastDay: guestChatLastDay(row),
+            custom: row.guest_chat_end !== null,
+            guests: tripGuestWindows(db, row),
+            canEdit: viewer.is_admin === 1 && viewer.status === 'active',
+          }
+        : null,
     dayNumber,
     dayCount,
     createdAt: row.created_at,

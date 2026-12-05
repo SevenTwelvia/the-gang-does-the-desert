@@ -18,13 +18,20 @@ import {
   Images,
   MessageCircle,
   RefreshCw,
+  Search as SearchIcon,
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
+import { useChatBadge, useOutboxRunner } from './api/chat';
 import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
 import { AppIcon, Avatar } from './components/art';
 import { Button, Spinner, cx } from './components/ui';
 import { useLiveUpdates } from './lib/live';
+// Registers how chat photos, videos and voice notes upload before their message posts, so the
+// outbox can finish them from any screen.
+import './lib/chatPrepare';
+import { useLiveLocationSharing } from './lib/liveLocation';
+import { notePath } from './lib/previousPath';
 import { syncPush } from './lib/push';
 import { applyTripAccent } from './lib/accent';
 import { applyAppearance } from './lib/theme';
@@ -69,6 +76,10 @@ const NewPool = lazy(() =>
 const EditPool = lazy(() =>
   import('./screens/money/PoolForm').then((m) => ({ default: m.EditPool })),
 );
+const Chat = lazy(() => import('./screens/chat/Chat').then((m) => ({ default: m.Chat })));
+const ChatThread = lazy(() => import('./screens/chat/Thread').then((m) => ({ default: m.Thread })));
+const ChatPins = lazy(() => import('./screens/chat/Pins').then((m) => ({ default: m.Pins })));
+const Search = lazy(() => import('./screens/Search').then((m) => ({ default: m.Search })));
 const RecoverySheet = lazy(() =>
   import('./screens/RecoverySheet').then((m) => ({ default: m.RecoverySheet })),
 );
@@ -110,6 +121,10 @@ function Offline({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
 function SignedInEffects({ me }: { me: Me }) {
   const client = useQueryClient();
   useLiveUpdates(me.id);
+  // Chat messages written with no signal keep trying to send, whichever screen is open.
+  useOutboxRunner(me.id);
+  // A live location someone is sharing keeps updating while the app is open, on any screen.
+  useLiveLocationSharing(me.id);
   const push = usePushStatus();
   const home = useHome();
   const cover = home.data?.mode === 'none' ? null : (home.data?.current?.cover ?? null);
@@ -204,11 +219,19 @@ function Root() {
   );
 }
 
-/** Counts on the tabs: Money shows who the viewer owes plus payments waiting for their Got it. */
+/**
+ * Counts on the tabs: Money shows who the viewer owes plus payments waiting for their Got it;
+ * Chat shows unread messages (kept fresh by live updates).
+ */
 function useTabBadges(): Record<string, { count: number; label: string }> {
   const home = useHome();
+  const chat = useChatBadge();
+  const badges: Record<string, { count: number; label: string }> = {};
   const money = home.data?.money?.badge ?? 0;
-  return money ? { '/money': { count: money, label: `Money, ${money} to do` } } : {};
+  if (money) badges['/money'] = { count: money, label: `Money, ${money} to do` };
+  const unread = chat.data?.unread ?? 0;
+  if (unread) badges['/chat'] = { count: unread, label: `Chat, ${unread} unread` };
+  return badges;
 }
 
 function TabBar({ highlight }: { highlight: string | null }) {
@@ -265,6 +288,10 @@ function Sidebar({ highlight }: { highlight: string | null }) {
             ) : null}
           </NavLink>
         ))}
+        <NavLink to="/search" className="sidebar-link">
+          <SearchIcon size={22} aria-hidden="true" />
+          Search
+        </NavLink>
       </nav>
       <div className="sidebar-foot">
         <NavLink to="/settings" className="sidebar-link">
@@ -291,6 +318,11 @@ function LoadingScreen() {
 function AppLayout() {
   const me = useMe();
   const tour = useTour(me);
+  const location = useLocation();
+  // Remembers the screen before, for back links on screens opened from several places.
+  useEffect(() => {
+    notePath(location.pathname + location.search);
+  }, [location.pathname, location.search]);
   const highlight = tour.active ? (TABS[tour.step]?.to ?? null) : null;
   return (
     <div className="app">
@@ -333,7 +365,10 @@ const routes: RouteObject[] = [
           { path: 'money/pools/:id', element: <Pool /> },
           { path: 'money/pools/:id/edit', element: <EditPool /> },
           { path: 'media', element: <ComingSoon tab="media" /> },
-          { path: 'chat', element: <ComingSoon tab="chat" /> },
+          { path: 'chat', element: <Chat /> },
+          { path: 'chat/thread/:id', element: <ChatThread /> },
+          { path: 'chat/pins', element: <ChatPins /> },
+          { path: 'search', element: <Search /> },
           { path: 'prizes', element: <ComingSoon tab="prizes" /> },
           { path: 'settings', element: <Settings /> },
           { path: 'settings/passkeys', element: <PasskeySettings /> },

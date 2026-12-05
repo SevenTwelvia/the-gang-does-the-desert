@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Config } from '../config';
 import type { Services } from '../services';
 import { HttpError } from './errors';
 import { requestOrigin } from './origin';
@@ -6,18 +7,27 @@ import { requestOrigin } from './origin';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Content Security Policy: only our own scripts, styles, images and connections.
- * GIPHY (the one outside service phones talk to directly) gets added with Chat.
+ * Where phones may reach GIPHY, the one outside service they talk to directly (requirements §4):
+ * its API for searching, and its picture servers for the GIFs. Tests use the fake's address.
  */
-function csp(https: boolean): string {
+export function giphySources(config: Pick<Config, 'giphyBase' | 'outsideServicesUrl'>): {
+  api: string;
+  media: string;
+} {
+  const api = new URL(config.giphyBase).origin;
+  return { api, media: config.outsideServicesUrl ? api : 'https://*.giphy.com' };
+}
+
+/** Content Security Policy: only our own scripts, styles, images and connections, plus GIPHY. */
+function csp(https: boolean, giphy: { api: string; media: string }): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self' data: blob:",
-    "media-src 'self' blob:",
+    `img-src 'self' data: blob: ${giphy.media}`,
+    `media-src 'self' blob: ${giphy.media}`,
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self' ${giphy.api}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "frame-src 'none'",
@@ -47,6 +57,7 @@ function isHealthCheck(req: FastifyRequest): boolean {
 }
 
 export function registerSecurity(app: FastifyInstance, s: Services): void {
+  const giphy = giphySources(s.config);
   // 1. Optional host allow-list (ALLOWED_HOSTS). Health checks from inside the container pass.
   app.addHook('onRequest', async (req, reply) => {
     if (!s.config.allowedHosts || isHealthCheck(req)) return;
@@ -98,7 +109,7 @@ export function registerSecurity(app: FastifyInstance, s: Services): void {
     reply.header('cross-origin-opener-policy', 'same-origin');
     reply.header('cross-origin-resource-policy', 'same-origin');
     reply.header('permissions-policy', PERMISSIONS_POLICY);
-    reply.header('content-security-policy', csp(https));
+    reply.header('content-security-policy', csp(https, giphy));
     if (https) reply.header('strict-transport-security', 'max-age=31536000');
     if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control'))
       reply.header('cache-control', 'no-store');

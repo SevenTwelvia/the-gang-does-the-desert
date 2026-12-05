@@ -6,6 +6,7 @@ import {
   coverQuerySchema,
   createTripSchema,
   dayLabel,
+  guestChatEndSchema,
   formatCoordinates,
   rsvpSchema,
   todayIn,
@@ -19,6 +20,10 @@ import {
   type TripSummary,
 } from '@dg/shared';
 import { requireAdmin, requireAuth } from '../auth/guards';
+import { chatFileAllowed, sendRanged } from '../chat/files';
+import { postSystemSafely } from '../chat/posts';
+import { canPost, viewerFor } from '../chat/access';
+import { currentRev, endUserLocations } from '../chat/repo';
 import { tx } from '../db';
 import { sniffImage } from '../files/store';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
@@ -36,6 +41,7 @@ import {
   canSeeTrip,
   dates,
   getTrip,
+  guestChatLastDay,
   isTripGuest,
   organizers,
   rsvpOf,
@@ -50,6 +56,12 @@ import {
 } from './repo';
 
 const NOT_FOUND = 'We couldn’t find that trip.';
+/** Changes posted in chat: the alert's words and the post's fields. */
+const CHAT_FIELDS: Array<[string, 'name' | 'dates' | 'offRamp']> = [
+  ['name', 'name'],
+  ['dates', 'dates'],
+  ['off-ramp', 'offRamp'],
+];
 const DAY = 24 * 60 * 60 * 1000;
 
 /** A trip this person may see, or a 404 (guests don't learn about other trips). */
@@ -201,7 +213,20 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       );
     });
     const trip = getTrip(s.db, id)!;
-    if (tripStatus(dates(trip), now) !== 'past') announceTrip(s, trip, user);
+    if (tripStatus(dates(trip), now) !== 'past') {
+      announceTrip(s, trip, user);
+      postSystemSafely(
+        s,
+        {
+          type: 'trip_created',
+          tripId: trip.id,
+          tripName: trip.name,
+          startDate: trip.start_date,
+          endDate: trip.end_date,
+        },
+        trip.id,
+      );
+    }
     for (const o of organizers(s.db, id)) {
       const row = getUser(s.db, o.id);
       if (row) announceOrganizer(s, trip, user, row);
@@ -274,6 +299,17 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         announce.push('dates');
         t.start_date = start;
         t.end_date = end;
+        // A custom guest chat end can't fall before the trip starts (guests would lose the
+        // chat before it began): it goes back to a week after the trip.
+        if (t.guest_chat_end !== null && t.guest_chat_end < start) {
+          const was = guestChatLastDay(before);
+          t.guest_chat_end = null;
+          changes.push({
+            field: 'Guest chat ends',
+            from: dayLabel(was),
+            to: dayLabel(guestChatLastDay(t)),
+          });
+        }
       }
       if (input.description !== undefined && input.description !== t.description) {
         changes.push({ field: 'Description', from: t.description, to: input.description });
@@ -316,14 +352,16 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       if (!changes.length) return;
       s.db
         .prepare(
-          `UPDATE trips SET name = ?, start_date = ?, end_date = ?, description = ?, offramp_name = ?,
-             offramp_lat = ?, offramp_lon = ?, cover_file_id = ?, accent = ?, updated_at = ?
+          `UPDATE trips SET name = ?, start_date = ?, end_date = ?, guest_chat_end = ?,
+             description = ?, offramp_name = ?, offramp_lat = ?, offramp_lon = ?,
+             cover_file_id = ?, accent = ?, updated_at = ?
            WHERE id = ?`,
         )
         .run(
           t.name,
           t.start_date,
           t.end_date,
+          t.guest_chat_end,
           t.description,
           t.offramp_name,
           t.offramp_lat,
@@ -337,9 +375,21 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     });
     const trip = getTrip(s.db, before.id)!;
     if (changes.length) {
-      if (tripStatus(dates(trip), now) !== 'past') announceChange(s, trip, user, announce);
+      if (tripStatus(dates(trip), now) !== 'past') {
+        announceChange(s, trip, user, announce);
+        const fields = CHAT_FIELDS.filter(([word]) => announce.includes(word)).map(([, f]) => f);
+        if (fields.length) {
+          postSystemSafely(
+            s,
+            { type: 'trip_changed', tripId: trip.id, tripName: trip.name, fields, byId: user.id },
+            trip.id,
+          );
+        }
+      }
       for (const p of newOrganizers) announceOrganizer(s, trip, user, p);
       if (announce.includes('off-ramp') || announce.includes('dates')) s.jobs.kick('weather');
+      // New dates move guests' chat windows: their apps reload the chat.
+      if (announce.includes('dates')) s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
       changed();
     }
     return { trip: toTrip(s.db, trip, user, now) };
@@ -404,18 +454,64 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     } else if (!canRsvp(s.db, user, trip, now)) {
       throw new HttpError(409, 'conflict', 'This trip is over, so answers are final.');
     }
+    // going_at starts a guest's chat window (requirements §12): kept while they stay going,
+    // cleared by "not going", so going again opens a new window from then.
     s.db
       .prepare(
-        `INSERT INTO rsvps (trip_id, user_id, status, first_at, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO rsvps (trip_id, user_id, status, first_at, updated_at, updated_by, going_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (trip_id, user_id) DO UPDATE SET status = excluded.status,
-           updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+           updated_at = excluded.updated_at, updated_by = excluded.updated_by,
+           going_at = CASE WHEN excluded.status = 'going'
+             THEN coalesce(rsvps.going_at, excluded.going_at) ELSE NULL END`,
       )
-      .run(trip.id, targetId, input.status, now, now, user.id);
+      .run(
+        trip.id,
+        targetId,
+        input.status,
+        now,
+        now,
+        user.id,
+        input.status === 'going' ? now : null,
+      );
     changed();
     // Even splits follow who's going, and only people going pledge or opt in.
     moneyChanged(s, trip);
     return { trip: toTrip(s.db, trip, user, now) };
+  });
+
+  // ---- The guest chat window (admins move its last day; null goes back to a week after) ----
+
+  app.put('/api/trips/:id/guest-chat', async (req): Promise<{ trip: Trip }> => {
+    const auth = requireAdmin(req);
+    const trip = seeTrip(s, auth.user, (req.params as { id: string }).id);
+    const { guestChatEnd } = parse(guestChatEndSchema, req.body);
+    if (guestChatEnd !== null && guestChatEnd < trip.start_date) {
+      throw badRequest('The guest chat window can’t end before the trip starts.', 'guestChatEnd');
+    }
+    const now = s.now();
+    if (guestChatEnd !== trip.guest_chat_end) {
+      const before = guestChatLastDay(trip);
+      tx(s.db, () => {
+        s.db
+          .prepare('UPDATE trips SET guest_chat_end = ?, updated_at = ? WHERE id = ?')
+          .run(guestChatEnd, now, trip.id);
+        const after = guestChatLastDay({ ...trip, guest_chat_end: guestChatEnd });
+        if (after !== before) {
+          logEdit(
+            s,
+            trip.id,
+            auth.user.id,
+            [{ field: 'Guest chat ends', from: dayLabel(before), to: dayLabel(after) }],
+            now,
+          );
+        }
+      });
+      changed();
+      // Guests' views of the chat change: their apps reload it.
+      s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
+    }
+    return { trip: toTrip(s.db, getTrip(s.db, trip.id)!, auth.user, now) };
   });
 
   // ---- Guests (admins) ----
@@ -506,6 +602,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         .run(trip.id, userId);
       s.db.prepare('DELETE FROM rsvps WHERE trip_id = ? AND user_id = ?').run(trip.id, userId);
     });
+    // A guest without a window can't see (or stop) a share they started in it.
+    const guest = getUser(s.db, userId);
+    if (guest && !canPost(viewerFor(s.db, guest, now))) endUserLocations(s, userId, now);
     changed();
     // They drop out of its splits (the guest themself hears through trips-changed).
     moneyChanged(s, trip);
@@ -556,11 +655,16 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
 
   /**
    * Stored files, for people who can see the trip where they're used: trip covers, and pool
-   * receipts and photos (not those of deleted pools). Everyone else gets a 404.
+   * receipts and photos (not those of deleted pools); and chat files for people who can see
+   * them. Everyone else gets a 404.
    */
   app.get('/api/files/:id', async (req, reply) => {
     const { user } = requireAuth(req);
     const { id } = req.params as { id: string };
+    // Chat photos, videos, voice notes, emoji, stickers, GIFs and preview pictures (with Range).
+    const chat = chatFileAllowed(s, user, id);
+    if (chat === false) throw notFound();
+    if (chat === true) return sendRanged(s, req, reply, id);
     const trip =
       (s.db.prepare('SELECT * FROM trips WHERE cover_file_id = ?').get(id) as
         TripRow | undefined) ?? poolFileTrip(s.db, id);

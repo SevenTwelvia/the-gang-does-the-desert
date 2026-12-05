@@ -1,3 +1,4 @@
+import type { GuestWindow } from './chat';
 import { contrastRatio, mix } from './people';
 import { addDays, daysBetween, todayIn } from './dates';
 import type { Person } from './types';
@@ -59,6 +60,17 @@ export interface Trip extends TripSummary {
   canEdit: boolean;
   /** Members and this trip's guests, until it ends. */
   canRsvp: boolean;
+  /**
+   * The guest chat window (requirements §3): its last day (YYYY-MM-DD, camp time), whether an
+   * admin moved it, and each guest's window. Null for guests.
+   */
+  guestChat: {
+    lastDay: string;
+    custom: boolean;
+    guests: GuestWindow[];
+    /** Admins move the last day. */
+    canEdit: boolean;
+  } | null;
   /** Day 2 of 4 during the trip; null otherwise. */
   dayNumber: number | null;
   dayCount: number;

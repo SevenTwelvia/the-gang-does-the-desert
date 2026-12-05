@@ -3,13 +3,17 @@ import type { DB } from '../db';
 
 /**
  * The built-in job queue (requirements §13). Recurring jobs are kept in the database by name,
- * with when each runs next, so a restart picks up where it left off. Jobs run one at a time,
- * each with a timeout, and failures back off without stopping the others.
+ * with when each runs next, so a restart picks up where it left off. Jobs run one at a time in
+ * each lane, each with a timeout, and failures back off without stopping the others.
  *
- * Weather refreshes, warning checks, reminders and tidying are light network and database work,
- * so they run inside the server. Heavy jobs (photo and video conversion, transcripts) arrive
- * with Media and will each run as their own low-priority process from here.
+ * Weather refreshes, warning checks, reminders and tidying are light network and database work
+ * sharing the 'light' lane. Heavy jobs (video conversion; voice notes and transcripts) start
+ * their own low-priority processes and each get a lane of their own, so a long video never
+ * holds up a voice note or the rest.
  */
+/** 'light' (the default) or a heavy job's own lane name. */
+export type JobLane = string;
+
 export interface JobDef {
   name: string;
   everyMs: number;
@@ -17,6 +21,8 @@ export interface JobDef {
   timeoutMs?: number;
   /** Wait this long after startup before the first run (default: run at once). */
   firstDelayMs?: number;
+  /** Default 'light'. Each lane runs its jobs one at a time, the lanes side by side. */
+  lane?: JobLane;
 }
 
 interface JobRow {
@@ -33,7 +39,7 @@ const BACKOFF_MS = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
 
 export class JobRunner {
   private readonly jobs = new Map<string, JobDef>();
-  private running: Promise<void> | null = null;
+  private readonly running = new Map<JobLane, Promise<void>>();
   private timer: NodeJS.Timeout | null = null;
   private soon: NodeJS.Timeout | null = null;
   private stopped = true;
@@ -64,12 +70,12 @@ export class JobRunner {
 
   start(): () => void {
     this.stopped = false;
+    // Each tick starts whichever lanes are idle; a busy lane carries on undisturbed.
     const loop = () => {
-      void this.runDue().finally(() => {
-        if (this.stopped) return;
-        this.timer = setTimeout(loop, TICK_MS);
-        this.timer.unref();
-      });
+      void this.runDue();
+      if (this.stopped) return;
+      this.timer = setTimeout(loop, TICK_MS);
+      this.timer.unref();
     };
     loop();
     return () => this.stop();
@@ -82,14 +88,22 @@ export class JobRunner {
     this.timer = this.soon = null;
   }
 
-  /** Runs every job that's due, one at a time. Safe to call while a run is going on. */
+  /**
+   * Runs every job that's due, one at a time in each lane, the lanes side by side. Safe to call
+   * while a run is going on (a busy lane isn't started twice).
+   */
   runDue(): Promise<void> {
-    if (!this.running) {
-      this.running = this.runAll().finally(() => {
-        this.running = null;
-      });
+    const lanes = new Set([...this.jobs.values()].map((d) => d.lane ?? 'light'));
+    return Promise.all([...lanes].map((lane) => this.runLane(lane))).then(() => undefined);
+  }
+
+  private runLane(lane: JobLane): Promise<void> {
+    let run = this.running.get(lane);
+    if (!run) {
+      run = this.runAll(lane).finally(() => this.running.delete(lane));
+      this.running.set(lane, run);
     }
-    return this.running;
+    return run;
   }
 
   /** Runs one job now, whether or not it's due (tests, and the console tool). */
@@ -103,13 +117,13 @@ export class JobRunner {
     return this.db.prepare('SELECT * FROM jobs ORDER BY name').all() as JobRow[];
   }
 
-  private async runAll(): Promise<void> {
+  private async runAll(lane: JobLane): Promise<void> {
     const due = this.db
       .prepare('SELECT name FROM jobs WHERE next_run_at <= ? ORDER BY next_run_at')
       .all(this.now()) as { name: string }[];
     for (const { name } of due) {
       const def = this.jobs.get(name);
-      if (def) await this.runOne(def);
+      if (def && (def.lane ?? 'light') === lane) await this.runOne(def);
     }
   }
 

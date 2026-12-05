@@ -1,11 +1,21 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { startApp, type TestApp } from './support/app';
+import {
+  FAKE_MEDIA_ARGS,
+  chatLog,
+  chatMessage,
+  messageBox,
+  openAttachMenu,
+  say,
+} from './support/chatExtras';
 import { newPool, payApi, pngBytes, rsvp, uploadReceipt } from './support/money';
 import { Cast, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
 // Layout checks on one install with an owner and one member.
 test.describe.configure({ mode: 'serial' });
+// Chrome's stand-in microphone, for the voice note's review panel.
+test.use({ launchOptions: { args: FAKE_MEDIA_ARGS } });
 
 let app: TestApp;
 let cast: Cast;
@@ -15,6 +25,7 @@ let tripId: string;
 let pastId: string;
 let firewoodId: string;
 let kitchenId: string;
+let threadId: string;
 
 test.beforeAll(async ({ browser }) => {
   app = await startApp();
@@ -80,6 +91,50 @@ test.beforeAll(async ({ browser }) => {
   const receipt = await pngBytes(member.page, { width: 600, height: 900 });
   await uploadReceipt(member.page, kitchenId, receipt);
   await newPool(owner.page, tripId, { name: 'Shade canopy', mode: 'optin', goalCents: 6000 });
+
+  // A varied conversation: long words and links (with a preview), formatting, a quote, a
+  // reaction row, a poll, a thread, a pin, a bookmark, and the automatic posts above.
+  await say(
+    member.page,
+    'Supercalifragilisticexpialidociouslylongwordwithnospacesatall_whatsoever_everrrrrrrrrrr ' +
+      'https://example.com/a/really/long/path/that/goes/on/and/on/without/a/single/break?x=1',
+  );
+  const question = await say(owner.page, 'Who has the *big* tarp? _Asking for_ ||a friend||');
+  const reply = await say(member.page, 'Me! Bringing it Friday with the stakes', {
+    replyTo: question,
+  });
+  for (const emoji of ['👍', '😂', '🔥', '❤️', '😮', '🌵']) {
+    await callApi(member.page, 'PUT', `/api/chat/messages/${question}/reactions`, {
+      emoji,
+      on: true,
+    });
+  }
+  await callApi(owner.page, 'PUT', `/api/chat/messages/${question}/reactions`, {
+    emoji: '👍',
+    on: true,
+  });
+  await say(owner.page, '', {
+    poll: {
+      question: 'Ceremony start time on Saturday night at the big fire, after the potluck?',
+      options: ['7 PM sharp, before the wind picks up', '8 PM-ish', 'When the moon is up'],
+    },
+  });
+  threadId = await say(owner.page, 'Firewood plan: who drives to the yard on Route 62?');
+  await say(member.page, 'I can grab mesquite on the way in', { threadId });
+  await say(owner.page, 'Perfect, thanks!', { threadId, alsoInChat: true });
+  await callApi(owner.page, 'PUT', `/api/chat/messages/${question}/pin`);
+  await callApi(owner.page, 'PUT', `/api/chat/messages/${reply}/pin`);
+  await callApi(owner.page, 'PUT', `/api/chat/messages/${threadId}/bookmark`);
+  await say(owner.page, 'Last one from me tonight, see you all at the fire');
+  // Marisol has read everything: "Seen by 1" under Dusty's newest message.
+  const { messages } = await callApi<{ messages: { seq: number }[] }>(
+    member.page,
+    'GET',
+    '/api/chat/messages',
+  );
+  await callApi(member.page, 'POST', '/api/chat/read', {
+    seq: Math.max(...messages.map((m) => m.seq)),
+  });
   await member.close();
 });
 
@@ -102,6 +157,9 @@ const moneyScreens = () => [
   `/money/pools/${firewoodId}/edit`,
   `/money/pools/${kitchenId}`,
 ];
+
+/** The chat screens, checked the same way. */
+const chatScreens = () => ['/chat', `/chat/thread/${threadId}`, '/chat/pins', '/search?q=tarp'];
 
 test.afterAll(async () => {
   await cast?.close();
@@ -222,6 +280,97 @@ test('signed-in screens fit a phone at the largest text size', async () => {
   expect(overflowing).toEqual([]);
 });
 
+test('chat screens and every chat sheet fit a phone at the largest text size', async () => {
+  await owner.context.addInitScript(largestText);
+  await owner.context.grantPermissions(['microphone']);
+  const { page } = owner;
+  const overflowing: string[] = [];
+  const check = async (what: string, sheet?: Locator) => {
+    const overflow = Math.max(await sidewaysOverflow(page), sheet ? await sheetOverflow(sheet) : 0);
+    if (overflow > 1) overflowing.push(`${what}: ${overflow}px too wide`);
+  };
+  for (const path of chatScreens()) {
+    await open(page, path);
+    await check(path);
+  }
+  await expect(page.getByRole('region', { name: /^Chat/ }).getByRole('link')).not.toHaveCount(0);
+
+  await open(page, '/chat');
+  await expect(
+    chatMessage(page, 'Supercalifragilistic').getByRole('link', { name: /Open link/ }),
+  ).toBeVisible();
+  await expect(chatMessage(page, 'Ceremony start time')).toBeVisible();
+  await check('/chat with the preview loaded');
+  /** Opens a sheet, measures it, and closes it with Escape. */
+  const sheet = async (what: string, name: string, opener: () => Promise<void>) => {
+    await opener();
+    const dialog = page.getByRole('dialog', { name });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.spinner')).toHaveCount(0);
+    await check(what, dialog);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  };
+  const reply = chatMessage(page, 'Me! Bringing it Friday');
+  await sheet('the actions sheet', 'Message', () =>
+    reply.getByRole('button', { name: /Options for this message$/ }).click(),
+  );
+  await sheet('the emoji picker', 'Emoji', () =>
+    page.getByRole('button', { name: 'Emoji and stickers' }).click(),
+  );
+  await sheet('the reaction picker', 'React', () =>
+    chatLog(page)
+      .getByRole('article', { name: /^You,/ })
+      .filter({ hasText: 'Who has the' })
+      .getByRole('button', { name: 'Add a reaction' })
+      .click(),
+  );
+  await sheet('the GIF picker', 'Send a GIF', async () => {
+    await page.getByRole('button', { name: 'Send a GIF' }).click();
+    await expect(page.getByRole('group', { name: 'Trending GIFs' })).toBeVisible();
+  });
+  await sheet('the mute sheet', 'Chat notifications', () =>
+    page.getByRole('button', { name: 'Mute and notifications' }).click(),
+  );
+  await sheet('the poll sheet', 'New poll', async () => {
+    await (await openAttachMenu(page)).getByRole('button', { name: 'Poll' }).click();
+  });
+  await sheet('the live location sheet', 'Share live location', async () => {
+    await (await openAttachMenu(page)).getByRole('button', { name: 'Live location' }).click();
+  });
+  await sheet('who has seen it', 'Seen by 1', async () => {
+    await chatLog(page)
+      .getByRole('button', { name: /Seen by 1/ })
+      .click();
+    await expect(page.getByRole('dialog', { name: 'Seen by 1' })).toContainText('Marisol');
+  });
+  // The + menu itself, and a reply being written.
+  await openAttachMenu(page);
+  await check('the + menu');
+  await page.getByRole('button', { name: 'Close attachments' }).click();
+  await reply.getByRole('button', { name: /Options for this message$/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Message' })
+    .getByRole('button', { name: 'Reply', exact: true })
+    .click();
+  await messageBox(page).fill('Thank you!!');
+  await check('a reply being written');
+  await page.getByRole('button', { name: 'Cancel the reply' }).click();
+  await messageBox(page).fill('');
+  // A voice note waiting to be listened to.
+  await page.getByRole('button', { name: 'Record a voice note' }).click();
+  const recording = page.getByRole('region', { name: 'Recording a voice note' });
+  await expect(recording.getByRole('timer')).toHaveText('0:01 of 5:00');
+  await check('recording a voice note');
+  await recording.getByRole('button', { name: 'Stop recording' }).click();
+  const review = page.getByRole('region', { name: 'Review your voice note' });
+  await expect(review).toContainText('Listen before sending');
+  await check('reviewing a voice note');
+  await review.getByRole('button', { name: 'Delete this voice note' }).click();
+  await expect(review).toHaveCount(0);
+  expect(overflowing).toEqual([]);
+});
+
 test('signed-out screens fit a phone at the largest text size', async () => {
   const invite = await createInvite(owner);
   const newcomer = await cast.add('newcomer');
@@ -252,7 +401,14 @@ test('dark mode on a desktop screen', async () => {
     expect(alpha, `${what} background ${background}`).toBe(1);
     expect((r + g + b) / 3, `${what} background ${background}`).toBeLessThan(60);
   };
-  for (const path of ['/', '/settings', ...tripScreens(), ...moneyScreens(), '/admin/members']) {
+  for (const path of [
+    '/',
+    '/settings',
+    ...tripScreens(),
+    ...moneyScreens(),
+    ...chatScreens(),
+    '/admin/members',
+  ]) {
     await open(desk.page, path);
     expect(await sidewaysOverflow(desk.page), path).toBeLessThanOrEqual(1);
     // The page itself is dark.
@@ -264,4 +420,26 @@ test('dark mode on a desktop screen', async () => {
   expect(await sidewaysOverflow(desk.page), 'the pay sheet').toBeLessThanOrEqual(1);
   expect(await sheetOverflow(sheet), 'the pay sheet').toBeLessThanOrEqual(1);
   await isDark('the pay sheet', sheet);
+
+  // The chat (design/mockups/Dark-Chat): dark, with its side panel, and its sheets dark too.
+  await open(desk.page, '/chat');
+  const question = chatLog(desk.page).getByRole('article', { name: /^You,/ }).filter({
+    hasText: 'Who has the',
+  });
+  await expect(question).toBeVisible();
+  await expect(desk.page.getByRole('button', { name: 'Hide panel' })).toBeVisible();
+  expect(await sidewaysOverflow(desk.page), '/chat').toBeLessThanOrEqual(1);
+  await isDark('/chat', desk.page.locator('body'));
+  await question.hover();
+  await question.getByRole('button', { name: 'More actions' }).click();
+  const actions = desk.page.getByRole('dialog', { name: 'Message' });
+  await expect(actions).toBeVisible();
+  expect(await sheetOverflow(actions), 'the actions sheet').toBeLessThanOrEqual(1);
+  await isDark('the actions sheet', actions);
+  await desk.page.keyboard.press('Escape');
+  await desk.page.getByRole('button', { name: 'Send a GIF' }).click();
+  const gifs = desk.page.getByRole('dialog', { name: 'Send a GIF' });
+  await expect(gifs.getByRole('group', { name: 'Trending GIFs' })).toBeVisible();
+  expect(await sheetOverflow(gifs), 'the GIF picker').toBeLessThanOrEqual(1);
+  await isDark('the GIF picker', gifs);
 });

@@ -1,12 +1,20 @@
+import { mediaJob, voiceJob } from './chat/media';
+import { dropOrphanPreviews, retryPendingPreviews } from './chat/previews';
+import { endExpiredLocations } from './chat/repo';
+import { eraseChatTrash } from './chat/trash';
 import { sendMoneyReminders } from './money/reminders';
 import { purgeDeletedComments, purgeDeletedPools } from './money/repo';
 import type { Services } from './services';
 import { sendTripReminders } from './trips/reminders';
+import { purgeUploads } from './uploads/repo';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Hourly tidy-up of expired sign-in data and old logs, and emptying the 30-day trash. */
+/**
+ * Hourly tidy-up of expired sign-in data and old logs, emptying the 30-day trash (pools,
+ * comments, chat messages), ending live locations and dropping stale uploads.
+ */
 export function runMaintenance(s: Services): void {
   const now = s.now();
   const { db } = s;
@@ -23,11 +31,20 @@ export function runMaintenance(s: Services): void {
   s.limits.sweep(DAY);
   purgeDeletedPools(db, s.files, now);
   purgeDeletedComments(db, now);
+  // Chat: the 30-day trash, live locations that ran out, and uploads nobody finished or used.
+  eraseChatTrash(s);
+  endExpiredLocations(s);
+  purgeUploads(db, s.files, now);
+  // Link previews no message shows anymore (an edit took the link out), and those left
+  // waiting when the server stopped mid-fetch.
+  dropOrphanPreviews(s);
+  retryPendingPreviews(s);
 }
 
 /**
  * The recurring jobs, on the built-in job queue: tidying, the weather (forecast refresh and
- * warning checks), trip reminders and money reminders. Call `s.jobs.start()` to run them.
+ * warning checks), trip reminders (and the chat countdown), money reminders, and chat media
+ * (videos, voice notes and transcripts). Call `s.jobs.start()` to run them.
  */
 export function registerJobs(s: Services): void {
   s.jobs.register({ name: 'maintenance', everyMs: HOUR, run: () => runMaintenance(s) });
@@ -42,4 +59,8 @@ export function registerJobs(s: Services): void {
   s.jobs.register({ name: 'trip-reminders', everyMs: HOUR, run: () => sendTripReminders(s) });
   // Pay-by dates, last calls, unpaid debts and payments waiting for Got it.
   s.jobs.register({ name: 'money-reminders', everyMs: HOUR, run: () => sendMoneyReminders(s) });
+  // Converting chat videos and voice notes, and transcripts: kicked when one is sent, and every
+  // few minutes in case a kick was missed (a restart mid-way, a failure to try again).
+  s.jobs.register(mediaJob(s));
+  s.jobs.register(voiceJob(s));
 }

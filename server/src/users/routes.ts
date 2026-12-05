@@ -22,6 +22,8 @@ import {
   toPasskeyInfo,
   userPasskeys,
 } from '../auth/webauthn';
+import { postSystemSafely } from '../chat/posts';
+import { endUserLocations } from '../chat/repo';
 import { tx } from '../db';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
 import { requestOrigin } from '../http/origin';
@@ -267,6 +269,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
       now,
     );
     s.hub.signOut(auth.user.id);
+    endUserLocations(s, auth.user.id, now);
     s.hub.broadcast({ type: 'people-changed' });
     clearSessionCookie(req, reply);
     return { ok: true };
@@ -297,7 +300,10 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
     };
   });
 
-  /** Anyone in the group can change anyone's nickname (guests: only their own). History is kept. */
+  /**
+   * Anyone in the group can change anyone's nickname (guests: only their own). History is kept,
+   * and each change is posted in chat.
+   */
   app.put('/api/people/:id/nickname', async (req) => {
     const auth = requireAuth(req);
     const { id } = req.params as { id: string };
@@ -319,6 +325,21 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
           .run(newId(), target.id, target.nickname, nickname, auth.user.id, now);
       });
       s.hub.broadcast({ type: 'people-changed' });
+      // Every change is posted in chat (requirements §8), except someone picking their own
+      // nickname while signing up: that's their first one, not a change.
+      const signingUp = target.id === auth.user.id && target.onboarding_step !== 'done';
+      if (!signingUp)
+        postSystemSafely(
+          s,
+          {
+            type: 'nickname',
+            personId: target.id,
+            byId: auth.user.id,
+            oldNickname: target.nickname,
+            newNickname: nickname,
+          },
+          null,
+        );
     }
     const row = getUser(s.db, target.id)!;
     return {

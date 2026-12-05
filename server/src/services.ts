@@ -12,12 +12,29 @@ import { SetupGate } from './auth/setup';
 import { FileStore } from './files/store';
 import { JobRunner } from './jobs/runner';
 import { Outside, type FetchFn } from './outside/http';
+import { registerPreviews } from './chat/previews';
 import { WeatherService } from './weather/service';
+
+/**
+ * Hooks the chat calls for work done elsewhere (link previews, filled in by the preview
+ * fetcher). Each is called after the change is saved and must not throw; the default does
+ * nothing, so the chat works without them.
+ */
+export interface ChatHooks {
+  /**
+   * A message was saved with this link (its first one) and `link_previews` has a 'pending' row
+   * for it, or a preview older than a week. Fetch it, update the row, then call
+   * `linkPreviewChanged(s, url)` from chat/repo.ts so the messages showing it update.
+   */
+  onPreviewNeeded(url: string): void;
+}
 
 /** Everything the routes share. Built once at startup (and per test). */
 export interface Services {
   config: Config;
   db: DB;
+  /** For work outside requests (jobs, link previews, media conversion). */
+  log: FastifyBaseLogger;
   keys: DerivedKeys;
   /** Only for the owner's recovery sheet. Never log it. */
   masterKey: Buffer;
@@ -33,6 +50,7 @@ export interface Services {
   outside: Outside;
   weather: WeatherService;
   jobs: JobRunner;
+  chat: ChatHooks;
   recentAuthMs: number;
   now: () => number;
 }
@@ -53,9 +71,10 @@ export function createServices(args: {
   const keys = deriveKeys(args.masterKey);
   const notifier = new Notifier(args.db, hub, push, now);
   const outside = new Outside(args.config, args.log, args.fetch);
-  return {
+  const s: Services = {
     config: args.config,
     db: args.db,
+    log: args.log,
     keys,
     masterKey: args.masterKey,
     blocker: new Blocker(args.db, args.log, now),
@@ -68,7 +87,11 @@ export function createServices(args: {
     outside,
     weather: new WeatherService(args.db, outside, notifier, args.log, now),
     jobs: new JobRunner(args.db, args.log, now),
+    chat: { onPreviewNeeded: () => undefined },
     recentAuthMs: RECENT_AUTH_MINUTES * 60_000,
     now,
   };
+  // Link previews are fetched in the background just after a message is saved.
+  registerPreviews(s);
+  return s;
 }
