@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 4, 2026: **building.** Milestones 1 (accounts, invites and passkeys) and 2 (trips, Home and weather) are done, along with the container image, the TrueNAS setup guide and GitHub Actions. Next: Money.
+Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys) and 2 (trips, Home and weather) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. Milestone 3 (Money) is under way on `claude/confident-faraday-4ufpi8`.
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on branch claude/hopeful-carson-3bekr3, then build the next milestone: Money."* (Use the default branch instead once this work is merged into it.)
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build the next milestone: Money."*
 
 ## Where things are
 
@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2 is on `claude/hopeful-carson-3bekr3`, not merged yet. |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). |
 
 ## What's done
 
@@ -51,7 +51,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 
 ## Next steps
 
-1. **Owner:** review and merge `claude/hopeful-carson-3bekr3`, then try a private test install on the NAS (`docs/SETUP.md`, now with step 9, the first trip). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`, now with step 9, the first trip). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
    2. ~~trips, Home and weather~~ (done)
@@ -75,7 +75,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **Real push delivery is untested.** The server's push code is tested against a fake push service; the build container couldn't reach Apple's or Google's.
 - **TrueNAS menu names in `docs/SETUP.md` are unverified.** TrueNAS's docs site wasn't reachable from the build container; the guide follows 24.10+ as best known and tells the owner to look for the closest label.
 - **The repository is public.** Anyone can read the code and docs. Nothing secret is in it (keys and data stay on the NAS), but if that wasn't intended, make it private in GitHub's settings (private repositories get a monthly Actions allowance).
-- **The image is built on GitHub.** The merge of milestone 1 published `ghcr.io/seventwelvia/the-gang-does-the-desert:edge` (also `sha-b0d46b5`). No release is tagged yet, so there's no `latest`. (In a cloud session the Dockerfile's `apt-get install tini` step is blocked by the network; a local variant can download `tini` instead.)
+- **The image is built on GitHub.** The merge of milestone 2 rebuilt `ghcr.io/seventwelvia/the-gang-does-the-desert:edge` (also `sha-313a6b1`; the run succeeded). No release is tagged yet, so there's no `latest`. (In a cloud session the Dockerfile's `apt-get install tini` step is blocked by the network; a local variant can download `tini` instead.)
 
 ## Working on the mockups
 
