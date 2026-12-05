@@ -4,7 +4,7 @@ This guide takes you from nothing to the gang signing in. It's written for someo
 
 When you're done you'll have:
 
-- the app running as one TrueNAS app, with its data on an encrypted dataset;
+- the app running as one TrueNAS app, with its data and its master key on two encrypted datasets, side by side;
 - your own web address for it, with HTTPS, through Nginx Proxy Manager;
 - yourself as the owner and first admin;
 - a printed recovery sheet for the master key, and daily snapshots.
@@ -26,7 +26,7 @@ The app needs two datasets: one for everyone's data, and a small one for its mas
 
 ### Where to put them
 
-You can put them directly on your pool, or inside a dataset you already have (like `apps`). Either way, the two must **sit side by side in the same place, and neither may be inside the other**:
+You can put them directly on your pool, or inside a dataset you already have (like `apps`). Put the two side by side in the same place; that's simplest, and the rest of this guide assumes it. The one firm rule: **neither may be inside the other**.
 
 ```
 Fine:                            Also fine:
@@ -41,35 +41,51 @@ tank
     └── desert-gang-keys
 ```
 
-Why it matters: when a dataset is inside another, it goes along with its parent's recursive snapshots and copies. If the key were inside the data, any copy of the data would carry its key.
+Why it matters: a dataset inside another goes along with its parent's recursive snapshots and copies, and with any copy of its parent's folder. If the key were inside the data, a copy of the data could carry its key.
 
-If the place you pick is itself encrypted with a **passphrase**, pick another place. Otherwise the app couldn't start after a reboot until someone typed the passphrase.
+Before you pick, check two things:
+
+- **No passphrase above it.** Click the place you picked in **Datasets**, then each line above it up to the pool's top line, and look at each one's **ZFS Encryption** card. It should say **Unencrypted** or show the type **Key**, never **Passphrase**. Under a passphrase, the new datasets would stay locked after a reboot until someone typed it, and the app couldn't start.
+- **Nothing copies it off the NAS with the key.** Look in **Data Protection** for a **Replication Task** or **Cloud Sync Task** that copies the place you picked, or your whole pool, somewhere else. If there is one, either pick a place it doesn't copy, or, after making the datasets, edit the task to leave `desert-gang-keys` out (a Replication Task's **Exclude Child Datasets**, a Cloud Sync Task's **Exclude**).
 
 ### Make them
 
 In **Datasets**, select the place you chose: your pool's top line, or the dataset you're putting them in. Then click **Add Dataset**. Do this twice, selecting the same place both times:
 
-| Name | What it holds | Settings |
-|---|---|---|
-| `desert-gang` | The database and everyone's photos and files | **Encryption** on, type **Key** (not passphrase). **Dataset Preset: Apps**. |
-| `desert-gang-keys` | Only the master key | The same settings. |
+| Name | What it holds |
+|---|---|
+| `desert-gang` | The database and everyone's photos and files |
+| `desert-gang-keys` | Only the master key |
 
-- **Key, not passphrase:** TrueNAS then unlocks both datasets by itself after a reboot or power cut, and keeps their keys on its boot drive, apart from the data. Download the key file when TrueNAS offers it and keep it with the recovery sheet (step 6).
-- **Already encrypted:** if the place you chose is already encrypted with a key, TrueNAS may show the encryption as inherited. That's fine; leave it.
-- **Apps preset:** the app runs as TrueNAS's `apps` user (number 568). If your version doesn't offer the preset, use **Edit Permissions** on each dataset to give the `apps` user and group full control.
-- **Other names:** the names don't matter to the app, only the paths in step 3. This guide calls them `desert-gang` and `desert-gang-keys`.
+Give both the same settings:
+
+- **Dataset Preset: Apps.** The app runs as TrueNAS's `apps` user (number 568). If your version doesn't offer the preset, use **Edit Permissions** on each dataset afterwards to give the `apps` user and group full control.
+- **Encryption, with a key (not a passphrase).** The encryption settings may be under **Advanced Options**.
+  - If the place you chose isn't encrypted, untick **Inherit** if it's ticked, tick **Encryption**, set the type to **Key**, and leave **Generate Key** ticked.
+  - If the place you chose is already encrypted with a key, **Inherit** is ticked and the type is hidden. That's fine; leave it.
+
+With a key, TrueNAS unlocks the datasets by itself after a reboot or power cut, and keeps their keys on its boot drive, apart from the data.
+
+**Keep the dataset keys.** TrueNAS doesn't hand you the key file when it makes a dataset. Afterwards, select each dataset in **Datasets**, and on its **ZFS Encryption** card click **Export Key**, then **Download Key**. A dataset whose encryption is inherited has no key of its own: export the key of the place it inherits from instead (if you kept that one when you set the pool up, you already have it). Keep these files with the TrueNAS configuration backup (step 6).
+
+The names don't matter to the app, only the paths in step 3. This guide calls them `desert-gang` and `desert-gang-keys`.
 
 ### Write down their paths
 
-Step 3 needs the folder on the NAS for each dataset. On TrueNAS that folder is always `/mnt/`, then the dataset's full name: the pool, any datasets it's inside, then its own name, separated by `/`.
+Step 3 needs each dataset's folder on the NAS. You don't have to piece it together: TrueNAS can print it. Open **System**, **Shell** and type:
 
-| Where the dataset is in the Datasets tree | Its path |
-|---|---|
-| Pool `tank`, then `desert-gang` | `/mnt/tank/desert-gang` |
-| Pool `tank`, then `apps`, then `desert-gang` | `/mnt/tank/apps/desert-gang` |
-| Pool `Fast-SSD`, then `apps`, then `desert-gang-keys` | `/mnt/Fast-SSD/apps/desert-gang-keys` |
+```
+zfs list -o name,mountpoint | grep desert-gang
+```
 
-Write down both paths, exactly as they appear in the tree: capital letters count (`Tank` isn't `tank`). To check one, open **System**, **Shell** and type `ls -d ` followed by the path, for example `ls -d /mnt/tank/apps/desert-gang`. If the path is right, it prints the path back. If not, it says "No such file or directory".
+(If you named the datasets differently, type part of your name instead of `desert-gang`.) You should see two lines like these:
+
+```
+My Pool/apps/desert-gang         /mnt/My Pool/apps/desert-gang
+My Pool/apps/desert-gang-keys    /mnt/My Pool/apps/desert-gang-keys
+```
+
+The second column, starting with `/mnt/`, is the path to write down. Copy it exactly, capital letters and spaces included. If the two lines don't show up, the datasets aren't where you think: go back to **Datasets** and look.
 
 ## 2. Let TrueNAS download the app
 
@@ -98,7 +114,7 @@ The app's image is private, so TrueNAS needs a read-only key to your GitHub pack
 
      The `/data` line gets the `desert-gang` dataset and the `/keys` line gets `desert-gang-keys`. Don't swap them, and don't use the same path for both.
 
-     If your pool's name (or any part of the path) has a space in it, put single quotes around the whole line after the dash, like `- '/mnt/Main Pool/desert-gang:/data'`.
+     A space in the path (like `My Pool`) is fine as it is. You can also put plain single quotes around the whole line after the dash, like `- '/mnt/My Pool/desert-gang:/data'`, but type them yourself: copied "curly" quotes (`‘ ’`) break the YAML.
    - `TZ` to your time zone, if it isn't `America/Los_Angeles`;
    - if port `30080` is already taken on your NAS (or you'd rather use another), the number before the colon in `'30080:8080'`, for example `'31080:8080'`. Leave `8080` as it is, and use your number as the Forward Port in step 4;
    - while the app is still being built (before the first release), `:latest` at the end of the `image` line to `:edge`. That's the test version, updated with every change.
@@ -106,7 +122,11 @@ The app's image is private, so TrueNAS needs a read-only key to your GitHub pack
    - Name: `desert-gang`. TrueNAS only accepts lower-case letters, numbers and hyphens here, starting with a letter. With capitals, spaces or underscores it refuses with "String should match pattern".
    - Paste your edited text into the YAML box and **Save**.
 3. Wait until the app shows **Running**. The first download takes a minute or two.
-4. Open the app's **Logs**. If they say `/data is inside the container` or `/keys is inside the container`, that line's path is wrong: edit the app, fix it, and save.
+4. If it doesn't reach **Running**, or keeps restarting, a path under `volumes` is usually wrong. You'll see one of these:
+   - TrueNAS says it couldn't create a "mount source path": the start of that path (usually the pool's name) is wrong.
+   - The app's **Logs** say `Could not start:` and then `permission denied`, or `unable to open database file`. The path doesn't lead to your dataset, so Docker made a new, empty folder there that the app isn't allowed to use. (A dataset made without the Apps preset gives the same message.)
+
+   Check both paths against the `zfs list` output from [step 1](#write-down-their-paths), then edit the app, fix the YAML, and save. Docker may have left an empty folder at the wrong path; once the app works, remove it in the **Shell** with `rmdir` followed by the wrong path in quotes (`rmdir` only removes empty folders).
 
 If it can't download the image, check step 2. Some versions also have a **Pull Image** screen (under Apps, Configuration) where you can enter `ghcr.io/seventwelvia/the-gang-does-the-desert`, the tag (`latest` or `edge`), and the same username and token. Then try the install again.
 
@@ -145,7 +165,7 @@ Everything in the app is encrypted with a master key. If the key is lost, the da
 2. Keep one copy somewhere safe at home. Give a second, in a sealed envelope, to one trusted friend.
 3. Anyone with the sheet *and* a copy of the data can read everything, so never store it next to the NAS or on it.
 
-Also download a TrueNAS configuration backup (**System**, **General Settings**, **Manage Configuration**, **Download File**, including the secret seed), and keep it with the dataset key from step 1.
+Also download a TrueNAS configuration backup (**System**, **General Settings**, **Manage Configuration**, **Download File**, including the secret seed), and keep it with the dataset key files from step 1.
 
 ## 7. Turn on snapshots (your backup)
 
@@ -155,9 +175,11 @@ Snapshots are the app's only backup (requirements §3). In **Data Protection**, 
 - Snapshot Lifetime: **30 days** (it matches the app's 30-day trash)
 - Schedule: **Daily** (or hourly, if you like)
 
-Add a second task the same way for `desert-gang-keys`. If you already have a recursive snapshot task on the place you put them, it covers both datasets, and you can skip these two tasks if it keeps snapshots for at least 30 days.
+Add a second task the same way for `desert-gang-keys`.
 
-If you ever copy snapshots off the NAS, copy only `desert-gang`: the key stays home. Don't copy a parent of both datasets recursively, because that would take the key along.
+You can skip both if you already have a recursive snapshot task on the place you put them, or on anything above it (like the whole pool), as long as it runs at least daily, keeps snapshots for at least 30 days, and doesn't list either dataset under **Exclude**.
+
+If you copy anything off the NAS (a Replication Task or a Cloud Sync Task, now or later), copy only `desert-gang`: the key stays home. A task that copies a place holding both datasets, or your whole pool, must leave `desert-gang-keys` out (see [step 1](#where-to-put-them)).
 
 Losing the NAS itself still means losing the data. An off-site copy can be added later.
 
@@ -253,6 +275,14 @@ You'll need this if the `desert-gang-keys` dataset is lost or replaced, for exam
 
 Without its key the app stays **locked**: visitors see "Desert Gang is unavailable", and the logs say what's wrong. It never makes a new key while data exists, because that data could never be opened again.
 
+If the `desert-gang-keys` dataset itself is gone (not only the key in it), make a new one first:
+
+1. In **Apps**, stop the app.
+2. In **Datasets**, make a new `desert-gang-keys` beside `desert-gang` (not inside it), with the same settings as in [step 1](#make-them).
+3. Edit the app and check both lines under `volumes` against `zfs list` ([step 1](#write-down-their-paths)): the `/keys` line must point at the new dataset, and the `/data` line at `desert-gang`. After a rebuild, the pool's name may have changed. Save, and start the app.
+
+Then put the key back:
+
 1. Open the app's **Shell** in TrueNAS.
 2. Type `desert-gang restore-key "` followed by all 14 groups from the sheet, in order, then `"`. Spaces and dashes are fine, and so are lower-case letters.
 3. The app unlocks by itself a few seconds later.
@@ -283,7 +313,8 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | Someone can't sign in (lost phone, forgotten password) | An admin opens **Members & invites**, taps the person, then **Issue recovery code**, and hands the code over privately. |
 | Someone is told they're blocked | **Members & invites**, **Automatic blocking**, then **Unblock**. Or `desert-gang unblock --all` in the Shell. |
 | Installing says `app_name: String should match pattern` | The **Name** box (not the YAML) has something TrueNAS doesn't allow. Use `desert-gang`: lower-case letters, numbers and hyphens only. |
-| The logs say `/data is inside the container` or `/keys is inside the container` | That line under `volumes` in the YAML doesn't point at a dataset: the path before the colon is mistyped or doesn't exist. Fix it ([step 1](#write-down-their-paths) shows how to find and check the path), then save. |
+| The app never reaches **Running**: TrueNAS says it couldn't create a "mount source path", or the logs say `Could not start:` with `permission denied` or `unable to open database file` | A path before the colon under `volumes` doesn't lead to your dataset. Check both against `zfs list` ([step 1](#write-down-their-paths)) and fix them. If they're right, give the `apps` user and group full control of both datasets (**Datasets**, the dataset, **Edit Permissions**). Then save. See [step 3](#3-install-the-app) for removing a stray folder. |
+| The logs say `/data is inside the container` or `/keys is inside the container` | The YAML is missing the `volumes` line that ends in `:/data` (or `:/keys`), or the part after its colon was changed. Put the line back as in [step 3](#3-install-the-app), changing only the part before the colon, then save. |
 | Weather or the map doesn't load | Check the app's **Logs** for the address it couldn't reach, and that the NAS can reach the addresses in [step 9](#9-create-the-first-trip). The app shows the last weather it got in the meantime. |
 | "Route previews aren't set up on this server yet" | Add `ORS_API_KEY` (Optional settings) and restart the app. |
 | The GIF picker shows only House GIFs | Add `GIPHY_API_KEY` ([step 11](#11-chat)) and restart the app. If it says "Search limit reached", the free key's hourly searches are used up; they come back within the hour. |
