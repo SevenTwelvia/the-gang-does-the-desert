@@ -38,6 +38,28 @@ const start = (c: Client, body: Record<string, unknown>) =>
   c.post<UploadStatus>('/api/uploads', { purpose: 'chat', mime: 'image/jpeg', ...body });
 
 describe('uploads', () => {
+  it('refuses a request sent for someone else (x-dg-user) as signed out', async () => {
+    const me = (await mari.me())!;
+    const theoId = (await theo.me())!.id;
+    const body = { purpose: 'chat', mime: 'image/jpeg', size: 10 };
+    // For the person signed in: fine.
+    expect((await mari.post('/api/uploads', body, { 'x-dg-user': me.id })).status).toBe(201);
+    // Sent for Theo after Mari signed in on this browser: refused, so nothing goes as Mari.
+    const res = await mari.post<{ error: { code: string } }>('/api/uploads', body, {
+      'x-dg-user': theoId,
+    });
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('unauthorized');
+    const sent = await mari.post(
+      '/api/chat/messages',
+      { clientId: 'c-x', text: 'hi' },
+      {
+        'x-dg-user': theoId,
+      },
+    );
+    expect(sent.status).toBe(401);
+  });
+
   it('takes pieces in order, says where to resume, and survives a restart', async () => {
     const bytes = bigPhoto(UPLOAD_CHUNK_BYTES + 70_000);
     const status = await ok(start(mari, { size: bytes.length }), 201);

@@ -14,7 +14,7 @@ import type {
   MediaTimeline,
   Trip,
 } from '@dg/shared/client';
-import { api } from './client';
+import { api, type RequestOptions } from './client';
 import { keys } from './queries';
 
 export const mediaKeys = {
@@ -128,17 +128,20 @@ const itemPath = (id: string) => `/api/media/items/${enc(id)}`;
 export const mediaApi = {
   /** Opening Media clears the badge (call once per opening, not on every refetch). */
   seen: () => api.post<MediaBadge>('/api/media/seen'),
-  check: (tripId: string, hashes: string[]) =>
-    api.post<MediaCheckResult>('/api/media/check', { tripId, hashes }),
-  create: (body: {
-    tripId: string;
-    uploadId: string;
-    caption?: string;
-    tags?: string[];
-    hashtags?: string[];
-    lastModified?: number;
-    sha256?: string;
-  }) => api.post<MediaItem>('/api/media', body),
+  check: (tripId: string, hashes: string[], opts?: RequestOptions) =>
+    api.post<MediaCheckResult>('/api/media/check', { tripId, hashes }, opts),
+  create: (
+    body: {
+      tripId: string;
+      uploadId: string;
+      caption?: string;
+      tags?: string[];
+      hashtags?: string[];
+      lastModified?: number;
+      sha256?: string;
+    },
+    opts?: RequestOptions,
+  ) => api.post<MediaItem>('/api/media', body, opts),
   edit: (id: string, body: { caption?: string; hashtags?: string[] }) =>
     api.patch<MediaItem>(itemPath(id), body),
   tag: (id: string, userId: string, on: boolean) =>

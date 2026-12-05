@@ -208,6 +208,22 @@ describe('the upload transport', () => {
     );
   });
 
+  it('says who every request is for, when told (x-dg-user)', async () => {
+    const fetcher = vi.fn(async () => ok(st));
+    const t = httpTransport(fetcher as unknown as typeof fetch, 'user-1');
+    await t.create({ purpose: 'voice', mime: 'audio/webm', size: 10, durationMs: 4000 });
+    await t.status('u1');
+    await t.put('u1', 4, new Blob([new Uint8Array(4)]));
+    const calls = fetcher.mock.calls as unknown as [string, RequestInit][];
+    for (const [, init] of calls) {
+      expect((init.headers as Record<string, string>)['x-dg-user']).toBe('user-1');
+    }
+    const plain = vi.fn(async () => ok(st));
+    await httpTransport(plain as unknown as typeof fetch).status('u1');
+    const [[, init]] = plain.mock.calls as unknown as [string, RequestInit][];
+    expect((init.headers as Record<string, string>)['x-dg-user']).toBeUndefined();
+  });
+
   it('turns a 409 into the server’s own status', async () => {
     const t = httpTransport((async () => ok(st, 409)) as unknown as typeof fetch);
     const err = await t.put('u1', 0, new Blob(['x'])).catch((e: unknown) => e);

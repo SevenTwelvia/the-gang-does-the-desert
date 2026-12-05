@@ -1635,9 +1635,10 @@ export function mediaQueueFor(userId: string): MediaQueueEngine {
   setCurrent(
     new MediaQueueEngine(userId, {
       store: lazyStore(),
-      transport: httpTransport(),
-      check: mediaApi.check,
-      create: mediaApi.create,
+      // Sent for this person only: after someone else signs in here, the server refuses them.
+      transport: httpTransport(undefined, userId),
+      check: (tripId, hashes) => mediaApi.check(tripId, hashes, { as: userId }),
+      create: (body) => mediaApi.create(body, { as: userId }),
       fetchItem: (id) => fetchMediaItem(id),
       hash: sha256Hex,
       tabs: sharedTabs(),

@@ -38,7 +38,11 @@ export class Conflict extends Error {
 const OFFLINE = 'Can’t reach the app right now. Check your connection and try again.';
 
 /** The real transport, over fetch (any fetch, so tests can pass their own). */
-export function httpTransport(fetcher: typeof fetch = (...a) => fetch(...a)): UploadTransport {
+export function httpTransport(
+  fetcher: typeof fetch = (...a) => fetch(...a),
+  /** The person uploading: the server refuses (401) if someone else has signed in since. */
+  as?: string,
+): UploadTransport {
   const call = async (
     method: string,
     path: string,
@@ -48,6 +52,7 @@ export function httpTransport(fetcher: typeof fetch = (...a) => fetch(...a)): Up
   ): Promise<UploadStatus> => {
     const headers: Record<string, string> = { 'x-requested-with': 'fetch' };
     if (type) headers['content-type'] = type;
+    if (as) headers['x-dg-user'] = as;
     let res: Response;
     try {
       res = await fetcher(path, {

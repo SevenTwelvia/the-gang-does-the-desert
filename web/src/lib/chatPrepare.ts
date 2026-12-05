@@ -136,5 +136,10 @@ export async function prepareVoice(
   };
 }
 
-registerPrepare(MEDIA_PREPARE, (item, ctx) => prepareMedia(item, ctx));
-registerPrepare(VOICE_PREPARE, (item, ctx) => prepareVoice(item, ctx));
+// Uploads go for the message's writer only (refused if someone else has signed in here since).
+registerPrepare(MEDIA_PREPARE, (item, ctx) =>
+  prepareMedia(item, ctx, httpTransport(undefined, item.userId)),
+);
+registerPrepare(VOICE_PREPARE, (item, ctx) =>
+  prepareVoice(item, ctx, httpTransport(undefined, item.userId)),
+);

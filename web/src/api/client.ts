@@ -23,10 +23,21 @@ export function isApiError(err: unknown, code?: ClientErrorCode): err is ApiErro
 
 const OFFLINE_MESSAGE = 'Can’t reach the app right now. Check your connection and try again.';
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** `as`: the person this request is for; the server refuses it (401) if someone else is signed in. */
+export interface RequestOptions {
+  as?: string;
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  opts: RequestOptions = {},
+): Promise<T> {
   // Changes always carry a body (Fastify refuses empty JSON); DELETE carries none.
   const hasBody = method !== 'GET' && method !== 'DELETE';
   const headers: Record<string, string> = { 'x-requested-with': 'fetch' };
+  if (opts.as) headers['x-dg-user'] = opts.as;
   const raw = body instanceof Blob;
   if (hasBody) headers['content-type'] = raw ? body.type : 'application/json';
   let res: Response;
@@ -68,7 +79,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  post: <T>(path: string, body?: unknown, opts?: RequestOptions) =>
+    request<T>('POST', path, body, opts),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   /** Sends a file as-is (a photo), with its own content type. */

@@ -680,7 +680,8 @@ export function useTyping(threadId: string | null, meId: string): readonly strin
 /** The signed-in person's outbox, wired to send through the API and update the chat. */
 export function chatOutbox(client: QueryClient, meId: string): Outbox {
   return outboxFor(meId, {
-    send: (body) => api.post<ChatMessage>('/api/chat/messages', body),
+    // For this person only: after someone else signs in here, it waits instead (401).
+    send: (body) => api.post<ChatMessage>('/api/chat/messages', body, { as: meId }),
     onSent: (m) => putMessage(client, m),
     // The written time is stamped on the server's clock: one running a few minutes slow would
     // otherwise make every message look written offline and slot it back in the chat.

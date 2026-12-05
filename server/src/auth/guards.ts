@@ -24,6 +24,10 @@ export function registerAuthLoader(app: FastifyInstance, s: Services): void {
     if (!token) return;
     const auth = findSession(s.db, token, s.now());
     if (!auth) return;
+    // A request sent for one person (the upload queue, the chat outbox) after someone else signed
+    // in on this browser counts as signed out, so it can't go through as the new person.
+    const as = req.headers['x-dg-user'];
+    if (typeof as === 'string' && as !== auth.user.id) return;
     req.auth = auth;
     if (touchSession(s.db, auth.session, s.now())) setSessionCookie(req, reply, token);
   });
