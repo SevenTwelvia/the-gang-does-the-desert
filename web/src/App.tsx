@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useChatBadge, useOutboxRunner } from './api/chat';
+import { useMediaQueueRunner } from './lib/mediaQueue';
 import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
 import { AppIcon, Avatar } from './components/art';
 import { Button, Spinner, cx } from './components/ui';
@@ -123,6 +124,8 @@ function SignedInEffects({ me }: { me: Me }) {
   useLiveUpdates(me.id);
   // Chat messages written with no signal keep trying to send, whichever screen is open.
   useOutboxRunner(me.id);
+  // Media uploads keep going, photos first, whichever screen is open.
+  useMediaQueueRunner(me.id);
   // A live location someone is sharing keeps updating while the app is open, on any screen.
   useLiveLocationSharing(me.id);
   const push = usePushStatus();

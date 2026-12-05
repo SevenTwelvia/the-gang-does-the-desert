@@ -360,6 +360,30 @@ The app must look modern, be easy to use, and put data security first.
 - **Desktop:** Enter sends and Shift+Enter starts a new line; on phones, Return starts a new line and the Send button sends.
 - **Limits:** 4,000 characters per message, polls of 2–10 options (200-character question, 80 per option).
 
+**Set while building Media (Dec 5, milestone 5):**
+
+- **Who does what:** everyone who can see a trip (members: every trip; guests: their own trips) sees its photos and videos, uploads to it, comments, reacts, favorites, tags people and downloads. Uploads go to the current trip unless another is picked (the Media screen's trip picker, or "Change trip" after a desktop drop). The uploader or an admin edits the caption and hashtags, hides, deletes and restores.
+- **Processing:** a photo or video shows to everyone once its copies are made; until then only the uploader sees it ("Processing…"). A file that can't be read shows "Couldn't read this file" to the uploader, who can delete it.
+- **Hidden and deleted:** hidden items show only to the uploader and admins, marked "Hidden". Deleted items wait 30 days in "Recently deleted" (the uploader's own; admins see all), then they're erased with their copies.
+- **Take-down requests:** anyone but the uploader can ask once, with an optional reason. The uploader and admins see who asked and why, with Hide, Delete or Keep it; the person who asked is told what happened. Hiding or deleting answers every open request.
+- **Tags:** anyone who can see a photo tags people who can see its trip; tagged people can remove their own tag, and the uploader and admins any tag. Being tagged sends an alert. Hashtags (letters, digits and _, up to 30 characters, 10 per item) are set by the uploader at upload or later, with suggestions from the trip's tags.
+- **Comments** tell the uploader. The writer, the uploader or an admin can delete a comment (with Undo); deleted comments are erased after 30 days. Reactions and favorites notify nobody, and you can favorite your own.
+- **Best of:** ties go to whichever reached its count first, then the earlier photo. Hidden items never count.
+- **Daily digest:** at 7 PM camp time, if others added photos or videos you haven't seen (since your last digest or since you last opened Media), one alert covers all trips: "12 new photos and videos in 2028 · Golden Hour".
+- **The Media badge** counts photos and videos others added since you last opened Media, on trips you can see.
+- **Duplicates:** the same file in the same trip (byte for byte, checked with SHA-256) is skipped. The phone checks files up to 256 MB before uploading; the server checks everything once it arrives.
+- **The upload queue:** one file at a time, photos first, then videos. It keeps going while the app is open, pauses with no signal and picks up where it stopped. Files up to 512 MB are kept on the phone so they survive the app closing; for bigger ones the app asks you to pick the file again after a restart, and the upload continues from where it stopped. Media allows 2,000 uploads an hour per person.
+- **Capture time:** from the photo's camera data (EXIF, with its time-zone offset when there is one, otherwise read as camp time) or the video's recording time; otherwise the file's own date from the phone; otherwise the upload time. Chat photos and videos use the time the message was written.
+- **Web copies:** photos get a 2,048-pixel copy for viewing and a 640-pixel thumbnail (WebP, all camera data removed, location included). Videos get 360p, 720p and 1080p streams (only up to the original's size) in H.264/AAC with a poster frame. Originals are kept as uploaded and only ever downloaded.
+- **Accepted files:** JPEG, PNG, WebP, HEIC/HEIF, AVIF and GIF photos (animated GIFs show their first frame), and any common video format ffmpeg reads. RAW camera files are refused.
+- **Chat photos and videos with "Also add to Media"** go to the current trip and use the chat's own copies (2,000-pixel photos, 1080p MP4s). They leave Media while the message is unsent or removed, and come back if it's restored. Deleting one in Media leaves the chat message alone. The sender can add a sent message's photos and videos to Media later from its actions.
+- **Share to chat** posts the photo or video as a card; people who can't see that trip see "Photo unavailable".
+- **Downloads:** originals have their own file names. Zips hold the originals uncompressed, in day folders like the timeline ("Day 1 - Thu, Jan 27/0941 Big Mike - IMG_1234.HEIC"); a chosen set is up to 500 items, and a whole trip has no limit.
+- **Trip covers from Media:** organizers and admins pick one of the trip's photos. A photo used as the cover can't be deleted until the cover changes. A trip without a cover shows its most-favorited photo (at least one favorite).
+- **Deleting a trip** (only before it starts) also erases its photos and videos; the confirmation says how many.
+- **A separate user for media tools:** ffmpeg, ffprobe, Whisper and the photo tools run as their own user (`media`), which can't read the keys, the database or the stored files. This needs the app's YAML without `no-new-privileges` (SETUP). If that line is still there, conversions wait and the app's log says how to fix it.
+- **Not built yet:** "Nominate for Photo of the Trip" and "Use as prize evidence" come with Prizes.
+
 ---
 
 ## 13. Architecture & plan (approved by the owner, Dec 4)

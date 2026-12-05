@@ -46,6 +46,7 @@ import {
 } from '../components/ui';
 import { problemWith } from '../lib/hooks';
 import { alertText, isAccountAlert } from '../lib/alerts';
+import { clearMediaQueue } from '../lib/mediaQueue';
 import { clearOutbox } from '../lib/outbox';
 import { isStandalone, thisDevice } from '../lib/platform';
 import { shownError, useMe, useNow, useRecentAuth, useToast } from '../session';
@@ -183,8 +184,9 @@ function LeaveSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const leave = useMutation({
     mutationFn: () => withRecentAuth(() => api.post('/api/me/leave')),
     onSuccess: () => {
-      // Messages still waiting to send go too: they'd be sent as nobody.
+      // Messages and uploads still waiting go too: they'd be sent as nobody.
       clearOutbox();
+      clearMediaQueue();
       signedOut(client);
     },
   });
