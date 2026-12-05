@@ -19,11 +19,13 @@ services:
       - /mnt/tank/desert-gang:/data
       # The master key: its own small dataset, kept apart from the data.
       - /mnt/tank/desert-gang-keys:/keys
-    # Hardening: the app can write only to the two folders above.
+    # Hardening: the app can write only to the two folders above (keep read_only: the media
+    # tools' helper relies on it).
     read_only: true
     tmpfs:
       - /tmp
     cap_drop:
       - ALL
-    security_opt:
-      - no-new-privileges:true
+    # No no-new-privileges here on purpose: ffmpeg, Whisper and the photo tools run as a
+    # separate user through the image's one setuid helper, which can only lower privileges
+    # (docs/SETUP.md, "Media tools run as their own user"). With it, they'd wait instead.

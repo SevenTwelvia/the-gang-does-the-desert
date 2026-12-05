@@ -30,6 +30,7 @@ import {
   type StoredGif,
 } from './repo';
 import { pushNewMessage } from './notify';
+import { createChatItems } from '../media/chatLink';
 
 type SendInput = z.output<typeof sendMessageSchema>;
 
@@ -165,12 +166,14 @@ function kindOf(input: SendInput): MessageKind {
 
 /**
  * Sends a message (requirements §8). A repeated clientId from the same person returns the
- * message already saved. Returns the row and whether it's new.
+ * message already saved. Returns the row and whether it's new. `extra.media` shares a Media item
+ * (Media's "Share to chat"; the route checks the sender can see it).
  */
 export function sendMessage(
   s: Services,
   v: Viewer,
   input: SendInput,
+  extra: { media?: { id: string; type: 'photo' | 'video' } } = {},
 ): { row: MessageRow; created: boolean } {
   const me = v.user.id;
   const existing = s.db
@@ -206,6 +209,7 @@ export function sendMessage(
     if (mentions.everyone || mentions.ids.length) data.mentions = mentions;
     data.link = firstLink(text);
   }
+  if (extra.media) data.media = { id: extra.media.id, type: extra.media.type };
   if (input.gif) data.gif = gifData(s, input.gif);
   if (input.sticker) {
     const a = getAsset(s.db, input.sticker);
@@ -321,6 +325,14 @@ export function sendMessage(
   }
   pushNewMessage(s, row);
   if (needsMedia) kickMedia(s);
+  // "Also add to Media": its photos and videos become Media items in the current trip.
+  if (input.addToMedia && input.uploads.length) {
+    try {
+      createChatItems(s, id);
+    } catch (err) {
+      s.log.error({ err }, 'Chat: adding to Media failed');
+    }
+  }
   askPreview(s, me, data.link ?? null, previewNeeded);
   return { row, created: true };
 }

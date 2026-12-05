@@ -8,6 +8,7 @@ import { toLite, visibleTrips } from '../trips/repo';
 import type { UserRow } from '../users/repo';
 import { chatViewer, visibleSql, type Viewer } from './access';
 import { toMessages, type MessageRow } from './repo';
+import { searchMedia } from '../media/search';
 
 /** Results per kind (requirements §12: newest first, up to 50 per kind). */
 const MAX = 50;
@@ -101,7 +102,8 @@ function searchPeople(s: Services, words: string[]): SearchResults['people'] {
 
 /**
  * App-wide search (requirements §4): chat (text, transcripts, GIF titles, polls, automatic
- * posts), pools on trips the person can see, and people. Media and Prizes join later.
+ * posts), pools on trips the person can see, people, and Media (captions, hashtags, people
+ * tagged). Prizes join later.
  */
 export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
   app.get('/api/search', async (req): Promise<SearchResults> => {
@@ -110,14 +112,14 @@ export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
     const words = searchWords(q);
     // Only symbols (`"*"`, `(`): there's nothing to look for.
     if (!words.length) return { query: q, chat: [], pools: [], people: [], media: [] };
-    const want = (k: 'chat' | 'money' | 'people') => kind === 'all' || kind === k;
+    const want = (k: 'chat' | 'money' | 'people' | 'media') => kind === 'all' || kind === k;
     return {
       query: q,
       chat: want('chat') ? searchChat(s, v, words) : [],
       pools: want('money') ? searchPools(s, v, words) : [],
       people: want('people') ? searchPeople(s, words) : [],
-      // Filled in by the Media build (wave 1).
-      media: [],
+      // The chat's viewer is also Media's (same fields: guests' trips in tripIds).
+      media: want('media') ? searchMedia(s, v, words) : [],
     };
   });
 }

@@ -4,6 +4,7 @@ import { addDays, daysBetween, todayIn } from './dates';
 import type { Person } from './types';
 import type { WeatherAlert } from './weather';
 import type { HomeMoney } from './money';
+import type { HomeMedia } from './media';
 
 export type RsvpStatus = 'going' | 'not_going';
 /** Where a trip is, by camp's calendar. */
@@ -100,6 +101,8 @@ export interface TripSetupData {
   candidates: PersonLite[];
   /** Guests from other trips an admin can add to this one. */
   otherGuests: PersonLite[];
+  /** Photos and videos in the trip's Media (deleting the trip erases them; the confirmation says how many). */
+  mediaCount: number;
 }
 
 export type HomeMode = 'none' | 'before' | 'during' | 'after';
@@ -118,6 +121,8 @@ export interface HomeData {
   hiddenAlerts: WeatherAlert[];
   /** The money card (current trip) and the Money tab's badge; null with no trip. */
   money: HomeMoney | null;
+  /** The current trip's Media (count and the top of Best of); null with no trip. */
+  media: HomeMedia | null;
 }
 
 export interface RoutePreview {

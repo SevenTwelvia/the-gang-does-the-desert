@@ -1,6 +1,8 @@
 import { CHAT_TRASH_DAYS } from '@dg/shared';
 import type { Services } from '../services';
 import { dropOrphanPreviews } from './previews';
+import { eraseMessageMedia } from '../media/chatLink';
+import { mediaChanged } from '../media/events';
 import { announce, getMessage, parseData, touch, type MessageRow } from './repo';
 
 /**
@@ -25,7 +27,10 @@ export function eraseChatTrash(s: Services): number {
 function eraseMessage(s: Services, m: MessageRow): void {
   const { db } = s;
   const data = parseData(m.data);
+  let mediaTrips = new Set<string>();
   const rev = db.transaction(() => {
+    // Its photos and videos in Media go too (first: they point at the chat's files).
+    mediaTrips = eraseMessageMedia(s, m.id);
     const attached = db
       .prepare(
         'SELECT source_file_id, file_id, poster_file_id FROM message_attachments WHERE message_id = ?',
@@ -78,4 +83,5 @@ function eraseMessage(s: Services, m: MessageRow): void {
     return touch(db, m.id);
   })();
   announce(s, getMessage(db, m.id)!, rev);
+  for (const tripId of mediaTrips) mediaChanged(s, tripId);
 }

@@ -17,7 +17,7 @@ import type { FileStore } from '../files/store';
 export interface UploadRow {
   id: string;
   user_id: string;
-  purpose: 'chat' | 'voice';
+  purpose: 'chat' | 'voice' | 'media';
   mime: string;
   size: number;
   received: number;
@@ -27,6 +27,9 @@ export interface UploadRow {
   width: number | null;
   height: number | null;
   duration_ms: number | null;
+  /** Media uploads: the trip it goes to, and the file's name (kept for downloads). */
+  trip_id: string | null;
+  name: string | null;
   created_at: number;
   updated_at: number;
   done_at: number | null;

@@ -69,15 +69,41 @@ RUN curl -fsSL --retry 5 -o /ggml-small.en.bin \
   && echo "${WHISPER_MODEL_SHA1}  /ggml-small.en.bin" | sha1sum -c - \
   && [ "$(stat -c %s /ggml-small.en.bin)" -gt 400000000 ]
 
+# ---- The media user's helper (sandbox/media-sandbox.c), built on the same Debian ----
+FROM ${NODE_IMAGE} AS sandbox
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends build-essential \
+  && rm -rf /var/lib/apt/lists/*
+COPY sandbox/media-sandbox.c /src/media-sandbox.c
+RUN cc -Wall -Wextra -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie \
+    -Wl,-z,relro,-z,now -o /media-sandbox /src/media-sandbox.c
+
 # ---- The app ----
 FROM ${NODE_IMAGE}
-# tini passes stop signals on and cleans up child processes (the chat-media job runs ffmpeg and
-# whisper-cli as children); ffmpeg converts chat videos and voice notes.
+# tini passes stop signals on and cleans up child processes (the media jobs run ffmpeg,
+# whisper-cli and the vips tools as children); ffmpeg converts videos and voice notes; libvips'
+# tools (with libheif's HEIC and AVIF decoders) make Media's photo copies.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends tini ffmpeg \
+  && apt-get install -y --no-install-recommends tini ffmpeg libvips-tools \
+    libheif-plugin-libde265 libheif-plugin-dav1d \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=whisper /whisper/whisper-cli /opt/whisper/whisper-cli
 COPY --from=whisper-model /ggml-small.en.bin /opt/whisper/ggml-small.en.bin
+# The media user (569): ffmpeg, Whisper and the vips tools run as it, through the setuid helper,
+# so they can't read the app's keys, database or files (requirements §13). The helper is the
+# image's only setuid program: every other setuid or setgid bit is removed. It can only lower
+# privileges. (The root filesystem must stay read-only, read_only: true in the YAML, or the
+# media user could replace its own helper.)
+COPY --from=sandbox /media-sandbox /opt/sandbox/media-sandbox
+RUN groupadd --system --gid 569 media \
+  && useradd --system --uid 569 --gid 569 --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin media \
+  && chown root:root /opt/sandbox \
+  && chmod 755 /opt/sandbox \
+  && chown 569:569 /opt/sandbox/media-sandbox \
+  && chmod 6755 /opt/sandbox/media-sandbox \
+  && find / -xdev -perm /6000 -type f ! -path /opt/sandbox/media-sandbox -exec chmod a-s {} + \
+  && [ "$(find / -xdev -perm /6000 -type f | tr '\n' ' ')" = '/opt/sandbox/media-sandbox ' ]
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
   APP_VERSION=${APP_VERSION} \
@@ -86,7 +112,8 @@ ENV NODE_ENV=production \
   KEYS_DIR=/keys \
   FFMPEG_BIN=/usr/bin/ffmpeg \
   WHISPER_BIN=/opt/whisper/whisper-cli \
-  WHISPER_MODEL=/opt/whisper/ggml-small.en.bin
+  WHISPER_MODEL=/opt/whisper/ggml-small.en.bin \
+  MEDIA_SANDBOX=/opt/sandbox/media-sandbox
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /src/server/dist ./server/dist

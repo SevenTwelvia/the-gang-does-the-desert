@@ -18,8 +18,9 @@ export default defineConfig({
       manifest: false,
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
-        // The map needs signal anyway, so MapLibre (about 1.5 MB) isn't saved for offline.
-        globIgnores: ['**/MapView-*', '**/LocationMap-*', '**/maplibre-gl-*'],
+        // The map needs signal anyway, so MapLibre (about 1.5 MB) isn't saved for offline; nor is
+        // hls.js, which only Media's videos load (they need signal too).
+        globIgnores: ['**/MapView-*', '**/LocationMap-*', '**/maplibre-gl-*', '**/hls-*'],
       },
       devOptions: { enabled: false },
     }),

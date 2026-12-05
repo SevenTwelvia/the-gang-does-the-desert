@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { LiveClientMessage } from '@dg/shared/client';
 import { catchUp, chatChanged, chatKeys, chatRead, typingStarted } from '../api/chat';
+import { mediaChanged } from '../api/media';
 import { keys, moneyChanged, signedOut, tripsChanged } from '../api/queries';
 
 type LiveEvent =
@@ -15,7 +16,8 @@ type LiveEvent =
   | { type: 'chat'; rev: number }
   | { type: 'typing'; userId: string; nickname: string; threadId: string | null }
   | { type: 'chat-read'; userId: string; seq: number }
-  | { type: 'chat-assets' };
+  | { type: 'chat-assets' }
+  | { type: 'media-changed'; tripId: string };
 
 // ---- Sending over the open connection ----
 
@@ -72,6 +74,10 @@ function handle(client: QueryClient, event: LiveEvent, meId: string): void {
     case 'chat-assets':
       // Someone added or removed a custom emoji, sticker or house GIF.
       void client.invalidateQueries({ queryKey: chatKeys.assets });
+      break;
+    case 'media-changed':
+      // Someone added, changed or removed a photo or video on a trip this person can see.
+      mediaChanged(client);
       break;
     case 'typing':
       typingStarted(event);

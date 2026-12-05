@@ -33,6 +33,7 @@ import {
   type Viewer,
 } from './access';
 import { resolveSystemPost, type StoredSystemPost } from './system';
+import { attachmentMediaIds, chatMediaRefs } from '../media/repo';
 
 // The one place message rows become ChatMessage, plus the change numbers (rev), live events,
 // the search index and the page queries.
@@ -100,6 +101,8 @@ export interface MessageData {
   poll?: StoredPoll;
   voice?: StoredVoice;
   system?: StoredSystemPost;
+  /** A Media item shared with "Share to chat" (its type, for summaries once it's gone). */
+  media?: { id: string; type: 'photo' | 'video' };
 }
 
 export function parseData(json: string): MessageData {
@@ -402,6 +405,7 @@ export function messageSummary(
   const text = m.body ? oneLine(plainText(parseMessage(m.body))) : '';
   switch (m.kind) {
     case 'text':
+      if (!text && data.media) return data.media.type === 'video' ? 'Video' : 'Photo';
       return text;
     case 'media': {
       if (text) return text;
@@ -605,6 +609,21 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
       })()
     : [];
 
+  // Media: each attachment's item ("Also in Media") and shared items, as this viewer sees them.
+  const mediaIds = attachmentMediaIds(
+    s,
+    v,
+    [...attachments.values()].flat().map((a) => a.id),
+  );
+  const mediaRefs = chatMediaRefs(
+    s,
+    v,
+    rows
+      .filter((r) => r.deleted === null && r.erased_at === null)
+      .map((r) => data.get(r.id)!.media)
+      .filter((m): m is NonNullable<MessageData['media']> => !!m),
+  );
+
   const thumbOf = (r: MessageRow, d: MessageData, atts: AttachmentRow[]): string | null => {
     if (r.deleted) return null;
     const a = atts.find((x) => x.status === 'ready' && (x.type === 'photo' || x.poster_file_id));
@@ -686,7 +705,7 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
       },
       mentionsMe: everyone || mentionIds.includes(me),
       reactions: gone ? [] : reactionsOf(reactions.get(r.id) ?? [], users, me),
-      attachments: atts.map(attachmentOf),
+      attachments: atts.map((a) => attachmentOf(a, mediaIds.get(a.id) ?? null)),
       voice: !gone && d.voice ? voiceOf(d.voice, voiceFiles) : null,
       gif: !gone && d.gif ? gifOf(d.gif, assets) : null,
       sticker: !gone && d.sticker ? stickerOf(d.sticker.assetId, assets) : null,
@@ -702,8 +721,7 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
           : null,
       preview: !gone && d.link ? previewOf(previews.get(d.link)) : null,
       system: !gone && d.system ? resolveSystemPost(d.system, (id) => lite(id) ?? undefined) : null,
-      // Filled in by the Media build (wave 1): a Media item shared with "Share to chat".
-      media: null,
+      media: !gone && d.media ? (mediaRefs.get(d.media.id) ?? null) : null,
       pinned: !gone && pin ? { by: lite(pin.pinned_by), at: pin.pinned_at } : null,
       bookmarked: !gone && bookmarks.has(r.id),
       seenCount:
@@ -739,7 +757,7 @@ function reactionsOf(
   return [...out.values()];
 }
 
-function attachmentOf(a: AttachmentRow): ChatAttachment {
+function attachmentOf(a: AttachmentRow, mediaId: string | null): ChatAttachment {
   return {
     id: a.id,
     type: a.type,
@@ -751,8 +769,7 @@ function attachmentOf(a: AttachmentRow): ChatAttachment {
     durationMs: a.duration_ms,
     caption: a.caption,
     addToMedia: a.add_to_media === 1,
-    // Filled in by the Media build (wave 1).
-    mediaId: null,
+    mediaId,
   };
 }
 

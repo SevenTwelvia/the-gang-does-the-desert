@@ -3,6 +3,7 @@ import {
   COVER_MAX_BYTES,
   TRASH_DAYS,
   addTripGuestSchema,
+  coverFromMediaSchema,
   coverQuerySchema,
   createTripSchema,
   dayLabel,
@@ -32,6 +33,10 @@ import type { Services } from '../services';
 import { getUser, type UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
 import { moneyChanged } from '../money/alerts';
+import { canSeeItem, getMediaItem, mediaFileAllowed, mediaViewer } from '../media/access';
+import { mediaChanged } from '../media/events';
+import { eraseMediaItems } from '../media/repo';
+import { homeMedia } from '../media/routes';
 import { homeMoney, loadMoney, poolFileIds, poolFileTrip } from '../money/repo';
 import { announceChange, announceOrganizer, announceTrip } from './alerts';
 import {
@@ -151,6 +156,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         alerts: [],
         hiddenAlerts: [],
         money: null,
+        media: null,
       };
     }
     const status = tripStatus(dates(current), now);
@@ -164,6 +170,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       hiddenAlerts: alerts.hidden,
       // The card is shown before and after the trip; the Money tab's badge always.
       money: homeMoney(s.db, user, trips, now),
+      media: homeMedia(s, user, current),
     };
   });
 
@@ -268,6 +275,15 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       guests: guests.map(toLite),
       candidates: members.map(toLite),
       otherGuests,
+      // Deleting the trip erases these too (the confirmation says how many).
+      mediaCount: (
+        s.db
+          .prepare(
+            `SELECT count(*) AS n FROM media_items WHERE trip_id = ? AND deleted_at IS NULL
+               AND status IN ('ready', 'processing')`,
+          )
+          .get(trip.id) as { n: number }
+      ).n,
     };
   });
 
@@ -335,8 +351,10 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       }
       if (input.removeCover && t.cover_file_id) {
         changes.push({ field: 'Cover', from: 'photo', to: 'none' });
-        s.files.remove(t.cover_file_id);
+        // A cover picked from Media is the item's own file: it stays with the item.
+        if (!t.cover_media_id) s.files.remove(t.cover_file_id);
         t.cover_file_id = null;
+        t.cover_media_id = null;
         t.accent = null;
       }
       if (input.organizerIds) {
@@ -354,7 +372,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         .prepare(
           `UPDATE trips SET name = ?, start_date = ?, end_date = ?, guest_chat_end = ?,
              description = ?, offramp_name = ?, offramp_lat = ?, offramp_lon = ?,
-             cover_file_id = ?, accent = ?, updated_at = ?
+             cover_file_id = ?, cover_media_id = ?, accent = ?, updated_at = ?
            WHERE id = ?`,
         )
         .run(
@@ -367,6 +385,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
           t.offramp_lat,
           t.offramp_lon,
           t.cover_file_id,
+          t.cover_media_id,
           t.accent,
           now,
           t.id,
@@ -391,6 +410,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       // New dates move guests' chat windows: their apps reload the chat.
       if (announce.includes('dates')) s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
       changed();
+      // A cover picked from Media was taken off: that item isn't in use anymore.
+      if (before.cover_media_id && !trip.cover_media_id) mediaChanged(s, trip.id);
     }
     return { trip: toTrip(s.db, trip, user, now) };
   });
@@ -418,10 +439,20 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       );
     }
     tx(s.db, () => {
+      // Its photos and videos are erased, trash included, with their own files (a cover
+      // picked from Media is one of them).
+      const media = s.db.prepare('SELECT id FROM media_items WHERE trip_id = ?').all(trip.id) as {
+        id: string;
+      }[];
+      eraseMediaItems(
+        s,
+        media.map((m) => m.id),
+      );
+      const left = getTrip(s.db, trip.id)!;
       // Its pools go with it (their rows by cascade); their receipts and photos are files.
       const poolFiles = poolFileIds(s.db, { tripId: trip.id });
       s.db.prepare('DELETE FROM trips WHERE id = ?').run(trip.id);
-      if (trip.cover_file_id) s.files.remove(trip.cover_file_id);
+      if (left.cover_file_id && !left.cover_media_id) s.files.remove(left.cover_file_id);
       for (const id of poolFiles) s.files.remove(id);
     });
     logSecurityEvent(
@@ -636,7 +667,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         const fileId = s.files.put({ kind: 'cover', mime, bytes, createdBy: user.id }, now);
         tx(s.db, () => {
           s.db
-            .prepare('UPDATE trips SET cover_file_id = ?, accent = ?, updated_at = ? WHERE id = ?')
+            .prepare(
+              'UPDATE trips SET cover_file_id = ?, cover_media_id = NULL, accent = ?, updated_at = ? WHERE id = ?',
+            )
             .run(fileId, accent.toLowerCase(), now, trip.id);
           logEdit(
             s,
@@ -646,11 +679,71 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
             now,
           );
         });
-        if (trip.cover_file_id) s.files.remove(trip.cover_file_id);
+        // The old cover's file goes, unless it was a Media item's (that stays with the item).
+        if (trip.cover_file_id && !trip.cover_media_id) s.files.remove(trip.cover_file_id);
         changed();
+        if (trip.cover_media_id) mediaChanged(s, trip.id);
         return { trip: toTrip(s.db, getTrip(s.db, trip.id)!, user, now) };
       },
     );
+  });
+
+  /**
+   * A cover picked from the trip's Media (organizers and admins): a ready photo everyone who can
+   * see the trip sees (not hidden). The trip takes the photo's colour as its accent. The photo
+   * can't be deleted while it's the cover.
+   */
+  app.put('/api/trips/:id/cover-media', async (req): Promise<{ trip: Trip }> => {
+    const { user } = requireAuth(req);
+    const trip = editTrip(s, user, (req.params as { id: string }).id);
+    const input = parse(coverFromMediaSchema, req.body);
+    const v = mediaViewer(s, user);
+    const row = getMediaItem(s, input.mediaId);
+    if (!row || row.trip_id !== trip.id || !canSeeItem(s, v, row)) {
+      throw notFound('We couldn’t find that photo in this trip.');
+    }
+    if (row.type !== 'photo' || row.status !== 'ready' || row.hidden_at !== null) {
+      throw badRequest('Pick a photo everyone can see.', 'mediaId');
+    }
+    const file = s.db
+      .prepare(
+        `SELECT file_id FROM media_files WHERE media_id = ? AND role IN ('display', 'thumb')
+         ORDER BY role = 'display' DESC LIMIT 1`,
+      )
+      .get(row.id) as { file_id: string } | undefined;
+    if (!file) throw badRequest('That photo isn’t ready yet.', 'mediaId');
+    // The server's own colour for the photo wins; then the phone's; else the trip keeps its own.
+    // (coverOf turns it into the trip's accent, the same way as for an uploaded cover.)
+    const accent = (row.accent ?? input.accent ?? trip.accent)?.toLowerCase() ?? null;
+    const now = s.now();
+    if (trip.cover_media_id !== row.id) {
+      tx(s.db, () => {
+        s.db
+          .prepare(
+            'UPDATE trips SET cover_file_id = ?, cover_media_id = ?, accent = ?, updated_at = ? WHERE id = ?',
+          )
+          .run(file.file_id, row.id, accent, now, trip.id);
+        logEdit(
+          s,
+          trip.id,
+          user.id,
+          [
+            {
+              field: 'Cover',
+              from: trip.cover_file_id ? 'photo' : 'none',
+              to: 'photo from Media',
+            },
+          ],
+          now,
+        );
+      });
+      // The old cover's file goes, unless it was a Media item's too.
+      if (trip.cover_file_id && !trip.cover_media_id) s.files.remove(trip.cover_file_id);
+      changed();
+      // The item is now in use (and the one before isn't).
+      mediaChanged(s, trip.id);
+    }
+    return { trip: toTrip(s.db, getTrip(s.db, trip.id)!, user, now) };
   });
 
   /**
@@ -661,10 +754,13 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
   app.get('/api/files/:id', async (req, reply) => {
     const { user } = requireAuth(req);
     const { id } = req.params as { id: string };
-    // Chat photos, videos, voice notes, emoji, stickers, GIFs and preview pictures (with Range).
-    const chat = chatFileAllowed(s, user, id);
-    if (chat === false) throw notFound();
-    if (chat === true) return sendRanged(s, req, reply, id);
+    // Media's files and the chat's (photos, videos, voice notes, emoji, stickers, GIFs and
+    // preview pictures), with Range. A chat photo in Media is both: either one allowing it is
+    // enough (a guest sees a photo in Media without seeing the chat message it came from).
+    const media = mediaFileAllowed(s, user, id);
+    const chat = media === true ? null : chatFileAllowed(s, user, id);
+    if (media === true || chat === true) return sendRanged(s, req, reply, id);
+    if (media === false || chat === false) throw notFound();
     const trip =
       (s.db.prepare('SELECT * FROM trips WHERE cover_file_id = ?').get(id) as
         TripRow | undefined) ?? poolFileTrip(s.db, id);

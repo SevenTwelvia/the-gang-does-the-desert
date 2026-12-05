@@ -1,11 +1,24 @@
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { UPLOAD_CHUNK_BYTES } from '@dg/shared';
 import { whisperReady } from '../config';
 import { tx } from '../db';
 import type { JobDef } from '../jobs/runner';
+import {
+  INPUT_FORMATS,
+  NO_METADATA,
+  SandboxBroken,
+  ToolFailed,
+  ToolMissing,
+  decryptTo,
+  ffmpeg,
+  outputSize,
+  probe,
+  readOutput,
+  runTool,
+  startMediaWork,
+  storeFile,
+  withTemp,
+} from '../media/tools';
 import type { Services } from '../services';
 import { getMessage, parseData, touchMessages, type MessageData, type StoredVoice } from './repo';
 
@@ -14,11 +27,17 @@ import { getMessage, parseData, touchMessages, type MessageData, type StoredVoic
 // Each has its own lane in the job queue, so a long video never keeps a voice note (or the
 // light jobs) waiting. One item at a time per job, each on a private temporary copy in
 // DATA_DIR/tmp (deleted afterwards whatever happens), with ffmpeg and whisper-cli as child
-// processes: no shell, only PATH in their environment, under `nice`, each with a time limit.
-// The uploads are deleted once converted.
+// processes (media/tools.ts: no shell, only PATH in their environment, under `nice`, each with a
+// time limit, as the media user when the sandbox is on). The uploads are deleted once converted.
+
+// The tools moved to media/tools.ts (Media uses them too); the tests still find them here.
+export { INPUT_FORMATS, ToolFailed, ToolMissing, findTool, probe, runTool } from '../media/tools';
+export type { Probe } from '../media/tools';
 
 /** Videos. */
 export const MEDIA_JOB = 'chat-media';
+/** Media's photo job (media/jobs.ts; named here to keep the modules from importing each other). */
+const MEDIA_PHOTOS_JOB = 'media-photos';
 /** Voice notes and their transcripts. */
 export const VOICE_JOB = 'chat-voice';
 /** The safety net: the job runs this often even when nothing kicks it. */
@@ -31,13 +50,11 @@ const RUN_BUDGET_MS = 5 * 60_000;
 const VIDEO_LIMIT_MS = 30 * 60_000;
 const VOICE_LIMIT_MS = 2 * 60_000;
 const WHISPER_LIMIT_MS = 5 * 60_000;
-const PROBE_LIMIT_MS = 60_000;
 /** Converted videos fit in 1920×1080 (or 1080×1920 standing up). */
 const VIDEO_LONG = 1920;
 const VIDEO_SHORT = 1080;
 /** Whisper's threads (the NAS has other work to do). */
 const WHISPER_THREADS = Math.max(1, Math.min(4, os.availableParallelism()));
-const TMP_PREFIX = 'media-';
 
 /** The videos job's definition, for registerJobs. */
 export function mediaJob(s: Services): JobDef {
@@ -64,242 +81,12 @@ export function voiceJob(s: Services): JobDef {
   };
 }
 
-// ---- Child processes ----
-
-/** ffmpeg (or another tool) isn't installed where the settings say. */
-export class ToolMissing extends Error {}
-
-/** A tool ran but failed (or took too long); `stderr` is the end of what it printed. */
-export class ToolFailed extends Error {
-  constructor(
-    message: string,
-    readonly stderr = '',
-  ) {
-    super(message);
-  }
-}
-
-const STDERR_KEEP = 2048;
-const STDOUT_MAX = 1024 * 1024;
-
-/** The full path of a program (as given, or found on PATH), or null when it isn't there. */
-export function findTool(bin: string): string | null {
-  const canRun = (p: string) => {
-    try {
-      fs.accessSync(p, fs.constants.X_OK);
-      return fs.statSync(p).isFile();
-    } catch {
-      return false;
-    }
-  };
-  if (bin.includes('/')) return canRun(bin) ? path.resolve(bin) : null;
-  for (const dir of (process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin').split(path.delimiter)) {
-    if (dir && canRun(path.join(dir, bin))) return path.join(dir, bin);
-  }
-  return null;
-}
-
-let niceBin: string | null | undefined;
-
-/**
- * Runs a tool with an argument list (never a shell), only PATH in its environment, in `cwd`,
- * under `nice -n 10` when there is one, and kills it after `timeoutMs`.
- */
-export function runTool(
-  bin: string,
-  args: string[],
-  opts: { cwd: string; timeoutMs: number },
-): Promise<{ stdout: string; stderr: string }> {
-  const exe = findTool(bin);
-  if (!exe) return Promise.reject(new ToolMissing(`${bin} isn’t installed`));
-  if (niceBin === undefined) niceBin = findTool('nice');
-  const [cmd, argv] = niceBin ? [niceBin, ['-n', '10', exe, ...args]] : [exe, args];
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, argv, {
-      cwd: opts.cwd,
-      env: { PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: false,
-    });
-    let stdout = '';
-    let stderr = '';
-    let timedOut = false;
-    child.stdout.on('data', (d: Buffer) => {
-      if (stdout.length < STDOUT_MAX) stdout += d.toString();
-    });
-    child.stderr.on('data', (d: Buffer) => {
-      stderr = (stderr + d.toString()).slice(-STDERR_KEEP);
-    });
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill('SIGKILL');
-    }, opts.timeoutMs);
-    timer.unref();
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      reject(new ToolFailed(`${path.basename(exe)}: ${err.message}`, stderr));
-    });
-    child.on('close', (code, signal) => {
-      clearTimeout(timer);
-      const name = path.basename(exe);
-      if (timedOut) reject(new ToolFailed(`${name} took too long`, stderr));
-      else if (code !== 0) {
-        reject(new ToolFailed(`${name} stopped (${signal ?? `exit ${code}`})`, stderr));
-      } else resolve({ stdout, stderr });
-    });
-  });
-}
-
-/** A private temporary folder in DATA_DIR/tmp, deleted afterwards whatever happens. */
-async function withTemp<T>(s: Services, fn: (dir: string) => Promise<T>): Promise<T> {
-  const root = path.join(s.config.dataDir, 'tmp');
-  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-  const dir = fs.mkdtempSync(path.join(root, TMP_PREFIX));
-  fs.chmodSync(dir, 0o700);
-  try {
-    return await fn(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-/** Folders left behind by a run the server didn't finish (it stopped mid-way). */
-function clearLeftovers(s: Services): void {
-  const root = path.join(s.config.dataDir, 'tmp');
-  let names: string[];
-  try {
-    names = fs.readdirSync(root);
-  } catch {
-    return;
-  }
-  for (const n of names) {
-    if (n.startsWith(TMP_PREFIX)) fs.rmSync(path.join(root, n), { recursive: true, force: true });
-  }
-}
-
-// ---- ffprobe and ffmpeg ----
-
-export interface Probe {
-  /** As shown (rotation applied). */
-  width: number | null;
-  height: number | null;
-  durationMs: number | null;
-  rotation: number;
-  video: boolean;
-  audio: boolean;
-  /** The container's metadata tags (tests check they're gone). */
-  tags: Record<string, string>;
-}
-
-interface ProbeJson {
-  format?: { duration?: string; tags?: Record<string, string> };
-  streams?: Array<{
-    codec_type?: string;
-    width?: number;
-    height?: number;
-    duration?: string;
-    tags?: Record<string, string>;
-    side_data_list?: Array<{ rotation?: number }>;
-  }>;
-}
-
-/**
- * What ffmpeg and ffprobe may open: plain video and sound containers, from local files only.
- * Without it an "upload" could be a DASH manifest or playlist that makes ffmpeg fetch addresses
- * on the home network (requirements §12). The protocol list alone doesn't stop DASH; the format
- * list does, before anything is fetched.
- */
-export const INPUT_FORMATS = [
-  '-format_whitelist',
-  'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,ogg,mp3,aac,wav,flac',
-  '-protocol_whitelist',
-  'file',
-];
-
-export async function probe(s: Services, file: string, cwd: string): Promise<Probe> {
-  const { stdout } = await runTool(
-    s.config.ffprobeBin,
-    [
-      '-v',
-      'error',
-      ...INPUT_FORMATS,
-      '-print_format',
-      'json',
-      '-show_format',
-      '-show_streams',
-      file,
-    ],
-    { cwd, timeoutMs: PROBE_LIMIT_MS },
-  );
-  let j: ProbeJson;
-  try {
-    j = JSON.parse(stdout) as ProbeJson;
-  } catch {
-    throw new ToolFailed('ffprobe said something unreadable');
-  }
-  const streams = j.streams ?? [];
-  const v = streams.find((x) => x.codec_type === 'video');
-  const a = streams.find((x) => x.codec_type === 'audio');
-  const rotation = (() => {
-    const side = v?.side_data_list?.find((d) => typeof d.rotation === 'number')?.rotation;
-    const tag = Number(v?.tags?.rotate ?? 0);
-    return Math.round(Number(side ?? tag) || 0);
-  })();
-  const sideways = Math.abs(rotation) % 180 === 90;
-  const seconds = Number(j.format?.duration ?? v?.duration ?? a?.duration ?? NaN);
-  return {
-    width: v?.width ? (sideways ? v.height! : v.width) : null,
-    height: v?.height ? (sideways ? v.width! : v.height) : null,
-    durationMs: Number.isFinite(seconds) ? Math.round(seconds * 1000) : null,
-    rotation,
-    video: !!v,
-    audio: !!a,
-    tags: j.format?.tags ?? {},
-  };
-}
-
 /** The size a video is converted to: within 1920×1080 (either way up), even, never bigger. */
 export function fitVideo(width: number, height: number): { width: number; height: number } {
   const [maxW, maxH] = width >= height ? [VIDEO_LONG, VIDEO_SHORT] : [VIDEO_SHORT, VIDEO_LONG];
   const scale = Math.min(1, maxW / width, maxH / height);
   const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
   return { width: even(width * scale), height: even(height * scale) };
-}
-
-const FFMPEG_START = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y'];
-/** No location, dates, device names or chapters in what we make. */
-const NO_METADATA = ['-map_metadata', '-1', '-map_chapters', '-1'];
-
-function ffmpeg(s: Services, args: string[], cwd: string, timeoutMs: number) {
-  return runTool(s.config.ffmpegBin, [...FFMPEG_START, ...args], { cwd, timeoutMs });
-}
-
-/** Stores a file from disk encrypted, a piece at a time (videos can be big). */
-function storeFile(
-  s: Services,
-  file: string,
-  args: { kind: string; mime: string; createdBy: string | null },
-): string {
-  const size = fs.statSync(file).size;
-  if (!size) throw new ToolFailed(`${path.basename(file)} came out empty`);
-  const f = s.files.beginPieces();
-  try {
-    const fd = fs.openSync(file, 'r');
-    try {
-      const buf = Buffer.alloc(UPLOAD_CHUNK_BYTES);
-      for (let at = 0; at < size; at += UPLOAD_CHUNK_BYTES) {
-        const n = fs.readSync(fd, buf, 0, Math.min(UPLOAD_CHUNK_BYTES, size - at), at);
-        s.files.writePiece({ ...f, size }, at, buf.subarray(0, n));
-      }
-    } finally {
-      fs.closeSync(fd);
-    }
-    s.files.finishPieces(f, { ...args, size }, s.now());
-  } catch (err) {
-    s.files.discardPieces(f.fileId);
-    throw err;
-  }
-  return f.fileId;
 }
 
 // ---- What's waiting ----
@@ -380,7 +167,6 @@ const trashed = (m: Trashable) => !!m && m.deleted !== null;
 export type MediaWork = 'video' | 'voice';
 
 const running = new WeakMap<Services, Map<MediaWork, Promise<void>>>();
-const cleared = new WeakSet<Services>();
 const warnedMissing = new WeakSet<Services>();
 
 /**
@@ -395,12 +181,9 @@ export function runChatMedia(s: Services, which: MediaWork): Promise<void> {
   if (!runs) running.set(s, (runs = new Map()));
   const busy = runs.get(which);
   if (busy) return busy;
-  // Folders a stopped server left behind: only before this server's first run, since the
-  // other job's folder may be in use from then on.
-  if (!cleared.has(s)) {
-    cleared.add(s);
-    clearLeftovers(s);
-  }
+  // Folders a stopped server left behind: only before this server's first run of any media
+  // job, since other jobs' folders may be in use from then on.
+  startMediaWork(s);
   const mine = runs;
   const run = (async () => {
     const started = Date.now();
@@ -422,6 +205,8 @@ async function processItem(s: Services, item: Item): Promise<void> {
     else await transcribe(s, item.messageId);
   } catch (err) {
     const stderr = err instanceof ToolFailed ? err.stderr : '';
+    // The sandbox can't switch users (logged by the check): everything waits for the fix.
+    if (err instanceof SandboxBroken) throw err;
     if (err instanceof ToolMissing) {
       if (!warnedMissing.has(s)) {
         warnedMissing.add(s);
@@ -488,6 +273,18 @@ function markFailed(s: Services, item: Item): void {
   });
   if (dropped) s.files.remove(dropped);
   touchMessages(s, [item.messageId]);
+  if (item.kind === 'video') kickMediaItem(s, item.attachmentId);
+}
+
+/**
+ * A chat video sent with "Also add to Media" finished (or failed): Media's photo job links its
+ * files and makes the thumbnail (or marks the item failed).
+ */
+function kickMediaItem(s: Services, attachmentId: string): void {
+  const item = s.db
+    .prepare("SELECT 1 FROM media_items WHERE attachment_id = ? AND status = 'processing'")
+    .get(attachmentId);
+  if (item) s.jobs.kick(MEDIA_PHOTOS_JOB);
 }
 
 async function convertVideo(s: Services, messageId: string, attachmentId: string): Promise<void> {
@@ -505,13 +302,16 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
   // In the trash: it waits (restoring it kicks the job again).
   if (trashed(m)) return;
   const source = a.source_file_id;
+  // Tools get names inside the work folder (the media user can't see the folders above it).
   await withTemp(s, async (dir) => {
-    const input = path.join(dir, 'input');
-    if (!s.files.decryptToFile(source, input)) throw new ToolFailed('The upload is gone.');
+    const input = 'input';
+    if (!(await decryptTo(s, source, path.join(dir, input)))) {
+      throw new ToolFailed('The upload is gone.');
+    }
     const info = await probe(s, input, dir);
     if (!info.video || !info.width || !info.height) throw new ToolFailed('No picture in it.');
     const size = fitVideo(info.width, info.height);
-    const out = path.join(dir, 'video.mp4');
+    const out = 'video.mp4';
     // ffmpeg turns the picture the way the phone meant it (autorotate), then scales it.
     await ffmpeg(
       s,
@@ -550,7 +350,7 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
       VIDEO_LIMIT_MS,
     );
     const done = await probe(s, out, dir);
-    const poster = path.join(dir, 'poster.jpg');
+    const poster = 'poster.jpg';
     const frame = (at: string) =>
       ffmpeg(
         s,
@@ -574,13 +374,18 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
       );
     // A frame half a second in (often better than a black first frame), or the first.
     await frame((done.durationMs ?? 0) > 600 ? '0.5' : '0');
-    if (!fs.existsSync(poster) || !fs.statSync(poster).size) await frame('0');
+    const posterAt = path.join(dir, poster);
+    if (!outputSize(posterAt)) await frame('0');
 
     const author = m!.author_id;
-    const videoId = storeFile(s, out, { kind: 'chat-video', mime: 'video/mp4', createdBy: author });
+    const videoId = await storeFile(s, path.join(dir, out), {
+      kind: 'chat-video',
+      mime: 'video/mp4',
+      createdBy: author,
+    });
     let posterId: string | null = null;
     try {
-      posterId = storeFile(s, poster, {
+      posterId = await storeFile(s, posterAt, {
         kind: 'chat-poster',
         mime: 'image/jpeg',
         createdBy: author,
@@ -624,6 +429,7 @@ async function convertVideo(s: Services, messageId: string, attachmentId: string
       return;
     }
     touchMessages(s, [messageId]);
+    kickMediaItem(s, attachmentId);
   });
 }
 
@@ -638,9 +444,11 @@ async function convertVoice(s: Services, messageId: string): Promise<void> {
   if (trashed(m)) return;
   const source = voice.sourceFileId;
   await withTemp(s, async (dir) => {
-    const input = path.join(dir, 'input');
-    if (!s.files.decryptToFile(source, input)) throw new ToolFailed('The upload is gone.');
-    const out = path.join(dir, 'voice.m4a');
+    const input = 'input';
+    if (!(await decryptTo(s, source, path.join(dir, input)))) {
+      throw new ToolFailed('The upload is gone.');
+    }
+    const out = 'voice.m4a';
     await ffmpeg(
       s,
       [
@@ -668,7 +476,7 @@ async function convertVoice(s: Services, messageId: string): Promise<void> {
     );
     const info = await probe(s, out, dir);
     if (!info.audio || !info.durationMs) throw new ToolFailed('No sound in it.');
-    const fileId = storeFile(s, out, {
+    const fileId = await storeFile(s, path.join(dir, out), {
       kind: 'chat-voice',
       mime: 'audio/mp4',
       createdBy: m!.author_id,
@@ -737,9 +545,9 @@ async function transcribe(s: Services, messageId: string): Promise<void> {
     const fileId = voice.fileId;
     try {
       text = await withTemp(s, async (dir) => {
-        const input = path.join(dir, 'voice.m4a');
-        if (!s.files.decryptToFile(fileId, input)) return '';
-        const wav = path.join(dir, 'speech.wav');
+        const input = 'voice.m4a';
+        if (!(await decryptTo(s, fileId, path.join(dir, input)))) return '';
+        const wav = 'speech.wav';
         await ffmpeg(
           s,
           [
@@ -760,6 +568,7 @@ async function transcribe(s: Services, messageId: string): Promise<void> {
           VOICE_LIMIT_MS,
         );
         await runTool(
+          s,
           s.config.whisperBin!,
           [
             '-m',
@@ -774,13 +583,17 @@ async function transcribe(s: Services, messageId: string): Promise<void> {
             '-np',
             '-otxt',
             '-of',
-            path.join(dir, 'out'),
+            'out',
           ],
           { cwd: dir, timeoutMs: WHISPER_LIMIT_MS },
         );
-        return cleanTranscript(fs.readFileSync(path.join(dir, 'out.txt'), 'utf8'));
+        return cleanTranscript(
+          (await readOutput(s, path.join(dir, 'out.txt'), 1024 * 1024)).toString('utf8'),
+        );
       });
     } catch (err) {
+      // The sandbox can't switch users: the transcript waits for the fix.
+      if (err instanceof SandboxBroken) throw err;
       s.log.warn(
         {
           message: messageId,

@@ -38,6 +38,8 @@ export interface PersonProfile extends Person {
   payHandles: PayHandles;
   nicknameHistory: NicknameChange[];
   joinedAt: number;
+  /** Ready photos and videos they uploaded that the viewer can see ("48 uploads"). */
+  uploads: number;
 }
 
 export interface PasskeyInfo {

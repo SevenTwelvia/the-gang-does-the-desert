@@ -22,13 +22,24 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Install ffmpeg (chat video and voice-note tests)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install ffmpeg and libvips (chat and Media tests)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libvips-tools libheif-plugin-libde265
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # The media user's helper for real: built, installed setuid to a user 569 like the image's,
+      # and tested from this job's own (non-root) user.
+      - name: Media user's helper (setuid sandbox)
+        run: |
+          cc -Wall -Wextra -Werror -O2 -o "$RUNNER_TEMP/media-sandbox" sandbox/media-sandbox.c
+          getent group 569 || sudo groupadd --system --gid 569 media
+          getent passwd 569 || sudo useradd --system --uid 569 --gid 569 --no-create-home \
+            --shell /usr/sbin/nologin media
+          sudo install -d -m 755 /opt/sandbox-test
+          sudo install -o 569 -g 569 -m 6755 "$RUNNER_TEMP/media-sandbox" /opt/sandbox-test/media-sandbox
+          SANDBOX_TEST_BIN=/opt/sandbox-test/media-sandbox npx vitest run server/test/sandbox.test.ts
       - run: npm run build
 
   e2e:
@@ -41,8 +52,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Install ffmpeg (chat videos and voice notes)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install ffmpeg and libvips (chat videos, voice notes and Media)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libvips-tools libheif-plugin-libde265
       - run: npm ci
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium

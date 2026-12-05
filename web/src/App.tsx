@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useChatBadge, useOutboxRunner } from './api/chat';
+import { useMediaBadge } from './api/media';
 import { useMediaQueueRunner } from './lib/mediaQueue';
 import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
 import { AppIcon, Avatar } from './components/art';
@@ -42,6 +43,11 @@ import { MeProvider, ReauthProvider, useMe } from './session';
 import { Tour, TOUR_STEPS, useTour } from './screens/Tour';
 import { Home } from './screens/Home';
 import { ComingSoon } from './screens/ComingSoon';
+import { MediaBestOf } from './screens/media/BestOf';
+import { MediaScreen } from './screens/media/Media';
+import { MediaTrash } from './screens/media/Trash';
+import { MediaUpload } from './screens/media/Upload';
+import { MediaViewer } from './screens/media/Viewer';
 import { SetupCode } from './screens/SetupCode';
 import { CreateAccount } from './screens/CreateAccount';
 import { InviteLanding } from './screens/InviteLanding';
@@ -229,11 +235,14 @@ function Root() {
 function useTabBadges(): Record<string, { count: number; label: string }> {
   const home = useHome();
   const chat = useChatBadge();
+  const media = useMediaBadge();
   const badges: Record<string, { count: number; label: string }> = {};
   const money = home.data?.money?.badge ?? 0;
   if (money) badges['/money'] = { count: money, label: `Money, ${money} to do` };
   const unread = chat.data?.unread ?? 0;
   if (unread) badges['/chat'] = { count: unread, label: `Chat, ${unread} unread` };
+  const fresh = media.data?.count ?? 0;
+  if (fresh) badges['/media'] = { count: fresh, label: `Media, ${fresh} new` };
   return badges;
 }
 
@@ -367,7 +376,11 @@ const routes: RouteObject[] = [
           { path: 'money/new', element: <NewPool /> },
           { path: 'money/pools/:id', element: <Pool /> },
           { path: 'money/pools/:id/edit', element: <EditPool /> },
-          { path: 'media', element: <ComingSoon tab="media" /> },
+          { path: 'media', element: <MediaScreen /> },
+          { path: 'media/best', element: <MediaBestOf /> },
+          { path: 'media/trash', element: <MediaTrash /> },
+          { path: 'media/upload', element: <MediaUpload /> },
+          { path: 'media/item/:id', element: <MediaViewer /> },
           { path: 'chat', element: <Chat /> },
           { path: 'chat/thread/:id', element: <ChatThread /> },
           { path: 'chat/pins', element: <ChatPins /> },

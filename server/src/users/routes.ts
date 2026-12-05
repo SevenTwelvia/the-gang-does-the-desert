@@ -24,6 +24,8 @@ import {
 } from '../auth/webauthn';
 import { postSystemSafely } from '../chat/posts';
 import { endUserLocations } from '../chat/repo';
+import { uploadsBy } from '../media/routes';
+import { reindexPerson } from '../media/search';
 import { tx } from '../db';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
 import { requestOrigin } from '../http/origin';
@@ -286,7 +288,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
   });
 
   app.get('/api/people/:id', async (req): Promise<{ person: PersonProfile }> => {
-    requireAuth(req);
+    const auth = requireAuth(req);
     const { id } = req.params as { id: string };
     const row = getUser(s.db, id);
     if (!row) throw notFound('We couldn’t find that person.');
@@ -296,6 +298,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
         payHandles: payHandles(row),
         nicknameHistory: nicknameHistory(s.db, row.id),
         joinedAt: row.created_at,
+        uploads: uploadsBy(s, auth.user, row.id),
       },
     };
   });
@@ -325,6 +328,8 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
           .run(newId(), target.id, target.nickname, nickname, auth.user.id, now);
       });
       s.hub.broadcast({ type: 'people-changed' });
+      // Media search finds people tagged by their names: the new one too.
+      reindexPerson(s.db, target.id);
       // Every change is posted in chat (requirements §8), except someone picking their own
       // nickname while signing up: that's their first one, not a change.
       const signingUp = target.id === auth.user.id && target.onboarding_step !== 'done';
@@ -348,6 +353,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
         payHandles: payHandles(row),
         nicknameHistory: nicknameHistory(s.db, row.id),
         joinedAt: row.created_at,
+        uploads: uploadsBy(s, auth.user, row.id),
       } satisfies PersonProfile,
     };
   });

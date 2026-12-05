@@ -53,6 +53,7 @@ jobs:
             type=raw,value=edge,enable={{is_default_branch}}
             type=sha,format=short
       - uses: docker/build-push-action@v6
+        id: build
         with:
           context: .
           platforms: linux/amd64
@@ -62,3 +63,14 @@ jobs:
           build-args: APP_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # The media user's helper must really switch users with the YAML's settings (read-only,
+      # no capabilities, no no-new-privileges), be the image's only setuid program, and libvips
+      # must read HEIC (requirements §13; docs/SETUP.md).
+      - name: Check the media tools in the image
+        run: |
+          image="${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}"
+          docker run --rm --user 568:568 --read-only --tmpfs /tmp:mode=1777 --cap-drop ALL -w /tmp \
+            --entrypoint /opt/sandbox/media-sandbox "$image" --check \
+            | grep -qx 'uid=569 euid=569 gid=569 egid=569'
+          docker run --rm --entrypoint sh "$image" -c \
+            'vips -l | grep -q heifload && test "$(find / -xdev -perm /6000 -type f)" = /opt/sandbox/media-sandbox'

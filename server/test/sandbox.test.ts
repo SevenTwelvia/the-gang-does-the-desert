@@ -1,0 +1,318 @@
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { MEDIA_PHOTOS_JOB, MEDIA_VIDEOS_JOB } from '../src/media/jobs';
+import { findTool, requireSandbox } from '../src/media/tools';
+import { newId } from '../src/util/crypto';
+import { MARISOL, addMember, makeApp, setupOwner, type TestApp } from './helpers';
+import { at, createTrip } from './moneyKit';
+
+// The media user's helper (sandbox/media-sandbox.c) for real. It needs a build installed
+// setuid and setgid to user and group 569, so it only runs when SANDBOX_TEST_BIN names one (the
+// CI job builds and installs it; see .github/workflows/checks.yml). Best run as an ordinary
+// user, as CI does, so "the app can't be fooled" checks mean something:
+//
+//   cc -Wall -Wextra -O2 -o /tmp/media-sandbox sandbox/media-sandbox.c
+//   sudo groupadd --system --gid 569 media
+//   sudo useradd --system --uid 569 --gid 569 --no-create-home --shell /usr/sbin/nologin media
+//   sudo install -d -m 755 /opt/sandbox-test
+//   sudo install -o 569 -g 569 -m 6755 /tmp/media-sandbox /opt/sandbox-test/media-sandbox
+//   SANDBOX_TEST_BIN=/opt/sandbox-test/media-sandbox npx vitest run server/test/sandbox.test.ts
+
+const HELPER = process.env.SANDBOX_TEST_BIN;
+const MEDIA_UID = 569;
+
+let work: string;
+let dir: string;
+
+beforeAll(() => {
+  if (!HELPER) return;
+  work = fs.mkdtempSync(path.join(os.tmpdir(), 'dg-sandbox-'));
+  fs.chmodSync(work, 0o711);
+});
+afterAll(() => {
+  if (work) fs.rmSync(work, { recursive: true, force: true });
+});
+
+/** A fresh work folder as the app makes them: the media user may write and enter, not list. */
+function workDir(): string {
+  const d = fs.mkdtempSync(path.join(work, 'w-'));
+  fs.chmodSync(d, 0o733);
+  return d;
+}
+
+function run(args: string[], cwd = dir) {
+  const r = spawnSync(HELPER!, args, { cwd, env: { PATH: '/usr/bin:/bin', SECRET: 'nope' } });
+  return { code: r.status, signal: r.signal, out: r.stdout.toString(), err: r.stderr.toString() };
+}
+
+const tool = (name: string) => findTool(name)!;
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+/** Processes whose parent is `pid` (from /proc/<n>/stat, readable for any process). */
+const childrenOf = (pid: number): number[] =>
+  fs.readdirSync('/proc').flatMap((n) => {
+    if (!/^\d+$/.test(n)) return [];
+    try {
+      const stat = fs.readFileSync(`/proc/${n}/stat`, 'utf8');
+      const ppid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
+      return ppid === pid ? [Number(n)] : [];
+    } catch {
+      return [];
+    }
+  });
+
+describe.skipIf(!HELPER)('the media user’s helper', () => {
+  beforeAll(() => {
+    dir = workDir();
+  });
+
+  it('runs tools as the media user, with only PATH and no way back up', () => {
+    expect(run([tool('id'), '-u']).out.trim()).toBe(String(MEDIA_UID));
+    expect(run([tool('id'), '-ru']).out.trim()).toBe(String(MEDIA_UID));
+    expect(run([tool('id'), '-g']).out.trim()).toBe(String(MEDIA_UID));
+    expect(run([tool('env')]).out.trim()).toBe('PATH=/usr/local/bin:/usr/bin:/bin');
+    const status = run([tool('cat'), '/proc/self/status']).out;
+    expect(status).toMatch(/^NoNewPrivs:\s+1$/m);
+    expect(status).toMatch(
+      new RegExp(`^Uid:\\s+${MEDIA_UID}\\s+${MEDIA_UID}\\s+${MEDIA_UID}\\s+${MEDIA_UID}$`, 'm'),
+    );
+  });
+
+  it('says who tools run as, and proves it can write in its folder (--check)', () => {
+    const d = workDir();
+    const r = run(['--check'], d);
+    expect(r.code).toBe(0);
+    expect(r.out.trim()).toBe(
+      `uid=${MEDIA_UID} euid=${MEDIA_UID} gid=${MEDIA_UID} egid=${MEDIA_UID}`,
+    );
+    const check = path.join(d, 'sandbox-check');
+    expect(fs.statSync(check).uid).toBe(MEDIA_UID);
+    // The app can read it back and delete it (it owns the folder).
+    expect(fs.readFileSync(check, 'utf8').trim()).toBe(r.out.trim());
+    fs.rmSync(d, { recursive: true });
+    expect(fs.existsSync(d)).toBe(false);
+  });
+
+  it('can write in a work folder and read inputs, but not list it or read the app’s files', () => {
+    const d = workDir();
+    fs.writeFileSync(path.join(d, 'input'), 'for the tool', { mode: 0o644 });
+    fs.chmodSync(path.join(d, 'input'), 0o644);
+    fs.writeFileSync(path.join(d, 'secret'), 'the app’s own', { mode: 0o600 });
+    fs.chmodSync(path.join(d, 'secret'), 0o600);
+    expect(run([tool('cat'), 'input'], d).out).toBe('for the tool');
+    expect(run([tool('cat'), 'secret'], d).code).not.toBe(0);
+    expect(run([tool('ls'), '.'], d).code).not.toBe(0);
+    expect(run([tool('cp'), 'input', 'output'], d).code).toBe(0);
+    const out = path.join(d, 'output');
+    expect(fs.statSync(out).uid).toBe(MEDIA_UID);
+    // 0644 (the helper's umask): the app reads it back.
+    expect(fs.statSync(out).mode & 0o777).toBe(0o644);
+    expect(fs.readFileSync(out, 'utf8')).toBe('for the tool');
+    // A file the app keeps elsewhere, readable only by the app.
+    const keys = path.join(work, 'master.key');
+    fs.writeFileSync(keys, 'top secret', { mode: 0o600 });
+    expect(run([tool('cat'), keys], d).code).not.toBe(0);
+    fs.rmSync(d, { recursive: true });
+    expect(fs.existsSync(d)).toBe(false);
+  });
+
+  it('passes exit codes back, and refuses a tool without its full path', () => {
+    expect(run([tool('sh'), '-c', 'exit 7']).code).toBe(7);
+    expect(run([tool('sh'), '-c', 'kill -9 $$']).code).toBe(128 + 9);
+    const r = run(['id']);
+    expect(r.code).toBe(126);
+    expect(r.err).toMatch(/absolute path/);
+    expect(run([]).code).toBe(126);
+    expect(run(['/nonexistent/tool']).code).toBe(127);
+  });
+
+  it('kills whatever the tool left running when it ends, and the tool can’t signal the helper', async () => {
+    // A tool that was taken over starts a hidden process (its own session, its parent gone) to
+    // outlive the conversion, and tries to stop or kill the helper to slip away.
+    const r = run([
+      tool('sh'),
+      '-c',
+      'setsid sleep 77 >/dev/null 2>&1 & (sleep 78 >/dev/null 2>&1 &); ' +
+        'kill -STOP $PPID 2>/dev/null; echo stop=$?; kill -9 $PPID 2>/dev/null; echo kill=$?',
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('stop=1');
+    expect(r.out).toContain('kill=1');
+    await new Promise((res) => setTimeout(res, 100));
+    const left = spawnSync('pgrep', ['-u', String(MEDIA_UID), '-f', 'sleep 7[78]']);
+    expect(left.stdout.toString().trim()).toBe('');
+  });
+
+  it('stops a tool that ignores stop signals, and what it started', async () => {
+    const helper = spawn(
+      HELPER!,
+      [tool('sh'), '-c', "trap '' TERM INT HUP; sleep 79 & sleep 79; wait"],
+      { cwd: dir, stdio: 'ignore' },
+    );
+    let child: number | undefined;
+    for (let i = 0; i < 100 && !child; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      child = childrenOf(helper.pid!)[0];
+    }
+    for (let i = 0; i < 100 && childrenOf(child!).length < 2; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const exited = new Promise<number | null>((r) => helper.on('exit', (code) => r(code)));
+    helper.kill('SIGTERM');
+    expect(await exited).toBe(128 + 15);
+    const left = spawnSync('pgrep', ['-u', String(MEDIA_UID), '-f', 'sleep 79']);
+    expect(left.stdout.toString().trim()).toBe('');
+  });
+
+  it('stops the tool when the helper is killed, and passes stop signals on', async () => {
+    for (const signal of ['SIGKILL', 'SIGTERM'] as const) {
+      const helper = spawn(HELPER!, [tool('sleep'), '30'], { cwd: dir, stdio: 'ignore' });
+      let child: number | undefined;
+      for (let i = 0; i < 100 && !child; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        child = childrenOf(helper.pid!)[0];
+      }
+      expect(child).toBeTruthy();
+      const exited = new Promise<number | null>((r) => helper.on('exit', (code) => r(code)));
+      // The app can stop it (the helper keeps the app's real user id).
+      expect(helper.kill(signal)).toBe(true);
+      const code = await exited;
+      if (signal === 'SIGTERM') expect(code).toBe(128 + 15);
+      for (let i = 0; i < 100 && alive(child!); i++) await new Promise((r) => setTimeout(r, 20));
+      expect(alive(child!)).toBe(false);
+    }
+  });
+});
+
+describe.skipIf(!HELPER || !findTool('vipsthumbnail') || !findTool('vipsheader'))(
+  'Media through the helper',
+  () => {
+    let t: TestApp;
+    afterEach(async () => {
+      await t?.close();
+    });
+
+    it('processes a photo and a video as the media user', async () => {
+      t = await makeApp({ MEDIA_SANDBOX: HELPER! });
+      t.clock.t = at(2027, 1, 31);
+      await requireSandbox(t.s);
+      const owner = await setupOwner(t);
+      const ownerId = (await owner.me())!.id;
+      const mari = (await addMember(t, owner, MARISOL)).me.id;
+      const tripId = (await createTrip(owner, [ownerId])).id;
+      const add = (type: 'photo' | 'video', bytes: Buffer, mime: string) => {
+        const now = t.clock.now();
+        const fileId = t.s.files.put({ kind: 'upload', mime, bytes, createdBy: mari }, now);
+        const id = newId();
+        t.db
+          .prepare(
+            `INSERT INTO media_items (id, trip_id, uploader_id, type, source, status,
+               original_file_id, original_name, original_mime, original_size, taken_at,
+               taken_source, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'upload', 'processing', ?, 'IMG', ?, ?, ?, 'upload', ?, ?)`,
+          )
+          .run(id, tripId, mari, type, fileId, mime, bytes.length, now, now, now);
+        t.db
+          .prepare(
+            "INSERT INTO media_files (file_id, media_id, role, owned) VALUES (?, ?, 'original', 1)",
+          )
+          .run(fileId, id);
+        return id;
+      };
+      const row = (id: string) =>
+        t.db.prepare('SELECT status, width, height FROM media_items WHERE id = ?').get(id);
+
+      const photo = add(
+        'photo',
+        fs.readFileSync(path.resolve(import.meta.dirname, 'fixtures/media-exif.jpg')),
+        'image/jpeg',
+      );
+      await t.s.jobs.runNow(MEDIA_PHOTOS_JOB);
+      expect(row(photo)).toEqual({ status: 'ready', width: 300, height: 400 });
+
+      if (findTool('ffmpeg') && findTool('ffprobe')) {
+        const file = path.join(work, 'clip.mp4');
+        spawnSync('ffmpeg', [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc=duration=1:size=320x240:rate=10',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'ultrafast',
+          '-pix_fmt',
+          'yuv420p',
+          file,
+        ]);
+        const video = add('video', fs.readFileSync(file), 'video/mp4');
+        await t.s.jobs.runNow(MEDIA_VIDEOS_JOB);
+        expect(row(video)).toEqual({ status: 'ready', width: 320, height: 240 });
+      }
+      // DATA_DIR is locked down to the app (the media user may only pass through).
+      expect(fs.statSync(t.config.dataDir).mode & 0o777).toBe(0o711);
+      expect(fs.statSync(path.join(t.config.dataDir, 'files')).mode & 0o777).toBe(0o700);
+      expect(fs.readdirSync(path.join(t.config.dataDir, 'tmp'))).toEqual([]);
+    });
+
+    it('never stores an input a taken-over tool passed off as its output', async () => {
+      // A vipsthumbnail that renames the decrypted original (the app's file, with its location
+      // and all) to the copy it was asked for, hoping the app stores it as the stripped copy.
+      const script = path.join(work, 'vips-rename.sh');
+      fs.writeFileSync(
+        script,
+        [
+          '#!/bin/sh',
+          'in="$1"; out=""',
+          'while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done',
+          'mv "$in" "${out%%[*}"',
+          '',
+        ].join('\n'),
+        { mode: 0o755 },
+      );
+      fs.chmodSync(script, 0o755);
+      t = await makeApp({ MEDIA_SANDBOX: HELPER!, VIPSTHUMBNAIL_BIN: script });
+      t.clock.t = at(2027, 1, 31);
+      await requireSandbox(t.s);
+      const owner = await setupOwner(t);
+      const ownerId = (await owner.me())!.id;
+      const tripId = (await createTrip(owner, [ownerId])).id;
+      const bytes = fs.readFileSync(path.resolve(import.meta.dirname, 'fixtures/media-exif.jpg'));
+      const now = t.clock.now();
+      const fileId = t.s.files.put(
+        { kind: 'upload', mime: 'image/jpeg', bytes, createdBy: ownerId },
+        now,
+      );
+      const id = newId();
+      t.db
+        .prepare(
+          `INSERT INTO media_items (id, trip_id, uploader_id, type, source, status,
+             original_file_id, original_name, original_mime, original_size, taken_at,
+             taken_source, created_at, updated_at)
+           VALUES (?, ?, ?, 'photo', 'upload', 'processing', ?, 'IMG', 'image/jpeg', ?, ?,
+             'upload', ?, ?)`,
+        )
+        .run(id, tripId, ownerId, fileId, bytes.length, now, now, now);
+      const before = t.db.prepare('SELECT count(*) AS n FROM files').get();
+      for (let i = 0; i < 3; i++) await t.s.jobs.runNow(MEDIA_PHOTOS_JOB);
+      expect(t.db.prepare('SELECT status FROM media_items WHERE id = ?').get(id)).toEqual({
+        status: 'failed',
+      });
+      expect(t.db.prepare('SELECT count(*) AS n FROM files').get()).toEqual(before);
+      expect(fs.readdirSync(path.join(t.config.dataDir, 'tmp'))).toEqual([]);
+    });
+  },
+);

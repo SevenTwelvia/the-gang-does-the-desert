@@ -63,6 +63,11 @@ const RAW_EXT =
 const PHOTO_EXT = /\.(jpe?g|png|webp|heic|heif|avif|gif)$/i;
 const VIDEO_EXT = /\.(mov|mp4|m4v|3gp|3g2|mkv|webm|avi|mts|m2ts|ts|mpg|mpeg|insv|lrv)$/i;
 
+/** A RAW camera file, by its name (not accepted: requirements §12). */
+export function isRawPhoto(name: string): boolean {
+  return RAW_EXT.test(name);
+}
+
 /**
  * Whether a picked file is a photo or a video Media takes, from its type and name (phones
  * sometimes send no type for HEIC or camera video). Null: not accepted (RAW, documents…).
