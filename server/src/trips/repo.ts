@@ -238,11 +238,21 @@ export function fallbackCover(
 /** The trip's cover: its own (uploaded or picked from Media), else its most-favorited photo. */
 export function coverOf(db: DB, row: TripRow): TripCover | null {
   if (row.cover_file_id) {
-    return { url: `/api/files/${row.cover_file_id}`, ...accentFrom(row.accent ?? '#bf5522') };
+    return {
+      url: `/api/files/${row.cover_file_id}`,
+      ...accentFrom(row.accent ?? '#bf5522'),
+      source: row.cover_media_id ? 'media' : 'upload',
+      mediaId: row.cover_media_id,
+    };
   }
   const fallback = fallbackCover(db, row.id);
   if (!fallback) return null;
-  return { url: `/api/files/${fallback.fileId}`, ...accentFrom(fallback.accent ?? '#bf5522') };
+  return {
+    url: `/api/files/${fallback.fileId}`,
+    ...accentFrom(fallback.accent ?? '#bf5522'),
+    source: 'favorite',
+    mediaId: fallback.mediaId,
+  };
 }
 
 export function toSummary(db: DB, row: TripRow, now: number): TripSummary {

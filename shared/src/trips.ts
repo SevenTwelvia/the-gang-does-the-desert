@@ -31,6 +31,13 @@ export interface TripCover {
   accentInkDark: string;
   /** The photo's own colour needed darkening (or lightening) to be easy to read. */
   adjusted: boolean;
+  /**
+   * Where it comes from: uploaded in Trip setup, picked from the trip's Media, or (no cover set)
+   * the trip's most-favorited photo, which only changes by favoriting.
+   */
+  source: 'upload' | 'media' | 'favorite';
+  /** The Media item it shows ('media' and 'favorite'). */
+  mediaId: string | null;
 }
 
 export interface TripSummary {
@@ -176,7 +183,7 @@ export function inAlertWindow(
  * accent text sits on the light or dark page, so each is moved just far enough to read easily
  * (WCAG 4.5:1).
  */
-export function accentFrom(hex: string): Omit<TripCover, 'url'> {
+export function accentFrom(hex: string): Omit<TripCover, 'url' | 'source' | 'mediaId'> {
   const base = /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : '#bf5522';
   const toward = (target: string, against: string) => {
     for (let i = 0; i <= 20; i++) {
