@@ -53,3 +53,10 @@ export function muteStatus(mute: ChatMute, now: number): string {
     ? 'Not muted · only @mentions notify you'
     : 'Not muted · every message notifies you';
 }
+
+/** Settings' "Chat mute" row: "Not muted", "Muted until 4:40 PM", "Muted", "Mentions only". */
+export function muteRowText(mute: ChatMute, now: number): string {
+  if (mute.until === 'forever') return 'Muted';
+  if (typeof mute.until === 'number' && mute.until > now) return muteStatus(mute, now);
+  return mute.mentionsOnly ? 'Mentions only' : 'Not muted';
+}

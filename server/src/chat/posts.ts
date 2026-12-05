@@ -54,3 +54,21 @@ export function postSystemOnce(
     .run(key, s.now());
   return fresh.changes ? postSystem(s, post, tripId) : null;
 }
+
+/**
+ * Posts after the change behind it is saved, never failing it: a post that can't be made is
+ * logged instead. With a key, posts once per key (see postSystemOnce).
+ */
+export function postSystemSafely(
+  s: Services,
+  post: StoredSystemPost,
+  tripId: string | null,
+  key?: string,
+): void {
+  try {
+    if (key) postSystemOnce(s, key, post, tripId);
+    else postSystem(s, post, tripId);
+  } catch (err) {
+    s.log.error({ post: post.type, err: (err as Error).message }, 'Automatic chat post failed');
+  }
+}

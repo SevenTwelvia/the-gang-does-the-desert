@@ -12,6 +12,7 @@ import { SetupGate } from './auth/setup';
 import { FileStore } from './files/store';
 import { JobRunner } from './jobs/runner';
 import { Outside, type FetchFn } from './outside/http';
+import { registerPreviews } from './chat/previews';
 import { WeatherService } from './weather/service';
 
 /**
@@ -32,6 +33,8 @@ export interface ChatHooks {
 export interface Services {
   config: Config;
   db: DB;
+  /** For work outside requests (jobs, link previews, media conversion). */
+  log: FastifyBaseLogger;
   keys: DerivedKeys;
   /** Only for the owner's recovery sheet. Never log it. */
   masterKey: Buffer;
@@ -68,9 +71,10 @@ export function createServices(args: {
   const keys = deriveKeys(args.masterKey);
   const notifier = new Notifier(args.db, hub, push, now);
   const outside = new Outside(args.config, args.log, args.fetch);
-  return {
+  const s: Services = {
     config: args.config,
     db: args.db,
+    log: args.log,
     keys,
     masterKey: args.masterKey,
     blocker: new Blocker(args.db, args.log, now),
@@ -87,4 +91,7 @@ export function createServices(args: {
     recentAuthMs: RECENT_AUTH_MINUTES * 60_000,
     now,
   };
+  // Link previews are fetched in the background just after a message is saved.
+  registerPreviews(s);
+  return s;
 }

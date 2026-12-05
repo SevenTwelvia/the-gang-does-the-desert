@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   PAY_APPS,
@@ -14,6 +14,7 @@ import {
   type PayHandles,
 } from '@dg/shared/client';
 import {
+  BellOff,
   BellRing,
   DoorOpen,
   KeyRound,
@@ -25,6 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { signOut } from '../api/actions';
+import { useChatState } from '../api/chat';
 import { api } from '../api/client';
 import { keys, setMe, signedOut, useAccountAlerts, useBootstrap, useHome } from '../api/queries';
 import { Avatar } from '../components/art';
@@ -44,8 +46,10 @@ import {
 } from '../components/ui';
 import { problemWith } from '../lib/hooks';
 import { alertText, isAccountAlert } from '../lib/alerts';
+import { clearOutbox } from '../lib/outbox';
 import { isStandalone, thisDevice } from '../lib/platform';
-import { shownError, useMe, useNow, useRecentAuth } from '../session';
+import { shownError, useMe, useNow, useRecentAuth, useToast } from '../session';
+import { muteRowText } from './chat/mute';
 import { PushTestButton, usePushControls } from './pushControls';
 import {
   LockScreenSample,
@@ -55,6 +59,9 @@ import {
   cleanHandles,
   roleLine,
 } from './shared';
+
+// The chat's mute sheet comes with the chat screens' code, when first opened.
+const MuteSheet = lazy(() => import('./chat/MuteSheet').then((m) => ({ default: m.MuteSheet })));
 
 const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'Match phone' },
@@ -82,18 +89,21 @@ function usePatchMe() {
 function EditProfileSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const me = useMe();
   const client = useQueryClient();
+  const toast = useToast();
   const [firstName, setFirstName] = useState(me.firstName);
   const [lastName, setLastName] = useState(me.lastName);
   const [nickname, setNickname] = useState(me.nickname);
   const [problem, setProblem] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: async () => {
-      if (nickname.trim() !== me.nickname) {
+      const renamed = nickname.trim() !== me.nickname;
+      if (renamed) {
         await api.put(`/api/people/${encodeURIComponent(me.id)}/nickname`, { nickname });
       }
-      return api.patch<{ me: Me }>('/api/me', { firstName, lastName });
+      return { renamed, ...(await api.patch<{ me: Me }>('/api/me', { firstName, lastName })) };
     },
     onSuccess: (r) => {
+      if (r.renamed) toast(`${me.nickname} is now ${r.me.nickname}. Posted in chat.`);
       setMe(client, r.me);
       void client.invalidateQueries({ queryKey: keys.people });
       onClose();
@@ -172,7 +182,11 @@ function LeaveSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const withRecentAuth = useRecentAuth();
   const leave = useMutation({
     mutationFn: () => withRecentAuth(() => api.post('/api/me/leave')),
-    onSuccess: () => signedOut(client),
+    onSuccess: () => {
+      // Messages still waiting to send go too: they'd be sent as nobody.
+      clearOutbox();
+      signedOut(client);
+    },
   });
   return (
     <Sheet open={open} onClose={onClose} title="Leave the group">
@@ -198,6 +212,8 @@ export function Settings() {
   const accountAlerts = useAccountAlerts();
   const home = useHome();
   const editable = home.data?.current?.canEdit ? home.data.current : null;
+  const chatState = useChatState();
+  const [muteOpen, setMuteOpen] = useState(false);
   const [sheet, setSheet] = useState<'profile' | 'handles' | 'leave' | null>(null);
   const out = useMutation({ mutationFn: () => signOut(client) });
 
@@ -297,6 +313,17 @@ export function Settings() {
             />
           ))}
         </div>
+        {chatState.data ? (
+          <div className="list">
+            <RowButton
+              icon={<BellOff size={18} aria-hidden="true" />}
+              title="Chat mute"
+              value={muteRowText(chatState.data.mute, now)}
+              onClick={() => setMuteOpen(true)}
+              chevron
+            />
+          </div>
+        ) : null}
         <p className="section-foot">New-sign-in alerts always come through.</p>
         {push.error ? <FormError message={push.error} /> : null}
       </Section>
@@ -426,6 +453,11 @@ export function Settings() {
       {sheet === 'profile' ? <EditProfileSheet open onClose={closeSheet} /> : null}
       {sheet === 'handles' ? <HandlesSheet open onClose={closeSheet} /> : null}
       {sheet === 'leave' ? <LeaveSheet open onClose={closeSheet} /> : null}
+      {muteOpen ? (
+        <Suspense fallback={null}>
+          <MuteSheet open onClose={() => setMuteOpen(false)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

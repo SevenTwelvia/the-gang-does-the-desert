@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { allocatePayment, createPaymentSchema, type PaymentInfo } from '@dg/shared';
 import { requireAuth } from '../auth/guards';
+import { postSystemSafely } from '../chat/posts';
 import { tx, type DB } from '../db';
 import { badRequest, conflict, forbidden, notFound, parse } from '../http/errors';
 import type { Services } from '../services';
@@ -357,6 +358,25 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
     s.notifier.markReadAbout(payment.payer_id, ['money_disputed'], payment.id);
     tellConfirmed(s, story(payment.id));
     changed(trip);
+    // "Big Mike confirmed Dusty's $38.31 payment": once per payment, even if Got it is undone
+    // and tapped again.
+    postSystemSafely(
+      s,
+      {
+        type: 'payment_confirmed',
+        tripId: trip.id,
+        recipientId: user.id,
+        payerId: payment.payer_id,
+        forPersonId:
+          payment.kind === 'pay' && payment.for_user_id !== payment.payer_id
+            ? payment.for_user_id
+            : null,
+        kind: payment.kind,
+        cents: payment.cents,
+      },
+      trip.id,
+      `payment-confirmed:${payment.id}`,
+    );
     return info(user, payment.id, trip);
   });
 

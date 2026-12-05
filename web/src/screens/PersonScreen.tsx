@@ -34,6 +34,17 @@ export function maskHandle(app: PayApp, value: string): string {
   return digits.length >= 4 ? `•••-${digits.slice(-4)}` : '•••';
 }
 
+/** The automatic chat post a nickname change makes (as the chat words it). */
+export function nicknamePostText(
+  by: { id: string; nickname: string },
+  person: { id: string; nickname: string },
+  next: string,
+): string {
+  return by.id === person.id
+    ? `${by.nickname} changed their nickname to ${next}`
+    : `${by.nickname} changed ${person.nickname}’s nickname to ${next}`;
+}
+
 function NicknameSheet({ person, onClose }: { person: PersonProfile; onClose: () => void }) {
   const me = useMe();
   const client = useQueryClient();
@@ -51,7 +62,7 @@ function NicknameSheet({ person, onClose }: { person: PersonProfile; onClose: ()
       client.setQueryData(keys.person(person.id), r.person);
       void client.invalidateQueries({ queryKey: keys.people });
       if (person.id === me.id) void client.invalidateQueries({ queryKey: keys.bootstrap });
-      toast(`Saved. ${person.nickname} is now ${r.person.nickname}.`);
+      toast(`${person.nickname} is now ${r.person.nickname}. Posted in chat.`);
       onClose();
     },
   });
@@ -83,8 +94,14 @@ function NicknameSheet({ person, onClose }: { person: PersonProfile; onClose: ()
           hint={`Was “${person.nickname}”`}
           autoComplete="off"
         />
+        {nickname.trim() && nickname.trim() !== person.nickname ? (
+          <p className="nickname-preview">
+            <span className="nickname-preview-label">Posted in chat</span>
+            <span>{nicknamePostText(me, person, nickname.trim())}</span>
+          </p>
+        ) : null}
         <p className="footnote">
-          Anyone can change anyone’s nickname. The history is kept, so everyone can see who did it.
+          Anyone can change anyone’s nickname. Everyone sees it in chat and the history is kept.
         </p>
         <FormError message={problem ?? shownError(save.error)} />
         <Button type="submit" busy={save.isPending} disabled={!nickname.trim()}>
@@ -194,7 +211,7 @@ export function PersonScreen() {
             </Button>
           ) : null
         }
-        foot="Anyone can change it; the history is kept."
+        foot="Anyone can change it; each change is posted in chat."
       >
         <div className="list">
           {p.nicknameHistory.map((c, i) => (

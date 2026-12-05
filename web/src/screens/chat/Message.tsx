@@ -456,6 +456,7 @@ export const MessageItem = memo(function MessageItem({
       ) : null}
       <div className="msg-body">
         {head ? <Header m={m} mine={mine} /> : null}
+        {pending ? ui.extras.pendingPreview?.(pending) : null}
         <MessageContent m={m} pending={!!pending} />
         {m.late && !m.deleted ? (
           <p className="msg-late">

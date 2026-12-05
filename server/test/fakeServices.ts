@@ -1,6 +1,7 @@
 /**
  * Stand-ins for every outside service (Open-Meteo, the National Weather Service,
- * OpenRouteService and OpenFreeMap), so no test ever calls the real ones. Server tests use
+ * OpenRouteService, OpenFreeMap, the pages behind link previews and GIPHY), so no test ever
+ * calls the real ones. Server tests use
  * `fetch`; the browser tests serve `handle` over HTTP and point OUTSIDE_SERVICES_URL at it.
  *
  * The weather is made up but steady: each date always gets the same numbers, and camp is in
@@ -34,7 +35,44 @@ export interface FakeResponse {
   status: number;
   type: string;
   body: string | Uint8Array<ArrayBuffer>;
+  /** Extra headers (GIPHY's answers allow any page to read them, as GIPHY's do). */
+  headers?: Record<string, string>;
 }
+
+/** A tiny real GIF (1×1), for GIPHY's pictures. */
+export const FAKE_GIF = Uint8Array.from(
+  atob('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=='),
+  (c) => c.charCodeAt(0),
+);
+/** A tiny real PNG (1×1), for link preview pictures. */
+export const FAKE_PNG = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  ),
+  (c) => c.charCodeAt(0),
+);
+
+/** The page every link previews as unless a test sets another: Open Graph tags and a picture. */
+export const FAKE_PREVIEW_PAGE = `<!doctype html>
+<html><head>
+<title>Fallback title</title>
+<meta property="og:site_name" content="Desert Times">
+<meta property="og:title" content="Wind advisory for the Mojave &amp; Joshua Tree">
+<meta property="og:description" content="Gusts to 45 mph Friday afternoon. Secure your tents.">
+<meta property="og:image" content="/preview-media/cactus.png">
+</head><body><p>Hello</p></body></html>`;
+
+/** A page with nothing to preview. */
+export const FAKE_PLAIN_PAGE =
+  '<!doctype html><html><head></head><body><p>Nothing to see here.</p></body></html>';
+
+/** GIFs the fake GIPHY knows, by id (search matches their titles). */
+export const FAKE_GIFS = [
+  { id: 'fakeTumbleweed1', title: 'Tumbleweed rolling by' },
+  { id: 'fakeCactusDance', title: 'Dancing cactus' },
+  { id: 'fakeSunsetWow', title: 'Desert sunset wow' },
+  { id: 'fakeCampfire', title: 'Campfire night' },
+];
 
 export interface NwsFeature {
   properties: {
@@ -116,6 +154,22 @@ export class FakeServices {
   readonly down = new Set<string>();
   /** The last route request's Authorization header. */
   lastRouteKey: string | null = null;
+  /**
+   * Link preview pages by address: HTML (or a whole answer). Addresses not listed get
+   * FAKE_PREVIEW_PAGE; https://example.com/plain has nothing to preview, and
+   * https://example.com/gone answers 404.
+   */
+  readonly pages = new Map<string, string | FakeResponse>([
+    ['https://example.com/plain', FAKE_PLAIN_PAGE],
+    ['https://example.com/gone', { status: 404, type: 'text/html', body: 'Not found' }],
+  ]);
+  /** GIPHY says the hourly search limit is used up (429). */
+  giphyLimited = false;
+  /**
+   * Where this fake is reached, for the addresses it hands out (GIPHY's pictures). The browser
+   * tests set it to the fake server's address.
+   */
+  origin = 'http://fake.test';
 
   constructor(public now: () => number = Date.now) {}
 
@@ -129,7 +183,7 @@ export class FakeServices {
     const r = this.handle(url, headers.get('authorization'));
     return new Response(r.status === 204 ? null : r.body, {
       status: r.status,
-      headers: { 'content-type': r.type },
+      headers: { 'content-type': r.type, ...r.headers },
     });
   };
 
@@ -243,6 +297,81 @@ export class FakeServices {
             },
           ],
         }),
+      };
+    }
+
+    // Link previews: <fake>/preview/<the page's address, encoded>.
+    if (service === 'preview') {
+      let target: URL;
+      try {
+        target = new URL(decodeURIComponent(rest.join('/')));
+      } catch {
+        return { status: 400, type: 'text/plain', body: 'bad address' };
+      }
+      if (/^\/preview-media\/[\w-]+\.png$/.test(target.pathname)) {
+        return { status: 200, type: 'image/png', body: FAKE_PNG };
+      }
+      const page = this.pages.get(target.toString()) ?? FAKE_PREVIEW_PAGE;
+      return typeof page === 'string'
+        ? { status: 200, type: 'text/html; charset=utf-8', body: page }
+        : page;
+    }
+    if (service === 'preview-media' && /^\/[\w-]+\.png$/.test(path)) {
+      return { status: 200, type: 'image/png', body: FAKE_PNG };
+    }
+
+    // GIPHY, which phones call straight (requirements §4), in GIPHY's own shape.
+    if (service === 'giphy' && /^\/v1\/gifs\/(search|trending)$/.test(path)) {
+      const cors = { 'access-control-allow-origin': '*' };
+      if (!q.get('api_key')) {
+        return { ...json({ meta: { status: 401, msg: 'No API key found' } }, 401), headers: cors };
+      }
+      if (this.giphyLimited) {
+        return {
+          ...json({ meta: { status: 429, msg: 'API rate limit exceeded' } }, 429),
+          headers: cors,
+        };
+      }
+      const words = (q.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const found = path.endsWith('/search')
+        ? FAKE_GIFS.filter((g) => words.some((w) => g.title.toLowerCase().includes(w)))
+        : FAKE_GIFS;
+      const offset = Number(q.get('offset') ?? 0);
+      const limit = Number(q.get('limit') ?? 25);
+      const page = found.slice(offset, offset + limit);
+      const pic = (id: string, w: number, h: number) => ({
+        url: `${this.origin}/giphy-media/${id}.gif`,
+        width: String(w),
+        height: String(h),
+      });
+      return {
+        ...json({
+          data: page.map((g) => ({
+            id: g.id,
+            title: g.title,
+            images: {
+              fixed_height: {
+                ...pic(g.id, 267, 200),
+                mp4: `${this.origin}/giphy-media/${g.id}.mp4`,
+                webp: `${this.origin}/giphy-media/${g.id}.webp`,
+              },
+              fixed_width_small: pic(g.id, 100, 75),
+              original: { ...pic(g.id, 480, 360), mp4: `${this.origin}/giphy-media/${g.id}.mp4` },
+            },
+          })),
+          pagination: { total_count: found.length, count: page.length, offset },
+          meta: { status: 200, msg: 'OK' },
+        }),
+        headers: cors,
+      };
+    }
+    // GIPHY's pictures: the same tiny GIF for every one (and its "MP4" and "WebP").
+    if (service === 'giphy-media' && /^\/[A-Za-z0-9]+\.(gif|mp4|webp)$/.test(path)) {
+      return {
+        status: 200,
+        type: 'image/gif',
+        body: FAKE_GIF,
+        headers: { 'access-control-allow-origin': '*' },
       };
     }
 

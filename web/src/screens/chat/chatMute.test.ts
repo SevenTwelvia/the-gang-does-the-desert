@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMuted, muteStatus, muteUntil } from './mute';
+import { isMuted, muteRowText, muteStatus, muteUntil } from './mute';
 
 const at = (day: number, h: number, m = 0) => new Date(2028, 0, day, h, m).getTime();
 
@@ -34,5 +34,19 @@ describe('muting the chat', () => {
     // A mute that ran out is no mute.
     expect(isMuted({ until: at(28, 15), mentionsOnly: false }, now)).toBe(false);
     expect(isMuted({ until: 'forever', mentionsOnly: false }, now)).toBe(true);
+  });
+});
+
+describe('the Settings “Chat mute” row', () => {
+  const now = new Date(2028, 0, 28, 15, 40).getTime();
+  it('says how the chat is muted, briefly', () => {
+    expect(muteRowText({ until: null, mentionsOnly: false }, now)).toBe('Not muted');
+    expect(muteRowText({ until: null, mentionsOnly: true }, now)).toBe('Mentions only');
+    expect(muteRowText({ until: now + 3_600_000, mentionsOnly: false }, now)).toBe(
+      'Muted until 4:40 PM',
+    );
+    expect(muteRowText({ until: 'forever', mentionsOnly: false }, now)).toBe('Muted');
+    // A mute that ran out is just the usual setting again.
+    expect(muteRowText({ until: now - 1000, mentionsOnly: true }, now)).toBe('Mentions only');
   });
 });

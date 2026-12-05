@@ -30,11 +30,15 @@ const EnvSchema = z.object({
   APP_VERSION: z.string().default('dev'),
   /** GIPHY key for GIF search, which phones do straight with GIPHY (requirements §4). */
   GIPHY_API_KEY: z.string().optional(),
-  /** whisper.cpp's whisper-cli and its model file, for voice-note transcripts. */
+  /**
+   * whisper.cpp's whisper-cli and its model file, for voice-note transcripts. WHISPER_MODEL=off
+   * turns transcripts off (the image has both built in).
+   */
   WHISPER_BIN: z.string().optional(),
   WHISPER_MODEL: z.string().optional(),
-  /** ffmpeg, for converting chat videos and voice notes. */
+  /** ffmpeg and ffprobe, for converting chat videos and voice notes (ffprobe: next to ffmpeg). */
   FFMPEG_BIN: z.string().optional(),
+  FFPROBE_BIN: z.string().optional(),
   /** OpenRouteService key, for the in-app route preview (free account). */
   ORS_API_KEY: z.string().optional(),
   /**
@@ -64,6 +68,7 @@ export interface Config {
   whisperBin: string | null;
   whisperModel: string | null;
   ffmpegBin: string;
+  ffprobeBin: string;
   /** Tests only: one address that stands in for every outside service. */
   outsideServicesUrl: string | null;
 }
@@ -83,6 +88,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .filter(Boolean);
   const allowed = list(e.ALLOWED_HOSTS).map((h) => h.toLowerCase());
   const outside = e.OUTSIDE_SERVICES_URL?.replace(/\/+$/, '') || null;
+  const ffmpegBin = e.FFMPEG_BIN?.trim() || 'ffmpeg';
+  const whisperModel = e.WHISPER_MODEL?.trim() || null;
   return {
     production,
     port: e.PORT,
@@ -100,10 +107,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     giphyApiKey: e.GIPHY_API_KEY?.trim() || null,
     giphyBase: outside ? `${outside}/giphy` : 'https://api.giphy.com',
     whisperBin: e.WHISPER_BIN?.trim() || null,
-    whisperModel: e.WHISPER_MODEL?.trim() || null,
-    ffmpegBin: e.FFMPEG_BIN?.trim() || 'ffmpeg',
+    whisperModel: whisperModel && whisperModel.toLowerCase() !== 'off' ? whisperModel : null,
+    ffmpegBin,
+    ffprobeBin: e.FFPROBE_BIN?.trim() || siblingTool(ffmpegBin, 'ffprobe'),
     outsideServicesUrl: outside,
   };
+}
+
+/** ffprobe lives next to ffmpeg: "ffmpeg" → "ffprobe", "/opt/ff/ffmpeg" → "/opt/ff/ffprobe". */
+function siblingTool(ffmpeg: string, name: string): string {
+  const base = path.basename(ffmpeg);
+  if (!base.startsWith('ffmpeg')) return name;
+  const sibling = name + base.slice('ffmpeg'.length);
+  return ffmpeg.includes('/') ? path.join(path.dirname(ffmpeg), sibling) : sibling;
 }
 
 /** Transcripts are made only when whisper-cli and its model are both really there. */

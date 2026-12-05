@@ -37,7 +37,16 @@ import { api, errorMessage, isApiError } from '../../api/client';
 import { keys, moneyChanged, useMoney, usePeople, usePool, useTrip } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
-import { Banner, Button, Field, FormError, NavBar, Segmented, Spinner } from '../../components/ui';
+import {
+  Banner,
+  Button,
+  Field,
+  FormError,
+  NavBar,
+  Segmented,
+  Spinner,
+  SwitchRow,
+} from '../../components/ui';
 import { preparePhoto } from '../../lib/accent';
 import { plural } from '../../lib/format';
 import { useMe, useToast } from '../../session';
@@ -612,6 +621,8 @@ function PoolForm({
   const [receipt, setReceipt] = useState<Picked | null>(null);
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [tried, setTried] = useState(false);
+  // New pools: an automatic chat post tells the group (on unless switched off).
+  const [postInChat, setPostInChat] = useState(true);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
   const prepare = useMutation({ mutationFn: (files: File[]) => Promise.all(files.map(pick)) });
 
@@ -672,6 +683,7 @@ function PoolForm({
           notes: notes.value,
           ...(link.value ? { link: link.value } : {}),
           items: items.items,
+          postInChat,
         })
       ).pool;
       // The pool exists now; photos follow. One that fails can be added from Edit.
@@ -949,6 +961,17 @@ function PoolForm({
           message={prepare.error ? 'That photo couldn’t be read. Try a JPEG or PNG.' : null}
         />
       </section>
+
+      {editing ? null : (
+        <div className="list">
+          <SwitchRow
+            title="Post in chat when created"
+            sub="An automatic post tells the group"
+            checked={postInChat}
+            onChange={setPostInChat}
+          />
+        </div>
+      )}
 
       <FormError message={generalError} />
       <Button type="submit" busy={save.isPending}>

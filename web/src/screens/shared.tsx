@@ -126,7 +126,7 @@ export const NOTIFY_ROWS: ReadonlyArray<{
   {
     category: 'chat',
     title: 'Chat',
-    sub: 'Every message · @mentions always notify',
+    sub: 'Every chat message · @mentions & @everyone still get through',
     icon: MessageCircle,
   },
   {

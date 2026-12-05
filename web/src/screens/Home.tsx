@@ -44,6 +44,8 @@ import { campTime, deg, formatAgo, formatSpan, listNames, plural } from '../lib/
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
+import { useWide } from './chat/ui';
+import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
 import { MoneyCard } from './money/HomeCard';
 import { usePushControls } from './pushControls';
 import { roleLine } from './shared';
@@ -451,12 +453,17 @@ function NextTrip({ home }: { home: HomeData }) {
 
 function TripContent({ home, now }: { home: HomeData; now: number }) {
   const trip = home.current;
+  // Computers show the newest chat messages in a card; phones have the Chat tab and tile.
+  const wide = useWide();
   if (!trip || home.mode === 'none') return <NextTrip home={home} />;
   if (home.mode === 'during') {
     return (
       <>
         <RightNow trip={trip} now={now} />
+        {wide ? null : <ChatTile />}
         <GettingThere trip={trip} />
+        <LiveLocations />
+        {wide ? <ChatCard /> : null}
         <RsvpCard trip={trip} />
       </>
     );
@@ -467,6 +474,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
       <RsvpCard trip={trip} />
       <TripForecast trip={trip} />
       <GettingThere trip={trip} />
+      {wide ? <ChatCard /> : null}
       <MoneyCard home={home} />
     </>
   );

@@ -1921,3 +1921,684 @@
   font-size: var(--t-caption);
   font-weight: 600;
 }
+
+/* ---- Wave 2: attachments, voice notes, GIFs, stickers, polls, live location ---- */
+
+.attach-hint {
+  margin: 0;
+  font-size: var(--t-caption);
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* Files waiting above the message box. */
+.attach-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 2px 2px;
+}
+
+.tray-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tray-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tray-title {
+  font-size: var(--t-footnote);
+  font-weight: 600;
+}
+
+.tray-sub {
+  font-size: var(--t-caption);
+  color: var(--text-2);
+}
+
+.tray-strip {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 0 4px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tray-item {
+  width: 7.5rem;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tray-strip.is-one .tray-item {
+  width: 11rem;
+}
+
+.tray-thumb {
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text-2);
+}
+
+.tray-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tray-thumb .media-badge {
+  left: 6px;
+  bottom: 6px;
+}
+
+.tray-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--on-accent);
+}
+
+.tray-remove svg {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 70%, transparent);
+  color: var(--surface);
+}
+
+.tray-caption {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  font-size: max(16px, var(--t-footnote));
+}
+
+.tray-caption:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.tray-problems,
+.voice-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--warning-bg);
+  color: var(--text);
+  font-size: var(--t-footnote);
+}
+
+.tray-problems > span,
+.voice-error > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The mic: held on phones, so the page mustn't scroll or select while holding it. */
+.composer-mic,
+.composer-send.is-recording {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.composer-send.is-recording {
+  background: var(--danger);
+  transform: scale(1.15);
+}
+
+.composer-mic-busy {
+  opacity: 0.4;
+}
+
+/* Recording and "Listen before sending". */
+.voice-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.voice-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voice-rec,
+.voice-review-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-footnote);
+  font-weight: 700;
+}
+
+.voice-rec {
+  color: var(--danger);
+}
+
+.voice-rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: voice-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes voice-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-rec-dot {
+    animation: none;
+  }
+}
+
+.voice-panel-note,
+.voice-review-times {
+  font-size: var(--t-caption);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-clock-now {
+  font-size: var(--t-title);
+  font-weight: 700;
+}
+
+.voice-clock-max {
+  color: var(--text-2);
+}
+
+.voice-levels,
+.voice-review-wave {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.voice-levels span,
+.voice-review-wave span {
+  flex: 1;
+  min-width: 2px;
+  max-width: 6px;
+  height: 12%;
+  border-radius: 2px;
+  background: var(--text-2);
+}
+
+.voice-levels span {
+  background: var(--danger);
+}
+
+.voice-review-wave span.is-played {
+  background: var(--accent);
+}
+
+.voice-hint {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-footnote);
+  color: var(--text-2);
+}
+
+.voice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.voice-spacer {
+  flex: 1;
+}
+
+.voice-round,
+.voice-review-play {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--text);
+}
+
+.voice-delete {
+  color: var(--danger);
+}
+
+.voice-review-play {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.voice-stop,
+.voice-again,
+.voice-send {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  font-weight: 600;
+}
+
+.voice-stop {
+  background: var(--danger);
+  color: var(--on-accent);
+}
+
+.voice-stop > span[aria-hidden] {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.voice-again {
+  background: var(--fill);
+  color: var(--text);
+}
+
+.voice-send {
+  margin-left: auto;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.voice-review-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.voice-review-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.voice-review-times {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Messages still sending: thumbnails and how far the upload has got. */
+.pending-media {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.media-pending img {
+  opacity: 0.75;
+}
+
+.upload-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+.upload-track {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.upload-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.2s linear;
+}
+
+.upload-text {
+  font-size: var(--t-caption);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-poll {
+  margin: 0;
+  padding: 4px 0 0 18px;
+  font-size: var(--t-footnote);
+}
+
+/* The GIF picker: a tall sheet with a two-column grid. */
+dialog.sheet:has(.gif-picker) {
+  height: min(90dvh, 52rem);
+}
+
+.gif-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.gif-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gif-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  align-items: start;
+}
+
+@media (min-width: 640px) {
+  .gif-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.gif-tile-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--fill);
+}
+
+.gif-tile {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+}
+
+.gif-tile img,
+.gif-tile video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gif-tile-wrap .gif-tile {
+  height: 100%;
+}
+
+.gif-more {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+
+.gif-more svg {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+
+.gif-credit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: var(--t-caption);
+  color: var(--text-2);
+}
+
+.gif-powered {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.gif-empty {
+  margin: 0;
+  padding: 16px 4px;
+  text-align: center;
+}
+
+.gif-limit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--warning-bg);
+  font-size: var(--t-footnote);
+}
+
+.gif-limit-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.gif-house-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gif-house-text {
+  flex: 1;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-footnote);
+}
+
+/* Adding a custom emoji, sticker or house GIF. */
+.asset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.asset-preview {
+  width: 7rem;
+  height: 7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.asset-preview.is-emoji {
+  width: 4rem;
+  height: 4rem;
+}
+
+.asset-preview img,
+.asset-preview video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.asset-more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--danger-bg);
+  font-size: var(--t-footnote);
+}
+
+/* Stickers tab. */
+.sticker-tab,
+.emoji-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emoji-tools {
+  padding-top: 8px;
+}
+
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 8px;
+}
+
+.sticker-cell {
+  position: relative;
+}
+
+.sticker-pick {
+  width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.sticker-pick img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.emoji-manage {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.emoji-manage li {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.emoji-manage img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.emoji-manage span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Writing a poll. */
+.poll-options-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.poll-option-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.poll-option-edit .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The live location bubble's small map (filled by MapLibre). */
+.location-minimap {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.location-map .live-badge {
+  z-index: 1;
+}
+
+.location-minimap .maplibregl-canvas {
+  outline: none;
+}

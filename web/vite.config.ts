@@ -19,7 +19,7 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         // The map needs signal anyway, so MapLibre (about 1.5 MB) isn't saved for offline.
-        globIgnores: ['**/MapView-*', '**/maplibre-gl-*'],
+        globIgnores: ['**/MapView-*', '**/LocationMap-*', '**/maplibre-gl-*'],
       },
       devOptions: { enabled: false },
     }),

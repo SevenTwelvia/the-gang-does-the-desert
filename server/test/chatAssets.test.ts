@@ -143,7 +143,7 @@ describe('search', () => {
         height: 1,
       },
     });
-    await newPool(owner, { name: 'Firewood', notes: 'Split oak' });
+    await newPool(owner, { name: 'Firewood', notes: 'Split oak', postInChat: false });
     await newPool(owner, {
       name: 'Ice',
       items: [{ name: 'Fire starters', qty: 2, unitCents: 500 }],

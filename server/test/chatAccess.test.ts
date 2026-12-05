@@ -154,22 +154,12 @@ describe('guest windows', () => {
   it('shows automatic posts about a trip only to guests who can see that trip', async () => {
     await rsvp(jess, 'going');
     t.clock.advance(MIN);
-    const other = await createTrip(owner, [g.id.owner], {
+    await createTrip(owner, [g.id.owner], {
       name: 'Spring Fling',
       startDate: '2027-04-10',
       endDate: '2027-04-12',
     });
-    postSystem(
-      t.s,
-      {
-        type: 'trip_created',
-        tripId: other.id,
-        tripName: 'Spring Fling',
-        startDate: '2027-04-10',
-        endDate: '2027-04-12',
-      },
-      other.id,
-    );
+    // Creating Spring Fling posted "Spring Fling is on…", which Jess can't see.
     postSystem(
       t.s,
       {

@@ -1,3 +1,5 @@
+import { mediaJob } from './chat/media';
+import { retryPendingPreviews } from './chat/previews';
 import { endExpiredLocations } from './chat/repo';
 import { eraseChatTrash } from './chat/trash';
 import { sendMoneyReminders } from './money/reminders';
@@ -33,11 +35,14 @@ export function runMaintenance(s: Services): void {
   eraseChatTrash(s);
   endExpiredLocations(s);
   purgeUploads(db, s.files, now);
+  // Link previews left waiting when the server stopped mid-fetch.
+  retryPendingPreviews(s);
 }
 
 /**
  * The recurring jobs, on the built-in job queue: tidying, the weather (forecast refresh and
- * warning checks), trip reminders and money reminders. Call `s.jobs.start()` to run them.
+ * warning checks), trip reminders (and the chat countdown), money reminders, and chat media
+ * (videos, voice notes and transcripts). Call `s.jobs.start()` to run them.
  */
 export function registerJobs(s: Services): void {
   s.jobs.register({ name: 'maintenance', everyMs: HOUR, run: () => runMaintenance(s) });
@@ -52,4 +57,7 @@ export function registerJobs(s: Services): void {
   s.jobs.register({ name: 'trip-reminders', everyMs: HOUR, run: () => sendTripReminders(s) });
   // Pay-by dates, last calls, unpaid debts and payments waiting for Got it.
   s.jobs.register({ name: 'money-reminders', everyMs: HOUR, run: () => sendMoneyReminders(s) });
+  // Converting chat videos and voice notes, and transcripts: kicked when one is sent, and every
+  // few minutes in case a kick was missed (a restart mid-way, a failure to try again).
+  s.jobs.register(mediaJob(s));
 }

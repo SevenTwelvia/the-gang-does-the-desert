@@ -160,7 +160,9 @@ export function Composer({
       setError(checked.error);
       return;
     }
-    if (!checked.value) return;
+    // Photos or videos waiting in the tray go with or without text.
+    const withFiles = !editing && extras.sendWith;
+    if (!checked.value && !withFiles) return;
     const value = checked.value;
     const mentions = [
       ...new Set(
@@ -180,6 +182,12 @@ export function Composer({
         })
         .catch((err) => setError(errorMessage(err)))
         .finally(() => setSaving(false));
+      return;
+    }
+    if (withFiles) {
+      withFiles({ text: value, mentions, alsoInChat: threadId ? also : false });
+      reset();
+      onCancelReply();
       return;
     }
     sendMessage(client, ui.meId, {
@@ -233,7 +241,7 @@ export function Composer({
     }
   };
 
-  const empty = !text.trim();
+  const empty = !text.trim() && !(extras.sendWith && !editing);
   const showMic = empty && !editing && extras.onVoice;
   const sendLabel = editing ? 'Save the edit' : threadId ? 'Send reply' : 'Send';
 
@@ -318,6 +326,9 @@ export function Composer({
                 />
               </span>
             </label>
+          ) : null}
+          {ui.wide && extras.onDropFiles ? (
+            <p className="attach-hint">Or drag files onto the conversation</p>
           ) : null}
         </div>
       ) : null}
@@ -417,14 +428,16 @@ export function Composer({
           </button>
         ) : null}
         {showMic ? (
-          <button
-            type="button"
-            className="composer-round composer-send"
-            aria-label="Record a voice note"
-            onClick={extras.onVoice!}
-          >
-            <Mic size={22} aria-hidden="true" />
-          </button>
+          (extras.micButton ?? (
+            <button
+              type="button"
+              className="composer-round composer-send"
+              aria-label="Record a voice note"
+              onClick={extras.onVoice!}
+            >
+              <Mic size={22} aria-hidden="true" />
+            </button>
+          ))
         ) : (
           <button
             type="button"

@@ -11,12 +11,19 @@ import {
 } from '@dg/shared';
 import type { Client } from './helpers';
 import { type Res, type TestApp } from './helpers';
-import { gang, type Gang } from './moneyKit';
+import { gang as moneyGang, type Gang } from './moneyKit';
 
 // Shared setup for the Chat tests: the Money gang (Dustin the owner, Marisol and Theo, and
 // Golden Hour, Wed, Jan 27 – Sat, Jan 30, 2027), with the clock on Tue, Jan 5, 10 AM Pacific.
 
-export { gang, type Gang };
+export type { Gang };
+
+/** The Money gang, starting from an empty chat (creating Golden Hour posted "… is on"). */
+export async function gang(): Promise<Gang> {
+  const g = await moneyGang();
+  g.t.db.exec('DELETE FROM chat_search; DELETE FROM chat_posts_sent; DELETE FROM messages;');
+  return g;
+}
 
 export const clientId = () => crypto.randomBytes(9).toString('base64url');
 

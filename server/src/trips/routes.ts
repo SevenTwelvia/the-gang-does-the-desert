@@ -21,6 +21,7 @@ import {
 } from '@dg/shared';
 import { requireAdmin, requireAuth } from '../auth/guards';
 import { chatFileAllowed, sendRanged } from '../chat/files';
+import { postSystemSafely } from '../chat/posts';
 import { currentRev } from '../chat/repo';
 import { tx } from '../db';
 import { sniffImage } from '../files/store';
@@ -54,6 +55,12 @@ import {
 } from './repo';
 
 const NOT_FOUND = 'We couldn’t find that trip.';
+/** Changes posted in chat: the alert's words and the post's fields. */
+const CHAT_FIELDS: Array<[string, 'name' | 'dates' | 'offRamp']> = [
+  ['name', 'name'],
+  ['dates', 'dates'],
+  ['off-ramp', 'offRamp'],
+];
 const DAY = 24 * 60 * 60 * 1000;
 
 /** A trip this person may see, or a 404 (guests don't learn about other trips). */
@@ -205,7 +212,20 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       );
     });
     const trip = getTrip(s.db, id)!;
-    if (tripStatus(dates(trip), now) !== 'past') announceTrip(s, trip, user);
+    if (tripStatus(dates(trip), now) !== 'past') {
+      announceTrip(s, trip, user);
+      postSystemSafely(
+        s,
+        {
+          type: 'trip_created',
+          tripId: trip.id,
+          tripName: trip.name,
+          startDate: trip.start_date,
+          endDate: trip.end_date,
+        },
+        trip.id,
+      );
+    }
     for (const o of organizers(s.db, id)) {
       const row = getUser(s.db, o.id);
       if (row) announceOrganizer(s, trip, user, row);
@@ -341,7 +361,17 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     });
     const trip = getTrip(s.db, before.id)!;
     if (changes.length) {
-      if (tripStatus(dates(trip), now) !== 'past') announceChange(s, trip, user, announce);
+      if (tripStatus(dates(trip), now) !== 'past') {
+        announceChange(s, trip, user, announce);
+        const fields = CHAT_FIELDS.filter(([word]) => announce.includes(word)).map(([, f]) => f);
+        if (fields.length) {
+          postSystemSafely(
+            s,
+            { type: 'trip_changed', tripId: trip.id, tripName: trip.name, fields, byId: user.id },
+            trip.id,
+          );
+        }
+      }
       for (const p of newOrganizers) announceOrganizer(s, trip, user, p);
       if (announce.includes('off-ramp') || announce.includes('dates')) s.jobs.kick('weather');
       changed();
