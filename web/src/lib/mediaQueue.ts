@@ -1,5 +1,38 @@
-// STUB (wave 2, the queue agent replaces the implementation; keep this interface):
-// the phone's Media upload queue (design/briefs/MEDIA-BUILD.md, "Uploading").
+// The phone's Media upload queue (requirements §7; design/briefs/MEDIA-BUILD.md, "Uploading"):
+// one file at a time, photos first, then videos, each resumable (lib/upload.ts). Before sending,
+// files up to MEDIA_HASH_MAX_BYTES are hashed and checked against the trip, so a file someone
+// already uploaded is skipped ("Already uploaded by Sandy"). Entries, and files up to
+// MEDIA_QUEUE_KEEP_MAX_BYTES, are kept in IndexedDB (lib/mediaQueueStore.ts), so the queue
+// survives the app closing; bigger files keep their upload id and ask to be picked again. It
+// keeps going while the app is open, waits while there's no signal and tries again by itself.
+//
+// The decisions are pure functions (tested in mediaQueue.test.ts); MediaQueueEngine runs them
+// against a store, an upload transport and the Media API, all passed in so tests use fakes.
+
+import { useEffect, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  MEDIA_HASH_MAX_BYTES,
+  MEDIA_MAX_BYTES,
+  MEDIA_QUEUE_KEEP_MAX_BYTES,
+  isRawPhoto,
+  mediaKindOf,
+  type MediaCheckResult,
+  type MediaItem,
+} from '@dg/shared/client';
+import { ApiError } from '../api/client';
+import { fetchMediaItem, itemChanged, mediaApi } from '../api/media';
+import { sha256Hex } from './hash';
+import {
+  memoryQueueStore,
+  openQueueStore,
+  type MediaQueueStore,
+  type StoredEntry,
+} from './mediaQueueStore';
+import { failureKind, newClientId, retryDelay, RETRY_EVERY_MS } from './outbox';
+import { httpTransport, runUpload, type UploadTransport } from './upload';
+
+export type { StoredEntry } from './mediaQueueStore';
 
 /** Where one file is in the queue. */
 export type QueueStatus =
@@ -37,6 +70,8 @@ export interface QueueEntry {
   /** The file's own time (File.lastModified). */
   lastModified: number;
   addedAt: number;
+  /** Waiting because the last try had no signal. */
+  offline: boolean;
 }
 
 /** "Add details to all": copied to each item in the batch. */
@@ -55,6 +90,8 @@ export interface MediaQueue {
     files: File[],
     trip: { id: string; name: string },
     details?: BatchDetails,
+    /** Don't start them for this long (a drop's "Change trip" can still move them). */
+    opts?: { holdMs?: number },
   ): { ids: string[]; refused: string[] };
   /** Moves entries that haven't started uploading to another trip ("Change trip"). */
   moveTo(ids: string[], trip: { id: string; name: string }): void;
@@ -66,6 +103,786 @@ export interface MediaQueue {
   repick(id: string, file: File): void;
   clearFinished(): void;
 }
+
+// ---- Pure rules ----
+
+export const NO_DETAILS: BatchDetails = { caption: '', tags: [], hashtags: [] };
+
+const RAW = 'RAW photos aren’t supported. Export them as JPEG or HEIC first.';
+
+/** Why Media won't take a file, or null when it will. */
+export function refusalOf(file: { name: string; type: string; size: number }): string | null {
+  if (isRawPhoto(file.name)) return RAW;
+  if (!mediaKindOf(file)) return 'That isn’t a photo or video Media takes.';
+  if (file.size <= 0) return 'That file is empty.';
+  if (file.size > MEDIA_MAX_BYTES) return 'That’s over the 10 GB limit for one file.';
+  return null;
+}
+
+/** One line for the files add() refused: the RAW note, or how many weren't taken. */
+export function refusedNote(files: Array<{ name: string; type: string; size: number }>): string {
+  const reasons = files.map((f) => refusalOf(f)).filter((r): r is string => r !== null);
+  if (!reasons.length) return '';
+  if (reasons.every((r) => r === RAW)) return RAW;
+  if (reasons.length === 1) return `${files.find((f) => refusalOf(f))!.name}: ${reasons[0]}`;
+  return `${reasons.length} files weren’t added. Media takes photos and videos (no RAW files).`;
+}
+
+const FINISHED: ReadonlySet<QueueStatus> = new Set(['done', 'duplicate']);
+const STOPPED: ReadonlySet<QueueStatus> = new Set(['done', 'duplicate', 'failed']);
+
+/** Entries not yet done, duplicate or failed. */
+export function waitingCount(entries: ReadonlyArray<{ status: QueueStatus }>): number {
+  return entries.filter((e) => !STOPPED.has(e.status)).length;
+}
+
+/** Photos first, then videos; within each, in the order they were added. */
+export function queueOrder<T extends Pick<StoredEntry, 'kind' | 'addedAt' | 'id'>>(
+  entries: readonly T[],
+): T[] {
+  return [...entries].sort(
+    (a, b) =>
+      (a.kind === 'photo' ? 0 : 1) - (b.kind === 'photo' ? 0 : 1) ||
+      a.addedAt - b.addedAt ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+/** Whether an entry can run now: still to do, due, and its file is here (or it's uploaded). */
+export function isRunnable(e: StoredEntry, now: number, hasFile: (id: string) => boolean) {
+  if (e.status !== 'waiting' && e.status !== 'checking' && e.status !== 'uploading') {
+    if (e.status !== 'saving') return false;
+  }
+  if (e.nextAt > now) return false;
+  return e.uploaded || hasFile(e.id);
+}
+
+/** The entry to work on next: photos before videos, oldest first. */
+export function nextToRun(
+  entries: readonly StoredEntry[],
+  now: number,
+  hasFile: (id: string) => boolean,
+): StoredEntry | null {
+  return queueOrder(entries.filter((e) => isRunnable(e, now, hasFile)))[0] ?? null;
+}
+
+/** Hash at most this many files (or bytes) before asking the server about them in one go. */
+export const CHECK_GROUP_MAX = 50;
+export const CHECK_GROUP_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Files to hash and check together, starting with `first`: due entries of the same trip, not yet
+ * checked, small enough to hash, in queue order.
+ */
+export function checkGroup(
+  entries: readonly StoredEntry[],
+  first: StoredEntry,
+  now: number,
+  hasFile: (id: string) => boolean,
+): StoredEntry[] {
+  const group: StoredEntry[] = [first];
+  let bytes = first.size;
+  for (const e of queueOrder(entries)) {
+    if (group.length >= CHECK_GROUP_MAX) break;
+    if (e.id === first.id || e.tripId !== first.tripId || e.checked) continue;
+    if (e.status !== 'waiting' || e.nextAt > now || !hasFile(e.id) || !needsHash(e)) continue;
+    if (bytes + e.size > CHECK_GROUP_BYTES) continue;
+    group.push(e);
+    bytes += e.size;
+  }
+  return group;
+}
+
+/** Small enough to hash before uploading (bigger ones are checked by the server). */
+export function needsHash(e: Pick<StoredEntry, 'size' | 'checked'>): boolean {
+  return !e.checked && e.size <= MEDIA_HASH_MAX_BYTES;
+}
+
+/** After a try that didn't work: wait and try again, or stop at a refusal. */
+export function afterFailure(e: StoredEntry, err: unknown, now: number): StoredEntry {
+  if (failureKind(err) === 'stop') {
+    const message =
+      err instanceof ApiError && err.message ? err.message : 'The upload didn’t go through.';
+    return { ...e, status: 'failed', error: message, offline: false };
+  }
+  const attempts = e.attempts + 1;
+  const offline = err instanceof ApiError && (err.status === 0 || err.code === 'network');
+  return { ...e, status: 'waiting', attempts, offline, nextAt: now + retryDelay(attempts) };
+}
+
+/** An entry as it comes back after the app restarted (`hasFile`: its file was kept). */
+export function restored(e: StoredEntry, hasFile: boolean): StoredEntry {
+  if (FINISHED.has(e.status)) return e;
+  const reset = { ...e, attempts: 0, nextAt: 0, offline: false };
+  // An upload the server already has only needs saving, file or not.
+  if (e.uploaded && e.status !== 'failed') return { ...reset, status: 'waiting' };
+  if (!hasFile) return { ...reset, status: 'needs-file' };
+  if (e.status === 'failed') return e;
+  return { ...reset, status: 'waiting' };
+}
+
+/** The picked file is the one an entry lost (same name and size). */
+export function fileMatches(e: Pick<QueueEntry, 'name' | 'size'>, file: File | Blob): boolean {
+  return file instanceof File && file.name === e.name && file.size === e.size;
+}
+
+/** Can still go to another trip: the server hasn't been told about its upload yet. */
+export function canMove(e: StoredEntry, activeUploadId: string | null): boolean {
+  if (e.uploadId || e.uploaded || e.id === activeUploadId) return false;
+  return e.status === 'waiting' || e.status === 'checking' || e.status === 'duplicate';
+}
+
+/** Can still take new details: not saved yet. */
+export function takesDetails(e: StoredEntry): boolean {
+  return !FINISHED.has(e.status) && e.status !== 'saving';
+}
+
+// ---- The running queue ----
+
+export interface QueueDeps {
+  store: MediaQueueStore;
+  transport: UploadTransport;
+  check: (tripId: string, hashes: string[]) => Promise<MediaCheckResult>;
+  create: typeof mediaApi.create;
+  fetchItem: (id: string) => Promise<MediaItem>;
+  hash: (blob: Blob) => Promise<string>;
+  now?: () => number;
+  online?: () => boolean;
+  /** Object URLs for previews (tests pass fakes). */
+  previews?: { create: (blob: Blob) => string; revoke: (url: string) => void };
+}
+
+/** Looks again this long after saving for a duplicate the server found while processing. */
+export const FOLLOW_UP_MS = [15_000, 60_000];
+
+interface Active {
+  id: string;
+  phase: 'hash' | 'upload' | 'save';
+  abort: AbortController;
+  /** Why it was stopped from here: the entry was removed, or a photo goes first. */
+  cancelled: 'removed' | 'preempted' | null;
+}
+
+export class MediaQueueEngine {
+  private items: StoredEntry[] = [];
+  private readonly files = new Map<string, Blob>();
+  private readonly previews = new Map<string, string>();
+  private readonly progress = new Map<string, number>();
+  private readonly listeners = new Set<() => void>();
+  private view: MediaQueue;
+  private active: Active | null = null;
+  private running: Promise<void> | null = null;
+  private again = false;
+  private stopped = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly now: () => number;
+  private readonly online: () => boolean;
+  readonly ready: Promise<void>;
+  /** Called with each item the server saved (the app refreshes Media). */
+  onSaved: (item: MediaItem) => void = () => undefined;
+
+  constructor(
+    readonly userId: string,
+    private readonly deps: QueueDeps,
+  ) {
+    this.now = deps.now ?? (() => Date.now());
+    this.online = deps.online ?? (() => typeof navigator === 'undefined' || navigator.onLine);
+    this.view = this.makeView();
+    this.ready = this.load();
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const stored = await this.deps.store.entries(this.userId);
+      const back: StoredEntry[] = [];
+      for (const e of stored) {
+        if (this.items.some((i) => i.id === e.id)) continue;
+        const file = e.kept && !FINISHED.has(e.status) ? await this.deps.store.getFile(e.id) : null;
+        if (file) this.setFile(e.id, file, e.kind);
+        back.push(restored(e, !!file));
+      }
+      if (this.stopped) return;
+      this.items = [...back, ...this.items];
+      this.changed();
+    } catch {
+      // Storage unreadable: start empty.
+    }
+  }
+
+  // ---- Reading ----
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getView = (): MediaQueue => this.view;
+
+  /** The stored form of every entry (tests). */
+  stored(): readonly StoredEntry[] {
+    return this.items;
+  }
+
+  private changed(): void {
+    this.view = this.makeView();
+    this.listeners.forEach((l) => l());
+  }
+
+  private makeView(): MediaQueue {
+    const entries = queueOrder(this.items).map((e): QueueEntry => ({
+      id: e.id,
+      tripId: e.tripId,
+      tripName: e.tripName,
+      name: e.name,
+      size: e.size,
+      kind: e.kind,
+      status: e.status,
+      progress: this.progress.get(e.id) ?? (FINISHED.has(e.status) ? 1 : 0),
+      error: e.error,
+      duplicateOf: e.duplicateOf,
+      mediaId: e.mediaId,
+      previewUrl: this.previews.get(e.id) ?? null,
+      lastModified: e.lastModified,
+      addedAt: e.addedAt,
+      offline: e.offline,
+    }));
+    return {
+      entries,
+      waiting: waitingCount(entries),
+      add: this.add,
+      moveTo: this.moveTo,
+      setDetails: this.setDetails,
+      retry: this.retry,
+      remove: this.remove,
+      repick: this.repick,
+      clearFinished: this.clearFinished,
+    };
+  }
+
+  // ---- Files and previews ----
+
+  private setFile(id: string, file: Blob, kind: 'photo' | 'video'): void {
+    this.files.set(id, file);
+    if (kind === 'photo' && !this.previews.has(id)) {
+      const create = this.deps.previews?.create ?? ((b: Blob) => URL.createObjectURL(b));
+      try {
+        this.previews.set(id, create(file));
+      } catch {
+        // No preview (old browser): the list shows an icon.
+      }
+    }
+  }
+
+  private dropPreview(id: string): void {
+    const url = this.previews.get(id);
+    if (!url) return;
+    this.previews.delete(id);
+    (this.deps.previews?.revoke ?? ((u: string) => URL.revokeObjectURL(u)))(url);
+  }
+
+  private hasFile = (id: string) => this.files.has(id);
+
+  // ---- Saving ----
+
+  private persist(e: StoredEntry): void {
+    if (this.stopped) return;
+    void this.deps.store.putEntry(e).catch(() => undefined);
+  }
+
+  private find(id: string): StoredEntry | undefined {
+    return this.items.find((i) => i.id === id);
+  }
+
+  /** Updates an entry (if it's still there); `save` writes it to the store too. */
+  private update(id: string, change: Partial<StoredEntry>, save = true): StoredEntry | null {
+    const e = this.find(id);
+    if (!e) return null;
+    const next = { ...e, ...change };
+    this.items = this.items.map((i) => (i.id === id ? next : i));
+    if (save) this.persist(next);
+    this.changed();
+    return next;
+  }
+
+  // ---- Changes from the screens ----
+
+  add = (
+    files: File[],
+    trip: { id: string; name: string },
+    details: BatchDetails = NO_DETAILS,
+    opts: { holdMs?: number } = {},
+  ): { ids: string[]; refused: string[] } => {
+    const now = this.now();
+    const ids: string[] = [];
+    const refused: string[] = [];
+    const added: StoredEntry[] = [];
+    for (const file of files) {
+      if (refusalOf(file)) {
+        refused.push(file.name);
+        continue;
+      }
+      // The same file picked twice for the same trip goes once.
+      const again = [...this.items, ...added].some(
+        (e) =>
+          e.tripId === trip.id &&
+          e.name === file.name &&
+          e.size === file.size &&
+          e.lastModified === file.lastModified &&
+          e.status !== 'failed',
+      );
+      if (again) continue;
+      const kind = mediaKindOf(file)!;
+      const entry: StoredEntry = {
+        id: newClientId(),
+        userId: this.userId,
+        tripId: trip.id,
+        tripName: trip.name,
+        name: file.name,
+        size: file.size,
+        mime: file.type || 'application/octet-stream',
+        kind,
+        status: 'waiting',
+        error: null,
+        duplicateOf: null,
+        mediaId: null,
+        lastModified: file.lastModified,
+        // Keeps the picked order even when several arrive in the same millisecond.
+        addedAt: now + added.length / 1000,
+        details: { ...details },
+        uploadId: null,
+        uploaded: false,
+        sha256: null,
+        checked: false,
+        kept: false,
+        attempts: 0,
+        nextAt: now + (opts.holdMs ?? 0),
+        offline: false,
+        followUpAt: null,
+        followUps: 0,
+      };
+      this.setFile(entry.id, file, kind);
+      added.push(entry);
+      ids.push(entry.id);
+    }
+    if (!added.length) return { ids, refused };
+    this.items = [...this.items, ...added];
+    this.changed();
+    void this.keep(added).then(() => this.kick());
+    if (opts.holdMs) this.wakeAt(now + opts.holdMs);
+    return { ids, refused };
+  };
+
+  /** Writes new entries, and their files when small enough, so they survive a restart. */
+  private async keep(added: StoredEntry[]): Promise<void> {
+    for (const e of added) {
+      if (this.stopped) return;
+      const file = this.files.get(e.id);
+      let kept = false;
+      if (file && e.size <= MEDIA_QUEUE_KEEP_MAX_BYTES) {
+        try {
+          await this.deps.store.putFile(e.id, file);
+          kept = true;
+        } catch {
+          // Storage full: it still uploads while the app stays open.
+        }
+      }
+      const current = this.find(e.id);
+      if (!current) {
+        void this.deps.store.remove(e.id).catch(() => undefined);
+        continue;
+      }
+      if (kept) this.update(e.id, { kept: true }, false);
+      this.persist({ ...this.find(e.id)! });
+    }
+  }
+
+  moveTo = (ids: string[], trip: { id: string; name: string }): void => {
+    const activeUpload = this.active && this.active.phase !== 'hash' ? this.active.id : null;
+    for (const id of ids) {
+      const e = this.find(id);
+      if (!e || !canMove(e, activeUpload) || e.tripId === trip.id) continue;
+      this.update(id, {
+        tripId: trip.id,
+        tripName: trip.name,
+        status: 'waiting',
+        checked: false,
+        duplicateOf: null,
+        mediaId: null,
+        error: null,
+      });
+      // A duplicate in one trip may not be in the other: its file is needed again.
+      if (!this.files.has(id)) this.update(id, { status: 'needs-file' });
+    }
+    this.kick();
+  };
+
+  setDetails = (ids: string[], details: BatchDetails): void => {
+    for (const id of ids) {
+      const e = this.find(id);
+      if (e && takesDetails(e)) this.update(id, { details: { ...details } });
+    }
+  };
+
+  retry = (id: string): void => {
+    const e = this.find(id);
+    if (!e || e.status !== 'failed') return;
+    const hasFile = e.uploaded || this.files.has(id);
+    this.update(id, {
+      status: hasFile ? 'waiting' : 'needs-file',
+      error: null,
+      attempts: 0,
+      offline: false,
+      nextAt: this.now(),
+    });
+    this.kick();
+  };
+
+  remove = (id: string): void => {
+    if (this.active?.id === id) {
+      this.active.cancelled = 'removed';
+      this.active.abort.abort();
+    }
+    this.items = this.items.filter((i) => i.id !== id);
+    this.files.delete(id);
+    this.progress.delete(id);
+    this.dropPreview(id);
+    void this.deps.store.remove(id).catch(() => undefined);
+    this.changed();
+  };
+
+  repick = (id: string, file: File): void => {
+    const e = this.find(id);
+    if (!e || e.status !== 'needs-file' || !fileMatches(e, file)) return;
+    this.setFile(id, file, e.kind);
+    this.update(id, { status: 'waiting', error: null, attempts: 0, nextAt: this.now() });
+    void this.keep([this.find(id)!]).then(() => this.kick());
+  };
+
+  clearFinished = (): void => {
+    for (const e of this.items.filter((i) => FINISHED.has(i.status))) this.remove(e.id);
+  };
+
+  // ---- Running ----
+
+  /** Signal came back, or the app is on screen again: everything waiting goes now. */
+  retryAll(): void {
+    const now = this.now();
+    this.items = this.items.map((e) =>
+      e.status === 'waiting' && e.nextAt > now && e.attempts > 0 ? { ...e, nextAt: now } : e,
+    );
+    this.changed();
+    this.kick();
+  }
+
+  /** Looks for work (and lets a photo go before a video that's uploading). */
+  kick(): void {
+    if (this.stopped) return;
+    const a = this.active;
+    if (a && a.phase === 'upload' && !a.cancelled) {
+      const e = this.find(a.id);
+      const now = this.now();
+      if (
+        e?.kind === 'video' &&
+        this.items.some((i) => i.kind === 'photo' && isRunnable(i, now, this.hasFile))
+      ) {
+        // Resumable: the video carries on from where it stopped once the photos are up.
+        a.cancelled = 'preempted';
+        a.abort.abort();
+      }
+    }
+    void this.pump();
+  }
+
+  /** Works through what's due, one at a time. Calls while it runs make it look again. */
+  pump(): Promise<void> {
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = (async () => {
+      await this.ready;
+      do {
+        this.again = false;
+        await this.work();
+      } while (this.again && !this.stopped);
+    })().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  /** Resolves once the queue has nothing it can do right now (tests). */
+  async idle(): Promise<void> {
+    while (this.running) await this.running;
+  }
+
+  private async work(): Promise<void> {
+    while (!this.stopped) {
+      if (!this.online()) return;
+      await this.followUps();
+      const now = this.now();
+      const next = nextToRun(this.items, now, this.hasFile);
+      if (!next) break;
+      const ok = await this.runOne(next);
+      // No signal: the rest would fail the same way, so wait for the next try.
+      if (!ok) break;
+    }
+    this.scheduleWake();
+  }
+
+  /** Runs one entry through hashing, uploading and saving. False when it should wait. */
+  private async runOne(first: StoredEntry): Promise<boolean> {
+    let e = first;
+    if (!e.uploaded && needsHash(e)) {
+      const ok = await this.checkDuplicates(e);
+      if (!ok) return false;
+      const after = this.find(e.id);
+      if (!after || after.status !== 'waiting' || !after.checked) return true;
+      e = after;
+    } else if (!e.checked) {
+      e = this.update(e.id, { checked: true }) ?? e;
+    }
+    const active: Active = {
+      id: e.id,
+      phase: 'upload',
+      abort: new AbortController(),
+      cancelled: null,
+    };
+    this.active = active;
+    try {
+      if (!e.uploaded) {
+        const blob = this.files.get(e.id);
+        if (!blob) {
+          this.update(e.id, { status: 'needs-file' });
+          return true;
+        }
+        this.update(e.id, { status: 'uploading', offline: false }, false);
+        const uploadId = await runUpload({
+          transport: this.deps.transport,
+          blob,
+          meta: { purpose: 'media', mime: e.mime, tripId: e.tripId, name: e.name },
+          id: e.uploadId,
+          onStarted: (id) => void this.update(e.id, { uploadId: id }),
+          onProgress: (received, size) => this.setProgress(e.id, size ? received / size : 1),
+          signal: active.abort.signal,
+        });
+        e = this.update(e.id, { uploadId, uploaded: true }) ?? e;
+      }
+      if (active.cancelled) throw new DOMException('Stopped', 'AbortError');
+      active.phase = 'save';
+      const current = this.update(e.id, { status: 'saving' }, false) ?? e;
+      const item = await this.deps.create({
+        tripId: current.tripId,
+        uploadId: current.uploadId!,
+        caption: current.details.caption,
+        tags: current.details.tags,
+        hashtags: current.details.hashtags,
+        lastModified: current.lastModified > 0 ? current.lastModified : undefined,
+        sha256: current.sha256 ?? undefined,
+      });
+      this.saved(current.id, item);
+      return true;
+    } catch (err) {
+      if (active.cancelled === 'removed' || this.stopped) return true;
+      if (active.cancelled === 'preempted') {
+        this.update(e.id, { status: 'waiting' }, false);
+        return true;
+      }
+      const current = this.find(e.id);
+      if (!current) return true;
+      const next = afterFailure(current, err, this.now());
+      this.update(e.id, next);
+      return failureKind(err) !== 'retry';
+    } finally {
+      this.progress.delete(e.id);
+      if (this.active === active) this.active = null;
+    }
+  }
+
+  /** The server has it: done (or a duplicate it found), and the file isn't needed any more. */
+  private saved(id: string, item: MediaItem): void {
+    const now = this.now();
+    if (item.status === 'duplicate') {
+      this.update(id, {
+        status: 'duplicate',
+        duplicateOf: item.duplicateOf?.uploader.nickname ?? null,
+        mediaId: item.duplicateOf?.id ?? item.id,
+        error: null,
+        offline: false,
+      });
+    } else {
+      this.update(id, {
+        status: 'done',
+        mediaId: item.id,
+        error: null,
+        offline: false,
+        followUpAt: item.status === 'processing' ? now + FOLLOW_UP_MS[0]! : null,
+        followUps: 0,
+      });
+    }
+    this.files.delete(id);
+    void this.deps.store.removeFile(id).catch(() => undefined);
+    this.onSaved(item);
+  }
+
+  /** Hashes a group of files and asks the server which are already in the trip. */
+  private async checkDuplicates(first: StoredEntry): Promise<boolean> {
+    const group = checkGroup(this.items, first, this.now(), this.hasFile);
+    const tripId = first.tripId;
+    const active: Active = {
+      id: first.id,
+      phase: 'hash',
+      abort: new AbortController(),
+      cancelled: null,
+    };
+    this.active = active;
+    try {
+      const hashes = new Map<string, string>();
+      for (const g of group) {
+        const e = this.find(g.id);
+        const blob = this.files.get(g.id);
+        if (!e || !blob || e.tripId !== tripId) continue;
+        if (e.sha256) {
+          hashes.set(e.id, e.sha256);
+          continue;
+        }
+        this.update(e.id, { status: 'checking' }, false);
+        try {
+          const sha = await this.deps.hash(blob);
+          hashes.set(e.id, sha);
+          this.update(e.id, { sha256: sha, status: 'waiting' });
+        } catch {
+          // Unreadable here (it may fail to upload too, with a clearer message): skip the check.
+          this.update(e.id, { checked: true, status: 'waiting' });
+        }
+        if (this.stopped) return true;
+      }
+      if (!hashes.size) return true;
+      const result = await this.deps.check(tripId, [...new Set(hashes.values())]);
+      const found = new Map(result.duplicates.map((d) => [d.sha256, d]));
+      for (const [id, sha] of hashes) {
+        const e = this.find(id);
+        // Moved to another trip meanwhile: that trip gets its own check.
+        if (!e || e.tripId !== tripId || e.status !== 'waiting') continue;
+        const dup = found.get(sha);
+        if (dup) {
+          this.update(id, {
+            status: 'duplicate',
+            duplicateOf: dup.uploader.nickname,
+            mediaId: dup.mediaId,
+            checked: true,
+          });
+          // The file stays in memory (Change trip may still move it), not on the device.
+          void this.deps.store.removeFile(id).catch(() => undefined);
+        } else {
+          this.update(id, { checked: true });
+        }
+      }
+      return true;
+    } catch (err) {
+      for (const g of group) {
+        const e = this.find(g.id);
+        if (e?.status === 'checking') this.update(e.id, { status: 'waiting' }, false);
+      }
+      const current = this.find(first.id);
+      if (current) this.update(first.id, afterFailure(current, err, this.now()));
+      return failureKind(err) !== 'retry';
+    } finally {
+      if (this.active === active) this.active = null;
+    }
+  }
+
+  /** Saved items the server was still processing: did it find a duplicate? Asked twice at most. */
+  private async followUps(): Promise<void> {
+    const now = this.now();
+    for (const e of this.items) {
+      if (this.stopped) return;
+      if (e.status !== 'done' || e.followUpAt === null || e.followUpAt > now || !e.mediaId)
+        continue;
+      try {
+        const item = await this.deps.fetchItem(e.mediaId);
+        if (item.status === 'duplicate') {
+          this.update(e.id, {
+            status: 'duplicate',
+            duplicateOf: item.duplicateOf?.uploader.nickname ?? null,
+            followUpAt: null,
+          });
+        } else {
+          const n = e.followUps + 1;
+          const later = item.status === 'processing' ? FOLLOW_UP_MS[n] : undefined;
+          this.update(e.id, { followUps: n, followUpAt: later ? now + later : null });
+        }
+      } catch {
+        this.update(e.id, { followUpAt: null });
+      }
+    }
+  }
+
+  private setProgress(id: string, fraction: number): void {
+    const before = Math.floor((this.progress.get(id) ?? -1) * 100);
+    this.progress.set(id, Math.max(0, Math.min(1, fraction)));
+    if (Math.floor(fraction * 100) !== before) this.changed();
+  }
+
+  // ---- Timers ----
+
+  private wakeAt(at: number): void {
+    if (this.stopped) return;
+    if (this.timer) clearTimeout(this.timer);
+    const wait = Math.max(0, Math.min(at - this.now(), RETRY_EVERY_MS));
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.kick();
+    }, wait);
+  }
+
+  /** Wakes up for the next retry or follow-up (checking every 15 s at most). */
+  private scheduleWake(): void {
+    const times = this.items.flatMap((e) => {
+      if (e.status === 'done' && e.followUpAt !== null) return [e.followUpAt];
+      if (e.status === 'waiting' && (e.uploaded || this.files.has(e.id))) return [e.nextAt];
+      return [];
+    });
+    if (!times.length) return;
+    this.wakeAt(Math.min(...times));
+  }
+
+  /** Runs while the app is open: on the online event, when the app is back on screen, and on timers. */
+  start(): () => void {
+    const kick = () => {
+      if (document.visibilityState === 'visible') this.retryAll();
+    };
+    window.addEventListener('online', kick);
+    document.addEventListener('visibilitychange', kick);
+    this.kick();
+    return () => {
+      window.removeEventListener('online', kick);
+      document.removeEventListener('visibilitychange', kick);
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+    };
+  }
+
+  /** Stops for good (signing out): ends the upload running and lets go of the files. */
+  stop(): void {
+    this.stopped = true;
+    if (this.active) {
+      this.active.cancelled = 'removed';
+      this.active.abort.abort();
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    for (const id of [...this.previews.keys()]) this.dropPreview(id);
+    this.files.clear();
+  }
+
+  /** Resolves once a run that was going has finished (or given up). */
+  settled(): Promise<void> {
+    return (this.running ?? Promise.resolve()).catch(() => undefined);
+  }
+}
+
+// ---- The signed-in person's queue ----
 
 const EMPTY: MediaQueue = {
   entries: [],
@@ -79,15 +896,96 @@ const EMPTY: MediaQueue = {
   clearFinished: () => undefined,
 };
 
+let current: MediaQueueEngine | null = null;
+let unsubscribe: (() => void) | null = null;
+let storePromise: Promise<MediaQueueStore> | null = null;
+const listeners = new Set<() => void>();
+
+function sharedStore(): Promise<MediaQueueStore> {
+  storePromise ??= openQueueStore().catch(() => memoryQueueStore());
+  return storePromise;
+}
+
+/** A store that waits for the real one to open. */
+function lazyStore(): MediaQueueStore {
+  return {
+    entries: async (userId) => (await sharedStore()).entries(userId),
+    putEntry: async (e) => (await sharedStore()).putEntry(e),
+    putFile: async (id, f) => (await sharedStore()).putFile(id, f),
+    getFile: async (id) => (await sharedStore()).getFile(id),
+    removeFile: async (id) => (await sharedStore()).removeFile(id),
+    remove: async (id) => (await sharedStore()).remove(id),
+    clear: async () => (await sharedStore()).clear(),
+  };
+}
+
+function notify(): void {
+  listeners.forEach((l) => l());
+}
+
+function setCurrent(q: MediaQueueEngine | null): void {
+  unsubscribe?.();
+  unsubscribe = null;
+  current = q;
+  if (q) unsubscribe = q.subscribe(notify);
+  notify();
+}
+
+/** The queue of whoever is signed in (a new one when someone else signs in). */
+export function mediaQueueFor(userId: string): MediaQueueEngine {
+  if (current?.userId === userId) return current;
+  current?.stop();
+  setCurrent(
+    new MediaQueueEngine(userId, {
+      store: lazyStore(),
+      transport: httpTransport(),
+      check: mediaApi.check,
+      create: mediaApi.create,
+      fetchItem: (id) => fetchMediaItem(id),
+      hash: sha256Hex,
+    }),
+  );
+  return current!;
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const getView = () => current?.getView() ?? EMPTY;
+
 /** The signed-in person's queue, live. */
 export function useMediaQueue(): MediaQueue {
-  return EMPTY;
+  return useSyncExternalStore(subscribe, getView, () => EMPTY);
 }
 
 /** Runs the queue while someone is signed in, on any screen (App's SignedInEffects). */
 export function useMediaQueueRunner(meId: string): void {
-  void meId;
+  const client = useQueryClient();
+  useEffect(() => {
+    const q = mediaQueueFor(meId);
+    q.onSaved = (item) => void itemChanged(client, item);
+    return q.start();
+  }, [meId, client]);
 }
 
 /** Signing out (or leaving) empties the queue on this device, files included. */
-export function clearMediaQueue(): void {}
+export function clearMediaQueue(): void {
+  const prev = current;
+  prev?.stop();
+  setCurrent(null);
+  void sharedStore()
+    .then((s) => s.clear())
+    .catch(() => undefined);
+  // A save already on its way when the queue stopped could land after the clear.
+  if (prev) {
+    const ids = prev.stored().map((e) => e.id);
+    void prev
+      .settled()
+      .then(async () => {
+        const s = await sharedStore();
+        await Promise.all(ids.map((id) => s.remove(id)));
+      })
+      .catch(() => undefined);
+  }
+}

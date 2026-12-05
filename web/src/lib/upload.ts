@@ -8,12 +8,15 @@ import type { UploadStatus } from '@dg/shared/client';
 import { ApiError } from '../api/client';
 
 export interface UploadMeta {
-  purpose: 'chat' | 'voice';
+  purpose: 'chat' | 'voice' | 'media';
   mime: string;
   size: number;
   width?: number;
   height?: number;
   durationMs?: number;
+  /** Media uploads: the trip it goes to, and the file's name (kept for downloads). */
+  tripId?: string;
+  name?: string;
 }
 
 /** Talking to the server; each call throws an ApiError when it fails. */
