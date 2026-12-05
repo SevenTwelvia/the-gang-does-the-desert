@@ -98,6 +98,7 @@ export function registerAssetRoutes(app: FastifyInstance, s: Services): void {
       s.db
         .prepare('UPDATE chat_assets SET removed_at = ?, removed_by = ? WHERE id = ?')
         .run(s.now(), v.user.id, a.id);
+      s.hub.broadcast({ type: 'chat-assets' });
     }
     return reply.code(204).send();
   });
@@ -162,6 +163,8 @@ export function registerAssetRoutes(app: FastifyInstance, s: Services): void {
           if (taken()) throw conflict(`There’s already a :${name}: emoji.`);
           throw err;
         }
+        // Open apps learn of it at once, so a new :emoji: shows as a picture straight away.
+        s.hub.broadcast({ type: 'chat-assets' });
         return toAsset(getAsset(s.db, id)!, v.user, v.user);
       },
     );

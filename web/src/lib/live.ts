@@ -14,7 +14,8 @@ type LiveEvent =
   | { type: 'money-changed'; tripId: string }
   | { type: 'chat'; rev: number }
   | { type: 'typing'; userId: string; nickname: string; threadId: string | null }
-  | { type: 'chat-read'; userId: string; seq: number };
+  | { type: 'chat-read'; userId: string; seq: number }
+  | { type: 'chat-assets' };
 
 // ---- Sending over the open connection ----
 
@@ -67,6 +68,10 @@ function handle(client: QueryClient, event: LiveEvent, meId: string): void {
     case 'chat':
       // A message arrived or changed: the open chat fetches what changed; badges recount.
       chatChanged(client);
+      break;
+    case 'chat-assets':
+      // Someone added or removed a custom emoji, sticker or house GIF.
+      void client.invalidateQueries({ queryKey: chatKeys.assets });
       break;
     case 'typing':
       typingStarted(event);

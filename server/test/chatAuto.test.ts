@@ -91,8 +91,12 @@ describe('nickname posts', () => {
       newNickname: 'Smokey',
     });
     expect(await lastSentence()).toBe('Marisol changed Theo’s nickname to Smokey');
+    // Theo, still signing up, picks a nickname: a first one, not a change, so nothing's posted.
+    await ok(theo.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smoke' }));
+    expect(await types()).toEqual(['trip_created', 'nickname']);
+    g.t.db.prepare("UPDATE users SET onboarding_step = 'done' WHERE id = ?").run(g.id.theo);
     await ok(theo.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smokey the Bear' }));
-    expect(await lastSentence()).toBe('Smokey changed their nickname to Smokey the Bear');
+    expect(await lastSentence()).toBe('Smoke changed their nickname to Smokey the Bear');
     // The same name again isn't a change.
     await ok(theo.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smokey the Bear' }));
     expect(await types()).toEqual(['trip_created', 'nickname', 'nickname']);

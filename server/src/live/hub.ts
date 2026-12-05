@@ -22,7 +22,9 @@ export type LiveEvent =
   /** Someone is typing in the chat (threadId null) or in a thread. */
   | { type: 'typing'; userId: string; nickname: string; threadId: string | null }
   /** Someone's read point moved ("Seen by"). */
-  | { type: 'chat-read'; userId: string; seq: number };
+  | { type: 'chat-read'; userId: string; seq: number }
+  /** Custom emoji, stickers or house GIFs were added or removed: pickers and messages reload them. */
+  | { type: 'chat-assets' };
 
 /** One open app. `viewing` is set while the chat (or a thread) is on its screen. */
 export interface LiveConnection {

@@ -94,23 +94,22 @@ test('during the trip, Home’s Chat tile counts unread messages; computers get 
   await say(mari.page, 'Ice is in the blue cooler');
   await say(mari.page, 'Sunset hike at 5?');
   const { unread } = await callApi<{ unread: number }>(owner.page, 'GET', '/api/chat/badge');
-  // Mari's two, and the automatic posts: Dusty's nickname (picked while signing up), the trip
-  // being on, and Jess's new nickname.
-  expect(unread).toBe(5);
+  // Mari's two, and the automatic posts: the trip being on, and Jess's new nickname.
+  expect(unread).toBe(4);
 
   const { page } = owner;
   await page.goto('/');
   const tile = page
     .getByRole('region', { name: 'Quick actions' })
-    .getByRole('link', { name: 'Chat · 5 unread' });
+    .getByRole('link', { name: 'Chat · 4 unread' });
   await expect(tile).toBeVisible();
-  await expect(tile).toContainText('5 unread');
+  await expect(tile).toContainText('4 unread');
   // A message arriving now updates it live.
   await say(mari.page, 'Bring a headlamp');
   await expect(
     page
       .getByRole('region', { name: 'Quick actions' })
-      .getByRole('link', { name: 'Chat · 6 unread' }),
+      .getByRole('link', { name: 'Chat · 5 unread' }),
   ).toBeVisible();
 
   // On a computer: a Chat card with the newest three and Open.
@@ -121,7 +120,7 @@ test('during the trip, Home’s Chat tile counts unread messages; computers get 
   await desk.page.goto('/');
   const card = desk.page.getByRole('region', { name: 'Chat' });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('6 unread');
+  await expect(card).toContainText('5 unread');
   const items = card.getByRole('listitem');
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText('Ice is in the blue cooler');
@@ -770,12 +769,8 @@ test('Trip setup: an admin moves the guest chat window’s end; guests and Membe
   await expect(section.getByRole('button', { name: 'Back to a week after' })).toHaveCount(0);
 });
 
-// Bug: the group's custom emoji are loaded once per screen (useChatAssets, kept for 5 minutes)
-// and nothing tells an open app that one was added, so a message using a new :shortcode: shows
-// as text for everyone who already had the chat open. The fix needs a live event for asset
-// changes (server/src/chat/assets.ts sending it, web/src/lib/live.ts invalidating
-// chatKeys.assets), or loading the assets again when a message names an unknown shortcode.
-test.fixme('a custom emoji added while someone has the chat open shows as a picture', async () => {
+// A new custom emoji reaches apps that already have the chat open (a live event).
+test('a custom emoji added while someone has the chat open shows as a picture', async () => {
   await openChat(mari.page);
   const png = await pngBytes(owner.page, { width: 64, height: 64, color: '#588157' });
   const added = await owner.page.evaluate(async (bytes) => {

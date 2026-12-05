@@ -62,7 +62,7 @@ test.afterEach(async ({}, testInfo) => {
   expect(cast.takeProblems(), 'console errors, page errors or server errors').toEqual([]);
 });
 
-test('a new chat has only the owner’s first nickname; a message shows for the others at once', async () => {
+test('a new chat is empty; a message shows for the others at once', async () => {
   const { page } = owner;
   await page.goto('/');
   await chatTab(page).click();
@@ -70,17 +70,15 @@ test('a new chat has only the owner’s first nickname; a message shows for the 
   await expect(page.getByRole('heading', { name: 'The Gang' })).toBeVisible();
   await expect(page.getByText('3 members')).toBeVisible();
   await expect(page.getByText('The start of the chat')).toBeVisible();
-  // Nobody has written yet: the only thing there is the automatic post from choosing a
-  // nickname while setting up.
+  // Nobody has written yet. Picking a nickname while signing up posts nothing (it's a first
+  // nickname, not a change).
   await expect(chatLog(page).getByRole('article')).toHaveCount(0);
-  await expect(
-    chatLog(page).getByRole('link', { name: 'Dustin changed their nickname to Dusty' }),
-  ).toBeVisible();
+  await expect(chatLog(page).getByText(/changed their nickname/)).toHaveCount(0);
 
-  // Sandy has the chat open; Mari is on Home, where the automatic post counts as unread.
+  // Sandy has the chat open; Mari is on Home, with nothing unread yet.
   await openChat(sandy.page);
   await mari.page.goto('/');
-  await expect(chatTab(mari.page)).toHaveAccessibleName('Chat, 1 unread');
+  await expect(chatTab(mari.page)).toHaveAccessibleName('Chat');
 
   await send(page, 'Who is bringing the big tarp?');
   await expect(message(page, 'Who is bringing the big tarp?')).toHaveAccessibleName(/^You, /);
@@ -88,7 +86,7 @@ test('a new chat has only the owner’s first nickname; a message shows for the 
   await expect(message(sandy.page, 'Who is bringing the big tarp?')).toHaveAccessibleName(
     /^Dusty, /,
   );
-  await expect(chatTab(mari.page)).toHaveAccessibleName('Chat, 2 unread');
+  await expect(chatTab(mari.page)).toHaveAccessibleName('Chat, 1 unread');
   // Sandy had it on screen, so it doesn't count for her.
   await homeTab(sandy.page).click();
   await expect(chatTab(sandy.page)).toHaveAccessibleName('Chat');
@@ -99,13 +97,13 @@ test('opening the chat goes to the first unread message, with "New messages" and
   for (let i = 1; i <= 24; i++) {
     await postApi(i % 3 ? owner.page : sandy.page, `Packing note ${i}: bring more water`);
   }
-  await expect(chatTab(mari.page)).toHaveAccessibleName('Chat, 26 unread');
+  await expect(chatTab(mari.page)).toHaveAccessibleName('Chat, 25 unread');
 
   const { page } = mari;
   await chatTab(page).click();
   const log = chatLog(page);
-  // The first unread is the automatic post, just under the line.
-  const first = log.getByRole('link', { name: 'Dustin changed their nickname to Dusty' });
+  // The first unread is Dusty's question, just under the line.
+  const first = message(page, 'Who is bringing the big tarp?');
   await expect(first).toBeVisible();
   // The line sits just above the first unread message, near the top of the screen.
   const line = page.getByText('New messages', { exact: true });
