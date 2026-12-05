@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { startApp, type TestApp } from './support/app';
+import { newPool, payApi, pngBytes, rsvp, uploadReceipt } from './support/money';
 import { Cast, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
-import { OFF_RAMP, addDays, campToday, makeTrip, myId } from './support/trips';
+import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
 // Layout checks on one install with an owner and one member.
 test.describe.configure({ mode: 'serial' });
@@ -12,6 +13,8 @@ let owner: Person;
 let memberId: string;
 let tripId: string;
 let pastId: string;
+let firewoodId: string;
+let kitchenId: string;
 
 test.beforeAll(async ({ browser }) => {
   app = await startApp();
@@ -21,11 +24,7 @@ test.beforeAll(async ({ browser }) => {
     first: 'Marisol',
     last: 'Vega',
   });
-  memberId = await member.page.evaluate(async () => {
-    const res = await fetch('/api/me');
-    return ((await res.json()) as { me: { id: string } }).me.id;
-  });
-  await member.close();
+  memberId = await myId(member.page);
   // An upcoming trip (Home's countdown) and a past one, both with the off-ramp.
   const ownerId = await myId(owner.page);
   const today = campToday();
@@ -44,6 +43,44 @@ test.beforeAll(async ({ browser }) => {
     offRamp: OFF_RAMP,
     organizerIds: [ownerId],
   });
+
+  // Money on the upcoming trip: a pledge pool with everything filled in, which Marisol has paid
+  // into (so Dusty has a Got it to tap), and an expense she paid for, which Dusty owes her for.
+  for (const person of [owner, member]) await rsvp(person.page, tripId, 'going');
+  await callApi(member.page, 'PATCH', '/api/me', {
+    payHandles: {
+      venmo: 'marisol-vega',
+      cashapp: 'MarisolVega',
+      paypal: 'marisolvega',
+      zelle: 'marisol.vega@example.com',
+      applecash: '(555) 010-0199',
+    },
+  });
+  firewoodId = await newPool(owner.page, tripId, {
+    name: 'Firewood',
+    mode: 'pledge',
+    goalCents: 24_000,
+    payBy: addDays(today, 5),
+    buyOn: addDays(today, 6),
+    notes: 'Mesquite and oak from the yard on Route 62, enough for four nights. Bring gloves.',
+    link: 'https://www.homedepot.com/p/firewood-bundle/100352361',
+    items: [
+      { name: 'Mesquite bundle', qty: 6, unitCents: 2500 },
+      { name: 'Split oak, half cord, delivered to the trailhead', qty: 1, unitCents: 9000 },
+    ],
+  });
+  await callApi(member.page, 'PUT', `/api/pools/${firewoodId}/pledge`, { cents: 4000 });
+  await payApi(member.page, { tripId, to: ownerId, cents: 4000 });
+  kitchenId = await newPool(member.page, tripId, {
+    name: 'Camp kitchen run',
+    mode: 'even',
+    bought: true,
+    goalCents: 18_635,
+  });
+  const receipt = await pngBytes(member.page, { width: 600, height: 900 });
+  await uploadReceipt(member.page, kitchenId, receipt);
+  await newPool(owner.page, tripId, { name: 'Shade canopy', mode: 'optin', goalCents: 6000 });
+  await member.close();
 });
 
 /** The trip screens, checked at the largest text size and on a dark desktop. */
@@ -53,6 +90,17 @@ const tripScreens = () => [
   `/trips/${tripId}/setup`,
   `/trips/${pastId}`,
   '/trips/new',
+];
+
+/** The Money screens, checked the same way. */
+const moneyScreens = () => [
+  '/money',
+  '/money/pools',
+  '/money/history',
+  '/money/new',
+  `/money/pools/${firewoodId}`,
+  `/money/pools/${firewoodId}/edit`,
+  `/money/pools/${kitchenId}`,
 ];
 
 test.afterAll(async () => {
@@ -96,6 +144,39 @@ function sidewaysOverflow(page: Page): Promise<number> {
   );
 }
 
+/**
+ * How far an open sheet's content is too wide: cut off at its edge, scrolling sideways inside
+ * it, or the sheet sticking out past the screen. (A sheet sits above the page, so the page's own
+ * width doesn't show it.)
+ */
+function sheetOverflow(sheet: Locator): Promise<number> {
+  return sheet.evaluate((dialog) => {
+    const box = dialog.getBoundingClientRect();
+    let worst = Math.max(
+      dialog.scrollWidth - dialog.clientWidth,
+      box.right - document.documentElement.clientWidth,
+      -box.left,
+    );
+    for (const el of dialog.querySelectorAll('*')) {
+      if (!['auto', 'scroll'].includes(getComputedStyle(el).overflowX)) continue;
+      worst = Math.max(worst, el.scrollWidth - el.clientWidth);
+    }
+    return worst;
+  });
+}
+
+/** Opens the pay sheet from the expense Dusty owes Marisol for. */
+async function openPaySheet(page: Page): Promise<Locator> {
+  await open(page, `/money/pools/${kitchenId}`);
+  await page
+    .getByRole('region', { name: 'Your share' })
+    .getByRole('button', { name: /^Pay Marisol/ })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Pay Marisol' });
+  await expect(sheet.getByRole('button', { name: /^I paid/ })).toBeVisible();
+  return sheet;
+}
+
 test('signed-in screens fit a phone at the largest text size', async () => {
   await owner.context.addInitScript(largestText);
   const overflowing: string[] = [];
@@ -109,17 +190,35 @@ test('signed-in screens fit a phone at the largest text size', async () => {
     '/admin/members',
     `/people/${memberId}`,
     ...tripScreens(),
+    ...moneyScreens(),
   ]) {
     await open(owner.page, path);
     const overflow = await sidewaysOverflow(owner.page);
     if (overflow > 1) overflowing.push(`${path}: ${overflow}px too wide`);
   }
+  const check = async (what: string, sheet?: Locator) => {
+    const overflow = Math.max(
+      await sidewaysOverflow(owner.page),
+      sheet ? await sheetOverflow(sheet) : 0,
+    );
+    if (overflow > 1) overflowing.push(`${what}: ${overflow}px too wide`);
+  };
   // With a fresh invite open, too.
   await open(owner.page, '/admin/members');
   await owner.page.getByRole('button', { name: 'Create invite link' }).click();
   await expect(owner.page.getByRole('img', { name: 'QR code for the invite link' })).toBeVisible();
-  const overflow = await sidewaysOverflow(owner.page);
-  if (overflow > 1) overflowing.push(`/admin/members with an invite: ${overflow}px too wide`);
+  await check('/admin/members with an invite');
+  // A new pool that's already bought asks for more.
+  await open(owner.page, '/money/new');
+  await owner.page.getByText('Already bought', { exact: true }).click();
+  await expect(owner.page.getByLabel('What you paid')).toBeVisible();
+  await check('/money/new, already bought');
+  // The pay sheet, paying in full and in parts.
+  const sheet = await openPaySheet(owner.page);
+  await check('the pay sheet', sheet);
+  await pick(owner.page, 'How much to pay', 'Pay in parts');
+  await expect(sheet.getByLabel('Amount to pay')).toBeVisible();
+  await check('the pay sheet, paying in parts', sheet);
   expect(overflowing).toEqual([]);
 });
 
@@ -146,16 +245,23 @@ test('dark mode on a desktop screen', async () => {
     colorScheme: 'dark',
     signedInLike: owner,
   });
-  for (const path of ['/', '/settings', ...tripScreens(), '/admin/members']) {
+  /** Checks that something is dark: the page, or a sheet. */
+  const isDark = async (what: string, element: Locator) => {
+    const background = await element.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const [r = 255, g = 255, b = 255, alpha = 1] = background.match(/[\d.]+/g)?.map(Number) ?? [];
+    expect(alpha, `${what} background ${background}`).toBe(1);
+    expect((r + g + b) / 3, `${what} background ${background}`).toBeLessThan(60);
+  };
+  for (const path of ['/', '/settings', ...tripScreens(), ...moneyScreens(), '/admin/members']) {
     await open(desk.page, path);
     expect(await sidewaysOverflow(desk.page), path).toBeLessThanOrEqual(1);
     // The page itself is dark.
-    const background = await desk.page.evaluate(
-      () => getComputedStyle(document.body).backgroundColor,
-    );
-    const [r = 255, g = 255, b = 255, alpha = 1] = background.match(/[\d.]+/g)?.map(Number) ?? [];
-    expect(alpha, `${path} background ${background}`).toBe(1);
-    expect((r + g + b) / 3, `${path} background ${background}`).toBeLessThan(60);
+    await isDark(path, desk.page.locator('body'));
   }
   await expect(desk.page.getByRole('heading', { name: 'Members & invites' })).toBeVisible();
+  // The pay sheet is dark too, and fits.
+  const sheet = await openPaySheet(desk.page);
+  expect(await sidewaysOverflow(desk.page), 'the pay sheet').toBeLessThanOrEqual(1);
+  expect(await sheetOverflow(sheet), 'the pay sheet').toBeLessThanOrEqual(1);
+  await isDark('the pay sheet', sheet);
 });

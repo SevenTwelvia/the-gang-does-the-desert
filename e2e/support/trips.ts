@@ -59,11 +59,16 @@ export async function myId(page: Page): Promise<string> {
   return (await callApi<{ me: { id: string } }>(page, 'GET', '/api/me')).me.id;
 }
 
+/** Text to match exactly in a regular expression ("Pledges (2)" has brackets in it). */
+function literal(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** Picks an option on a segmented control (they're radio buttons under the hood). */
 export async function pick(page: Page, group: string, option: string): Promise<void> {
   await page
     .getByRole('group', { name: group })
     .locator('label')
-    .filter({ hasText: new RegExp(`^${option}$`) })
+    .filter({ hasText: new RegExp(`^${literal(option)}$`) })
     .click();
 }
