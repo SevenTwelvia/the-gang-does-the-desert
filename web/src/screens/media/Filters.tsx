@@ -491,8 +491,7 @@ export function FilterChips({
         on={!!filter.who}
         onClick={() => setMenu('who')}
       />
-      <FavoritesChip on={filter.favOnly} onClick={() => onChange({ favOnly: !filter.favOnly })} />
-      <TypeChoice value={filter.type} onPick={(type) => onChange({ type })} />
+      {/* The mockup's order: people, then the trip's hashtags; favorites and type after them. */}
       {withPickedTag(data.hashtags, filter.tag).map((h) => (
         <HashtagChip
           key={h.tag}
@@ -501,6 +500,8 @@ export function FilterChips({
           onClick={() => onChange({ tag: filter.tag === h.tag ? null : h.tag })}
         />
       ))}
+      <FavoritesChip on={filter.favOnly} onClick={() => onChange({ favOnly: !filter.favOnly })} />
+      <TypeChoice value={filter.type} onPick={(type) => onChange({ type })} />
       <Sheet open={menu === 'by'} onClose={close} title="Uploaded by" closeLabel="Done">
         <span id="mfs-by" className="visually-hidden">
           Uploaded by

@@ -601,6 +601,13 @@ a.best-strip-link {
   font-weight: 600;
 }
 
+/* Desktop-Home: "Choose files" sits at the card's end, beside the text, when there's room. */
+.upload-drop-card > .btn {
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 /* ---- Past trip's Best of (Past-Trip mockup) ---- */
 
 .past-best-row {
@@ -682,21 +689,42 @@ a.best-strip-link {
 
 /* ---- Chat: "Also in Media" and a shared Media item (Chat, Desktop-Chat mockups) ---- */
 
+.media-grid-wrap {
+  position: relative;
+  width: min(100%, 18rem);
+}
+
+.media-grid-wrap > .media-grid {
+  width: 100%;
+}
+
+/* A 44px target in the grid's top corner, drawn as a small pill on the picture. */
 .media-also {
-  align-self: flex-start;
+  position: absolute;
+  top: 0;
+  right: 0;
   min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px;
-  color: var(--accent-ink);
-  font-size: var(--t-footnote);
-  font-weight: 600;
+  display: flex;
+  align-items: flex-start;
+  padding: 6px;
   text-decoration: none;
 }
 
-.media-also:hover {
-  text-decoration: underline;
+.media-also-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(12, 8, 6, 0.62);
+  color: #ffffff;
+  font-size: var(--t-footnote);
+  font-weight: 600;
+}
+
+.media-also:hover .media-also-pill,
+.media-also:focus-visible .media-also-pill {
+  background: rgba(12, 8, 6, 0.8);
 }
 
 .media-share {

@@ -50,6 +50,17 @@ import {
 const itemPath = (id: string, trash: boolean) =>
   `/media/item/${encodeURIComponent(id)}${trash ? '?trash=1' : ''}`;
 
+/**
+ * On a phone the stage is as tall as the picture needs at full width (up to 62% of the screen),
+ * so the details and actions start right under it, as in the mockup.
+ */
+function fitStage(item: MediaItem) {
+  const ratio = item.width && item.height ? item.height / item.width : 0.75;
+  return (el: HTMLDivElement | null) => {
+    el?.style.setProperty('--media-ratio', String(ratio));
+  };
+}
+
 /** The picture, or the video behind a Play button (the stream starts only when asked). */
 export function MediaStage(props: { item: MediaItem; className?: string }) {
   // A new item starts paused.
@@ -447,7 +458,7 @@ export function MediaViewer() {
         </span>
         {item.deletedAt ? <span /> : <MoreMenu item={item} controls={controls} />}
       </header>
-      <div className="media-viewer-stage" {...swipe}>
+      <div className="media-viewer-stage" ref={fitStage(item)} {...swipe}>
         <MediaStage item={item} />
         {list && list.ids.length > 1 ? arrows : null}
       </div>

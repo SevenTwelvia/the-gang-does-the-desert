@@ -5,6 +5,7 @@ import {
   detailsSummary,
   duplicatesNote,
   fileSize,
+  fileTime,
   queueHeading,
   statusLine,
 } from './uploadText';
@@ -80,5 +81,11 @@ describe('upload words', () => {
       'Caption, people and hashtags for the one waiting',
     );
     expect(copiedNote(5)).toBe('Copied to each of the 5. Edit any one later.');
+  });
+});
+
+describe('fileTime', () => {
+  it('reads like the mockup: weekday, comma, time', () => {
+    expect(fileTime(Date.now())).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{1,2}:\d{2}\s[AP]M$/);
   });
 });

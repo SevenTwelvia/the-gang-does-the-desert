@@ -19,15 +19,15 @@ export function fileSize(bytes: number): string {
   return `${shown} ${units[unit]}`;
 }
 
-const whenFmt = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-});
+const dayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+const timeFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
-/** "Fri, 9:58 AM": the file's own time, in the viewer's time zone. */
+/**
+ * "Fri, 9:58 AM": the file's own time, in the viewer's time zone. (Built from two parts: newer
+ * ICU versions drop the comma when weekday and time are formatted together.)
+ */
 export function fileTime(ms: number): string {
-  return whenFmt.format(ms);
+  return `${dayFmt.format(ms)}, ${timeFmt.format(ms)}`;
 }
 
 export type StatusTone = 'done' | 'active' | 'muted' | 'danger';

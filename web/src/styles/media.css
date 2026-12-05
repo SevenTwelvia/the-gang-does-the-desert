@@ -196,22 +196,6 @@
 
 /* ---- The Media screen ---- */
 
-/* MediaDropZone's wrapper carries .drop-zone, which chat.css styles as the chat's drop overlay
-   (absolute, dashed, pointer-events: none); undo that for the Media screen's wrapper. */
-.drop-zone.media-screen {
-  position: static;
-  inset: auto;
-  z-index: auto;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  pointer-events: auto;
-}
-
 .media-screen {
   display: flex;
   flex-direction: column;
@@ -1168,8 +1152,8 @@
 .media-viewer-stage {
   position: relative;
   flex-shrink: 0;
-  height: min(62dvh, 560px);
-  min-height: 240px;
+  /* --media-ratio (height / width) is set from the item, see Viewer.tsx's fitStage. */
+  height: clamp(240px, calc(100vw * var(--media-ratio, 0.75)), min(62dvh, 560px));
   touch-action: pan-y;
 }
 
@@ -2003,6 +1987,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  font-size: var(--t-callout);
 }
 
 .media-auto {

@@ -124,32 +124,35 @@ export function MediaGrid({ m }: { m: ChatMessage }) {
   // Photos and videos also in Media: the first opens there (Media's viewer goes on to the rest).
   const inMedia = m.attachments.find((a) => a.mediaId)?.mediaId ?? null;
   const all = m.attachments.every((a) => a.mediaId);
+  const grid = (
+    <div className={cx('media-grid', n === 1 ? 'media-one' : n === 2 ? 'media-two' : 'media-many')}>
+      {m.attachments.map((a) => (
+        <MediaTile key={a.id} a={a} single={n === 1} />
+      ))}
+    </div>
+  );
+  if (!inMedia) return grid;
+  // The mockup's "Also in Media" pill sits on the grid's top corner.
   return (
-    <>
-      <div
-        className={cx('media-grid', n === 1 ? 'media-one' : n === 2 ? 'media-two' : 'media-many')}
+    <div className="media-grid-wrap">
+      {grid}
+      <Link
+        className="media-also"
+        to={`/media/item/${encodeURIComponent(inMedia)}`}
+        aria-label={
+          n === 1
+            ? `Also in Media: open this ${m.attachments[0]!.type} in Media`
+            : all
+              ? 'Also in Media: open these in Media'
+              : 'Some are also in Media: open them in Media'
+        }
       >
-        {m.attachments.map((a) => (
-          <MediaTile key={a.id} a={a} single={n === 1} />
-        ))}
-      </div>
-      {inMedia ? (
-        <Link
-          className="media-also"
-          to={`/media/item/${encodeURIComponent(inMedia)}`}
-          aria-label={
-            n === 1
-              ? `Also in Media: open this ${m.attachments[0]!.type} in Media`
-              : all
-                ? 'Also in Media: open these in Media'
-                : 'Some are also in Media: open them in Media'
-          }
-        >
+        <span className="media-also-pill">
           <Images size={14} aria-hidden="true" />
           Also in Media
-        </Link>
-      ) : null}
-    </>
+        </span>
+      </Link>
+    </div>
   );
 }
 
