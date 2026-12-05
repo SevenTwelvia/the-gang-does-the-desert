@@ -1,6 +1,6 @@
 # The Gang Does the Desert on TrueNAS. Paste this into: Apps, Discover Apps, Custom App,
-# Install via YAML. Before you paste, change the two folders under "volumes" to your own
-# datasets and the time zone (docs/SETUP.md walks through each step).
+# Install via YAML. Before you paste, change the two paths under "volumes" to your own
+# datasets' paths and the time zone (docs/SETUP.md walks through each step).
 services:
   desert-gang:
     image: ghcr.io/seventwelvia/the-gang-does-the-desert:latest
@@ -15,9 +15,11 @@ services:
       GIPHY_API_KEY: ''
       ORS_API_KEY: ''
     volumes:
-      # The database and everyone's files: an encrypted dataset with a snapshot schedule.
+      # Each line is "path on the NAS:folder in the app". Change only the part before the colon:
+      # "tank" is an example pool name (docs/SETUP.md, step 1, shows how to find your paths).
+      # The database and everyone's files: your desert-gang dataset.
       - /mnt/tank/desert-gang:/data
-      # The master key: its own small dataset, kept apart from the data.
+      # The master key: your desert-gang-keys dataset, next to desert-gang, not inside it.
       - /mnt/tank/desert-gang-keys:/keys
     # Hardening: the app can write only to the two folders above (keep read_only: the media
     # tools' helper relies on it).

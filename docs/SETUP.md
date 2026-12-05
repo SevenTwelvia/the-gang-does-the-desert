@@ -18,21 +18,58 @@ When you're done you'll have:
 - **A web address for the app**, like `desert.yourdomain.com`, whose DNS points at your home internet address.
 - **Your GitHub account**, the one with the app's repository. The app's image lives in GitHub's private registry.
 
-Below, `tank` stands for your pool's name. Use your own wherever you see it.
+In the examples below, `tank` is a made-up pool name. Your pool almost certainly has a different name; step 1 shows how to find the real paths to use.
 
 ## 1. Make two datasets
 
-The app keeps everyone's data in one dataset and its master key in another, so a copy of the data on its own can't be read.
+The app needs two datasets: one for everyone's data, and a small one for its master key. It keeps them apart so that a copy of the data on its own can't be read.
 
-In **Datasets**, select your pool, then **Add Dataset**, twice:
+### Where to put them
+
+You can put them directly on your pool, or inside a dataset you already have (like `apps`). Either way, the two must **sit side by side in the same place, and neither may be inside the other**:
+
+```
+Fine:                            Also fine:
+tank                             tank
+├── desert-gang                  └── apps
+└── desert-gang-keys                 ├── desert-gang
+                                     └── desert-gang-keys
+
+Not this (the key inside the data):
+tank
+└── desert-gang
+    └── desert-gang-keys
+```
+
+Why it matters: when a dataset is inside another, it goes along with its parent's recursive snapshots and copies. If the key were inside the data, any copy of the data would carry its key.
+
+If the place you pick is itself encrypted with a **passphrase**, pick another place. Otherwise the app couldn't start after a reboot until someone typed the passphrase.
+
+### Make them
+
+In **Datasets**, select the place you chose: your pool's top line, or the dataset you're putting them in. Then click **Add Dataset**. Do this twice, selecting the same place both times:
 
 | Name | What it holds | Settings |
 |---|---|---|
 | `desert-gang` | The database and everyone's photos and files | **Encryption** on, type **Key** (not passphrase). **Dataset Preset: Apps**. |
-| `desert-gang-keys` | Only the master key | The same settings. Make it next to `desert-gang`, not inside it. |
+| `desert-gang-keys` | Only the master key | The same settings. |
 
 - **Key, not passphrase:** TrueNAS then unlocks both datasets by itself after a reboot or power cut, and keeps their keys on its boot drive, apart from the data. Download the key file when TrueNAS offers it and keep it with the recovery sheet (step 6).
+- **Already encrypted:** if the place you chose is already encrypted with a key, TrueNAS may show the encryption as inherited. That's fine; leave it.
 - **Apps preset:** the app runs as TrueNAS's `apps` user (number 568). If your version doesn't offer the preset, use **Edit Permissions** on each dataset to give the `apps` user and group full control.
+- **Other names:** the names don't matter to the app, only the paths in step 3. This guide calls them `desert-gang` and `desert-gang-keys`.
+
+### Write down their paths
+
+Step 3 needs the folder on the NAS for each dataset. On TrueNAS that folder is always `/mnt/`, then the dataset's full name: the pool, any datasets it's inside, then its own name, separated by `/`.
+
+| Where the dataset is in the Datasets tree | Its path |
+|---|---|
+| Pool `tank`, then `desert-gang` | `/mnt/tank/desert-gang` |
+| Pool `tank`, then `apps`, then `desert-gang` | `/mnt/tank/apps/desert-gang` |
+| Pool `Fast-SSD`, then `apps`, then `desert-gang-keys` | `/mnt/Fast-SSD/apps/desert-gang-keys` |
+
+Write down both paths, exactly as they appear in the tree: capital letters count (`Tank` isn't `tank`). To check one, open **System**, **Shell** and type `ls -d ` followed by the path, for example `ls -d /mnt/tank/apps/desert-gang`. If the path is right, it prints the path back. If not, it says "No such file or directory".
 
 ## 2. Let TrueNAS download the app
 
@@ -51,13 +88,22 @@ The app's image is private, so TrueNAS needs a read-only key to your GitHub pack
 ## 3. Install the app
 
 1. Copy the text of [`deploy/compose.yaml`](../deploy/compose.yaml) into a text editor and change:
-   - the two paths under `volumes` to your datasets (replace `tank`);
+   - the two lines under `volumes`, one for each dataset. Each line reads *path on the NAS*`:`*folder in the app*. Change only the part before the colon, to the paths you wrote down in step 1. Leave `:/data` and `:/keys` as they are:
+
+     ```yaml
+         volumes:
+           - /mnt/tank/apps/desert-gang:/data
+           - /mnt/tank/apps/desert-gang-keys:/keys
+     ```
+
+     The `/data` line gets the `desert-gang` dataset and the `/keys` line gets `desert-gang-keys`. Don't swap them, and don't use the same path for both.
    - `TZ` to your time zone, if it isn't `America/Los_Angeles`;
    - while the app is still being built (before the first release), `:latest` at the end of the `image` line to `:edge`. That's the test version, updated with every change.
 2. In TrueNAS: **Apps**, **Discover Apps**, **Custom App**, **Install via YAML**.
    - Name: `desert-gang`
    - Paste your edited text into the YAML box and **Save**.
 3. Wait until the app shows **Running**. The first download takes a minute or two.
+4. Open the app's **Logs**. If they say `/data is inside the container` or `/keys is inside the container`, that line's path is wrong: edit the app, fix it, and save.
 
 If it can't download the image, check step 2. Some versions also have a **Pull Image** screen (under Apps, Configuration) where you can enter `ghcr.io/seventwelvia/the-gang-does-the-desert`, the tag (`latest` or `edge`), and the same username and token. Then try the install again.
 
@@ -102,11 +148,13 @@ Also download a TrueNAS configuration backup (**System**, **General Settings**, 
 
 Snapshots are the app's only backup (requirements §3). In **Data Protection**, **Periodic Snapshot Tasks**, **Add**:
 
-- Dataset: `tank/desert-gang`
+- Dataset: your `desert-gang` dataset (choose it from the list; for example `tank/apps/desert-gang`)
 - Snapshot Lifetime: **30 days** (it matches the app's 30-day trash)
 - Schedule: **Daily** (or hourly, if you like)
 
-Add a second task the same way for `tank/desert-gang-keys`. If you ever copy snapshots off the NAS, copy only `desert-gang`: the key stays home.
+Add a second task the same way for `desert-gang-keys`. If you already have a recursive snapshot task on the place you put them, it covers both datasets, and you can skip these two tasks if it keeps snapshots for at least 30 days.
+
+If you ever copy snapshots off the NAS, copy only `desert-gang`: the key stays home. Don't copy a parent of both datasets recursively, because that would take the key along.
 
 Losing the NAS itself still means losing the data. An off-site copy can be added later.
 
@@ -231,7 +279,7 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | The app says the connection isn't secure, or passkeys won't start | Open it at its `https://` address, not the NAS's IP address. Passkeys and notifications need HTTPS and a name. |
 | Someone can't sign in (lost phone, forgotten password) | An admin opens **Members & invites**, taps the person, then **Issue recovery code**, and hands the code over privately. |
 | Someone is told they're blocked | **Members & invites**, **Automatic blocking**, then **Unblock**. Or `desert-gang unblock --all` in the Shell. |
-| The logs say `/data is inside the container` | The `volumes` paths in the YAML don't point at your datasets. Fix them, then restart the app. |
+| The logs say `/data is inside the container` or `/keys is inside the container` | That line under `volumes` in the YAML doesn't point at a dataset: the path before the colon is mistyped or doesn't exist. Fix it ([step 1](#write-down-their-paths) shows how to find and check the path), then save. |
 | Weather or the map doesn't load | Check the app's **Logs** for the address it couldn't reach, and that the NAS can reach the addresses in [step 9](#9-create-the-first-trip). The app shows the last weather it got in the meantime. |
 | "Route previews aren't set up on this server yet" | Add `ORS_API_KEY` (Optional settings) and restart the app. |
 | The GIF picker shows only House GIFs | Add `GIPHY_API_KEY` ([step 11](#11-chat)) and restart the app. If it says "Search limit reached", the free key's hourly searches are used up; they come back within the hour. |
