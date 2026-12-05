@@ -29,14 +29,22 @@ import {
   X,
 } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
-import { keys, useHome, useNotifications, usePeople, useWeather } from '../api/queries';
+import {
+  keys,
+  useAccountAlerts,
+  useHome,
+  useMoneyAlerts,
+  usePeople,
+  useWeather,
+} from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
-import { alertText, isAccountAlert } from '../lib/alerts';
-import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
+import { alertLink, alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
+import { campTime, deg, formatAgo, formatSpan, listNames, plural } from '../lib/format';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
+import { MoneyCard } from './money/HomeCard';
 import { usePushControls } from './pushControls';
 import { roleLine } from './shared';
 import {
@@ -61,6 +69,7 @@ function readDismissed(): boolean {
   }
 }
 
+/** An alert about the viewer's account: it stays on Home until they tap the X. */
 function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone: () => void }) {
   const { title, body } = alertText(n, now);
   return (
@@ -74,6 +83,54 @@ function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone
       }
     >
       {body}
+    </Banner>
+  );
+}
+
+/**
+ * A money alert, as it was sent (people without push see them only here): when it came, and the
+ * way to what it's about. Opening it, or the X, marks it read.
+ */
+function MoneyAlertCard({
+  n,
+  now,
+  onDone,
+}: {
+  n: AppNotification;
+  now: number;
+  onDone: () => void;
+}) {
+  const { title, body } = alertText(n, now);
+  const to = alertLink(n);
+  return (
+    <Banner
+      tone="info"
+      title={title}
+      action={
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onDone}
+          aria-label={`Dismiss: ${title}`}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      }
+    >
+      <p>{body}</p>
+      <div className="banner-foot">
+        <span className="footnote">{formatAgo(n.createdAt, now)}</span>
+        {to ? (
+          <Link
+            to={to}
+            className="card-link banner-link"
+            aria-label={`Open: ${title}`}
+            onClick={onDone}
+          >
+            Open <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        ) : null}
+      </div>
     </Banner>
   );
 }
@@ -356,9 +413,10 @@ function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
           {line ? ` · ${line}` : ''}
         </span>
         <span className="footnote muted">
-          Photos, winners, money and Desert Wrapped arrive with those parts of the app.
+          Photos, winners and Desert Wrapped arrive with those parts of the app.
         </span>
       </Link>
+      <MoneyCard home={home} />
       <NextTrip home={home} />
     </>
   );
@@ -409,6 +467,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
       <RsvpCard trip={trip} />
       <TripForecast trip={trip} />
       <GettingThere trip={trip} />
+      <MoneyCard home={home} />
     </>
   );
 }
@@ -419,16 +478,36 @@ export function Home() {
   const now = useNow();
   const home = useHome();
   const people = usePeople();
-  const notes = useNotifications();
+  const accountAlerts = useAccountAlerts();
+  // Money alerts have their own list, so other alerts can't push them out; muting Money hides
+  // them here too.
+  const moneyList = useMoneyAlerts({ enabled: me.notify.money });
   const push = usePushControls();
   const [installDismissed, setInstallDismissed] = useState(readDismissed);
   const markRead = useMutation({
-    mutationFn: (ids: string[]) =>
-      api.post<{ notifications: AppNotification[] }>('/api/notifications/read', { ids }),
-    onSuccess: (r) => client.setQueryData(keys.notifications, r.notifications),
+    mutationFn: ({ ids, kind }: { ids: string[]; kind: 'account' | 'money' }) =>
+      api.post<{ notifications: AppNotification[] }>(`/api/notifications/read?kind=${kind}`, {
+        ids,
+      }),
+    // It goes at once; the list is fetched again afterwards, so quick taps can't undo each other.
+    onMutate: async ({ ids, kind }) => {
+      const key = kind === 'account' ? keys.accountAlerts : keys.moneyAlerts;
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData<AppNotification[]>(key, (list) =>
+        list?.map((x) => (ids.includes(x.id) ? { ...x, readAt: x.readAt ?? Date.now() } : x)),
+      );
+    },
+    onSettled: (_r, _e, { kind }) =>
+      client.invalidateQueries({
+        queryKey: kind === 'account' ? keys.accountAlerts : keys.moneyAlerts,
+        exact: true,
+      }),
   });
 
-  const unread = (notes.data ?? []).filter((n) => !n.readAt && isAccountAlert(n));
+  const unread = (accountAlerts.data ?? []).filter((n) => !n.readAt && isAccountAlert(n));
+  // The newest three unread (the list is newest first), one card for repeats about the same
+  // thing, unless Money is muted.
+  const moneyAlerts = me.notify.money ? moneyAlertCards(moneyList.data ?? []) : [];
   const gang = (people.data ?? []).filter((p) => p.status === 'active');
   const showInstall = isPhoneOrTablet() && !isStandalone() && !installDismissed;
   const showPush = !showInstall && push.state === 'off';
@@ -443,9 +522,26 @@ export function Home() {
       <div className="page page-after-cover">
         <OfflineNote />
         {unread.map((n) => (
-          <AlertCard key={n.id} n={n} now={now} onDone={() => markRead.mutate([n.id])} />
+          <AlertCard
+            key={n.id}
+            n={n}
+            now={now}
+            onDone={() => markRead.mutate({ ids: [n.id], kind: 'account' })}
+          />
         ))}
         {data ? <AlertBanners home={data} /> : null}
+        {moneyAlerts.length ? (
+          <section className="stack-sm" aria-label="Money alerts">
+            {moneyAlerts.map(({ n, ids }) => (
+              <MoneyAlertCard
+                key={n.id}
+                n={n}
+                now={now}
+                onDone={() => markRead.mutate({ ids, kind: 'money' })}
+              />
+            ))}
+          </section>
+        ) : null}
 
         {showInstall ? (
           <div className="card install-card">
@@ -485,7 +581,7 @@ export function Home() {
               <strong>Turn on notifications?</strong>
             </div>
             <p className="callout muted">
-              So you hear about trip changes and weather warnings, and chat and money later.
+              So you hear about trip changes, weather warnings and money, and chat later.
             </p>
             <Button small variant="secondary" busy={push.busy} onClick={push.turnOn}>
               Turn on

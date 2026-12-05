@@ -57,6 +57,18 @@ const Directions = lazy(() =>
 const TripSetup = lazy(() => import('./screens/TripSetup').then((m) => ({ default: m.TripSetup })));
 const NewTrip = lazy(() => import('./screens/TripSetup').then((m) => ({ default: m.NewTrip })));
 const PastTrip = lazy(() => import('./screens/PastTrip').then((m) => ({ default: m.PastTrip })));
+const Money = lazy(() => import('./screens/money/Money').then((m) => ({ default: m.Money })));
+const Pools = lazy(() => import('./screens/money/Pools').then((m) => ({ default: m.Pools })));
+const MoneyHistory = lazy(() =>
+  import('./screens/money/History').then((m) => ({ default: m.MoneyHistory })),
+);
+const Pool = lazy(() => import('./screens/money/Pool').then((m) => ({ default: m.Pool })));
+const NewPool = lazy(() =>
+  import('./screens/money/PoolForm').then((m) => ({ default: m.NewPool })),
+);
+const EditPool = lazy(() =>
+  import('./screens/money/PoolForm').then((m) => ({ default: m.EditPool })),
+);
 const RecoverySheet = lazy(() =>
   import('./screens/RecoverySheet').then((m) => ({ default: m.RecoverySheet })),
 );
@@ -192,7 +204,15 @@ function Root() {
   );
 }
 
+/** Counts on the tabs: Money shows who the viewer owes plus payments waiting for their Got it. */
+function useTabBadges(): Record<string, { count: number; label: string }> {
+  const home = useHome();
+  const money = home.data?.money?.badge ?? 0;
+  return money ? { '/money': { count: money, label: `Money, ${money} to do` } } : {};
+}
+
 function TabBar({ highlight }: { highlight: string | null }) {
+  const badges = useTabBadges();
   return (
     <nav className="tabbar" aria-label="Main">
       {TABS.map(({ to, label, icon: Icon }) => (
@@ -201,8 +221,16 @@ function TabBar({ highlight }: { highlight: string | null }) {
           to={to}
           end={to === '/'}
           className={cx('tab', highlight === to && 'is-highlighted')}
+          aria-label={badges[to]?.label}
         >
-          <Icon size={24} aria-hidden="true" />
+          <span className="tab-icon">
+            <Icon size={24} aria-hidden="true" />
+            {badges[to] ? (
+              <span className="tab-badge" aria-hidden="true">
+                {badges[to].count > 99 ? '99+' : badges[to].count}
+              </span>
+            ) : null}
+          </span>
           {label}
         </NavLink>
       ))}
@@ -212,6 +240,7 @@ function TabBar({ highlight }: { highlight: string | null }) {
 
 function Sidebar({ highlight }: { highlight: string | null }) {
   const me = useMe();
+  const badges = useTabBadges();
   return (
     <aside className="sidebar" aria-label="App">
       <NavLink to="/" className="sidebar-brand">
@@ -225,9 +254,15 @@ function Sidebar({ highlight }: { highlight: string | null }) {
             to={to}
             end={to === '/'}
             className={cx('sidebar-link', highlight === to && 'is-highlighted')}
+            aria-label={badges[to]?.label}
           >
             <Icon size={22} aria-hidden="true" />
             {label}
+            {badges[to] ? (
+              <span className="sidebar-badge" aria-hidden="true">
+                {badges[to].count > 99 ? '99+' : badges[to].count}
+              </span>
+            ) : null}
           </NavLink>
         ))}
       </nav>
@@ -291,7 +326,12 @@ const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { index: true, element: <Home /> },
-          { path: 'money', element: <ComingSoon tab="money" /> },
+          { path: 'money', element: <Money /> },
+          { path: 'money/pools', element: <Pools /> },
+          { path: 'money/history', element: <MoneyHistory /> },
+          { path: 'money/new', element: <NewPool /> },
+          { path: 'money/pools/:id', element: <Pool /> },
+          { path: 'money/pools/:id/edit', element: <EditPool /> },
           { path: 'media', element: <ComingSoon tab="media" /> },
           { path: 'chat', element: <ComingSoon tab="chat" /> },
           { path: 'prizes', element: <ComingSoon tab="prizes" /> },

@@ -1,11 +1,6 @@
-import { CircleDollarSign, Images, MessageCircle, Trophy } from 'lucide-react';
+import { Images, MessageCircle, Trophy } from 'lucide-react';
 
 const TABS = {
-  money: {
-    title: 'Money',
-    icon: CircleDollarSign,
-    text: 'Pools for firewood, food and gear, and who owes whom, are on the way.',
-  },
   media: {
     title: 'Media',
     icon: Images,

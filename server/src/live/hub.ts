@@ -8,7 +8,12 @@ export type LiveEvent =
   | { type: 'me-changed' }
   | { type: 'people-changed' }
   /** A trip, its RSVPs or its weather warnings changed: Home and trip screens refetch. */
-  | { type: 'trips-changed' };
+  | { type: 'trips-changed' }
+  /**
+   * Pools, pledges, payments or the money history of a trip changed. Only people still in the
+   * group who can see that trip get it (guests don't learn of other trips).
+   */
+  | { type: 'money-changed'; tripId: string };
 
 /** Keeps each signed-in person's open live connections (phones, laptops, the TV). */
 export class LiveHub {
@@ -35,6 +40,15 @@ export class LiveHub {
     const data = JSON.stringify(event);
     for (const set of this.sockets.values())
       for (const { ws } of set) if (ws.readyState === ws.OPEN) ws.send(data);
+  }
+
+  /** Sends to the open connections of the people `allow` lets through (asked once per person). */
+  sendWhere(allow: (userId: string) => boolean, event: LiveEvent): void {
+    const data = JSON.stringify(event);
+    for (const [userId, set] of this.sockets) {
+      if (!allow(userId)) continue;
+      for (const { ws } of set) if (ws.readyState === ws.OPEN) ws.send(data);
+    }
   }
 
   /** Tells and disconnects a person's connections, e.g. when their access ends. */

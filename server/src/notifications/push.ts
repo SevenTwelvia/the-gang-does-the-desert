@@ -13,6 +13,11 @@ export interface PushMessage {
   tag?: string;
   /** Chat messages say "New message" when previews show names only. */
   kind?: 'message' | 'alert';
+  /**
+   * Who or what it's from ("Dustin", "Money"): all the lock screen shows, with "New
+   * notification", when previews show names only. Without it the title shows. Not sent itself.
+   */
+  name?: string;
 }
 
 export interface VapidKeys {
@@ -81,13 +86,19 @@ export function loadVapidKeys(db: DB): VapidKeys {
   return { publicKey: keys.publicKey, privateKey: keys.privateKey };
 }
 
-/** Each person picks what the lock screen shows: name and text, name only, or nothing. */
+/**
+ * Each person picks what the lock screen shows: name and text, name only, or nothing. With
+ * names only, a chat message keeps its title (who wrote it); an alert shows who or what it's from
+ * (its `name`), since titles like "Dustin didn't get your $30" say too much.
+ */
 export function applyPreview(m: PushMessage, preview: LockScreenPreview): PushMessage {
-  if (preview === 'full') return m;
+  const { name, ...msg } = m;
+  if (preview === 'full') return msg;
   if (preview === 'name') {
-    return { ...m, body: m.kind === 'message' ? 'New message' : 'New notification' };
+    if (msg.kind === 'message') return { ...msg, body: 'New message' };
+    return { ...msg, title: name ?? msg.title, body: 'New notification' };
   }
-  return { ...m, title: 'Desert Gang', body: 'New notification' };
+  return { ...msg, title: 'Desert Gang', body: 'New notification' };
 }
 
 /** Push services want an https: address (or mailto:) to reach the sender. */

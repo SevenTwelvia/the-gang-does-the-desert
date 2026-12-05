@@ -1045,10 +1045,13 @@ dialog.sheet::backdrop {
   }
 }
 
+/* The title stays centred when there's room; a long one (or large text) wraps beside the buttons. */
 .sheet-header {
+  flex-shrink: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
+  column-gap: 4px;
   min-height: 52px;
   padding: 0 4px;
 }
@@ -1072,6 +1075,11 @@ dialog.sheet::backdrop {
   gap: 16px;
   padding: 4px 16px calc(var(--safe-bottom) + 20px);
   overflow-y: auto;
+}
+
+/* The body scrolls; lists in it (which clip their corners) keep their full height. */
+.sheet-body > * {
+  flex-shrink: 0;
 }
 
 /* Little things */
@@ -2048,4 +2056,1176 @@ li.wx-row {
 .cover-text .footnote,
 .cover-text .callout {
   color: inherit;
+}
+
+/* ---- Money (milestone 3) ---- */
+
+/* Tab badges: who the viewer owes plus payments waiting for their Got it. */
+.tab-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.tab-badge,
+.sidebar-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--badge);
+  color: #fff;
+  font-size: var(--t-caption);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tab-badge {
+  position: absolute;
+  top: -4px;
+  left: calc(100% - 8px);
+}
+
+.sidebar-badge {
+  margin-left: auto;
+}
+
+/* Header: "Money" with the trip, and the + for a new pool. */
+.money-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.money-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.icon-button-filled {
+  flex-shrink: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-button-filled:disabled {
+  opacity: 0.5;
+}
+
+/* My to-do | All pools */
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--fill);
+}
+
+.views-link {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: var(--t-callout);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.views-link[aria-current='page'] {
+  background: var(--seg-thumb);
+  box-shadow: var(--seg-shadow);
+}
+
+.other-trip {
+  padding: 0 4px;
+}
+
+/* Chips: small labels for states ("Waiting", "Got it", "Bought"). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 11px;
+  background: var(--fill);
+  color: var(--text-2);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.chip-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.chip-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.chip-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.chip-dark {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.chip-accent,
+.chip-pledged {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* Progress: paid (after Got it), then pledged or owed, out of the goal. */
+.bar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+.bar-thin {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.bar-paid,
+.bar-rest {
+  display: block;
+  width: 0;
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.bar-paid {
+  background: var(--accent);
+}
+
+.bar-rest {
+  background: color-mix(in srgb, var(--accent) 38%, var(--track));
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: var(--t-footnote);
+  color: var(--text-2);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
+.legend-paid {
+  background: var(--accent);
+}
+
+.legend-rest {
+  background: color-mix(in srgb, var(--accent) 38%, var(--track));
+}
+
+/* Panels: a card with a small heading and rows. */
+.panel {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 14px 16px 4px;
+}
+
+.panel-title {
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+
+.panel-foot {
+  padding: 4px 16px 14px;
+}
+
+.panel > ul > li + li,
+.panel-row + .panel-row {
+  border-top: 1px solid var(--sep);
+}
+
+.panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* As in .row: with large text, a chip or chevron moves below the title instead of squeezing it. */
+.panel-row > .row-main {
+  min-width: min(100%, 6em);
+}
+
+a.panel-row:active {
+  background: var(--fill);
+}
+
+.amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.amount-sm {
+  font-size: var(--t-callout);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.money-big {
+  font-size: var(--t-h1);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.btn-pill {
+  border-radius: 999px;
+}
+
+.row-icon-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.row-icon-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+/* My to-do: the summary. */
+.money-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr));
+  gap: 12px 16px;
+}
+
+.money-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.money-summary-note {
+  grid-column: 1 / -1;
+}
+
+.money-square {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+a.money-square {
+  flex-direction: row;
+}
+
+/* Debts: a person, what's owed, and Pay; tap the name for each pool. */
+.debt + .debt {
+  border-top: 1px solid var(--sep);
+}
+
+.debt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 16px;
+}
+
+.debt-toggle {
+  flex: 1 1 12em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.debt-top,
+.confirm-top,
+.pool-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.debt-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.debt-toggle[aria-expanded='true'] .disclosure-icon,
+.event-toggle[aria-expanded='true'] .disclosure-icon {
+  transform: rotate(180deg);
+}
+
+.debt-head > .btn {
+  margin-left: auto;
+}
+
+.debt-lines {
+  margin: 0 16px 10px 56px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.debt-lines > li + li {
+  border-top: 1px solid var(--sep);
+}
+
+.debt-line-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-right: 8px;
+}
+
+.debt-line {
+  flex: 1 1 12em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.debt-note {
+  padding: 8px 12px;
+}
+
+/* "Let them keep your refund?" under its line: the whole width, set off from the list. */
+.debt-line-wrap > .confirm-box {
+  flex: 1 1 100%;
+  margin: 0 0 8px 12px;
+  background: var(--surface);
+}
+
+/* To confirm: Got it / Didn't get it, then Undo. */
+.confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.confirm + .confirm {
+  border-top: 1px solid var(--sep);
+}
+
+.confirm-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5em), 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.confirm-actions .btn {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+.confirm-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.confirm-asked {
+  font-size: var(--t-footnote);
+  color: var(--text-2);
+}
+
+/* The viewer's own payments, waiting for Got it. */
+.sent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 16px;
+}
+
+.sent + .sent {
+  border-top: 1px solid var(--sep);
+}
+
+.banner-actions {
+  margin-top: 8px;
+}
+
+/* A money alert on Home: when it came, with the way to what it's about on the same line. */
+.banner-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+/* A full-size target that doesn't make the line taller. */
+.banner-link {
+  min-height: 44px;
+  margin-block: -12px;
+}
+
+/* All pools: a row per pool. */
+.pools-legend {
+  padding-bottom: 10px;
+}
+
+.pool-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pool-row:active {
+  background: var(--fill);
+}
+
+.pool-row .row-main {
+  gap: 3px;
+}
+
+.pool-row .bar {
+  margin-top: 4px;
+}
+
+.pool-row-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-footnote);
+  color: var(--text-2);
+}
+
+/* Inputs for amounts: a dollar sign in front, USD after. */
+.money-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.money-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.money-input.is-invalid {
+  border-color: var(--danger);
+}
+
+.money-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-sign,
+.money-unit {
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.money-unit {
+  font-size: var(--t-footnote);
+  font-weight: 600;
+}
+
+/* −$5 · amount · +$5 */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+}
+
+.stepper-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.stepper-button:disabled {
+  opacity: 0.4;
+}
+
+.stepper-amount {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--t-h1);
+  font-weight: 800;
+}
+
+.stepper-amount input {
+  min-width: 2ch;
+  max-width: 6ch;
+  padding: 2px 4px;
+  border: 0;
+  border-bottom: 2px solid var(--sep-strong);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper-amount input:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+
+/* Pay sheet */
+.pay-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.pay-amount {
+  font-size: var(--t-large);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-for {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pay-row {
+  flex-wrap: nowrap;
+  padding-right: 6px;
+}
+
+.pay-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pay-row .row-title {
+  overflow-wrap: anywhere;
+}
+
+.pay-app {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+
+.pay-app-venmo {
+  background: #3d95ce;
+  color: #fff;
+}
+
+.pay-app-cashapp {
+  background: #00a344;
+  color: #fff;
+}
+
+.pay-app-paypal {
+  background: #003087;
+  color: #fff;
+}
+
+.pay-app-zelle {
+  background: #6d1ed4;
+  color: #fff;
+}
+
+.pay-app-applecash {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.pay-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  text-align: center;
+}
+
+/* New and edit pool */
+.kind-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kind-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
+  gap: 8px;
+}
+
+.kind-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  padding: 12px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  cursor: pointer;
+}
+
+.kind-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kind-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.kind-option:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.kind-icon {
+  color: var(--accent-ink);
+}
+
+.kind-title {
+  font-weight: 700;
+}
+
+.kind-text {
+  font-size: var(--t-footnote);
+  line-height: 1.38;
+  color: var(--text-2);
+}
+
+/* A fieldset grows to its widest row unless told otherwise. */
+.pool-items {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.item-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-name {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+
+/* Quantity, price and remove stay on one line; on a phone the name sits above them. */
+.item-nums {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.item-qty {
+  flex: none;
+  width: 3em;
+  text-align: center;
+}
+
+/* The price gives way first when the text is large. */
+.item-price {
+  flex: 0 1 auto;
+  width: 5.5em;
+  min-width: 3em;
+}
+
+.item-times {
+  color: var(--text-2);
+  font-size: var(--t-callout);
+}
+
+.photo-strip,
+.photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-thumb {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.photo-thumb img,
+.photo-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(28, 25, 23, 0.7);
+  color: #fff;
+}
+
+/* The pool page */
+.pool-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pool-layout,
+.pool-main,
+.pool-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Four tabs fit on a phone at the smaller size; larger text wraps them. */
+.pool-tabs .seg label {
+  padding-inline: 6px;
+  font-size: var(--t-footnote);
+}
+
+@media (min-width: 1024px) {
+  .page-wide {
+    max-width: 1080px;
+  }
+
+  .pool-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+}
+
+.pool-collector,
+.my-part-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.my-part-head {
+  align-items: flex-start;
+}
+
+.pool-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  color: var(--text-2);
+}
+
+.pool-progress .money-big {
+  color: var(--text);
+}
+
+.pool-dates {
+  margin-top: 4px;
+}
+
+.pool-expense-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+}
+
+.receipt-thumb {
+  position: relative;
+  display: inline-flex;
+  width: 84px;
+  height: 108px;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.receipt-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.receipt-zoom-icon {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgba(28, 25, 23, 0.7);
+  color: #fff;
+}
+
+.receipt-full {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.receipt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  color: inherit;
+  text-align: left;
+}
+
+.receipt-row .receipt-thumb {
+  width: 56px;
+  height: 72px;
+}
+
+.my-part-actions .btn {
+  min-height: 44px;
+}
+
+.confirm-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.tools {
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 16px;
+}
+
+.item-total .row-title {
+  font-weight: 700;
+}
+
+.link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.photo-grid > li {
+  width: calc((100% - 16px) / 3);
+  aspect-ratio: 1;
+}
+
+.photo-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.person-money {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.person-money .row-main {
+  flex: 1 1 8em;
+}
+
+.fold-toggle .faces .avatar + .avatar {
+  margin-left: -6px;
+}
+
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+}
+
+.comment + .comment {
+  border-top: 1px solid var(--sep);
+}
+
+.comment-author {
+  color: var(--text);
+}
+
+/* A comment deleted a moment ago: its place keeps an Undo. */
+.comment-deleted {
+  align-items: center;
+  min-height: 52px;
+}
+
+.comment-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.comment-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+}
+
+/* Change history */
+.event-list-inner {
+  margin: 0 0 8px 40px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.event {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.event-list > li + li {
+  border-top: 1px solid var(--sep);
+}
+
+.event-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-text {
+  overflow-wrap: anywhere;
+}
+
+.event-toggle .event-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: var(--t-footnote);
+  color: var(--text-2);
+}
+
+.event-meta a {
+  color: var(--accent-ink);
+}
+
+/* Home's money card */
+.money-card-rows {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .money-card-rows {
+    display: flex;
+    flex-direction: column;
+    margin: 4px -16px 0;
+    border-top: 1px solid var(--sep);
+  }
+}
+
+.money-card-rows > li + li {
+  border-top: 1px solid var(--sep);
+}
+
+.money-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.money-card-row .btn {
+  margin-left: auto;
+}
+
+.money-next {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* A trip page's Money tab */
+.money-past {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }

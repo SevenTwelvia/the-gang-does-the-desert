@@ -1,10 +1,12 @@
+import { sendMoneyReminders } from './money/reminders';
+import { purgeDeletedComments, purgeDeletedPools } from './money/repo';
 import type { Services } from './services';
 import { sendTripReminders } from './trips/reminders';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Hourly tidy-up of expired sign-in data and old logs. */
+/** Hourly tidy-up of expired sign-in data and old logs, and emptying the 30-day trash. */
 export function runMaintenance(s: Services): void {
   const now = s.now();
   const { db } = s;
@@ -19,11 +21,13 @@ export function runMaintenance(s: Services): void {
   db.prepare('DELETE FROM known_devices WHERE last_seen_at <= ?').run(now - 400 * DAY);
   s.blocker.sweep();
   s.limits.sweep(DAY);
+  purgeDeletedPools(db, s.files, now);
+  purgeDeletedComments(db, now);
 }
 
 /**
  * The recurring jobs, on the built-in job queue: tidying, the weather (forecast refresh and
- * warning checks) and trip reminders. Call `s.jobs.start()` to run them.
+ * warning checks), trip reminders and money reminders. Call `s.jobs.start()` to run them.
  */
 export function registerJobs(s: Services): void {
   s.jobs.register({ name: 'maintenance', everyMs: HOUR, run: () => runMaintenance(s) });
@@ -36,4 +40,6 @@ export function registerJobs(s: Services): void {
     firstDelayMs: 10_000,
   });
   s.jobs.register({ name: 'trip-reminders', everyMs: HOUR, run: () => sendTripReminders(s) });
+  // Pay-by dates, last calls, unpaid debts and payments waiting for Got it.
+  s.jobs.register({ name: 'money-reminders', everyMs: HOUR, run: () => sendMoneyReminders(s) });
 }

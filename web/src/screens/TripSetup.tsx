@@ -488,26 +488,35 @@ function PeopleSection({ data }: { data: TripSetupData }) {
           chevron
           onClick={() => setRsvpOpen(true)}
         />
-        {data.guests.map((g) => (
-          <Row
-            key={g.id}
-            leading={<Avatar person={g} size={32} />}
-            title={`${g.nickname} · guest`}
-            sub="Sees this trip, and keeps it after if they went"
-            trailing={
-              me.isAdmin ? (
-                <Button
-                  small
-                  variant="quiet"
-                  aria-label={`Remove ${g.nickname} from this trip`}
-                  onClick={() => removeGuest.mutate(g.id)}
-                >
-                  Remove
-                </Button>
-              ) : null
-            }
-          />
-        ))}
+        {data.guests.map((g) => {
+          // A guest who went on a trip that has started keeps it (and their share of its money).
+          const went = trip.status !== 'upcoming' && trip.rsvp.going.some((p) => p.id === g.id);
+          return (
+            <Row
+              key={g.id}
+              leading={<Avatar person={g} size={32} />}
+              title={`${g.nickname} · guest`}
+              sub={
+                went
+                  ? `${trip.status === 'past' ? 'Went on' : 'On'} this trip, so stays on it`
+                  : 'Sees this trip, and keeps it after if they went'
+              }
+              trailing={
+                me.isAdmin && !went ? (
+                  <Button
+                    small
+                    variant="quiet"
+                    busy={removeGuest.isPending && removeGuest.variables === g.id}
+                    aria-label={`Remove ${g.nickname} from this trip`}
+                    onClick={() => removeGuest.mutate(g.id)}
+                  >
+                    Remove
+                  </Button>
+                ) : null
+              }
+            />
+          );
+        })}
         {me.isAdmin && data.otherGuests.length ? (
           <RowButton
             title="Add a guest from another trip"
@@ -592,15 +601,19 @@ function DeleteTrip({ trip }: { trip: Trip }) {
       <Button
         variant="danger"
         icon={<Trash2 size={20} aria-hidden="true" />}
-        onClick={() => setConfirm(true)}
+        onClick={() => {
+          del.reset();
+          setConfirm(true);
+        }}
       >
         Delete this trip
       </Button>
       <Sheet open={confirm} onClose={() => setConfirm(false)} title="Delete this trip?">
         <div className="stack">
           <p className="callout">
-            {trip.name} and everyone’s RSVPs go away for good. Only trips that haven’t started can
-            be deleted.
+            {trip.name} goes away for good, with everyone’s RSVPs and its pools and payments. Only
+            trips that haven’t started can be deleted, and not once a payment on the trip is
+            confirmed: refund or forgive in Money instead.
           </p>
           <FormError message={del.error ? errorMessage(del.error) : null} />
           <Button variant="danger" busy={del.isPending} onClick={() => del.mutate()}>

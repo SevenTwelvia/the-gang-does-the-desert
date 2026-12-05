@@ -150,6 +150,31 @@ export interface RecoverySheet {
   createdAt: number;
 }
 
+/**
+ * Alerts about someone's own account (a new sign-in, a recovery code made or used): Home and
+ * Settings show these. GET /api/notifications?kind=account lists only these.
+ */
+export const ACCOUNT_ALERT_TYPES = ['new_device', 'recovery_used', 'account_change'] as const;
+
+/**
+ * Money alerts (new pools, payments, reminders): Home shows the newest unread ones.
+ * GET /api/notifications?kind=money lists only these, so other alerts can't push them out.
+ */
+export const MONEY_ALERT_TYPES = [
+  'pool_created',
+  'money_paid',
+  'money_confirmed',
+  'money_disputed',
+  'money_paid_for_you',
+  'money_collector',
+  'money_bought',
+  'money_forgiven',
+  'money_due',
+  'money_last_call',
+  'money_debt',
+  'money_confirm_nudge',
+] as const;
+
 export interface AppNotification {
   id: string;
   type:
@@ -161,7 +186,19 @@ export interface AppNotification {
     | 'trip_organizer'
     | 'rsvp_nudge'
     | 'trip_reminder'
-    | 'weather_alert';
+    | 'weather_alert'
+    | 'pool_created'
+    | 'money_paid'
+    | 'money_confirmed'
+    | 'money_disputed'
+    | 'money_paid_for_you'
+    | 'money_collector'
+    | 'money_bought'
+    | 'money_forgiven'
+    | 'money_due'
+    | 'money_last_call'
+    | 'money_debt'
+    | 'money_confirm_nudge';
   createdAt: number;
   readAt: number | null;
   data: Record<string, unknown>;

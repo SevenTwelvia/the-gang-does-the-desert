@@ -8,3 +8,4 @@ export * from './dates';
 export * from './astro';
 export * from './weather';
 export * from './trips';
+export * from './money';

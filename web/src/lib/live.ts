@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { keys, signedOut, tripsChanged } from '../api/queries';
+import { keys, moneyChanged, signedOut, tripsChanged } from '../api/queries';
 
 type LiveEvent =
   | { type: 'hello'; userId: string; serverTime: number }
@@ -8,7 +8,8 @@ type LiveEvent =
   | { type: 'signed-out' }
   | { type: 'me-changed' }
   | { type: 'people-changed' }
-  | { type: 'trips-changed' };
+  | { type: 'trips-changed' }
+  | { type: 'money-changed'; tripId: string };
 
 function handle(client: QueryClient, event: LiveEvent): void {
   switch (event.type) {
@@ -26,6 +27,10 @@ function handle(client: QueryClient, event: LiveEvent): void {
       break;
     case 'trips-changed':
       tripsChanged(client);
+      break;
+    case 'money-changed':
+      // A pledge, payment or edit on some trip: money screens and Home's card catch up.
+      moneyChanged(client);
       break;
     case 'signed-out':
       signedOut(client);

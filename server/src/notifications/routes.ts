@@ -1,5 +1,12 @@
-import type { FastifyInstance } from 'fastify';
-import { markReadSchema, pushSubscriptionSchema, type PushStatus } from '@dg/shared';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  ACCOUNT_ALERT_TYPES,
+  MONEY_ALERT_TYPES,
+  markReadSchema,
+  notificationsQuerySchema,
+  pushSubscriptionSchema,
+  type PushStatus,
+} from '@dg/shared';
 import { requireAuth } from '../auth/guards';
 import { HttpError, badRequest, parse, tooMany } from '../http/errors';
 import { requestOrigin } from '../http/origin';
@@ -10,16 +17,32 @@ import { isPushEndpointAllowed } from './push';
 const TEST_LIMIT = { tries: 10, windowMs: 10 * 60_000 };
 
 export function registerNotificationRoutes(app: FastifyInstance, s: Services): void {
+  /**
+   * Which alerts a request is about: all of them, or with ?kind=account only account alerts and
+   * with ?kind=money only money alerts (so lots of other alerts can't push an unread one out of
+   * the newest 50).
+   */
+  const typesOf = (req: FastifyRequest) => {
+    const { kind } = parse(notificationsQuerySchema, req.query);
+    return kind === 'account' ? ACCOUNT_ALERT_TYPES : kind === 'money' ? MONEY_ALERT_TYPES : [];
+  };
+
   app.get('/api/notifications', async (req) => {
     const auth = requireAuth(req);
-    return { notifications: s.notifier.list(auth.user.id) };
+    return { notifications: s.notifier.list(auth.user.id, { types: typesOf(req) }) };
   });
 
+  /**
+   * Marks alerts read (these ids, or all of them; with ?kind=account or ?kind=money all of that
+   * kind) and
+   * answers with the list, filtered like the GET.
+   */
   app.post('/api/notifications/read', async (req) => {
     const auth = requireAuth(req);
+    const types = typesOf(req);
     const { ids } = parse(markReadSchema, req.body);
-    s.notifier.markRead(auth.user.id, ids);
-    return { notifications: s.notifier.list(auth.user.id) };
+    s.notifier.markRead(auth.user.id, ids, types);
+    return { notifications: s.notifier.list(auth.user.id, { types }) };
   });
 
   // ---- Web Push (one subscription per signed-in browser) ----
