@@ -381,7 +381,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Downloads:** originals have their own file names. Zips hold the originals uncompressed, in day folders like the timeline ("Day 1 - Thu, Jan 27/0941 Big Mike - IMG_1234.HEIC"); a chosen set is up to 500 items, and a whole trip has no limit.
 - **Trip covers from Media:** organizers and admins pick one of the trip's photos. A photo used as the cover can't be deleted until the cover changes. A trip without a cover shows its most-favorited photo (at least one favorite).
 - **Deleting a trip** (only before it starts) also erases its photos and videos; the confirmation says how many.
-- **A separate user for media tools:** ffmpeg, ffprobe, Whisper and the photo tools run as their own user (`media`), which can't read the keys, the database or the stored files. This needs the app's YAML without `no-new-privileges` (SETUP). If that line is still there, conversions wait and the app's log says how to fix it.
+- **Separate users for media tools:** ffmpeg, ffprobe, Whisper and the photo tools run as their own users (`media` and three more, one for each kind of conversion, so two conversions running at once can't see each other's files), which can't read the keys, the database or the stored files. This needs the app's YAML without `no-new-privileges` (SETUP). If that line is still there, conversions wait and the app's log says how to fix it.
 - **Not built yet:** "Nominate for Photo of the Trip" and "Use as prize evidence" come with Prizes.
 
 Finer points of Media, set while building it:
@@ -405,6 +405,26 @@ Finer points of Media, set while building it:
 - **Videos in Recently deleted** can still be played by their uploader and admins.
 - **Zip names:** the trip part has up to 80 characters and the file name up to 150. Repeats get " (2)". Characters Windows can't use are replaced.
 - **Downloads** keep their type only for known photo and video types; anything else downloads as a plain file.
+- **The Media screen:**
+  - Filters (who uploaded, who's in it, hashtags, favorites, photos or videos) stay in the address, so closing a photo returns to them.
+  - The viewer steps through the list it was opened from (the filtered timeline, Best of or Recently deleted). Close goes back to where it was opened.
+  - The Best of card is hidden while Best of is empty.
+  - On desktop, the side panel shows the first photo until you pick one.
+  - On phones, the trip's year shows only on desktop's trip button, to fit.
+- **Downloading a selection:** only ready items can be picked. Up to 500 come as a zip, and up to 20 as separate originals.
+- **Comments:** deleting one offers Undo for 10 seconds.
+- **Videos** play with the phone's or browser's own player on Apple devices, and elsewhere with a small player loaded only when a video plays (not kept offline).
+- **Recently deleted** shows the days left on each photo or video.
+- **The upload queue:**
+  - Dropped files wait 10 seconds before they start, or as long as the trip list is open, so "Change trip" can still move them.
+  - Duplicates are checked in groups of 50 files.
+  - A duplicate the server finds later is looked up 15 seconds and a minute after saving.
+  - A photo goes ahead of a video that's uploading, which then carries on.
+  - Previews stay until "Clear finished".
+  - "Add details to all" is remembered per person and trip until the app closes.
+- **Upload with no signal:** you can still queue files for the current trip, from what Home last knew. You can only tag yourself then, and there are no hashtag suggestions.
+- **Trip setup:** with no cover picked, it says "Most-favorited photo · Shown until you pick a cover", with nothing to remove.
+- **Chat:** "Also in Media" is a small pill on a message's photos that opens the first one in Media.
 
 ---
 
