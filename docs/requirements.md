@@ -1,7 +1,7 @@
 # The Gang Does the Desert — Requirements & Decisions
 
 _Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Build under way: accounts, invites and passkeys, trips and weather, and Money are done; see docs/HANDOFF.md._
-_Last updated: 2026-12-05 (defaults set while building Money added to section 12)_
+_Last updated: 2026-12-05 (the owner kept the Money defaults; defaults set while building Chat added to section 12)_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
 
@@ -331,7 +331,34 @@ The app must look modern, be easy to use, and put data security first.
 - **The Money badge** counts the people you owe (except collectors who can't take payments anymore), the payments waiting for your Got it, your payments someone said didn't arrive, and your payments waiting for someone who can't open the trip anymore, on every trip.
 - **Limits:** pool names up to 60 characters, notes and comments up to 1,000, up to 30 items and 6 photos plus a receipt (resized on the phone to 2,000 pixels), and up to $100,000 per pool, item, pledge or payment. Store links must be web links.
 - **Comments** on a pool can be deleted by their writer and the pool's managers. Right after deleting there's an Undo; deleted comments are erased after 30 days.
-- **Automatic chat posts** for money updates, and New pool's "Post in chat" switch, arrive with Chat.
+- **Automatic chat posts** for money updates, and New pool's "Post in chat" switch: built with Chat (below).
+
+**Set while building Chat (Dec 5, milestone 4):**
+
+- **Guest windows:** a guest sees the messages written from when they RSVP'd going until the end of the window's last day (a week after the trip, camp time; admins move it in Trip setup). Switching to "not going" closes the window, and going again starts a new one from then. After the window ends they can still read what was in it (they keep their trip for good) but can't post, react, vote or pin. Automatic posts about a trip show to a guest only if they can see that trip. Mentions and notifications reach a guest only inside their window.
+- **What one message holds:** text, or text with up to 10 photos and videos, or one voice note, GIF, sticker, poll or live location.
+- **Late messages:** the phone stamps when the message was written; the server keeps that (up to a week back) and places it there. "Written offline at … · arrived …" shows when it arrived 2 minutes or more later. Unread counts go by arrival, so a late message still counts as new.
+- **Sending with no signal:** messages (photos and voice notes too) wait on the phone and send by themselves when the signal is back, when the app comes back to the front, and every 15 seconds; a resend never doubles a message. A message the server refuses shows "Couldn't send" with Retry and Delete. Waiting messages are cleared on sign-out.
+- **Edit and unsend:** only text and captions can be edited, and only the latest text is kept ("edited"). Anything can be unsent. Unsent ("Message deleted") and removed ("Removed by admin") messages can be restored for 30 days by the writer (unsent) or an admin (either), then they're erased, leaving the trace. Unsending also unpins.
+- **Formatting:** `*bold*`, `_italic_`, `~strike~`, `||spoiler||` (tap to reveal), links, @mentions and `:custom_emoji:`.
+- **Reactions:** any emoji, several per person; tap to toggle, long-press to see who.
+- **Pins** post nothing; anyone who can post pins or unpins. Tapping the pin banner shows the next pin and jumps to it.
+- **Unread and the Chat badge:** count messages in the main chat (automatic posts too), not your own, not deleted. Thread-only replies don't count; they notify the people in the thread.
+- **Read receipts:** "Seen by 9" under your own newest message. The app marks the chat read while it's open on screen.
+- **Typing:** "Sandy is typing…", "Sandy and Chef are typing…", "Several people are typing…".
+- **Notifications:** chat messages are pushed (not stored as alerts, since the chat is their list). No push while the chat is open on your screen. Thread replies notify only the thread's first writer and people who replied in it. Edits, reactions, pins and votes notify nobody. A mention reads "Chef mentioned you". "Until tomorrow" ends at 8 AM the next morning, the phone's time.
+- **Automatic posts:** nickname changes; money: a new pool (when "Post in chat" is on, the default), a pool marked bought, collecting handed off, and a confirmed payment (not pledges, opt-ins, "Didn't get it", forgiving or edits); trips: a new trip, a new name, dates or off-ramp, the "starts soon" reminder, and a countdown at 6 AM camp time 30, 14, 7, 3 and 1 day before, which also says when the real forecast first covers every day of the trip. They don't push (the money or trip alert behind them already did) and count as unread.
+- **Photos** in chat are resized on the phone to 2,000 pixels (which drops their location), up to 8 MB. Full-quality photos go in Media.
+- **Videos** in chat: up to 2 GB, uploaded resumably, converted on the NAS to a phone-friendly MP4 (up to 1080p, all metadata including location dropped) with a poster frame; the original upload isn't kept. Bigger or full-quality videos go in Media.
+- **"Also add to Media"** is remembered with each photo and video; Media picks them up when it's built.
+- **Voice notes:** converted on the NAS so every phone plays them; transcripts by Whisper's English `small.en` model, built into the app (the owner can pick another model). Desktop records with a click instead of a hold.
+- **House GIFs** (GIF, WebP or MP4 up to 10 MB), **stickers** (up to 512 pixels, 1 MB) and **custom emoji** (`:name:`, up to 128 pixels, 256 KB): members add them; admins or whoever added one remove it, and old messages keep showing it. Guests use them but don't add them.
+- **GIPHY GIFs** are stored as GIPHY's address only; one GIPHY has taken down shows "GIF no longer available". When the free key's hourly searches run out, the picker shows House GIFs.
+- **Link previews:** only the first link in a message, fetched by the NAS (never from addresses on the home network), the page's title, description and picture, refreshed after a week.
+- **Live location:** the sharer's position is sent at most every 20 seconds while their app is open, and erased when sharing ends. "Until stopped" also ends after 12 hours without an update. The distance shown is the straight line to the off-ramp.
+- **Search** (built with Chat) covers chat (text, voice transcripts, GIF titles, polls, automatic posts), pools and people; Media and Prizes join when they're built. Results are newest first, up to 50 per kind, and only what the searcher can see. Recent searches stay on the phone.
+- **Desktop:** Enter sends and Shift+Enter starts a new line; on phones, Return starts a new line and the Send button sends.
+- **Limits:** 4,000 characters per message, polls of 2–10 options (200-character question, 80 per option).
 
 ---
 

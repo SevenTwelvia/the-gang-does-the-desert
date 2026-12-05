@@ -139,6 +139,17 @@ Money needs no settings, and the app never moves money itself: it keeps track of
 
 Admins can download a trip's money as a spreadsheet (CSV) from **Money**, **All pools**.
 
+## 11. Chat
+
+Chat works without settings. Two things are worth setting up:
+
+- **GIF search.** Get a free GIPHY key: sign in at developers.giphy.com, click **Create an API key** (pick **API**, not SDK), give it any name, and copy the key. Add it as `GIPHY_API_KEY` (Optional settings, below) and restart the app. GIF searches go straight from people's phones to GIPHY (GIPHY's rules require it), so the NAS doesn't need to reach GIPHY. The free key allows about 100 searches an hour for the whole group; when it runs out, the GIF picker shows the group's own **House** GIFs instead. If that happens a lot, apply for a production key on the same site. Without a key, only House GIFs show.
+- **Link previews.** When someone posts a link, the NAS fetches the page's title and picture, so phones don't have to. The NAS needs to reach the websites people link to (normal internet access). It never fetches addresses on your home network.
+
+Voice-note transcripts are made on the NAS by Whisper, which is built into the app; nothing to set. A transcript takes a few seconds per minute of talking.
+
+Photos, videos and voice notes are stored encrypted like everything else. Videos are converted on the NAS so every phone can play them; a long video can take a few minutes, and the chat says "Processing…" meanwhile.
+
 ## Updating
 
 - When a new version is out, TrueNAS shows an update for the app on the **Apps** screen. Click **Update**. Your data stays where it is.
@@ -177,7 +188,8 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 
 | Setting | What it's for |
 |---|---|
-| `GIPHY_API_KEY` | GIF search in chat (arrives with Chat). A free key from developers.giphy.com. It allows about 100 searches an hour for the whole group. |
+| `GIPHY_API_KEY` | GIF search in chat ([step 11](#11-chat)). A free key from developers.giphy.com. It allows about 100 searches an hour for the whole group. |
+| `WHISPER_MODEL` | Rarely needed: a different Whisper model file for voice-note transcripts (a `ggml-*.bin` file on the `desert-gang` dataset, given as its path inside the app, like `/data/models/ggml-medium.en.bin`). Bigger models are more accurate and slower. The app comes with English `small.en`. Set it to `off` to turn transcripts off. |
 | `ORS_API_KEY` | The driving route preview on **Getting there** (miles and time from you to the off-ramp). A free key from openrouteservice.org (sign up, then **Dashboard**, **Tokens**). Without it, the maps-app buttons and the straight-line distance still work. |
 | `ALLOWED_HOSTS` | Only answer on these addresses, comma-separated, like `desert.yourdomain.com,desert.other.gg`. Empty means any. |
 | `TRUSTED_PROXIES` | Only if NPM runs somewhere other than your home network. By default the app trusts proxies on private addresses. |
@@ -195,4 +207,7 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | The logs say `/data is inside the container` | The `volumes` paths in the YAML don't point at your datasets. Fix them, then restart the app. |
 | Weather or the map doesn't load | Check the app's **Logs** for the address it couldn't reach, and that the NAS can reach the addresses in [step 9](#9-create-the-first-trip). The app shows the last weather it got in the meantime. |
 | "Route previews aren't set up on this server yet" | Add `ORS_API_KEY` (Optional settings) and restart the app. |
+| The GIF picker shows only House GIFs | Add `GIPHY_API_KEY` ([step 11](#11-chat)) and restart the app. If it says "Search limit reached", the free key's hourly searches are used up; they come back within the hour. |
+| No link previews | The NAS couldn't reach that website, or the page doesn't offer a preview. Check the app's **Logs**. |
+| A video stays on "Processing…" or voice notes have no transcript | Check the app's **Logs** for `ffmpeg` or `whisper` errors. Very long videos take a while; the app tries each one a few times. |
 | "Desert Gang is unavailable" | The app is locked: see [Restoring the master key](#restoring-the-master-key). The logs say exactly what's missing. |
