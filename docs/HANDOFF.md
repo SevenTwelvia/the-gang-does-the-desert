@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather), 3 (Money) and 4 (Chat) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money and Chat default (Dec 5). The `edge` image with ffmpeg and whisper.cpp built and published on GitHub (Dec 5). Milestone 5 (Media) is being built on `ccr-67a3db5f-o9a2or`. No NAS test install has been tried yet (owner, Dec 5).
+Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather), 3 (Money) and 4 (Chat) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money and Chat default (Dec 5). The `edge` image with ffmpeg and whisper.cpp built and published on GitHub (Dec 5). **Milestone 5 (Media) is built** on `ccr-67a3db5f-o9a2or`, not merged yet: it needs a PR, the owner's look at the new Media defaults in requirements §12 (and one question: location in stored originals, below), and the image built on GitHub. No NAS test install has been tried yet (owner, Dec 5).
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md, docs/ARCHITECTURE.md and design/briefs/MEDIA-BUILD.md on branch ccr-67a3db5f-o9a2or, then finish milestone 5: Media."* (Once Media is merged, the prompt becomes milestone 6: Prizes and the ceremony.)
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv (there is no main), then build milestone 6: Prizes and the ceremony."* (If Media isn't merged yet, merge `ccr-67a3db5f-o9a2or` first: open a PR, check its CI and the image build, and update this file with the PR and merge commit.)
 
 ## Where things are
 
@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md, docs/
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is merged too (SevenTwelvia/the-gang-does-the-desert#3, merge commit `82e4cc9`). Milestone 4's branch, `ccr-9ca18d5f-vlrjvk`, is merged too (SevenTwelvia/the-gang-does-the-desert#4, merge commit `be7df90`). |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is merged too (SevenTwelvia/the-gang-does-the-desert#3, merge commit `82e4cc9`). Milestone 4's branch, `ccr-9ca18d5f-vlrjvk`, is merged too (SevenTwelvia/the-gang-does-the-desert#4, merge commit `be7df90`). Milestone 5 is built on `ccr-67a3db5f-o9a2or`, not merged yet. |
 
 ## What's done
 
@@ -90,6 +90,18 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md, docs/
   - Tested: 614 unit and server tests, and 83 end-to-end tests (31 new Chat tests in `chat.spec.ts` and `chat-extras.spec.ts`, plus the chat screens and sheets, and dark desktop chat, in the layout checks).
   - New defaults are listed in requirements §12 ("Set while building Chat") for the owner to veto.
 
+- **Milestone 5: Media** (Dec 5, on `ccr-67a3db5f-o9a2or`):
+  - Each trip's photos and videos on a timeline by camp day, sorted by capture time (camera date, the video's own recording time, else the file's), with filters (who uploaded, who's in it, hashtags, favorites, photos or videos) and search. Guests see only their trips' Media.
+  - Uploads at full quality (up to 10 GB a file), resumable, photos first, from the Upload screen, Home's upload card, or by dragging files onto Media or Home on a computer. A queue on the phone (IndexedDB) survives reloads and no signal, skips duplicates (SHA-256, "Already uploaded by …"), refuses RAW files, runs in one tab per person, and asks to pick a file again when the phone couldn't keep it. "Change trip" moves dropped files for 10 seconds.
+  - Processing on the NAS: photos (JPEG, PNG, WebP, HEIC/HEIF, AVIF, GIF) get a 2,048-pixel WebP and a thumbnail with no camera data; videos get HLS streams at 360p/720p/1080p (up to the original's size) with a poster. Originals are kept as uploaded and downloaded with their location blanked.
+  - ffmpeg, ffprobe, Whisper and the photo tools run as their own users (one per job lane, 569–572) through small setuid helpers that can only lower privileges, with time limits, process limits and everything a tool leaves behind killed and removed (requirements §13).
+  - The viewer: captions and hashtags (the uploader), tags with alerts, favorites and Best of (2+ favorites), reactions, comments with Undo, keys and swipes, Download original, Share to chat, Set as trip cover, Hide, Delete (30 days in Recently deleted), and private take-down requests (Hide · Delete · Keep it). Videos play through hls.js, or natively on Apple browsers.
+  - Select mode downloads up to 500 as a zip in day folders ("Trip/Day N - …/HHMM Nickname - name"), or the whole trip. The Media tab badge counts others' new items. A daily digest (7 PM camp time) and alerts for comments, tags and take-downs, also shown at the top of Media for people without push.
+  - Chat photos and videos sent with "Also add to Media" show in Media and follow their message (unsend, restore). Home (during and after a trip), Past trip, Profile ("N uploads"), Search's Media tab and Trip setup ("Pick from Media", the most-favorited fallback cover) have their Media parts.
+  - Built in waves by workflows: the server, then the screens and the upload queue, then the e2e tests and an adversarial review (40 findings, 37 confirmed and fixed), then two more review rounds of those fixes (the sandbox's group isolation, location blanking that a crafted file could freeze, repeated tag alerts, the queue across tabs), each finding checked by a skeptic.
+  - Tested: 818 unit and server tests (plus 18 sandbox tests that run with the real helpers, in CI as root and as a non-root user), and 111 end-to-end tests (26 new Media tests in `media.spec.ts` and `media-more.spec.ts`, plus the Media screens and sheets in the layout checks, desktop and dark).
+  - New defaults are listed in requirements §12 ("Set while building Media" and "Finer points of Media") for the owner to veto.
+
 ## Next steps
 
 1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
@@ -98,7 +110,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md, docs/
    2. ~~trips, Home and weather~~ (done)
    3. ~~Money~~ (done)
    4. ~~Chat~~ (done)
-   5. Media (in progress)
+   5. ~~Media~~ (built; merge pending)
    6. Prizes and the ceremony
    7. Desert Wrapped
 3. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
