@@ -1052,15 +1052,91 @@ describe('the upload queue in several tabs, after review fixes', () => {
     await new Promise((r) => setTimeout(r, 250));
     expect(added).not.toBe('');
     // The older state doesn't take the file (or its entry) away in B.
-    expect(b.q.getView().entries.map((e) => e.name).sort()).toEqual(['big.MOV', 'x.jpg']);
+    expect(
+      b.q
+        .getView()
+        .entries.map((e) => e.name)
+        .sort(),
+    ).toEqual(['big.MOV', 'x.jpg']);
     await settleTabs(a, b);
-    expect(a.q.getView().entries.map((e) => e.name).sort()).toEqual(['big.MOV', 'x.jpg']);
+    expect(
+      a.q
+        .getView()
+        .entries.map((e) => e.name)
+        .sort(),
+    ).toEqual(['big.MOV', 'x.jpg']);
     // Tab A closes before it could send them: B still has the file.
     a.q.stop();
     await settleTabs(b);
     expect(b.q.isLeading).toBe(true);
     expect(b.entry('big.MOV').status).toBe('done');
     expect([...a.uploads.uploads.values()].map((u) => u.meta.name)).toContain('big.MOV');
+  });
+
+  it("doesn't take back files removed just after another tab handed them over", async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    b.q.add([photo('oops.jpg', 'oooo')], TRIP);
+    await new Promise((r) => setTimeout(r, 20));
+    // Removed in the running tab before its next state reached tab B.
+    a.q.remove(a.entry('oops.jpg').id);
+    await settleTabs(a, b);
+    expect(a.q.getView().entries).toEqual([]);
+    expect(b.q.getView().entries).toEqual([]);
+    expect(await store.entries('me')).toEqual([]);
+  });
+
+  it("doesn't take back files removed before a second hand-over arrives", async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const aTabs = browser.tab();
+    let afterState: (() => void) | null = null;
+    let removeOnAdd = false;
+    const a: ReturnType<typeof setup> = setup({
+      store,
+      tabs: {
+        ...aTabs,
+        post(m) {
+          aTabs.post(m);
+          if (m.type === 'state' && afterState) {
+            const f = afterState;
+            afterState = null;
+            f();
+          }
+        },
+        listen: (h) =>
+          aTabs.listen((m) => {
+            h(m);
+            // Removed in the running tab as soon as it took the file on.
+            if (m.type === 'add' && removeOnAdd) {
+              removeOnAdd = false;
+              a.q.remove(m.entries[0]!.id);
+            }
+          }),
+      },
+    });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    // Added in B just after A posted a state: B hands it over again when that state arrives.
+    afterState = () => {
+      removeOnAdd = true;
+      b.q.add([photo('oops.jpg', 'oooo')], TRIP);
+    };
+    a.q.add([photo('x.jpg', 'xx')], OTHER);
+    await new Promise((r) => setTimeout(r, 250));
+    await settleTabs(a, b);
+    expect(a.q.getView().entries.map((e) => e.name)).toEqual(['x.jpg']);
+    expect(b.q.getView().entries.map((e) => e.name)).toEqual(['x.jpg']);
+    expect((await store.entries('me')).map((e) => e.name)).toEqual(['x.jpg']);
   });
 
   it('retries waiting uploads at once when another tab comes back on screen', async () => {

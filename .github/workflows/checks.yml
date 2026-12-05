@@ -31,9 +31,9 @@ jobs:
       - run: npm test
       # The media users' helpers for real: one per heavy job lane, built and installed setuid to
       # users 569–572 like the image's (plus two sharing 569, which the app must refuse), and
-      # tested from this job's own (non-root) user: first as it is (work folders open to every
-      # media user, as without the YAML's group_add), then in the media users' groups like the
-      # image's app (each lane's folders closed to the others).
+      # tested from this job's own (non-root) user: first as it is, then in the media users'
+      # groups (as an app with group_add in its YAML would be), where each helper must refuse to
+      # run tools, since a tool would inherit those groups.
       - name: Media users' helpers (setuid sandbox)
         run: |
           sudo install -d -m 755 /opt/sandbox-test /opt/sandbox-test/dup
@@ -52,7 +52,7 @@ jobs:
           sudo setpriv --reuid="$(id -u)" --regid="$(id -g)" \
             --groups="$(id -G | tr ' ' ','),569,570,571,572" --inh-caps=-all \
             env PATH="$PATH" HOME="$HOME" SANDBOX_TEST_BIN=/opt/sandbox-test/media-sandbox \
-            npx vitest run server/test/sandbox.test.ts
+            npx vitest run server/test/sandbox.test.ts -t 'the app in the media users'
       - run: npm run build
 
   e2e:

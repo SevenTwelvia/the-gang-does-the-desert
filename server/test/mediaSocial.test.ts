@@ -8,6 +8,7 @@ import type {
   Trip,
   TripSetupData,
 } from '@dg/shared';
+import { runMaintenance } from '../src/maintenance';
 import { sendDigests } from '../src/media/maintenance';
 import { DAY, HOUR, MIN, type Client, type TestApp } from './helpers';
 import { subscribePush } from './moneyKit';
@@ -112,6 +113,25 @@ describe('alerts', () => {
     await ok(owner.put(`/api/media/items/${a.id}/tags`, { userId: g.id.owner, on: false }));
     await ok(mari.put(`/api/media/items/${a.id}/tags`, { userId: g.id.owner, on: true }));
     expect(alerts(t, g.id.owner)).toHaveLength(1);
+  });
+
+  it('never repeats a tag alert, even after read alerts are pruned', async () => {
+    const a = await readyItem(t, mari, tripId);
+    await ok(mari.put(`/api/media/items/${a.id}/tags`, { userId: g.id.theo, on: true }));
+    expect(alerts(t, g.id.theo, 'media_tagged')).toHaveLength(1);
+    await ok(theo.post('/api/notifications/read?kind=media', {}));
+    // Maintenance prunes read alerts after 180 days.
+    t.clock.advance(181 * DAY);
+    runMaintenance(t.s);
+    expect(alerts(t, g.id.theo, 'media_tagged')).toEqual([]);
+    // Hiding and unhiding, deleting and restoring, or tagging again tell nobody again.
+    await ok(mari.put(`/api/media/items/${a.id}/hidden`, { hidden: true }));
+    await ok(mari.put(`/api/media/items/${a.id}/hidden`, { hidden: false }));
+    await ok(mari.del(`/api/media/items/${a.id}`));
+    await ok(mari.post(`/api/media/items/${a.id}/restore`, {}));
+    await ok(mari.put(`/api/media/items/${a.id}/tags`, { userId: g.id.theo, on: false }));
+    await ok(owner.put(`/api/media/items/${a.id}/tags`, { userId: g.id.theo, on: true }));
+    expect(alerts(t, g.id.theo, 'media_tagged')).toEqual([]);
   });
 
   it('tells the uploader and admins about take-down requests, and the requester the outcome', async () => {

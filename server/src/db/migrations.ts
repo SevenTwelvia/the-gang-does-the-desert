@@ -839,4 +839,21 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 8,
+    name: 'media-tag-alerts',
+    sql: /* sql */ `
+      -- Who has had their tag alert for an item (one per person per item, §12), kept with the
+      -- item: read alerts are pruned after 180 days, so they can't say who was told.
+      CREATE TABLE media_tag_alerts (
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        user_id TEXT NOT NULL,
+        PRIMARY KEY (media_id, user_id)
+      ) STRICT, WITHOUT ROWID;
+      INSERT OR IGNORE INTO media_tag_alerts (media_id, user_id)
+        SELECT json_extract(data, '$.mediaId'), user_id FROM notifications
+        WHERE type = 'media_tagged'
+          AND json_extract(data, '$.mediaId') IN (SELECT id FROM media_items);
+    `,
+  },
 ];

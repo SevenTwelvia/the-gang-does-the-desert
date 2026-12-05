@@ -41,9 +41,11 @@ const MEDIA_UID = 569;
 const LANE_HELPERS = !!HELPER && [1, 2, 3].every((n) => findTool(`${HELPER}-${n}`) !== null);
 const DUP = HELPER ? path.join(path.dirname(HELPER), 'dup', 'media-sandbox') : '';
 const HAS_DUP = !!HELPER && !!findTool(DUP) && !!findTool(`${DUP}-1`);
-/** The app may hand its work folders to the media users' groups (root, or in those groups). */
-const IN_MEDIA_GROUPS =
-  process.getuid?.() === 0 || [569, 570, 571, 572].every((g) => process.getgroups?.().includes(g));
+/** Every media user's group (one per lane). */
+const MEDIA_GROUPS = [569, 570, 571, 572];
+const ROOT = process.getuid?.() === 0;
+/** Started in the media users' groups (CI's second run, like an app with group_add). */
+const IN_MEDIA_GROUPS = MEDIA_GROUPS.every((g) => process.getgroups?.().includes(g));
 
 let work: string;
 let dir: string;
@@ -427,32 +429,6 @@ describe('running tools', () => {
     }
   });
 
-  it.skipIf(!LANE_HELPERS || !IN_MEDIA_GROUPS)(
-    'closes each lane’s work folder to the other lanes’ users',
-    async () => {
-      const t = await makeApp({ MEDIA_SANDBOX: HELPER! });
-      try {
-        await withTemp(t.s, async (d) => {
-          fs.writeFileSync(path.join(d, 'original'), 'someone’s photo');
-          const { stdout } = await runTool(t.s, 'cat', ['original'], { cwd: d, timeoutMs: 10_000 });
-          expect(stdout).toBe('someone’s photo');
-          // Another lane's user (a tool that was taken over, say) can't read it, or leave a file
-          // for the app to store.
-          const other = helperFor(HELPER!, 'media-videos');
-          const env = { PATH: '/usr/bin:/bin' };
-          // (Started in the folder: only the folder's own permissions stand in the way.)
-          const read = spawnSync(other, [tool('cat'), 'original'], { cwd: d, env });
-          expect(read.status).not.toBe(0);
-          const write = spawnSync(other, [tool('touch'), 'display.webp'], { cwd: d, env });
-          expect(write.status).not.toBe(0);
-          expect(fs.existsSync(path.join(d, 'display.webp'))).toBe(false);
-        });
-      } finally {
-        await t.close();
-      }
-    },
-  );
-
   it.skipIf(!HELPER)('deletes what a tool left in a folder it closed to the app', async () => {
     const t = await makeApp({ MEDIA_SANDBOX: HELPER! });
     try {
@@ -468,3 +444,54 @@ describe('running tools', () => {
     }
   });
 });
+
+// A tool inherits the app's supplementary groups (the helper can't drop them), so with the app
+// in another media user's group (group_add in the YAML) a lane's tool could open the other lanes'
+// work folders: the helpers refuse, and the app waits. Root joins the groups for this test; an
+// ordinary user is started in them (CI's second run, with setpriv).
+describe.skipIf(!LANE_HELPERS || !(ROOT || IN_MEDIA_GROUPS))(
+  'the app in the media users’ groups',
+  () => {
+    let before: number[] = [];
+    const join = (groups: number[]) => {
+      if (ROOT) process.setgroups!([...before, ...groups]);
+    };
+    beforeAll(() => {
+      before = process.getgroups!();
+      join(MEDIA_GROUPS);
+    });
+    afterAll(() => {
+      if (ROOT) process.setgroups!(before);
+    });
+
+    it('refuses to run tools while the app is in another media user’s group', async () => {
+      const d = workDir();
+      const env = { PATH: '/usr/bin:/bin' };
+      for (const lane of Object.keys(SANDBOX_SLOTS)) {
+        const r = spawnSync(helperFor(HELPER!, lane), [tool('id')], { cwd: d, env });
+        expect(r.status).toBe(126);
+        expect(r.stdout.toString()).toBe('');
+        expect(r.stderr.toString()).toMatch(/in another media user's group/);
+      }
+      const t = await makeApp({ MEDIA_SANDBOX: HELPER! });
+      try {
+        await expect(requireSandbox(t.s, HELPER!)).rejects.toThrow(/in another media user's group/);
+      } finally {
+        await t.close();
+      }
+    });
+
+    it.skipIf(!ROOT)('runs tools with the app only in the lane’s own group', () => {
+      join([570]);
+      try {
+        const r = spawnSync(helperFor(HELPER!, 'media-videos'), [tool('id'), '-u'], {
+          cwd: workDir(),
+          env: { PATH: '/usr/bin:/bin' },
+        });
+        expect(r.stdout.toString().trim()).toBe('570');
+      } finally {
+        join(MEDIA_GROUPS);
+      }
+    });
+  },
+);

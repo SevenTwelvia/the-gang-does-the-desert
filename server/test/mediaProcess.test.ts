@@ -23,6 +23,7 @@ import {
   type Client,
   type TestApp,
 } from './helpers';
+import { DJI_XMP, PLACES, exifTiff, imagemagickPng, jpegWithXmp } from './locationKit';
 import { at, createTrip } from './moneyKit';
 
 // Media's processing jobs (design/briefs/MEDIA-BUILD.md "Processing") with the real libvips and
@@ -39,6 +40,8 @@ import { at, createTrip } from './moneyKit';
 const FIXTURES = path.resolve(import.meta.dirname, 'fixtures');
 const EXIF_JPEG = fs.readFileSync(path.join(FIXTURES, 'media-exif.jpg'));
 const HEIC = fs.readFileSync(path.join(FIXTURES, 'media-photo.heic'));
+/** media-exif.jpg with an XMP location (exiftool) through heif-enc: EXIF GPS and XMP GPS. */
+const GPS_HEIC = fs.readFileSync(path.join(FIXTURES, 'media-gps.heic'));
 const FAKE_SANDBOX = path.join(FIXTURES, 'fake-sandbox.sh');
 
 const HAVE_TOOLS = ['vipsthumbnail', 'vipsheader', 'ffmpeg', 'ffprobe'].every((b) => !!findTool(b));
@@ -509,6 +512,29 @@ describe.skipIf(!HAVE_TOOLS)('photos', () => {
     expect(item(third).status).toBe('ready');
   });
 
+  it('counts a hidden copy only for its uploader and admins', async () => {
+    await start();
+    const first = addUpload(ids.mari, EXIF_JPEG);
+    await photos();
+    expect(item(first).status).toBe('ready');
+    t.db.prepare('UPDATE media_items SET hidden_at = ? WHERE id = ?').run(t.clock.now(), first);
+    const theoCopy = addUpload(ids.theo, EXIF_JPEG, { name: 't.jpg' });
+    const mariCopy = addUpload(ids.mari, EXIF_JPEG, { name: 'm.jpg' });
+    const ownerCopy = addUpload(ids.owner, EXIF_JPEG, { name: 'o.jpg' });
+    const theoOriginal = item(theoCopy).original_file_id!;
+    await photos();
+    // Theo can't see the hidden one: his upload stays, with its original.
+    expect(item(theoCopy)).toMatchObject({ status: 'ready', duplicate_of: null });
+    expect(t.s.files.row(theoOriginal)).toBeDefined();
+    for (const copy of [mariCopy, ownerCopy]) {
+      expect(item(copy)).toMatchObject({
+        status: 'duplicate',
+        duplicate_of: first,
+        original_file_id: null,
+      });
+    }
+  });
+
   it('waits while an item is in the trash, and moves a video sent as a photo to the video job', async () => {
     await start();
     const trashed = addUpload(ids.mari, pngFile, { mime: 'image/png' });
@@ -800,6 +826,67 @@ describe.skipIf(!HAVE_TOOLS)('downloads', () => {
     const raw = await get(theo, `/api/files/${fileOf(photo, 'original')!.file_id}`);
     expect(raw.status).toBe(404);
   });
+});
+
+describe.skipIf(!HAVE_TOOLS)('downloads of photos', () => {
+  /** Python's zipfile checks every entry's CRC; answers each entry's SHA-256. */
+  const PY_CHECK = `
+import hashlib, json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    print(json.dumps({"bad": z.testzip(), "files": [hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist()]}))
+`;
+  const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+
+  it.skipIf(!findTool('python3'))(
+    'leave out where PNG, WebP, HEIC and XMP-only JPEG photos were taken, alone and in zips',
+    async () => {
+      await start();
+      // A JPEG whose only location is in XMP (a drone's), and a WebP from the GPS JPEG with it.
+      ffmpegRun('-f', 'lavfi', '-i', 'testsrc2=size=64x48', '-frames:v', '1', 'plain.jpg');
+      const xmpJpeg = jpegWithXmp(fs.readFileSync(path.join(work, 'plain.jpg')), DJI_XMP);
+      fs.writeFileSync(path.join(work, 'both.jpg'), jpegWithXmp(EXIF_JPEG, DJI_XMP));
+      execFileSync('vips', ['copy', 'both.jpg', 'both.webp'], { cwd: work });
+      const webp = fs.readFileSync(path.join(work, 'both.webp'));
+      const png = imagemagickPng(exifTiff(EXIF_JPEG));
+      const files = [
+        { bytes: png, mime: 'image/png', ext: 'png', size: [2, 2] },
+        { bytes: webp, mime: 'image/webp', ext: 'webp', size: [400, 300] },
+        { bytes: GPS_HEIC, mime: 'image/heic', ext: 'heic', size: [300, 400] },
+        { bytes: xmpJpeg, mime: 'image/jpeg', ext: 'jpg', size: [64, 48] },
+      ];
+      const items = files.map((f, i) =>
+        addUpload(ids.mari, f.bytes, { mime: f.mime, name: `IMG_${i}.${f.ext}` }),
+      );
+      await photos();
+      const downloads: Buffer[] = [];
+      for (const [i, f] of files.entries()) {
+        expect(item(items[i]!).status).toBe('ready');
+        const places = f.ext === 'heic' ? ['Secret Spot', '34,7.404N', '116,34.068W'] : PLACES;
+        expect(places.some((p) => f.bytes.includes(p))).toBe(true);
+        const bytes = (await get(theo, `/api/media/items/${items[i]}/original`)).bytes;
+        downloads.push(bytes);
+        expect(bytes.length).toBe(f.bytes.length);
+        for (const p of places) expect(bytes.includes(p), `${f.ext}: ${p}`).toBe(false);
+        // Still a picture of the same size, without a GPS block (location.test.ts checks the
+        // PNG's CRCs).
+        const fields = vipsFields(bytes, f.ext);
+        expect(fields, f.ext).toMatch(new RegExp(`width: ${f.size[0]}\nheight: ${f.size[1]}`));
+        expect(fields, f.ext).not.toMatch(/GPS(Latitude|Longitude)/);
+        if (f.ext !== 'png') expect(vipsFields(f.bytes, f.ext)).toMatch(/GPSLatitude|xmp-data/);
+      }
+      // The zip's entries pass their CRCs and match the downloads.
+      const zip = path.join(work, 'photos.zip');
+      fs.writeFileSync(zip, (await get(theo, `/api/media/zip?trip=${tripId}`)).bytes);
+      const checked = JSON.parse(
+        execFileSync('python3', ['-I', '-c', PY_CHECK, zip]).toString(),
+      ) as {
+        bad: string | null;
+        files: string[];
+      };
+      expect(checked.bad).toBeNull();
+      expect(checked.files.sort()).toEqual(downloads.map(sha).sort());
+    },
+  );
 });
 
 describe.skipIf(!HAVE_TOOLS)('chat items', () => {

@@ -77,13 +77,12 @@ export function notifyTagged(s: Services, item: MediaRow, taggedId: string, byId
   const row = getMediaItem(s, item.id);
   if (!row || !canHear(s, person, row)) return;
   if (!canSeeItem(s, mediaViewer(s, person), row)) return;
+  // Who was told is kept with the item (media_tag_alerts), not read from the alerts, which
+  // maintenance prunes.
   const told = s.db
-    .prepare(
-      `SELECT 1 FROM notifications WHERE user_id = ? AND type = 'media_tagged'
-         AND json_extract(data, '$.mediaId') = ?`,
-    )
-    .get(person.id, row.id);
-  if (told) return;
+    .prepare('INSERT OR IGNORE INTO media_tag_alerts (media_id, user_id) VALUES (?, ?)')
+    .run(row.id, person.id);
+  if (!told.changes) return;
   const by = getUser(s.db, byId);
   const name = by?.nickname ?? 'Someone';
   const trip = getTrip(s.db, row.trip_id);
@@ -112,8 +111,7 @@ export function notifyPendingTags(s: Services, mediaId: string): void {
   const tags = s.db
     .prepare(
       `SELECT t.user_id, t.tagged_by FROM media_tags t WHERE t.media_id = ? AND NOT EXISTS (
-         SELECT 1 FROM notifications n WHERE n.user_id = t.user_id AND n.type = 'media_tagged'
-           AND json_extract(n.data, '$.mediaId') = t.media_id)`,
+         SELECT 1 FROM media_tag_alerts a WHERE a.media_id = t.media_id AND a.user_id = t.user_id)`,
     )
     .all(row.id) as { user_id: string; tagged_by: string | null }[];
   for (const t of tags) notifyTagged(s, row, t.user_id, t.tagged_by ?? row.uploader_id);

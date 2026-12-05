@@ -301,7 +301,14 @@ export interface QueueDeps {
 /** What the tabs of one browser tell each other about the queue. */
 export type TabMessage =
   /** The running tab's entries (and progress), after each change. */
-  | { type: 'state'; userId: string; entries: StoredEntry[]; progress: Array<[string, number]> }
+  | {
+      type: 'state';
+      userId: string;
+      entries: StoredEntry[];
+      progress: Array<[string, number]>;
+      /** Ids from 'add' messages handled since the last state (taken on, or already removed). */
+      took: string[];
+    }
   /** A tab that doesn't run the queue added files: the running tab takes them on. */
   | {
       type: 'add';
@@ -324,7 +331,9 @@ export type TabCall =
   | { name: 'retry'; id: string }
   | { name: 'remove'; id: string }
   | { name: 'repick'; id: string; file: File }
-  | { name: 'clearFinished' };
+  | { name: 'clearFinished' }
+  /** The person came back to a tab that doesn't run the queue: everything waiting goes now. */
+  | { name: 'retryAll' };
 
 /** One tab runs the queue; the others talk to it (lib's browserTabs, or a fake in tests). */
 export interface QueueTabs {
@@ -371,6 +380,9 @@ export function browserTabs(): QueueTabs | undefined {
   };
 }
 
+/** A tab hands files added in it to the running tab this many times at most (then keeps them). */
+const HAND_OVER_TRIES = 5;
+
 /** Looks again this long after saving for a duplicate the server found while processing. */
 export const FOLLOW_UP_MS = [15_000, 60_000];
 
@@ -400,6 +412,19 @@ export class MediaQueueEngine {
   /** Whether this tab runs the queue (with other tabs, only the one holding the lock does). */
   private leading: boolean;
   private letGo: (() => void) | null = null;
+  /** Granted the lock and reading the queue back: what other tabs send waits for it. */
+  private taking = false;
+  private held: TabMessage[] = [];
+  /**
+   * Entries added here and handed to the running tab that no 'state' has shown yet: kept (with
+   * their files) through older states, and handed over again if a state still lacks them (the
+   * tab that got them closed, or none ran the queue just then).
+   */
+  private readonly unseen = new Map<string, { entry: StoredEntry; sent: number }>();
+  /** Removed here: a late hand-over from another tab doesn't bring them back. */
+  private readonly removed = new Set<string>();
+  /** Ids handed over by other tabs since the last state (the next state says so). */
+  private took: string[] = [];
   private readonly unlisten: () => void;
   private broadcastTimer: ReturnType<typeof setTimeout> | null = null;
   /** Another tab signed out: this queue has stopped (the app drops it). */
@@ -442,7 +467,20 @@ export class MediaQueueEngine {
       else if (m.type === 'call') this.run(m.call);
       return;
     }
-    if (m.type === 'state') this.mirror(m.entries, m.progress);
+    if (this.taking) {
+      // Taking over: runs once this tab has the queue (dropping it would lose the files).
+      if (m.type !== 'state') this.held.push(m);
+      return;
+    }
+    if (m.type === 'state') this.mirror(m.entries, m.progress, m.took);
+  }
+
+  /** What other tabs sent while this one was taking over, now that it runs the queue. */
+  private catchUp(): void {
+    const held = this.held;
+    this.held = [];
+    for (const m of held) this.fromTab(m);
+    this.broadcast();
   }
 
   /** Runs a change here (this tab runs the queue) or passes it on (another tab does). */
@@ -459,6 +497,7 @@ export class MediaQueueEngine {
     else if (c.name === 'retry') this.retry(c.id);
     else if (c.name === 'remove') this.remove(c.id);
     else if (c.name === 'repick') this.repick(c.id, c.file);
+    else if (c.name === 'retryAll') this.retryAll();
     else this.clearFinished();
   }
 
@@ -474,13 +513,25 @@ export class MediaQueueEngine {
         userId: this.userId,
         entries: this.items,
         progress: [...this.progress],
+        took: this.took,
       });
+      this.took = [];
     }, 200);
   }
 
   /** The running tab's entries, shown here. Files this tab holds stay until they're sent. */
-  private mirror(entries: StoredEntry[], progress: Array<[string, number]>): void {
-    this.items = entries;
+  private mirror(
+    entries: StoredEntry[],
+    progress: Array<[string, number]>,
+    took: string[] = [],
+  ): void {
+    const shown = new Set([...entries.map((e) => e.id), ...took]);
+    const lacking: StoredEntry[] = [];
+    for (const [id, u] of [...this.unseen]) {
+      if (shown.has(id)) this.unseen.delete(id);
+      else lacking.push(u.entry);
+    }
+    this.items = [...entries, ...lacking];
     this.progress.clear();
     for (const [id, p] of progress) this.progress.set(id, p);
     for (const id of [...this.files.keys()]) {
@@ -491,10 +542,41 @@ export class MediaQueueEngine {
       }
     }
     this.changed();
+    this.handOver(lacking);
+  }
+
+  /** Hands entries added here to the running tab (again, a few times at most). */
+  private handOver(entries: StoredEntry[]): void {
+    const tabs = this.deps.tabs;
+    const send = entries.filter((e) => {
+      const u = this.unseen.get(e.id);
+      if (!u || u.sent >= HAND_OVER_TRIES || !this.files.has(e.id)) return false;
+      u.sent++;
+      return true;
+    });
+    if (!tabs || !send.length) return;
+    tabs.post({
+      type: 'add',
+      userId: this.userId,
+      entries: send,
+      files: send.map((e) => [e.id, this.files.get(e.id)!]),
+      holdMs: 0,
+    });
   }
 
   /** Becomes the tab that runs the queue: picks it up from the store, plus files added here. */
   private async takeOver(): Promise<void> {
+    this.taking = true;
+    try {
+      await this.takeOverNow();
+    } finally {
+      this.taking = false;
+      if (this.leading) this.catchUp();
+      else this.held = [];
+    }
+  }
+
+  private async takeOverNow(): Promise<void> {
     await this.ready;
     // Nothing runs here until the queue is read back (what this tab shows may be a moment old).
     try {
@@ -514,6 +596,7 @@ export class MediaQueueEngine {
       // Let go meanwhile (signed out, or the app closed).
       if (this.stopped || !this.letGo) return;
       this.leading = true;
+      this.unseen.clear();
       // (Still as added: nothing ran them here.)
       this.items = [...back, ...mine];
       for (const id of [...this.files.keys()]) {
@@ -529,6 +612,7 @@ export class MediaQueueEngine {
       // Storage unreadable: carry on with what this tab has.
       if (this.stopped || !this.letGo) return;
       this.leading = true;
+      this.unseen.clear();
     }
     this.kick();
   }
@@ -730,6 +814,7 @@ export class MediaQueueEngine {
       // Another tab runs the queue: it gets the entries and their files (this tab keeps the
       // files too, in case it has to take over).
       this.items = [...this.items, ...added];
+      for (const e of added) this.unseen.set(e.id, { entry: e, sent: 1 });
       this.changed();
       this.deps.tabs.post({
         type: 'add',
@@ -758,7 +843,13 @@ export class MediaQueueEngine {
 
   /** Entries another tab added, with their files. */
   private takeOn(entries: StoredEntry[], files: Map<string, Blob>, holdMs: number): void {
-    const fresh = entries.filter((e) => e.userId === this.userId && !this.find(e.id));
+    if (this.deps.tabs) {
+      this.took.push(...entries.map((e) => e.id));
+      this.broadcast();
+    }
+    const fresh = entries.filter(
+      (e) => e.userId === this.userId && !this.find(e.id) && !this.removed.has(e.id),
+    );
     for (const e of fresh) {
       const file = files.get(e.id);
       if (file) this.setFile(e.id, file, e.kind);
@@ -871,6 +962,7 @@ export class MediaQueueEngine {
   remove = (id: string): void => {
     if (this.pass({ name: 'remove', id })) {
       // Gone from the list at once; the running tab confirms.
+      this.unseen.delete(id);
       this.items = this.items.filter((i) => i.id !== id);
       this.files.delete(id);
       this.dropPreview(id);
@@ -881,6 +973,7 @@ export class MediaQueueEngine {
       this.active.cancelled = 'removed';
       this.active.abort.abort();
     }
+    this.removed.add(id);
     this.items = this.items.filter((i) => i.id !== id);
     this.files.delete(id);
     this.progress.delete(id);
@@ -910,6 +1003,7 @@ export class MediaQueueEngine {
 
   /** Signal came back, or the app is on screen again: everything waiting goes now. */
   retryAll(): void {
+    if (this.pass({ name: 'retryAll' })) return;
     const now = this.now();
     this.items = this.items.map((e) =>
       e.status === 'waiting' && e.nextAt > now && e.attempts > 0 ? { ...e, nextAt: now } : e,
@@ -1291,6 +1385,8 @@ export class MediaQueueEngine {
     this.timer = null;
     for (const id of [...this.previews.keys()]) this.dropPreview(id);
     this.files.clear();
+    this.unseen.clear();
+    this.held = [];
   }
 
   /** Resolves once a run that was going has finished (or given up). */

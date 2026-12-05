@@ -550,6 +550,7 @@ export function eraseMediaItems(s: Services, ids: string[]): Set<string> {
         'media_reactions',
         'media_comments',
         'media_takedowns',
+        'media_tag_alerts',
       ]) {
         db.prepare(`DELETE FROM ${table} WHERE media_id = ?`).run(id);
       }
