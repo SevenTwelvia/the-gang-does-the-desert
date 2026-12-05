@@ -50,8 +50,15 @@ export interface MediaQueueStore {
   putFile(id: string, file: Blob): Promise<void>;
   getFile(id: string): Promise<Blob | null>;
   removeFile(id: string): Promise<void>;
-  /** The entry and its file. */
+  /** The entry and its file (or a note left by bury). */
   remove(id: string): Promise<void>;
+  /**
+   * Removed by the person: the entry and its file go, and a note that it was removed stays (until
+   * `remove`), so a tab that added it and missed the removal can't bring it back.
+   */
+  bury(id: string, userId: string, at: number): Promise<void>;
+  /** The notes `bury` left: which entries were removed, and when. */
+  buried(userId: string): Promise<Array<{ id: string; at: number }>>;
   /** Everyone's entries and files (signing out). */
   clear(): Promise<void>;
 }
@@ -60,6 +67,7 @@ export interface MediaQueueStore {
 export function memoryQueueStore(): MediaQueueStore {
   const entries = new Map<string, StoredEntry>();
   const files = new Map<string, Blob>();
+  const notes = new Map<string, Buried>();
   return {
     entries: async (userId) => [...entries.values()].filter((e) => e.userId === userId),
     putEntry: async (e) => void entries.set(e.id, structuredClone(e)),
@@ -69,13 +77,33 @@ export function memoryQueueStore(): MediaQueueStore {
     remove: async (id) => {
       entries.delete(id);
       files.delete(id);
+      notes.delete(id);
     },
+    bury: async (id, userId, at) => {
+      entries.delete(id);
+      files.delete(id);
+      notes.set(id, { id, userId, removedAt: at });
+    },
+    buried: async (userId) =>
+      [...notes.values()]
+        .filter((n) => n.userId === userId)
+        .map((n) => ({ id: n.id, at: n.removedAt })),
     clear: async () => {
       entries.clear();
       files.clear();
+      notes.clear();
     },
   };
 }
+
+/** A removed entry's note: kept in place of the entry (same id), told apart by `removedAt`. */
+interface Buried {
+  id: string;
+  userId: string;
+  removedAt: number;
+}
+
+const isBuried = (row: StoredEntry | Buried): row is Buried => 'removedAt' in row;
 
 const DB_NAME = 'dg-media-queue';
 const ENTRIES = 'entries';
@@ -120,8 +148,8 @@ function indexedDbStore(db: IDBDatabase): MediaQueueStore {
   };
   return {
     entries: async (userId) =>
-      ((await request(store(ENTRIES, 'readonly').getAll())) as StoredEntry[]).filter(
-        (e) => e.userId === userId,
+      ((await request(store(ENTRIES, 'readonly').getAll())) as Array<StoredEntry | Buried>).filter(
+        (e): e is StoredEntry => !isBuried(e) && e.userId === userId,
       ),
     putEntry: async (e) => void (await request(store(ENTRIES, 'readwrite').put(e))),
     putFile: async (id, file) => void (await request(store(FILES, 'readwrite').put({ id, file }))),
@@ -136,6 +164,15 @@ function indexedDbStore(db: IDBDatabase): MediaQueueStore {
         e.delete(id);
         f.delete(id);
       }),
+    bury: (id, userId, at) =>
+      both((e, f) => {
+        e.put({ id, userId, removedAt: at } satisfies Buried);
+        f.delete(id);
+      }),
+    buried: async (userId) =>
+      ((await request(store(ENTRIES, 'readonly').getAll())) as Array<StoredEntry | Buried>)
+        .filter((n): n is Buried => isBuried(n) && n.userId === userId)
+        .map((n) => ({ id: n.id, at: n.removedAt })),
     clear: () =>
       both((e, f) => {
         e.clear();

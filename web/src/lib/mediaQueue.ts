@@ -14,17 +14,19 @@
 // included. When it closes, the next tab takes over from the store.
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   MEDIA_HASH_MAX_BYTES,
   MEDIA_MAX_BYTES,
   MEDIA_QUEUE_KEEP_MAX_BYTES,
   isRawPhoto,
   mediaKindOf,
+  type Bootstrap,
   type MediaCheckResult,
   type MediaItem,
 } from '@dg/shared/client';
-import { ApiError } from '../api/client';
+import { api, ApiError } from '../api/client';
+import { keys, signedOut } from '../api/queries';
 import { fetchMediaItem, itemChanged, mediaApi } from '../api/media';
 import { sha256Hex } from './hash';
 import {
@@ -238,6 +240,11 @@ export function uploadGone(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404 && err.field === 'uploadId';
 }
 
+/** "Please sign in": the session ended (no try counts until the same person is back). */
+export function signedOutError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401;
+}
+
 /** An entry whose upload the server lost: back to the start, or to "pick it again". */
 export function reupload(e: StoredEntry, hasFile: boolean, now: number): StoredEntry {
   return {
@@ -388,6 +395,12 @@ export function browserTabs(): QueueTabs | undefined {
  */
 const HAND_OVER_TRIES = 5;
 
+/**
+ * How long the note that an entry was removed stays on the device (a tab that added it and missed
+ * the removal can't bring it back meanwhile).
+ */
+export const REMOVED_NOTE_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Looks again this long after saving for a duplicate the server found while processing. */
 export const FOLLOW_UP_MS = [15_000, 60_000];
 
@@ -417,8 +430,16 @@ export class MediaQueueEngine {
   /** Whether this tab runs the queue (with other tabs, only the one holding the lock does). */
   private leading: boolean;
   private letGo: (() => void) | null = null;
-  /** Granted the lock and reading the queue back: what other tabs send waits for it. */
-  private taking = false;
+  /**
+   * The lead() call waiting for (or holding) the lock: a takeover runs on only for its own call,
+   * so one that let go and asked again meanwhile doesn't run the queue without the lock.
+   */
+  private leadTurn: object | null = null;
+  /**
+   * Granted the lock and reading the queue back (for this lead() call): what other tabs send
+   * waits for it.
+   */
+  private taking: object | null = null;
   private held: TabMessage[] = [];
   /**
    * Entries added here and handed to the running tab, until a 'state' shows them finished or
@@ -445,6 +466,18 @@ export class MediaQueueEngine {
   private broadcastTimer: ReturnType<typeof setTimeout> | null = null;
   /** Another tab signed out: this queue has stopped (the app drops it). */
   onCleared: () => void = () => undefined;
+  /**
+   * Bumped each time the queue learns the browser may no longer be signed in as this person (a
+   * 401, or another tab started for someone else); nothing is sent until resume() with the
+   * latest. 0: not paused.
+   */
+  private lost = 0;
+  private lostCount = 0;
+  /**
+   * The browser may no longer be signed in as this person: the app asks the server who is, and
+   * calls resume() if it's still them (with `lostAt`, read before asking).
+   */
+  onSessionLost: () => void = () => undefined;
   private readonly now: () => number;
   private readonly online: () => boolean;
   readonly ready: Promise<void>;
@@ -468,10 +501,44 @@ export class MediaQueueEngine {
     return this.leading;
   }
 
+  /** Whether the queue waits to hear it's still this person signed in (0: it doesn't). */
+  get lostAt(): number {
+    return this.lost;
+  }
+
+  /**
+   * The browser's sign-in may not be this person's any more (an expired session's tab, then
+   * someone else signing in, would send their files as that person): nothing goes until the app
+   * has checked.
+   */
+  private sessionLost(): void {
+    if (this.stopped) return;
+    this.lost = ++this.lostCount;
+    if (this.active) {
+      this.active.cancelled = 'preempted';
+      this.active.abort.abort();
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.onSessionLost();
+  }
+
+  /** The server says it's still this person (asked after `since`): the queue carries on. */
+  resume(since: number): void {
+    if (!this.lost || since !== this.lost) return;
+    this.lost = 0;
+    this.kick();
+  }
+
   // ---- Other tabs ----
 
   private fromTab(m: TabMessage): void {
-    if (this.stopped || m.userId !== this.userId) return;
+    if (this.stopped) return;
+    if (m.userId !== this.userId) {
+      // Another tab started for someone else: the browser's sign-in is theirs now.
+      if (m.type === 'hello') this.sessionLost();
+      return;
+    }
     if (m.type === 'cleared') {
       this.stop();
       this.onCleared();
@@ -519,11 +586,14 @@ export class MediaQueueEngine {
     else this.clearFinished();
   }
 
-  /** Tells the other tabs what the queue looks like now (a few times a second at most). */
-  private broadcast(): void {
+  /**
+   * Tells the other tabs what the queue looks like now (a few times a second at most; `now`: at
+   * once, as after a removal, so a tab closed right after it can't leave the others behind).
+   */
+  private broadcast(now = false): void {
     const tabs = this.deps.tabs;
-    if (!tabs || !this.leading || this.stopped || this.broadcastTimer) return;
-    this.broadcastTimer = setTimeout(() => {
+    if (!tabs || !this.leading || this.stopped) return;
+    const post = () => {
       this.broadcastTimer = null;
       if (!this.leading || this.stopped) return;
       tabs.post({
@@ -535,7 +605,13 @@ export class MediaQueueEngine {
         leader: this.turn,
       });
       this.took = [];
-    }, 200);
+    };
+    if (now) {
+      if (this.broadcastTimer) clearTimeout(this.broadcastTimer);
+      post();
+    } else if (!this.broadcastTimer) {
+      this.broadcastTimer = setTimeout(post, 200);
+    }
   }
 
   /**
@@ -622,22 +698,31 @@ export class MediaQueueEngine {
   }
 
   /** Becomes the tab that runs the queue: picks it up from the store, plus files added here. */
-  private async takeOver(): Promise<void> {
-    this.taking = true;
+  private async takeOver(turn: object): Promise<void> {
+    this.taking = turn;
     try {
-      await this.takeOverNow();
+      await this.takeOverNow(turn);
     } finally {
-      this.taking = false;
-      if (this.leading) this.catchUp();
-      else this.held = [];
+      // (A later lead() call's takeover, if one started meanwhile, finishes on its own.)
+      if (this.taking === turn) {
+        this.taking = null;
+        if (this.leading) this.catchUp();
+        else this.held = [];
+      }
     }
   }
 
-  private async takeOverNow(): Promise<void> {
+  private async takeOverNow(turn: object): Promise<void> {
     await this.ready;
     // Nothing runs here until the queue is read back (what this tab shows may be a moment old).
     try {
       const stored = await this.deps.store.entries(this.userId);
+      // Removed in a tab that closed before the others heard: they don't come back.
+      const now = this.now();
+      for (const n of await this.deps.store.buried(this.userId)) {
+        if (n.at < now - REMOVED_NOTE_MS) void this.deps.store.remove(n.id).catch(() => undefined);
+        else this.removed.add(n.id);
+      }
       const back: StoredEntry[] = [];
       for (const e of stored) {
         let file = this.files.get(e.id) ?? null;
@@ -648,10 +733,14 @@ export class MediaQueueEngine {
       // Added here just as the other tab closed, before it wrote them down.
       const known = new Set(stored.map((e) => e.id));
       const mine = this.items.filter(
-        (e) => !known.has(e.id) && this.files.has(e.id) && !FINISHED.has(e.status),
+        (e) =>
+          !known.has(e.id) &&
+          !this.removed.has(e.id) &&
+          this.files.has(e.id) &&
+          !FINISHED.has(e.status),
       );
-      // Let go meanwhile (signed out, or the app closed).
-      if (this.stopped || !this.letGo) return;
+      // Let go meanwhile (signed out, the app closed, or let go and asked again).
+      if (this.stopped || this.leadTurn !== turn) return;
       this.becomeLeader();
       // (Still as added: nothing ran them here.)
       this.items = [...back, ...mine];
@@ -666,7 +755,7 @@ export class MediaQueueEngine {
       this.changed();
     } catch {
       // Storage unreadable: carry on with what this tab has.
-      if (this.stopped || !this.letGo) return;
+      if (this.stopped || this.leadTurn !== turn) return;
       this.becomeLeader();
     }
     this.kick();
@@ -1033,6 +1122,13 @@ export class MediaQueueEngine {
       this.changed();
       return;
     }
+    this.drop(id);
+    // The other tabs hear at once (this one may be closed right after).
+    this.broadcast(true);
+  };
+
+  /** Removes an entry here (this tab runs the queue), leaving a note that it was removed. */
+  private drop(id: string): void {
     if (this.active?.id === id) {
       this.active.cancelled = 'removed';
       this.active.abort.abort();
@@ -1042,9 +1138,9 @@ export class MediaQueueEngine {
     this.files.delete(id);
     this.progress.delete(id);
     this.dropPreview(id);
-    void this.deps.store.remove(id).catch(() => undefined);
+    void this.deps.store.bury(id, this.userId, this.now()).catch(() => undefined);
     this.changed();
-  };
+  }
 
   repick = (id: string, file: File): void => {
     const e = this.find(id);
@@ -1060,7 +1156,8 @@ export class MediaQueueEngine {
 
   clearFinished = (): void => {
     if (this.pass({ name: 'clearFinished' })) return;
-    for (const e of this.items.filter((i) => FINISHED.has(i.status))) this.remove(e.id);
+    for (const e of this.items.filter((i) => FINISHED.has(i.status))) this.drop(e.id);
+    this.broadcast(true);
   };
 
   // ---- Running ----
@@ -1121,7 +1218,7 @@ export class MediaQueueEngine {
   }
 
   private async work(): Promise<void> {
-    while (!this.stopped && this.leading) {
+    while (!this.stopped && this.leading && !this.lost) {
       if (!this.online()) return;
       await this.followUps();
       const now = this.now();
@@ -1192,9 +1289,10 @@ export class MediaQueueEngine {
       return true;
     } catch (err) {
       if (active.cancelled === 'removed' || this.stopped) return true;
-      if (active.cancelled === 'preempted') {
+      if (active.cancelled === 'preempted' || signedOutError(err)) {
         this.update(e.id, { status: 'waiting' }, false);
-        return true;
+        if (!active.cancelled) this.sessionLost();
+        return !this.lost;
       }
       const current = this.find(e.id);
       if (!current) return true;
@@ -1296,6 +1394,10 @@ export class MediaQueueEngine {
         const e = this.find(g.id);
         if (e?.status === 'checking') this.update(e.id, { status: 'waiting' }, false);
       }
+      if (signedOutError(err)) {
+        this.sessionLost();
+        return false;
+      }
       // No signal: the first waits and tries again. A refusal (the trip is gone, or can't be
       // added to any more) is the same for every file of the group: each says so.
       const failing = failureKind(err) === 'stop' ? group.map((g) => g.id) : [first.id];
@@ -1333,7 +1435,8 @@ export class MediaQueueEngine {
           const later = item.status === 'processing' ? FOLLOW_UP_MS[n] : undefined;
           this.update(e.id, { followUps: n, followUpAt: later ? now + later : null });
         }
-      } catch {
+      } catch (err) {
+        if (signedOutError(err)) return this.sessionLost();
         this.update(e.id, { followUpAt: null });
       }
     }
@@ -1370,6 +1473,7 @@ export class MediaQueueEngine {
 
   /** Wakes up for the next retry or follow-up (checking every 15 s at most). */
   private scheduleWake(): void {
+    if (this.lost) return;
     const times = this.items.flatMap((e) => {
       if (e.status === 'done' && e.followUpAt !== null) return [e.followUpAt];
       if (e.status === 'waiting' && (e.uploaded || this.files.has(e.id))) {
@@ -1384,6 +1488,8 @@ export class MediaQueueEngine {
   /** Runs while the app is open: on the online event, when the app is back on screen, and on timers. */
   start(): () => void {
     const kick = () => {
+      // Waiting to hear who's signed in (no signal when it asked): asks again.
+      if (this.lost) this.onSessionLost();
       if (document.visibilityState === 'visible') this.retryAll();
       else this.changed();
     };
@@ -1412,12 +1518,15 @@ export class MediaQueueEngine {
     const tabs = this.deps.tabs;
     if (!tabs || this.stopped) return () => undefined;
     this.letGo?.();
-    const letGo = tabs.lead(`dg-media-queue:${this.userId}`, () => void this.takeOver());
+    const turn = {};
+    this.leadTurn = turn;
+    const letGo = tabs.lead(`dg-media-queue:${this.userId}`, () => void this.takeOver(turn));
     this.letGo = letGo;
     tabs.post({ type: 'hello', userId: this.userId });
     return () => {
       if (this.letGo !== letGo) return;
       this.letGo = null;
+      this.leadTurn = null;
       letGo();
       this.stepDown();
     };
@@ -1439,6 +1548,7 @@ export class MediaQueueEngine {
     this.unlisten();
     this.letGo?.();
     this.letGo = null;
+    this.leadTurn = null;
     if (this.broadcastTimer) clearTimeout(this.broadcastTimer);
     this.broadcastTimer = null;
     if (this.active) {
@@ -1500,6 +1610,8 @@ function lazyStore(): MediaQueueStore {
     getFile: async (id) => (await sharedStore()).getFile(id),
     removeFile: async (id) => (await sharedStore()).removeFile(id),
     remove: async (id) => (await sharedStore()).remove(id),
+    bury: async (id, userId, at) => (await sharedStore()).bury(id, userId, at),
+    buried: async (userId) => (await sharedStore()).buried(userId),
     clear: async () => (await sharedStore()).clear(),
   };
 }
@@ -1555,12 +1667,41 @@ export function useMediaQueue(): MediaQueue {
   return useSyncExternalStore(subscribe, getView, () => EMPTY);
 }
 
+/**
+ * The queue stopped because the browser may no longer be signed in as its person: asks the
+ * server who is. Still them: it carries on. No one, or someone else: this tab catches up (sign-in,
+ * or the other person), and the queue stays on the device for when they're back.
+ */
+export async function confirmSession(
+  client: QueryClient,
+  q: MediaQueueEngine,
+  load: () => Promise<Bootstrap> = () => api.get<Bootstrap>('/api/bootstrap'),
+): Promise<void> {
+  const since = q.lostAt;
+  if (!since) return;
+  let b: Bootstrap;
+  try {
+    b = await load();
+  } catch {
+    // No signal: asked again when it's back, or when the app is on screen again.
+    return;
+  }
+  if (b.me?.id === q.userId) return q.resume(since);
+  // (Only while this tab still shows that person.)
+  if (client.getQueryData<Bootstrap>(keys.bootstrap)?.me?.id !== q.userId) return;
+  signedOut(client);
+  client.setQueryData(keys.bootstrap, b);
+}
+
 /** Runs the queue while someone is signed in, on any screen (App's SignedInEffects). */
 export function useMediaQueueRunner(meId: string): void {
   const client = useQueryClient();
   useEffect(() => {
     const q = mediaQueueFor(meId);
     q.onSaved = (item) => void itemChanged(client, item);
+    q.onSessionLost = () => void confirmSession(client, q);
+    // Signed in again after the queue stopped for it: it checks before going on.
+    if (q.lostAt) q.onSessionLost();
     return q.start();
   }, [meId, client]);
 }

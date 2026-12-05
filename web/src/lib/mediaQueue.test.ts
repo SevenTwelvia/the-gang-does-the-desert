@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MediaCheckResult, MediaItem, UploadStatus } from '@dg/shared/client';
+import type { Bootstrap, MediaCheckResult, MediaItem, UploadStatus } from '@dg/shared/client';
+import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/client';
+import { keys } from '../api/queries';
 import {
   MediaQueueEngine,
   NO_DETAILS,
@@ -16,6 +18,8 @@ import {
   type QueueDeps,
   type QueueTabs,
   type TabMessage,
+  REMOVED_NOTE_MS,
+  confirmSession,
 } from './mediaQueue';
 import { memoryQueueStore, type MediaQueueStore, type StoredEntry } from './mediaQueueStore';
 import { Conflict, type UploadMeta } from './upload';
@@ -1272,5 +1276,298 @@ describe('the upload queue in several tabs, after review fixes', () => {
     await settleTabs(a, b);
     expect(a.q.stored()[0]!.status).toBe('done');
     expect(b.entry('p.jpg').status).toBe('done');
+  });
+});
+
+describe('the upload queue in several tabs, after the second review', () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('doesn’t run the queue from a takeover the tab let go of and asked again for', async () => {
+    const store = memoryQueueStore();
+    let slow = false;
+    const slowStore: MediaQueueStore = {
+      ...store,
+      entries: async (u) => {
+        const read = await store.entries(u);
+        if (slow) await wait(300);
+        return read;
+      },
+    };
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store: slowStore, tabs: browser.tab(), uploads: a.uploads });
+    const c = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    const unleadA = a.q.lead();
+    const unleadB = b.q.lead();
+    c.q.lead();
+    await settleTabs(a, b, c);
+    b.q.add([photo('one.jpg', 'oooo')], TRIP);
+    await settleTabs(a, b, c);
+    slow = true;
+    // Tab A closes: B is granted the lock and reads the queue back (slowly).
+    unleadA();
+    a.q.stop();
+    await wait(20);
+    expect(b.q.isLeading).toBe(false);
+    // B's app redirects meanwhile (SignedInEffects unmounts and mounts again): B lets go and
+    // asks again, so C gets the lock.
+    unleadB();
+    b.q.lead();
+    await wait(400);
+    await settleTabs(b, c);
+    expect(c.q.isLeading).toBe(true);
+    expect(b.q.isLeading).toBe(false);
+    expect(names(a)).toEqual(['one.jpg@trip-1']);
+    expect(b.created.length + c.created.length).toBe(1);
+  });
+
+  /** Tabs A (running the queue, no signal), B (added remove.jpg) and C, with C or B next in line. */
+  async function removedAtClose(next: 'b' | 'c', opts: { muteA?: boolean } = {}) {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    // Tab A's messages can be lost from some point (the tab closed before they left).
+    const aTabs = browser.tab();
+    const muted = { on: false };
+    const a = setup({
+      store,
+      tabs: { ...aTabs, post: (m) => void (muted.on || aTabs.post(m)) },
+    });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    const c = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    for (const t of next === 'b' ? [b, c] : [c, b]) t.q.lead();
+    await settleTabs(a, b, c);
+    b.q.add([photo('oops.jpg', 'oooo')], TRIP);
+    await settleTabs(a, b, c);
+    expect(b.entry('oops.jpg').status).toBe('waiting');
+    muted.on = !!opts.muteA;
+    return { store, a, b, c };
+  }
+
+  for (const next of ['b', 'c'] as const) {
+    it(`doesn’t upload a file removed just before the running tab closed (next: ${next})`, async () => {
+      const { store, a, b, c } = await removedAtClose(next);
+      // Removed in tab A, which is closed at once (before its next state would have gone).
+      a.q.remove(a.entry('oops.jpg').id);
+      await wait(10);
+      expect(await store.entries('me')).toEqual([]);
+      a.q.stop();
+      await settleTabs(b, c);
+      await settleTabs(b, c);
+      expect(names(a)).toEqual([]);
+      expect(b.q.getView().entries).toEqual([]);
+      expect(c.q.getView().entries).toEqual([]);
+    });
+
+    it(`remembers a removal the other tabs never heard about (next: ${next})`, async () => {
+      const { a, b, c } = await removedAtClose(next, { muteA: true });
+      a.q.remove(a.entry('oops.jpg').id);
+      await wait(10);
+      a.q.stop();
+      await settleTabs(b, c);
+      await settleTabs(b, c);
+      expect(names(a)).toEqual([]);
+      expect((next === 'b' ? b : c).q.isLeading).toBe(true);
+      expect(b.q.getView().entries).toEqual([]);
+      expect(c.q.getView().entries).toEqual([]);
+    });
+  }
+
+  it('tells the other tabs about a removal at once', async () => {
+    const { a, b } = await removedAtClose('b');
+    a.q.remove(a.entry('oops.jpg').id);
+    await wait(20);
+    expect(b.q.getView().entries).toEqual([]);
+  });
+
+  it('forgets the note that an entry was removed after a week', async () => {
+    const store = memoryQueueStore();
+    await store.bury('old', 'me', 1_000_000 - REMOVED_NOTE_MS - 1);
+    await store.bury('new', 'me', 1_000_000 - 1);
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    a.q.lead();
+    await settleTabs(a);
+    expect(a.q.isLeading).toBe(true);
+    expect((await store.buried('me')).map((n) => n.id)).toEqual(['new']);
+  });
+});
+
+describe('the upload queue when the session ends', () => {
+  const SIGN_IN = () => new ApiError(401, 'unauthorized', 'Please sign in.');
+
+  /** A server whose session can end, then belong to someone else (who could upload). */
+  function endingSession(t: ReturnType<typeof setup>, opts: { checks?: boolean } = {}) {
+    const session = { who: 'me' as 'me' | 'nobody' | 'someone-else' };
+    const create = t.uploads.create.bind(t.uploads);
+    let creates = 0;
+    t.uploads.create = async (meta: UploadMeta) => {
+      creates++;
+      if (session.who === 'nobody') throw SIGN_IN();
+      return create(meta);
+    };
+    const check = t.deps.check;
+    t.deps.check = async (tripId, hashes) => {
+      if (session.who === 'nobody' && opts.checks !== false) throw SIGN_IN();
+      return check(tripId, hashes);
+    };
+    let lost = 0;
+    t.q.onSessionLost = () => void lost++;
+    return { session, creates: () => creates, lost: () => lost };
+  }
+
+  it('stops at “please sign in” until the app says it’s still the same person', async () => {
+    const t = setup();
+    // The duplicate check goes through: the upload itself hears it.
+    const s = endingSession(t, { checks: false });
+    t.q.add([video('clip.MOV', 'vvvv')], TRIP);
+    s.session.who = 'nobody';
+    await t.settle();
+    expect(s.creates()).toBe(1);
+    expect(s.lost()).toBe(1);
+    const lostAt = t.q.lostAt;
+    expect(lostAt).toBeGreaterThan(0);
+    // Not a failure, and no try counted.
+    expect(t.q.stored()[0]).toMatchObject({ status: 'waiting', attempts: 0, error: null });
+    // Someone else signs in in this browser: nothing goes with their sign-in.
+    s.session.who = 'someone-else';
+    t.advance(60_000);
+    t.q.kick();
+    t.q.retryAll();
+    await t.settle();
+    expect(s.creates()).toBe(1);
+    expect(t.uploads.uploads.size).toBe(0);
+    // An answer from before the queue last stopped doesn't count.
+    t.q.resume(lostAt + 1);
+    await t.settle();
+    expect(t.uploads.uploads.size).toBe(0);
+    // The app checked: it's the same person again.
+    s.session.who = 'me';
+    t.q.resume(lostAt);
+    await t.settle();
+    expect(t.q.lostAt).toBe(0);
+    expect(t.entry('clip.MOV').status).toBe('done');
+  });
+
+  it('stops when checking for duplicates hears “please sign in”', async () => {
+    const t = setup();
+    const s = endingSession(t);
+    s.session.who = 'nobody';
+    t.q.add([photo('a.jpg', 'aaaa')], TRIP);
+    await t.settle();
+    expect(s.lost()).toBe(1);
+    expect(t.q.stored()[0]).toMatchObject({ status: 'waiting', attempts: 0 });
+    s.session.who = 'someone-else';
+    t.advance(60_000);
+    t.q.kick();
+    await t.settle();
+    expect(t.checks).toHaveLength(0);
+    expect(s.creates()).toBe(0);
+  });
+
+  it('stops the running tab at once when another tab starts for someone else', async () => {
+    const browser = fakeBrowser();
+    const a = setup({ tabs: browser.tab() });
+    const s = endingSession(a);
+    a.q.lead();
+    await settleTabs(a);
+    a.uploads.holdName = 'clip.MOV';
+    a.q.add([video('clip.MOV', 'vvvvvvvvvv')], TRIP);
+    await a.ticks();
+    expect(a.entry('clip.MOV').status).toBe('uploading');
+    // Someone else signed in in another tab (its queue asks who runs it).
+    const other = setup({ userId: 'someone-else', tabs: browser.tab() });
+    other.q.lead();
+    await a.ticks();
+    expect(s.lost()).toBe(1);
+    a.advance(60_000);
+    a.q.kick();
+    await a.settle();
+    expect(a.entry('clip.MOV').status).toBe('waiting');
+    expect(a.uploads.uploads.get('up1')!.data).toHaveLength(0);
+    expect(a.created).toHaveLength(0);
+  });
+
+  it('in the tab that takes over an ended session, sends nothing as whoever signs in next', async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    const s = endingSession(b);
+    a.setOnline(false);
+    const unleadA = a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    a.q.add([video('clip.MOV', 'vvvv')], TRIP);
+    await settleTabs(a, b);
+    // The session ends: tab A shows sign-in (lets go), hidden tab B takes over and hears it.
+    s.session.who = 'nobody';
+    unleadA();
+    await settleTabs(b);
+    expect(b.q.isLeading).toBe(true);
+    expect(s.lost()).toBe(1);
+    // Someone else signs in, in tab A.
+    s.session.who = 'someone-else';
+    b.advance(60_000);
+    b.q.kick();
+    await settleTabs(b);
+    expect(a.uploads.uploads.size).toBe(0);
+    expect(b.created).toHaveLength(0);
+  });
+
+  describe('asking the server who is signed in', () => {
+    const bootstrap = (me: string | null) =>
+      ({ setupRequired: false, me: me ? { id: me } : null }) as unknown as Bootstrap;
+
+    async function lostQueue() {
+      const t = setup();
+      const s = endingSession(t);
+      s.session.who = 'nobody';
+      t.q.add([video('clip.MOV', 'vvvv')], TRIP);
+      await t.settle();
+      const client = new QueryClient();
+      client.setQueryData(keys.bootstrap, bootstrap('me'));
+      client.setQueryData(keys.home, { some: 'thing' });
+      return { t, s, client };
+    }
+
+    it('carries on when it’s still the same person', async () => {
+      const { t, s, client } = await lostQueue();
+      s.session.who = 'me';
+      await confirmSession(client, t.q, async () => bootstrap('me'));
+      await t.settle();
+      expect(t.entry('clip.MOV').status).toBe('done');
+    });
+
+    it('shows sign-in, or the person now signed in, and keeps the queue waiting', async () => {
+      for (const who of [null, 'someone-else']) {
+        const { t, client } = await lostQueue();
+        await confirmSession(client, t.q, async () => bootstrap(who));
+        await t.settle();
+        expect(client.getQueryData<Bootstrap>(keys.bootstrap)?.me?.id ?? null).toBe(who);
+        expect(client.getQueryData(keys.home)).toBeUndefined();
+        expect(t.q.lostAt).toBeGreaterThan(0);
+        expect(t.uploads.uploads.size).toBe(0);
+      }
+    });
+
+    it('keeps waiting with no signal, or when it stopped again while asking', async () => {
+      const { t, s, client } = await lostQueue();
+      await confirmSession(client, t.q, async () => {
+        throw new ApiError(0, 'network', 'offline');
+      });
+      expect(t.q.lostAt).toBeGreaterThan(0);
+      s.session.who = 'me';
+      await confirmSession(client, t.q, async () => {
+        // Another tab started for someone else meanwhile.
+        (t.q as unknown as { sessionLost: () => void }).sessionLost();
+        return bootstrap('me');
+      });
+      await t.settle();
+      expect(t.q.lostAt).toBeGreaterThan(0);
+      expect(t.uploads.uploads.size).toBe(0);
+    });
   });
 });

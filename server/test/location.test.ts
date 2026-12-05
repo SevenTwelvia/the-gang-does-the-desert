@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { locationPatches } from '../src/media/location';
 import { findTool } from '../src/media/tools';
@@ -15,12 +16,16 @@ import {
   blanked,
   box,
   exifTiff,
+  IIM_DATASETS,
   gifWithXmp,
+  iimDatasets,
   imagemagickPng,
   itunesLocation,
+  jpegWithIptc,
   jpegWithXmp,
   mp4WithPlaces,
   multiPicture,
+  pngChunk,
   pngChunks,
   sampleTrack,
   sparseFile,
@@ -191,8 +196,8 @@ describe('crafted files stay within one budget', () => {
   });
 
   it("makes patches that don't overlap, so a download writes each byte once", () => {
-    // Telemetry chunks of 100 KB starting every 2 bytes (zeroed), with a subtitle's text between
-    // each two (spaces): a later patch wins where they overlap.
+    // Telemetry chunks of 100 KB starting every 2 bytes (zeroed), with a 3-byte subtitle between
+    // each two (its length, then a space): a later patch wins where they overlap.
     const { head, samplesAt } = movieStart(Buffer.alloc(300_000, 1));
     const starts = (from: number) => Array.from({ length: 2000 }, (_, k) => from + 2 * k);
     const zeroed = sampleTrack({
@@ -211,8 +216,11 @@ describe('crafted files stay within one budget', () => {
       expect(patches[i]!.at).toBeGreaterThanOrEqual(patches[i - 1]!.at + patches[i - 1]!.length);
     }
     expect(patches.length).toBeLessThan(5000);
+    // Each subtitle's space is overwritten by the next one's length (0, then 1), and that 1 by
+    // the next telemetry chunk's zeros: only the last subtitle's 1 and space are left.
     const expected = Buffer.alloc(2 * 1999 + 100_000);
-    for (let q = 3; q <= 2 * 1999 + 3; q += 2) expected[q] = 0x20;
+    expected[2 * 1999 + 2] = 1;
+    expected[2 * 1999 + 3] = 0x20;
     expect(bytes.subarray(samplesAt, samplesAt + expected.length).equals(expected)).toBe(true);
     expect(bytes[samplesAt + expected.length]).toBe(1);
   });
@@ -304,7 +312,191 @@ describe('crafted files stay within one budget', () => {
   });
 });
 
+/** The bytes at..at+n of a file made by `sparseFile` once these (sorted) patches are written. */
+function patchedRange(
+  file: { read: (a: number, b: number) => Buffer },
+  patches: ReturnType<typeof locationPatches>,
+  at: number,
+  n: number,
+): Buffer {
+  const out = Buffer.from(file.read(at, at + n - 1));
+  for (const p of patches) {
+    if (p.at + p.length <= at || p.at >= at + n) continue;
+    for (let q = Math.max(p.at, at); q < Math.min(p.at + p.length, at + n); q++) {
+      out[q - at] = 'bytes' in p ? p.bytes[q - p.at]! : p.fill;
+    }
+  }
+  return out;
+}
+
+describe('long recordings keep within the budget and lose their location', () => {
+  it('blanks a cue on every frame of a long video without reading the cues', () => {
+    // Drone-style subtitles (a GPS position on every frame), each in its own chunk between
+    // 80 KB video frames: 4,000 cues, or 2 minutes 40 seconds at 25 frames a second.
+    const N = 4000;
+    const GAP = 80 * 1024;
+    const text = Buffer.from(`GPS (${LON}, ${LAT}, 19)`, 'latin1');
+    const cue = Buffer.concat([Buffer.from([0, text.length]), text]);
+    const ftyp = box('ftyp', Buffer.from('isom\0\0\x02\0isom', 'latin1'));
+    const first = ftyp.length + 8;
+    const cues = Array.from({ length: N }, (_, k) => first + k * GAP);
+    const mdatSize = 8 + N * GAP;
+    const mdat = Buffer.alloc(8);
+    mdat.writeUInt32BE(mdatSize);
+    mdat.write('mdat', 4, 'latin1');
+    const track = sampleTrack({ size: cue.length, count: N, perChunk: 1, chunks: cues });
+    const moov = box('moov', track);
+    const file = sparseFile(ftyp.length + mdatSize + moov.length, [
+      [0, ftyp],
+      [ftyp.length, mdat],
+      ...cues.map((at): [number, Buffer] => [at, cue]),
+      [ftyp.length + mdatSize, moov],
+    ]);
+    const patches = locationPatches(file.read, file.size);
+    // A blank cue: its length is the whole sample's, and every character a space.
+    const blank = Buffer.concat([
+      Buffer.from([0, cue.length - 2]),
+      Buffer.alloc(cue.length - 2, 0x20),
+    ]);
+    const left = cues.filter((at) => !patchedRange(file, patches, at, cue.length).equals(blank));
+    expect(left.length).toBe(0);
+    // Only the headers and the movie's metadata were read.
+    expect(file.counted.bytes).toBeLessThan(1024 * 1024);
+  });
+
+  it('blanks Matroska tags found before the budget runs out on the clusters after them', () => {
+    // A 4 GB recording without an index: its tags, then clusters of a megabyte.
+    const MB = 1024 * 1024;
+    const tags = ebml(
+      0x1254c367,
+      ebml(
+        0x7373,
+        ebml(
+          0x67c8,
+          Buffer.concat([ebml(0x45a3, Buffer.from('LOCATION')), ebml(0x4487, Buffer.from(LAT))]),
+        ),
+      ),
+    );
+    const header = ebml(0x1a45dfa3, ebml(0x4282, Buffer.from('matroska')));
+    const segmentAt = header.length + 12;
+    const clusters = 4096;
+    const clustersFrom = segmentAt + tags.length;
+    const size = clustersFrom + clusters * MB;
+    const pieces: Array<[number, Buffer]> = [
+      [0, header],
+      [header.length, ebml(0x18538067, size - segmentAt)],
+      [segmentAt, tags],
+    ];
+    for (let k = 0; k < clusters; k++)
+      pieces.push([clustersFrom + k * MB, ebml(0x1f43b675, MB - 12)]);
+    const mkv = sparseFile(size, pieces);
+    const patches = locationPatches(mkv.read, mkv.size);
+    const value = segmentAt + tags.indexOf(Buffer.from(LAT));
+    expect(patchedRange(mkv, patches, value, LAT.length).toString('latin1')).toBe(
+      ' '.repeat(LAT.length),
+    );
+    // The budget did run out on the clusters.
+    expect(mkv.counted.bytes).toBeGreaterThan(100 * MB);
+  });
+
+  it('blanks an MP4’s location found before the budget runs out on the boxes after it', () => {
+    // A faststart MP4 (moov first, with a location), then 2,100 top-level boxes of 100 KB.
+    const ftyp = box('ftyp', Buffer.from('isom\0\0\x02\0isom', 'latin1'));
+    const moov = box('moov', itunesLocation());
+    const pieces: Array<[number, Buffer]> = [
+      [0, ftyp],
+      [ftyp.length, moov],
+    ];
+    let at = ftyp.length + moov.length;
+    for (let k = 0; k < 2100; k++, at += 100 * 1024) {
+      const free = Buffer.alloc(8);
+      free.writeUInt32BE(100 * 1024);
+      free.write('free', 4, 'latin1');
+      pieces.push([at, free]);
+    }
+    const mp4 = sparseFile(at, pieces);
+    const patches = locationPatches(mp4.read, mp4.size);
+    const value = Buffer.from(`+${LAT}${LON}/`, 'latin1');
+    const valueAt = ftyp.length + moov.indexOf(value);
+    expect(patchedRange(mp4, patches, valueAt, value.length).includes(LAT)).toBe(false);
+    expect(mp4.counted.bytes).toBeGreaterThan(100 * 1024 * 1024);
+  });
+
+  it('hashes a PNG’s hidden chunk without reading or hashing its zeros, and skips a cut one', () => {
+    const sig = Buffer.from('89504e470d0a1a0a', 'hex');
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(1, 0);
+    ihdr.writeUInt32BE(1, 4);
+    ihdr.set([8, 0, 0, 0, 0], 8);
+    const start = Buffer.concat([sig, pngChunk('IHDR', ihdr)]);
+    // A text chunk claiming 4 GB in a 73-byte file: nothing to change, and no time spent.
+    const cut = Buffer.alloc(8);
+    cut.writeUInt32BE(0xffffffff);
+    cut.write('tEXt', 4, 'latin1');
+    const tiny = Buffer.concat([
+      start,
+      cut,
+      Buffer.from('Comment\0hi', 'latin1'),
+      pngChunk('IEND', Buffer.alloc(0)),
+    ]);
+    const t = timed(tiny);
+    expect(t.patches).toEqual([]);
+    expect(t.ms).toBeLessThan(200);
+    // Real chunks over 16 MB (a 64 MB one, then one of 2 GB): made private, zeroed, CRC right.
+    for (const len of [64 * 1024 * 1024, 0x7ffffff0]) {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(len);
+      head.write('tEXt', 4, 'latin1');
+      const kw = Buffer.from(`GPSLatitude\0${LAT}`, 'latin1');
+      const at = start.length;
+      const png = sparseFile(at + 12 + len + 12, [
+        [0, start],
+        [at, head],
+        [at + 8, kw],
+        [at + 8 + len, Buffer.from([1, 2, 3, 4])],
+        [at + 12 + len, pngChunk('IEND', Buffer.alloc(0))],
+      ]);
+      const started = performance.now();
+      const patches = locationPatches(png.read, png.size);
+      expect(performance.now() - started).toBeLessThan(200);
+      expect(png.counted.bytes).toBeLessThan(2 * 1024 * 1024);
+      expect(patchedRange(png, patches, at + 4, 4).toString('latin1')).toBe('blNk');
+      expect(patchedRange(png, patches, at + 8, kw.length).equals(Buffer.alloc(kw.length))).toBe(
+        true,
+      );
+      if (len < 0x10000000) {
+        const expected = zlib.crc32(Buffer.concat([Buffer.from('blNk'), Buffer.alloc(len)]));
+        expect(patchedRange(png, patches, at + 8 + len, 4).readUInt32BE()).toBe(expected);
+      }
+    }
+  });
+});
+
+/** IPTC-IIM datasets that name a place (record 2). */
+const PLACE_DATASETS = new Set([26, 27, 90, 92, 95, 100, 101]);
+
 describe('photos', () => {
+  it('blanks the place names in a JPEG’s IPTC (Photoshop’s APP13), in every picture', () => {
+    const picture = jpegWithIptc(EXIF_JPEG);
+    const file = multiPicture(picture, picture);
+    for (const p of PLACES) expect(file.includes(p), p).toBe(true);
+    const bytes = noPlaces(file, [...PLACES, 'California', 'United States', 'USA']);
+    const second = file.length - picture.length;
+    for (const pic of [bytes.subarray(0, second), bytes.subarray(second)]) {
+      // Each place keeps its length, as spaces; the caption, title and the rest stay.
+      expect(iimDatasets(pic)).toEqual(
+        IIM_DATASETS.map(([r, d, v]) => [
+          r,
+          d,
+          r === 2 && PLACE_DATASETS.has(d) ? ' '.repeat(v.length) : v,
+        ]),
+      );
+      // So does what doesn't say where in the XMP kept in Photoshop's resources.
+      for (const k of KEPT) expect(pic.includes(k), k).toBe(true);
+      if (HAVE_VIPS) expect(vipsFields(pic, 'jpg')).toMatch(/width: 400\nheight: 300/);
+    }
+  });
+
   it('blanks location in XMP under any prefix (DJI, IPTC) and the EXIF GPS, nothing else', () => {
     const file = jpegWithXmp(EXIF_JPEG, DJI_XMP);
     for (const p of PLACES) expect(file.includes(p), p).toBe(true);

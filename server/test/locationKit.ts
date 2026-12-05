@@ -69,6 +69,79 @@ export function jpegWithXmp(jpeg: Buffer, xmp: Buffer): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
 }
 
+/** IPTC-IIM datasets as Lightroom writes them, with the places in PLACES and a caption. */
+export const IIM_DATASETS: Array<[record: number, dataset: number, value: string]> = [
+  [1, 90, '\x1b%G'],
+  [2, 0, '\0\x04'],
+  [2, 5, 'Golden hour'],
+  [2, 90, 'Joshua Tree'],
+  [2, 92, 'Hidden Valley'],
+  [2, 95, 'California'],
+  [2, 100, 'USA'],
+  [2, 101, 'United States'],
+  [2, 27, 'Secret Spot'],
+  [2, 120, 'Sunset at camp'],
+];
+
+/** Photoshop image resource (8BIM): its id, an odd-length name (padded) and data (padded). */
+function resource(id: number, data: Buffer, name = ''): Buffer {
+  const head = Buffer.alloc(6);
+  head.write('8BIM', 0, 'latin1');
+  head.writeUInt16BE(id, 4);
+  const pascal = Buffer.concat([Buffer.from([name.length]), Buffer.from(name, 'latin1')]);
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(data.length);
+  return Buffer.concat([
+    head,
+    pascal,
+    Buffer.alloc(pascal.length % 2),
+    size,
+    data,
+    Buffer.alloc(data.length % 2),
+  ]);
+}
+
+/**
+ * A JPEG with an APP13 (Photoshop 3.0) segment right after its start: a resolution resource, the
+ * IPTC-IIM block (these datasets), and XMP as a resource (0x0424).
+ */
+export function jpegWithIptc(jpeg: Buffer, datasets = IIM_DATASETS, xmp = DJI_XMP): Buffer {
+  const iim = Buffer.concat(
+    datasets.map(([record, dataset, value]) => {
+      const v = Buffer.from(value, 'latin1');
+      const h = Buffer.from([0x1c, record, dataset, 0, 0]);
+      h.writeUInt16BE(v.length, 3);
+      return Buffer.concat([h, v]);
+    }),
+  );
+  const app13 = segment(
+    0xed,
+    Buffer.concat([
+      Buffer.from('Photoshop 3.0\0', 'latin1'),
+      resource(0x03ed, Buffer.alloc(16, 1), 'Res'),
+      resource(0x0404, iim),
+      resource(0x0424, xmp),
+    ]),
+  );
+  return Buffer.concat([jpeg.subarray(0, 2), app13, jpeg.subarray(2)]);
+}
+
+/** The IPTC-IIM datasets of a JPEG made by `jpegWithIptc`. */
+export function iimDatasets(jpeg: Buffer): Array<[number, number, string]> {
+  const id = Buffer.from('Photoshop 3.0\0', 'latin1');
+  const seg = jpeg.indexOf(id);
+  // The resolution resource (8BIM, id, "Res" padded, size, 16 bytes), then the IIM's header.
+  let p = seg + id.length + 6 + 4 + 4 + 16 + 6 + 2 + 4;
+  const end = p + jpeg.readUInt32BE(p - 4);
+  const out: Array<[number, number, string]> = [];
+  while (p < end && jpeg[p] === 0x1c) {
+    const len = jpeg.readUInt16BE(p + 3);
+    out.push([jpeg[p + 1]!, jpeg[p + 2]!, jpeg.toString('latin1', p + 5, p + 5 + len)]);
+    p += 5 + len;
+  }
+  return out;
+}
+
 /** The TIFF structure of a JPEG's EXIF segment. */
 export function exifTiff(jpeg: Buffer): Buffer {
   let at = 2;

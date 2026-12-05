@@ -12,11 +12,12 @@ import type { Services } from '../services';
 //   (GPS*, Location*, City, State, Country… under any prefix, so DJI's drone-dji:Gps* too).
 //   PNG text chunks that hold location (ImageMagick's exif:GPS* and its raw profiles) are
 //   blanked or, when compressed, turned into a private chunk type with zeroed data that readers
-//   skip. GIF: location in its XMP block.
+//   skip. GIF: location in its XMP block. JPEG's IPTC block (Photoshop's APP13): place names.
 // - MP4/MOV: QuickTime's location atoms (©xyz, loci) become `free` space, Apple's
 //   com.apple.quicktime.location.* and iTunes-style ©xyz values are blanked, XMP (a `uuid` or
 //   `XMP_` box) as for photos, and the samples of subtitle and telemetry tracks (DJI, GoPro,
-//   Google's camm) are zeroed (not chapter titles). Matroska/WebM: location tags.
+//   Google's camm) are blanked without being read: text becomes spaces, the rest zeros (not
+//   chapter titles). Matroska/WebM: location tags.
 //
 // Not covered (downloaded as uploaded): AVI, MPEG-TS, Ogg and sound files, telemetry in
 // fragmented MP4s and anything after their first fragment, and anything past the limits below.
@@ -24,9 +25,10 @@ import type { Services } from '../services';
 // Nothing here runs any tool: it reads box, chunk and segment headers (bounded) through the
 // store, and every scan is linear in what it reads. It runs on the main thread, so each file
 // also has one budget for the whole scan (bytes read, steps taken, patches made, XMP looked
-// into): when it runs out the scan stops, and what it found until then is still blanked. Work
-// that can't say where a file was taken comes last (subtitle and telemetry samples), so a file
-// that runs out there still has its location atoms and XMP blanked.
+// into): when it runs out the scan stops, and what it found until then is still blanked (each
+// piece as soon as it's found, not after the walk that finds it). Work that can't say where a
+// file was taken comes last (subtitle and telemetry samples), so a file that runs out there
+// still has its location atoms and XMP blanked.
 
 /** Bytes to write over the file's own, at a position: given ones, or `length` copies of `fill`. */
 export type Patch = { at: number; length: number } & ({ bytes: Buffer } | { fill: number });
@@ -367,7 +369,12 @@ function jpegPatches(s: Scan, start = 0, depth = 0): number {
     if (marker === 0xda || marker === 0xd9) break;
     const len = h.readUInt16BE(2);
     if (len < 2) break;
-    if (marker === 0xe1 || marker === 0xe2) {
+    if (marker === 0xed) {
+      const seg = s.bytes(at + 4, len - 2);
+      if (seg.toString('latin1', 0, PHOTOSHOP_ID.length) === PHOTOSHOP_ID) {
+        photoshopPatches(s, seg, at + 4);
+      }
+    } else if (marker === 0xe1 || marker === 0xe2) {
       // What the segment is, from its start; the rest is read only when it's looked into.
       const head = s.bytes(at + 4, Math.min(len - 2, 64));
       const id = (x: string) => head.toString('latin1', 0, x.length) === x;
@@ -395,6 +402,57 @@ function jpegPatches(s: Scan, start = 0, depth = 0): number {
     at += 2 + len;
   }
   return at;
+}
+
+const PHOTOSHOP_ID = 'Photoshop 3.0\0';
+/** Photoshop image resources' signatures ("8BIM", and a few older programs' own). */
+const RESOURCE_TYPES = new Set(['8BIM', 'PHUT', 'AgHg', 'DCSR']);
+/**
+ * IPTC-IIM datasets (record 2) that name a place: content location code and name, city,
+ * sub-location, province or state, country code and country.
+ */
+const IIM_PLACES = new Set([26, 27, 90, 92, 95, 100, 101]);
+
+/**
+ * A JPEG's APP13 (Photoshop image resources, `seg` at `base` in the file): the place names in
+ * its IPTC-IIM block become spaces (same length), and its XMP and EXIF resources are blanked as
+ * elsewhere. A resource or dataset that doesn't add up ends the walk, leaving the rest as it is
+ * (so does an IIM dataset with an extended length).
+ */
+function photoshopPatches(s: Scan, seg: Buffer, base: number): void {
+  let p = PHOTOSHOP_ID.length;
+  while (p + 12 <= seg.length) {
+    s.spend();
+    if (!RESOURCE_TYPES.has(seg.toString('latin1', p, p + 4))) return;
+    const id = seg.readUInt16BE(p + 4);
+    // A Pascal name, padded to an even length; then the data's size, the data, padded too.
+    const name = 1 + seg[p + 6]!;
+    const sizeAt = p + 6 + name + (name % 2);
+    if (sizeAt + 4 > seg.length) return;
+    const size = seg.readUInt32BE(sizeAt);
+    const data = sizeAt + 4;
+    if (data + size > seg.length) return;
+    if (id === 0x0404) iimPatches(s, seg, data, data + size, base);
+    else if (id === 0x0424) xmpPatches(s, seg.subarray(data, data + size), base + data);
+    else if (id === 0x0422) tiffPatches(s, seg.subarray(data, data + size), base + data);
+    p = data + size + (size % 2);
+  }
+}
+
+/** IPTC-IIM datasets in seg[from..to): each place's value becomes spaces. */
+function iimPatches(s: Scan, seg: Buffer, from: number, to: number, base: number): void {
+  for (let p = from; p + 5 <= to;) {
+    s.spend();
+    if (seg[p] !== 0x1c) return;
+    const record = seg[p + 1]!;
+    const dataset = seg[p + 2]!;
+    const len = seg.readUInt16BE(p + 3);
+    if (len & 0x8000 || p + 5 + len > to) return;
+    if (record === 2 && IIM_PLACES.has(dataset) && len > 0) {
+      s.add(fillAt(base + p + 5, len, 0x20));
+    }
+    p += 5 + len;
+  }
 }
 
 /** The pictures' offsets in a JPEG's MPF index (from its MP entries). */
@@ -433,6 +491,8 @@ function pngPatches(s: Scan): void {
     const len = h.readUInt32BE(0);
     const type = h.toString('latin1', 4, 8);
     if (type === 'IEND') break;
+    // A chunk that runs past the file's end (its CRC with it): left as it is, and the walk ends.
+    if (at + 12 + len > s.size) break;
     const text = type === 'tEXt' || type === 'zTXt' || type === 'iTXt';
     if (type === 'eXIf' || text) {
       const data = at + 8;
@@ -478,23 +538,63 @@ function pngText(s: Scan, type: string, data: number, len: number): boolean {
   return false;
 }
 
-/** A PNG chunk's CRC (over its type and data) once the patches are applied. */
+/**
+ * A PNG chunk's CRC (over its type and data) once the patches are applied. Zeroed stretches
+ * aren't read or hashed byte by byte (a hidden chunk can be gigabytes).
+ */
 function pngCrc(s: Scan, at: number, len: number, patches: Patch[]): Buffer {
   let crc = 0;
   const STEP = 1024 * 1024;
   for (let pos = at + 4; pos < at + 8 + len; pos += STEP) {
+    s.spend();
     const n = Math.min(STEP, at + 8 + len - pos);
-    // Zeroed whole: no need to read it.
     const zeroed = patches.some(
       (p) => 'fill' in p && p.fill === 0 && p.at <= pos && p.at + p.length >= pos + n,
     );
-    const piece = zeroed ? Buffer.alloc(n) : Buffer.from(s.bytes(pos, n));
+    if (zeroed) {
+      crc = crc32Zeros(crc, n);
+      continue;
+    }
+    const piece = Buffer.from(s.bytes(pos, n));
     patchInto(piece, pos, patches);
     crc = zlib.crc32(piece, crc);
   }
   const out = Buffer.alloc(4);
   out.writeUInt32BE(crc);
   return out;
+}
+
+// CRC-32 of a run of zeros in O(log n), as zlib's crc32_combine: appending n zero bytes
+// multiplies the (uncomplemented) register by x^(8n) modulo the CRC's polynomial.
+const CRC_POLY = 0xedb88320;
+
+/** a·b modulo the CRC's polynomial (bit-reflected, as the CRC's register). */
+function crcMultiply(a: number, b: number): number {
+  let m = 0x80000000;
+  let p = 0;
+  for (;;) {
+    if (a & m) {
+      p ^= b;
+      if ((a & (m - 1)) === 0) break;
+    }
+    m >>>= 1;
+    b = b & 1 ? (b >>> 1) ^ CRC_POLY : b >>> 1;
+  }
+  return p >>> 0;
+}
+
+/** x^(2^k) modulo the polynomial, for k = 0..31 (then they repeat). */
+const X2N: number[] = [];
+for (let k = 0, p = 0x40000000; k < 32; k++, p = crcMultiply(p, p)) X2N.push(p);
+
+/** The CRC-32 `crc` continued over `n` zero bytes. */
+function crc32Zeros(crc: number, n: number): number {
+  // x^(8n): 8n's bits, from x^(2^3).
+  let p = 0x80000000;
+  for (let k = 3; n > 0; n = Math.floor(n / 2), k++) {
+    if (n % 2) p = crcMultiply(X2N[k % 32]!, p);
+  }
+  return ~crcMultiply(p, ~crc >>> 0) >>> 0;
 }
 
 /** WebP chunks looked at (an animation has one per frame before its metadata). */
@@ -597,14 +697,14 @@ function boxesIn(s: Scan, data: Buffer, from: number, to: number): Box[] {
 }
 
 /**
- * The top-level boxes of a file, from their headers only. A movie's stop at its first fragment
+ * The top-level boxes of a file, from their headers only, each as soon as it's read (so one
+ * found before the budget runs out is still looked into). A movie's stop at its first fragment
  * after `moov` (a fragmented recording: the rest is fragments, one header read each).
  */
-function topBoxes(s: Scan, movie = false): Box[] {
-  const out: Box[] = [];
+function* topBoxes(s: Scan, movie = false): Generator<Box> {
   let at = 0;
   let moov = false;
-  while (at + 8 <= s.size && out.length < 10000) {
+  for (let n = 0; at + 8 <= s.size && n < 10000; n++) {
     s.spend();
     const h = s.bytes(at, 16);
     if (h.length < 8) break;
@@ -619,10 +719,9 @@ function topBoxes(s: Scan, movie = false): Box[] {
     const type = h.toString('latin1', 4, 8);
     if (movie && moov && type === 'moof') break;
     moov ||= type === 'moov';
-    out.push({ type, at, head, size });
+    yield { type, at, head, size };
     at += size;
   }
-  return out;
 }
 
 /** A box's whole bytes (only for metadata boxes of sensible size). */
@@ -632,7 +731,13 @@ const XMP_UUID = 'be7acfcb97a942e89c71999491e3afac';
 
 /** HEIC/AVIF: the Exif item's GPS block, and location in an XMP item. */
 function heifPatches(s: Scan): void {
-  const meta = topBoxes(s).find((b) => b.type === 'meta');
+  let meta: Box | undefined;
+  for (const b of topBoxes(s)) {
+    if (b.type === 'meta') {
+      meta = b;
+      break;
+    }
+  }
   if (!meta || meta.size > MAX_META) return;
   const data = s.bytes(meta.at, meta.size);
   // A full box: version and flags after the header.
@@ -734,10 +839,25 @@ function trackId(s: Scan, t: Track): number {
   return at + 4 <= tkhd.at + tkhd.size ? data.readUInt32BE(at) : -1;
 }
 
+/** A text sample's 2-byte length (shared: a subtitle track has one per cue). */
+const textLengths = new Map<number, Buffer>();
+function textLength(n: number): Buffer {
+  const len = Math.min(n, 0xffff);
+  let b = textLengths.get(len);
+  if (!b) {
+    if (textLengths.size > 4096) textLengths.clear();
+    b = Buffer.alloc(2);
+    b.writeUInt16BE(len);
+    textLengths.set(len, b);
+  }
+  return b;
+}
+
 /**
  * A subtitle or telemetry track's samples (`data`: its top-level box's bytes), blanked in place,
- * found from its sample table (sizes, chunks and their offsets in the file). Text samples (a
- * 2-byte length, then the text) keep their length and get spaces; anything else is zeroed.
+ * found from its sample table (sizes, chunks and their offsets in the file), without reading
+ * them. Text samples (a 2-byte length, then the text and style boxes) become all text, all
+ * spaces; anything else is zeroed.
  */
 function trackPatches(s: Scan, data: Buffer, trak: Box): void {
   const child = (b: Box | undefined, type: string, skip = 0) =>
@@ -831,8 +951,10 @@ function trackPatches(s: Scan, data: Buffer, trak: Box): void {
         }
         s.spend();
         const size = fixed || sizeOf(sample);
-        const len = Math.min(s.u8(at) * 256 + s.u8(at + 1), size - 2);
-        if (len > 0) s.add(fillAt(at + 2, len, 0x20));
+        // Not read (a cue every frame would cost a block each): its length becomes the whole
+        // sample's and the rest spaces, so its text and any style boxes become blank text.
+        if (size >= 2) s.add(put(at, textLength(size - 2)), fillAt(at + 2, size - 2, 0x20));
+        else if (size === 1) s.add(fillAt(at, 1));
         at += size;
       }
     }
@@ -1000,7 +1122,13 @@ function matroskaPatches(s: Scan): void {
   if (!segment || segment.id !== EBML.segment) return;
   const start = segment.data;
   const end = segment.size < 0 ? s.size : Math.min(s.size, start + segment.size);
-  const tagsAt = new Set<number>();
+  // Tags looked into (from the walk or the index), each once, as soon as they're found.
+  const done = new Set<number>();
+  const tagsAt = (at: number) => {
+    if (done.has(at)) return;
+    done.add(at);
+    tagsPatches(s, at);
+  };
   // The segment's own elements, skipping clusters by their size (an unknown size ends the walk:
   // the index, read first, still points at the tags). Once the index has pointed at the tags,
   // the walk ends at the first cluster: the rest is video, one header read each.
@@ -1010,7 +1138,7 @@ function matroskaPatches(s: Scan): void {
     const e = ebmlAt(get, at);
     if (!e || e.size < 0) break;
     if (e.id === EBML.cluster && indexed) break;
-    if (e.id === EBML.tags) tagsAt.add(at);
+    if (e.id === EBML.tags) tagsAt(at);
     else if (e.id === EBML.seekHead && e.size <= MAX_META) {
       const buf = s.bytes(e.data, e.size);
       for (const seek of children(s, buf, 0, buf.length)) {
@@ -1019,38 +1147,40 @@ function matroskaPatches(s: Scan): void {
         const id = kids.find((k) => k.id === EBML.seekId);
         const pos = kids.find((k) => k.id === EBML.seekPosition);
         if (id && pos && uint(buf, id.data, id.size) === EBML.tags) {
-          tagsAt.add(start + uint(buf, pos.data, pos.size));
+          tagsAt(start + uint(buf, pos.data, pos.size));
           indexed = true;
         }
       }
     }
     at = e.data + e.size;
   }
-  for (const at of tagsAt) {
-    const e = ebmlAt(get, at);
-    if (!e || e.id !== EBML.tags || e.size < 0 || e.size > MAX_META) continue;
-    const buf = s.bytes(e.data, e.size);
-    const simple = (from: number, to: number, place: boolean, depth: number) => {
-      if (depth > 8) return;
-      const kids = children(s, buf, from, to);
-      const name = kids.find((k) => k.id === EBML.tagName);
-      const here =
-        place ||
-        (!!name &&
-          /location|gps|latitude|longitude|coordinates|xyz/i.test(
-            buf.toString('utf8', name.data, name.data + name.size),
-          ));
-      for (const k of kids) {
-        if (here && (k.id === EBML.tagString || k.id === EBML.tagBinary) && k.size > 0) {
-          s.add(fillAt(e.data + k.data, k.size, k.id === EBML.tagString ? 0x20 : 0));
-        } else if (k.id === EBML.simpleTag) simple(k.data, k.data + k.size, here, depth + 1);
-      }
-    };
-    for (const tag of children(s, buf, 0, buf.length)) {
-      if (tag.id !== EBML.tag) continue;
-      for (const k of children(s, buf, tag.data, tag.data + tag.size)) {
-        if (k.id === EBML.simpleTag) simple(k.data, k.data + k.size, false, 0);
-      }
+}
+
+/** The location tags' values in the Tags element at `at` (if it is one). */
+function tagsPatches(s: Scan, at: number): void {
+  const e = ebmlAt((p) => s.u8(p), at);
+  if (!e || e.id !== EBML.tags || e.size < 0 || e.size > MAX_META) return;
+  const buf = s.bytes(e.data, e.size);
+  const simple = (from: number, to: number, place: boolean, depth: number) => {
+    if (depth > 8) return;
+    const kids = children(s, buf, from, to);
+    const name = kids.find((k) => k.id === EBML.tagName);
+    const here =
+      place ||
+      (!!name &&
+        /location|gps|latitude|longitude|coordinates|xyz/i.test(
+          buf.toString('utf8', name.data, name.data + name.size),
+        ));
+    for (const k of kids) {
+      if (here && (k.id === EBML.tagString || k.id === EBML.tagBinary) && k.size > 0) {
+        s.add(fillAt(e.data + k.data, k.size, k.id === EBML.tagString ? 0x20 : 0));
+      } else if (k.id === EBML.simpleTag) simple(k.data, k.data + k.size, here, depth + 1);
+    }
+  };
+  for (const tag of children(s, buf, 0, buf.length)) {
+    if (tag.id !== EBML.tag) continue;
+    for (const k of children(s, buf, tag.data, tag.data + tag.size)) {
+      if (k.id === EBML.simpleTag) simple(k.data, k.data + k.size, false, 0);
     }
   }
 }
