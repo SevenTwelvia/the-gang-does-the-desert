@@ -23,7 +23,7 @@ import {
   type Client,
   type TestApp,
 } from './helpers';
-import { DJI_XMP, PLACES, exifTiff, imagemagickPng, jpegWithXmp } from './locationKit';
+import { DJI_XMP, PLACES, blanked, exifTiff, imagemagickPng, jpegWithXmp } from './locationKit';
 import { at, createTrip } from './moneyKit';
 
 // Media's processing jobs (design/briefs/MEDIA-BUILD.md "Processing") with the real libvips and
@@ -384,6 +384,7 @@ describe.skipIf(!HAVE_TOOLS)('photos', () => {
   it('reads EXIF, turns the picture upright and makes WebP copies with no metadata', async () => {
     await start();
     const id = addUpload(ids.mari, EXIF_JPEG, { name: 'IMG_1234.JPG' });
+    const uploadedFile = item(id).original_file_id!;
     await photos();
     const row = item(id);
     expect(row).toMatchObject({
@@ -414,9 +415,18 @@ describe.skipIf(!HAVE_TOOLS)('photos', () => {
       expect(fields).not.toMatch(/exif|gps|orientation/i);
       expect(fields).toMatch(/width: 300\nheight: 400/);
     }
-    // The original is kept as uploaded, and downloads with its own name (without its location:
-    // see "downloads").
-    expect(stored(fileOf(id, 'original')!.file_id).equals(EXIF_JPEG)).toBe(true);
+    // The original's location is removed on upload (requirements §7): it's stored as uploaded
+    // but with its GPS blanked (same length, camera data kept), the upload as it came is gone,
+    // and the hash stays the uploaded file's (above), so the same file is still a duplicate.
+    const kept = stored(fileOf(id, 'original')!.file_id);
+    expect(blanked(EXIF_JPEG).patches).toBeGreaterThan(0);
+    expect(kept.equals(blanked(EXIF_JPEG).bytes)).toBe(true);
+    expect(kept.equals(EXIF_JPEG)).toBe(false);
+    expect(kept.includes('TestCam')).toBe(true);
+    expect(blanked(kept).bytes.equals(kept)).toBe(true);
+    expect(row.location_stripped_at).toBe(t.clock.now());
+    expect(row.original_file_id).not.toBe(uploadedFile);
+    expect(t.s.files.row(uploadedFile)).toBeUndefined();
     const original = await get(mari, `/api/media/items/${id}/original`);
     expect(original.status).toBe(200);
     expect(original.bytes.length).toBe(EXIF_JPEG.length);
@@ -521,11 +531,10 @@ describe.skipIf(!HAVE_TOOLS)('photos', () => {
     const theoCopy = addUpload(ids.theo, EXIF_JPEG, { name: 't.jpg' });
     const mariCopy = addUpload(ids.mari, EXIF_JPEG, { name: 'm.jpg' });
     const ownerCopy = addUpload(ids.owner, EXIF_JPEG, { name: 'o.jpg' });
-    const theoOriginal = item(theoCopy).original_file_id!;
     await photos();
-    // Theo can't see the hidden one: his upload stays, with its original.
+    // Theo can't see the hidden one: his upload stays, with its original (without location).
     expect(item(theoCopy)).toMatchObject({ status: 'ready', duplicate_of: null });
-    expect(t.s.files.row(theoOriginal)).toBeDefined();
+    expect(t.s.files.row(item(theoCopy).original_file_id!)).toBeDefined();
     for (const copy of [mariCopy, ownerCopy]) {
       expect(item(copy)).toMatchObject({
         status: 'duplicate',
@@ -754,6 +763,59 @@ describe.skipIf(!HAVE_TOOLS)('videos', () => {
     await videos();
     expect(item(audio).status).toBe('failed');
     expect(item(junk).status).toBe('failed');
+  });
+});
+
+describe.skipIf(!HAVE_TOOLS)('location removed on upload', () => {
+  it('stores a video without its location, once, and still knows the file as uploaded', async () => {
+    await start();
+    const sha = crypto.createHash('sha256').update(smallVideo).digest('hex');
+    const video = addUpload(ids.mari, smallVideo, { type: 'video', name: 'IMG_0002.MOV' });
+    const uploaded = item(video).original_file_id!;
+    await videos();
+    const row = item(video);
+    expect(row.status).toBe('ready');
+    expect(row.sha256).toBe(sha);
+    expect(row.original_file_id).not.toBe(uploaded);
+    expect(t.s.files.row(uploaded)).toBeUndefined();
+    const kept = stored(row.original_file_id!);
+    expect(kept.length).toBe(smallVideo.length);
+    expect(smallVideo.includes('+34.0000-116.0000')).toBe(true);
+    expect(kept.includes('+34.0000-116.0000')).toBe(false);
+    expect(kept.includes('Secret spot')).toBe(true);
+    // The same file picked again is still a duplicate (by the uploaded file's hash).
+    const again = addUpload(ids.theo, smallVideo, { type: 'video', name: 'copy.mov' });
+    await videos();
+    expect(item(again)).toMatchObject({ status: 'duplicate', duplicate_of: video });
+  });
+
+  it('leaves a file without a location as it came', async () => {
+    await start();
+    const id = addUpload(ids.mari, pngFile, { mime: 'image/png' });
+    const uploaded = item(id).original_file_id!;
+    await photos();
+    expect(item(id)).toMatchObject({ status: 'ready', original_file_id: uploaded });
+    expect(item(id).location_stripped_at).toBe(t.clock.now());
+    expect(stored(uploaded).equals(pngFile)).toBe(true);
+  });
+
+  it('strips only once: a retried job keeps the stripped copy and the uploaded hash', async () => {
+    await start();
+    const sha = crypto.createHash('sha256').update(EXIF_JPEG).digest('hex');
+    const id = addUpload(ids.mari, EXIF_JPEG);
+    const row = item(id);
+    const { stripLocation } = await import('../src/media/strip');
+    const first = await stripLocation(t.s, row);
+    expect(first.sha256).toBe(sha);
+    // As if the job stopped here and ran again from the stored row.
+    const second = await stripLocation(t.s, item(id));
+    expect(second).toEqual({ fileId: first.fileId, sha256: sha });
+    await photos();
+    expect(item(id)).toMatchObject({
+      status: 'ready',
+      sha256: sha,
+      original_file_id: first.fileId,
+    });
   });
 });
 

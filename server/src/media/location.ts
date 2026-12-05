@@ -2,10 +2,11 @@ import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 import type { Services } from '../services';
 
-// Where a photo or video was taken, left out of downloads. Originals are kept as uploaded (§12),
-// so duplicates still match and nothing is re-encoded; when one is downloaded (alone or in a
-// zip), the bytes that say where it was taken are blanked on the way out, keeping the file's
-// length and layout (so Range and the zip's length worked out up front still hold):
+// Where a photo or video was taken (requirements §7: "GPS location is removed on upload"). The
+// bytes that say where are blanked in place, keeping the file's length and layout, with nothing
+// re-encoded: once on upload (strip.ts stores the original again this way), and again whenever
+// an original is downloaded, alone or in a zip, in case it's downloaded before it's processed
+// (the same length, so Range and the zip's length worked out up front still hold):
 //
 // - JPEG (and the extra pictures of a multi-picture JPEG), PNG, WebP, HEIC/AVIF: the EXIF GPS
 //   block is emptied (its entries and values zeroed), and location fields in XMP are blanked

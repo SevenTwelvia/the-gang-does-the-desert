@@ -8,6 +8,7 @@ import { getTrip, tz } from '../trips/repo';
 import { getMediaItem, type MediaRow } from './access';
 import { mediaChanged } from './events';
 import { onItemReady } from './ready';
+import { stripLocation } from './strip';
 import {
   INPUT_FORMATS,
   NO_METADATA,
@@ -290,10 +291,13 @@ export async function openOriginal(
     mediaChanged(s, row.trip_id);
     return null;
   }
-  const got = await decryptWithHash(s, row.original_file_id, path.join(dir, name));
+  // Its location goes first, for good (strip.ts); the hash stays the uploaded file's.
+  const stripped = await stripLocation(s, row);
+  const got = await decryptWithHash(s, stripped.fileId, path.join(dir, name));
   if (!got) throw new NotMedia('The upload is gone.');
-  if (dropIfDuplicate(s, row, got.sha256)) return null;
-  return { sha256: got.sha256, sniffed };
+  const sha256 = stripped.sha256 ?? got.sha256;
+  if (dropIfDuplicate(s, row, sha256)) return null;
+  return { sha256, sniffed };
 }
 
 // ---- libvips ----

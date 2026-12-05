@@ -30,6 +30,8 @@ export interface MediaRow {
   original_mime: string;
   original_size: number;
   sha256: string | null;
+  /** When the original's location was removed (strip.ts); null: not yet. */
+  location_stripped_at: number | null;
   width: number | null;
   height: number | null;
   duration_ms: number | null;

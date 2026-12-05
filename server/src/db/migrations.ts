@@ -856,4 +856,13 @@ export const migrations: Migration[] = [
           AND json_extract(data, '$.mediaId') IN (SELECT id FROM media_items);
     `,
   },
+  {
+    version: 9,
+    name: 'media-strip-location',
+    sql: /* sql */ `
+      -- GPS location is removed on upload (requirements §7): when each original was rewritten
+      -- without it, so a retried job doesn't do it twice (sha256 stays the uploaded file's).
+      ALTER TABLE media_items ADD COLUMN location_stripped_at INTEGER;
+    `,
+  },
 ];
