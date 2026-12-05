@@ -1,7 +1,7 @@
 # The Gang Does the Desert — Requirements & Decisions
 
-_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Build under way: accounts, invites and passkeys, trips and weather, and Money are done; see docs/HANDOFF.md._
-_Last updated: 2026-12-05 (the owner kept the Money defaults; defaults set while building Chat added to section 12)_
+_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Build under way: accounts, invites and passkeys, trips and weather, Money and Chat are done; see docs/HANDOFF.md._
+_Last updated: 2026-12-05 (the owner kept the Money and Chat defaults)_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
 
@@ -333,7 +333,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Comments** on a pool can be deleted by their writer and the pool's managers. Right after deleting there's an Undo; deleted comments are erased after 30 days.
 - **Automatic chat posts** for money updates, and New pool's "Post in chat" switch: built with Chat (below).
 
-**Set while building Chat (Dec 5, milestone 4):**
+**Set while building Chat (Dec 5, milestone 4; the owner kept all of them, Dec 5):**
 
 - **Guest windows:** a guest sees the messages written from when they RSVP'd going until the end of the window's last day (a week after the trip, camp time; admins move it in Trip setup). Switching to "not going" ends that window, reading included (they aren't on the trip), and going again starts a new one from then. After a window ends on its date they can still read what was in it (they keep their trip for good) but can't post, react, vote or pin. Automatic posts about a trip show to a guest only if they can see that trip. Mentions and notifications reach a guest only inside their window.
 - **What one message holds:** text, or text with up to 10 photos and videos, or one voice note, GIF, sticker, poll or live location.
