@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather) and 3 (Money) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money default (Dec 5). Milestone 4 (Chat) is built on `ccr-9ca18d5f-vlrjvk`, waiting to be merged; its new defaults (requirements §12, "Set while building Chat") are waiting for the owner's veto. No NAS test install has been tried yet.
+Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather), 3 (Money) and 4 (Chat) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money and Chat default (Dec 5). The `edge` image with ffmpeg and whisper.cpp built and published on GitHub (Dec 5). **Milestone 5 (Media) is built** on `ccr-67a3db5f-o9a2or`, not merged yet: its PR is SevenTwelvia/the-gang-does-the-desert#5; it needs the owner's look at the new Media defaults in requirements §12, and the image built on GitHub once merged. The owner chose to strip GPS location on upload (Dec 5). No NAS test install has been tried yet (owner, Dec 5).
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv, then build milestone 5: Media."*
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv (there is no main), then build milestone 6: Prizes and the ceremony."* (If Media isn't merged yet, merge PR #5 first: check its CI and the image build, and update this file with the merge commit.)
 
 ## Where things are
 
@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is merged too (SevenTwelvia/the-gang-does-the-desert#3, merge commit `82e4cc9`). |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is merged too (SevenTwelvia/the-gang-does-the-desert#3, merge commit `82e4cc9`). Milestone 4's branch, `ccr-9ca18d5f-vlrjvk`, is merged too (SevenTwelvia/the-gang-does-the-desert#4, merge commit `be7df90`). Milestone 5 is built on `ccr-67a3db5f-o9a2or`, in review as SevenTwelvia/the-gang-does-the-desert#5 (not merged yet). |
 
 ## What's done
 
@@ -90,30 +90,56 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Tested: 614 unit and server tests, and 83 end-to-end tests (31 new Chat tests in `chat.spec.ts` and `chat-extras.spec.ts`, plus the chat screens and sheets, and dark desktop chat, in the layout checks).
   - New defaults are listed in requirements §12 ("Set while building Chat") for the owner to veto.
 
+- **Milestone 5: Media** (Dec 5, on `ccr-67a3db5f-o9a2or`):
+  - Each trip's photos and videos on a timeline by camp day, sorted by capture time (camera date, the video's own recording time, else the file's), with filters (who uploaded, who's in it, hashtags, favorites, photos or videos) and search. Guests see only their trips' Media.
+  - Uploads at full quality (up to 10 GB a file), resumable, photos first, from the Upload screen, Home's upload card, or by dragging files onto Media or Home on a computer. A queue on the phone (IndexedDB) survives reloads and no signal, skips duplicates (SHA-256, "Already uploaded by …"), refuses RAW files, runs in one tab per person, and asks to pick a file again when the phone couldn't keep it. "Change trip" moves dropped files for 10 seconds.
+  - Processing on the NAS: photos (JPEG, PNG, WebP, HEIC/HEIF, AVIF, GIF) get a 2,048-pixel WebP and a thumbnail with no camera data; videos get HLS streams at 360p/720p/1080p (up to the original's size) with a poster. Originals are stored with their location removed on upload (and blanked again on download).
+  - ffmpeg, ffprobe, Whisper and the photo tools run as their own users (one per job lane, 569–572) through small setuid helpers that can only lower privileges, with time limits, process limits and everything a tool leaves behind killed and removed (requirements §13).
+  - The viewer: captions and hashtags (the uploader), tags with alerts, favorites and Best of (2+ favorites), reactions, comments with Undo, keys and swipes, Download original, Share to chat, Set as trip cover, Hide, Delete (30 days in Recently deleted), and private take-down requests (Hide · Delete · Keep it). Videos play through hls.js, or natively on Apple browsers.
+  - Select mode downloads up to 500 as a zip in day folders ("Trip/Day N - …/HHMM Nickname - name"), or the whole trip. The Media tab badge counts others' new items. A daily digest (7 PM camp time) and alerts for comments, tags and take-downs, also shown at the top of Media for people without push.
+  - Chat photos and videos sent with "Also add to Media" show in Media and follow their message (unsend, restore). Home (during and after a trip), Past trip, Profile ("N uploads"), Search's Media tab and Trip setup ("Pick from Media", the most-favorited fallback cover) have their Media parts.
+  - Built in waves by workflows: the server, then the screens and the upload queue, then the e2e tests and an adversarial review (40 findings, 37 confirmed and fixed), then four more review rounds of those fixes until they came back nearly dry (15, 9, 7, then 2 confirmed: the sandbox's group isolation, location blanking that crafted files could freeze or slip past, repeated tag alerts, the queue across tabs, queued requests going out as someone who signed in later), each finding checked by a skeptic.
+  - Tested: 855 unit and server tests (plus 18 sandbox tests that run with the real helpers, in CI as root and as a non-root user), and 111 end-to-end tests (26 new Media tests in `media.spec.ts` and `media-more.spec.ts`, plus the Media screens and sheets in the layout checks, desktop and dark).
+  - New defaults are listed in requirements §12 ("Set while building Media" and "Finer points of Media") for the owner to veto.
+
 ## Next steps
 
-1. **Owner:** read requirements §12, "Set while building Chat", and veto anything. Merge `ccr-9ca18d5f-vlrjvk`. Then try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
    2. ~~trips, Home and weather~~ (done)
    3. ~~Money~~ (done)
    4. ~~Chat~~ (done)
-   5. Media
+   5. ~~Media~~ (built; merge pending)
    6. Prizes and the ceremony
    7. Desert Wrapped
 3. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
 
+## Known risks from milestone 5
+
+- **The image with the four media users and helpers hasn't been built yet.** The Dockerfile compiles the helpers and the image workflow checks each one (`--check`) and the setuid list, but the cloud session can't run Docker's `apt-get`; GitHub builds it when the branch is merged. Check that run, then a real upload on the test install.
+- **The NAS install must drop `no-new-privileges`, and must not use `group_add`** (SETUP explains why). If either is there, photos and videos wait on "Processing…" and the log says what to change.
+- **Location is removed on upload** (the owner's call, Dec 5): each original is stored again without it before processing, and the upload as it came is deleted. Items uploaded before this change (none outside test installs) keep their location in storage, but downloads still blank it.
+- **Some formats keep their location** (§12, "Location removal, the limits"): AVI, MPEG-TS, Ogg, telemetry in fragmented MP4s, and files past the scan limits or each file's scan budget (128 MB read, 4 million steps, 500,000 places blanked, a subtitle cue taking two; what was found until then is still blanked). Subtitle and telemetry cues are blanked without being read, so a drone's cue on every frame costs no reads. Phones and drones don't write these with a location as far as we know.
+- **The media conversions' work folders aren't closed per media user**: they're open to all four (01733) and protected by their random names, because a tool would inherit any group the app is in.
+- **HDR videos aren't tone-mapped**: an iPhone HDR video converts, but its colours may look flat or washed out. Non-square-pixel videos (rare, from old cameras) may look stretched.
+- ~~**The upload queue doesn't read `Retry-After`**~~ Fixed in the milestone 5 review: the queue pauses as a whole for the server's `Retry-After`, and the server counts only accepted uploads and sends the real time left.
+- **The upload queue runs in one tab only** (a Web Lock plus a BroadcastChannel); it is unit-tested with faked tabs, but two real tabs (and a tab closing mid-upload) haven't been tried in a browser.
+- **Cancelling an upload leaves its unfinished upload on the server** until clean-up throws it away after 48 hours without a piece.
+- **Real phones haven't tried uploads**: HEIC from an iPhone, a long 4K video, the app being closed mid-upload, and Share-to-app aren't proven on devices. The e2e tests use Chromium with generated files.
+- **Waiting for Prizes:** "Nominate for Photo of the Trip" and "Use as prize evidence" are left out of the viewer until milestone 6.
+
 ## Known risks from milestone 4
 
-- **The Docker image with ffmpeg and whisper.cpp hasn't been built here** (the cloud session can't reach Debian's mirrors). GitHub builds it; the first `edge` build after merging will show whether the whisper.cpp build and the model download (checked by its SHA-1, the only hash whisper.cpp publishes) work. The image build's time limit is now 45 minutes.
-- **Converting media runs as the app's own user.** ffmpeg and Whisper get a private temp folder, a minimal environment and time limits, but requirements §13 asks for a separate unprivileged user; do that with Media, which converts far more.
+- **The Docker image with ffmpeg and whisper.cpp** couldn't be built in the cloud session, but GitHub built it when milestone 4 was merged (Dec 5, run 47534119663, about 5 minutes): whisper.cpp v1.9.6 compiled and `whisper-cli --help` ran, the `small.en` model downloaded and passed its SHA-1 check, ffmpeg installed, and `edge` (also `sha-be7df90`) was published. Transcribing a real voice note on the NAS is still untried.
+- ~~**Converting media runs as the app's own user.**~~ Done in milestone 5: ffmpeg, Whisper and the photo tools run as their own users (see "Known risks from milestone 5").
 - **Link previews have only met the fakes.** The real fetcher's address guard is unit-tested, but it has never fetched a real page from the internet. Try a few links on the test install.
 - **Whisper on the NAS:** small.en takes a few seconds per minute of audio on a modern CPU, longer on an old one. Language and thread count aren't settings yet.
 - **GIPHY from phones** hasn't been tried with a real key. Check search, trending and the "Powered by GIPHY" mark on the test install.
 - **A message is marked read 0.4 s after it shows**, so closing the app right away leaves it unread.
 - **Screen readers hear the hidden file pickers** as extra buttons in the composer.
 - **A message is marked read only up to the first unread one that hasn't been on screen**, but when the chat was opened at an older message (`?m=`) unread messages above it can still be passed over: the read point is one number. A server-side cap (`upToId`) would close it.
-- **Waiting for later milestones:** "Also add to Media" is remembered with each photo and video, for Media to pick up. Nominating a chat message for Quote of the Trip comes with Prizes (add it to the message actions).
+- **Waiting for later milestones:** Nominating a chat message for Quote of the Trip comes with Prizes (add it to the message actions).
 
 ## Known risks from milestone 3
 
@@ -205,3 +231,21 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **Chat order is written time, then arrival** (`compareMessages`); unread counts and receipts use arrival (`seq`). Never sort by id.
   - **Guests see by written time**: anything that lists messages must go through `visibleSql` / `canSeeMessage` in `chat/access.ts`, and answer 404 (not 403) for what they can't see.
   - **ffmpeg must be installed** for the server tests (the CI job installs it); Whisper is faked by `server/test/fixtures/fake-whisper.mjs`, which must stay executable.
+- Building (learned in milestone 5):
+  - **Media tools run as four users, one per lane** (`media` 569 to `media4` 572), through four setuid helpers (`/opt/sandbox/media-sandbox`, `-1`, `-2`, `-3`), so two conversions running at once can't reach each other. `helperFor()` in `server/src/media/tools.ts` picks the helper from the job's lane (`currentLane()`, an AsyncLocalStorage set by the job runner). Startup checks every helper and refuses two that run as the same user. A new heavy lane needs its own user and helper (Dockerfile, both workflows, `SANDBOX_SLOTS`).
+  - **The helpers are setuid to the media user, not root**, so `cap_drop: ALL` and `read_only: true` stay, but Docker's `no-new-privileges` must be off, or conversions wait (the log says so).
+  - **The sandbox tests need the real helpers:** CI compiles and installs them in `/opt/sandbox-test` (plus two that share a user, for the refusal test). Without them `sandbox.test.ts` skips those tests; locally build them as in `.github/workflows/checks.yml`.
+  - **`hls-*` chunks are kept out of the precache** (`web/vite.config.ts`), like MapLibre's worker: hls.js loads only when a video plays.
+  - **Chromium answers `canPlayType('application/vnd.apple.mpegurl')` with "maybe"**, so don't use it to pick native HLS: `playsHlsNatively()` (`screens/media/video.ts`) uses native HLS only on Apple's browsers or without MediaSource. Our single-file byte-range playlists are only proven through hls.js and Safari.
+  - **Class names collide across screens:** the chat already styles `.media-tile` and `.drop-zone` globally, so Media's are `.mtile*` and `.media-drop*`. Check `styles/chat.css` before naming a class.
+  - **The upload queue holds dropped files** for 10 seconds (`MediaQueue.hold`) so "Change trip" can still move them (`moveTo`); tests that drop files and expect uploads at once must wait the hold out or change trip first.
+  - **Going offline on purpose logs failed requests**; tests that use `context.setOffline` filter those (`offlineProblems()` in `e2e/media-more.spec.ts`) and nothing else.
+  - **Real processing in tests needs libvips (`libvips-tools`, with HEIC support) and ffmpeg** in both the server and e2e jobs; test photos and videos are made in the test (`ffmpeg -f lavfi`, `pngBytes`) or come from `server/test/fixtures/`.
+  - **`kill(-1, …)` returns 0 even when every process refused (EPERM)**, so "kill until ESRCH" never ends. The sandbox helper's reaper kills as the media user, then checks `/proc` for that user's live processes.
+  - **A tool inherits the app's supplementary groups** (the setuid helper can't drop them without `CAP_SETGID`), so work folders can't be closed per lane by group: they're 01733 with inputs 0644 for every media user, protected by their random names. The helpers refuse (exit 126) while the app is in another media user's group, so never add `group_add` to the YAML; CI's second sandbox run (`setpriv --groups`) proves the refusal.
+  - **Location goes on upload, and again on download** (`server/src/media/strip.ts`, `location.ts`): `openOriginal` calls `stripLocation` first, which rewrites the original as a new stored file (the store's chunks can't be rewritten in place: that would reuse a nonce), swaps it in, deletes the upload, and sets `location_stripped_at` so a retried job doesn't do it twice; `sha256` stays the uploaded file's. Downloads blank in place again (same length, so Range and zip sizes hold). Never send an original through `/api/files` (it refuses originals). It runs on the main thread, so every scan must stay linear and bounded (no `indexOf` from each match to the end, no regex that can backtrack over the text), and within the file's one budget (`Scan`): count every loop with `spend()`, read only through the `Scan`, and keep patches with `add`/`addAll`, never `push(...list)` (past about 125,000 arguments it throws). The patches are flattened so none overlap; `location.test.ts` times crafted XMP and crafted sample tables, pictures and recordings (big ones made on demand with `sparseFile`). Its files are built byte by byte in `locationKit.ts`, since CI has no exiftool or ImageMagick.
+  - **Tag alerts are remembered in `media_tag_alerts`**, not looked up in `notifications` (maintenance prunes read alerts after 180 days).
+  - **`exiftool -o out -overwrite_original in` moves `in`:** never point it at a fixture.
+  - **Queued requests say who they're for** (`x-dg-user`, `RequestOptions.as` in `api/client.ts`, `httpTransport(…, as)`): Media uploads, the duplicate check, saving an item, chat uploads and chat sends. A mismatch is a 401, so anything new that sends later on someone's behalf should carry it too.
+  - **The upload queue runs in one tab per person** (Web Lock `dg-media-queue:<userId>` and BroadcastChannel `dg-media-queue`); other tabs show it and hand it their files. Each e2e person has their own browser context, so tests aren't affected, but a second page in the same context doesn't run the queue. A tab taking over holds what other tabs send until it runs the queue. Followers keep files they added until a `state` shows them finished, or a running tab that showed or acknowledged them (`took`) leaves them out (removed). A running tab that hasn't shown them yet (each `state` carries `leader`, new on every takeover) gets them again, up to 5 times per running tab; one showing a `needs-file` entry whose file a follower has gets a `repick` with the file. Taps in a tab that is taking over wait in `held` until it runs the queue.
+  - **Saving an upload the server threw away answers 404 on the `uploadId` field**; the web queue uploads the file again only then, not on a missing trip's 404.

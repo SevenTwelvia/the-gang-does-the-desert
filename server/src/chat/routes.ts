@@ -30,7 +30,7 @@ import { whisperReady } from '../config';
 import { tx } from '../db';
 import { badRequest, conflict, forbidden, parse, tooMany } from '../http/errors';
 import type { Services } from '../services';
-import { currentTrip, dates, toLite } from '../trips/repo';
+import { canSeeTrip, currentTrip, dates, toLite } from '../trips/repo';
 import type { UserRow } from '../users/repo';
 import {
   activeViewers,
@@ -73,6 +73,12 @@ import {
   seeThread,
   sendMessage,
 } from './send';
+import {
+  createChatItems,
+  messageCovers,
+  messageMediaChanged,
+  restoreChatItems,
+} from '../media/chatLink';
 
 const DAY = 24 * 3_600_000;
 /** Reactions one person may leave on one message. */
@@ -173,6 +179,7 @@ function hiddenRoot(m: ChatMessage): ChatMessage {
     location: null,
     preview: null,
     system: null,
+    media: null,
     pinned: null,
     bookmarked: false,
     seenCount: null,
@@ -311,6 +318,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     const mine = m.author_id === v.user.id;
     if (!mine && !v.admin) throw forbidden('Only the writer or an admin can delete a message.');
     const now = s.now();
+    const covers = messageCovers(s, m.id);
     change(s, m, () => {
       s.db
         .prepare('UPDATE messages SET deleted = ?, deleted_at = ?, deleted_by = ? WHERE id = ?')
@@ -319,6 +327,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       indexMessage(s.db, m.id);
     });
     if (m.kind === 'location') endLocation(s, m.id, now);
+    // Its photos and videos in Media leave with it (until it's restored).
+    messageMediaChanged(s, m.id, covers);
     return message(v, m.id);
   });
 
@@ -337,6 +347,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
           : 'Only the writer or an admin can restore it.',
       );
     }
+    const covers = messageCovers(s, m.id);
     change(s, m, () => {
       s.db
         .prepare(
@@ -347,6 +358,32 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     });
     // Videos and voice notes wait in the trash; converting carries on now.
     if (m.kind === 'voice' || m.kind === 'media') kickMedia(s);
+    messageMediaChanged(s, m.id, covers);
+    return message(v, m.id);
+  });
+
+  /**
+   * "Add to Media" from the actions sheet: the writer adds a sent message's photos and videos
+   * to the current trip's Media (those not already there).
+   */
+  app.post('/api/chat/messages/:id/add-to-media', async (req): Promise<ChatMessage> => {
+    const v = viewer(req);
+    const m = liveMessage(s, v, msgId(req));
+    if (m.author_id !== v.user.id) throw forbidden('Only the writer can add these to Media.');
+    if (m.kind !== 'media') throw badRequest('Only photos and videos go to Media.');
+    const trip = currentTrip(s.db);
+    if (!trip || !canSeeTrip(s.db, v.user, trip, v.now)) {
+      throw conflict('There’s no trip of yours to add them to.');
+    }
+    const marked = s.db
+      .prepare(
+        'UPDATE message_attachments SET add_to_media = 1 WHERE message_id = ? AND add_to_media = 0',
+      )
+      .run(m.id);
+    // Ones the writer deleted in Media come back from its trash; already made items change
+    // nothing; the message updates either way ("Also in Media").
+    const restored = restoreChatItems(s, m.id, v.user.id);
+    if (!createChatItems(s, m.id) && !restored && marked.changes) change(s, m, () => undefined);
     return message(v, m.id);
   });
 

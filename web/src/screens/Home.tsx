@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   addDays,
@@ -12,6 +13,7 @@ import {
   weekdayShort,
   type AppNotification,
   type HomeData,
+  type HomeMedia,
   type RoutePreview,
   type Trip,
   type WeatherReport,
@@ -21,6 +23,7 @@ import {
   CalendarPlus,
   Car,
   ChevronRight,
+  CloudUpload,
   Moon,
   Pencil,
   ShieldCheck,
@@ -37,15 +40,20 @@ import {
   usePeople,
   useWeather,
 } from '../api/queries';
+import { LinkAlertCard } from '../components/AlertCard';
 import { Avatar } from '../components/art';
 import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
-import { alertLink, alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
-import { campTime, deg, formatAgo, formatSpan, listNames, plural } from '../lib/format';
+import { alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
+import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
+import { useMediaQueue } from '../lib/mediaQueue';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
 import { useWide } from './chat/ui';
 import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
+import { MediaTileLink, tileLabel } from './media/Tile';
+import { bestOfList } from './media/timeline';
+import { UploadDropCard } from './media/uploadCard';
 import { MoneyCard } from './money/HomeCard';
 import { usePushControls } from './pushControls';
 import { roleLine } from './shared';
@@ -85,54 +93,6 @@ function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone
       }
     >
       {body}
-    </Banner>
-  );
-}
-
-/**
- * A money alert, as it was sent (people without push see them only here): when it came, and the
- * way to what it's about. Opening it, or the X, marks it read.
- */
-function MoneyAlertCard({
-  n,
-  now,
-  onDone,
-}: {
-  n: AppNotification;
-  now: number;
-  onDone: () => void;
-}) {
-  const { title, body } = alertText(n, now);
-  const to = alertLink(n);
-  return (
-    <Banner
-      tone="info"
-      title={title}
-      action={
-        <button
-          type="button"
-          className="icon-button"
-          onClick={onDone}
-          aria-label={`Dismiss: ${title}`}
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
-      }
-    >
-      <p>{body}</p>
-      <div className="banner-foot">
-        <span className="footnote">{formatAgo(n.createdAt, now)}</span>
-        {to ? (
-          <Link
-            to={to}
-            className="card-link banner-link"
-            aria-label={`Open: ${title}`}
-            onClick={onDone}
-          >
-            Open <ChevronRight size={16} aria-hidden="true" />
-          </Link>
-        ) : null}
-      </div>
     </Banner>
   );
 }
@@ -180,7 +140,10 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
         </p>
         <h1 className="large-title">That’s a wrap</h1>
         <p className="callout">{tripDates(trip.startDate, trip.endDate, { year: true })}</p>
-        <p className="footnote">{plural(trip.rsvp.going.length, 'person', 'people')} went</p>
+        <p className="footnote">
+          {trip.rsvp.going.length} went
+          {home.media?.count ? ` · ${photosAndVideos(home.media.count)}` : ''}
+        </p>
       </>
     );
   }
@@ -294,17 +257,22 @@ function GettingThere({ trip }: { trip: Trip }) {
   );
 }
 
-/** During the trip: conditions at camp first. */
-function RightNow({ trip, now }: { trip: Trip; now: number }) {
+/** During the trip: conditions at camp first, then the quick actions (`tiles`). */
+function RightNow({ trip, now, tiles }: { trip: Trip; now: number; tiles: ReactNode }) {
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
   const r = weather.data;
-  if (!trip.offRamp) return <TripForecast trip={trip} />;
-  if (!r)
-    return weather.isPending ? (
-      <Spinner label="Loading the weather" />
-    ) : (
-      <TripForecast trip={trip} />
+  if (!trip.offRamp || !r) {
+    return (
+      <>
+        {trip.offRamp && weather.isPending ? (
+          <Spinner label="Loading the weather" />
+        ) : (
+          <TripForecast trip={trip} />
+        )}
+        {tiles}
+      </>
     );
+  }
   const today = todayIn(trip.timeZone, now);
   const day = r.days.find((d) => d.date === today);
   const tomorrow = r.days.find((d) => d.date === addDays(today, 1));
@@ -359,6 +327,7 @@ function RightNow({ trip, now }: { trip: Trip; now: number }) {
           ) : null}
         </span>
       </Link>
+      {tiles}
       {day ? (
         <div className="list" aria-label="Tonight and tomorrow">
           <RowLink
@@ -415,9 +384,10 @@ function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
           {line ? ` · ${line}` : ''}
         </span>
         <span className="footnote muted">
-          Photos, winners and Desert Wrapped arrive with those parts of the app.
+          Winners and Desert Wrapped arrive with those parts of the app.
         </span>
       </Link>
+      {home.media ? <HomeBestOf media={home.media} year={tripYear(trip)} /> : null}
       <MoneyCard home={home} />
       <NextTrip home={home} />
     </>
@@ -432,7 +402,7 @@ function NextTrip({ home }: { home: HomeData }) {
       <strong>Next trip: not announced yet</strong>
       <p className="callout muted">
         {trip
-          ? `Home keeps this recap until the next trip is created; then Home counts down to it.`
+          ? `Home keeps this recap and uploads go to ${trip.name} until it’s created; then Home counts down to it.`
           : 'Once a trip is created, Home counts down to it with the forecast and directions.'}
       </p>
       {home.canCreateTrip ? (
@@ -451,6 +421,89 @@ function NextTrip({ home }: { home: HomeData }) {
   );
 }
 
+/** "1 photo or video", "486 photos & videos". */
+function photosAndVideos(n: number): string {
+  return n === 1 ? '1 photo or video' : `${n.toLocaleString('en-US')} photos & videos`;
+}
+
+/** During the trip: "Upload · 3 waiting to upload" among the quick actions. */
+function UploadTile({ media }: { media: HomeMedia }) {
+  const queue = useMediaQueue();
+  const waiting = queue.waiting;
+  return (
+    <Link
+      to={`/media/upload?trip=${encodeURIComponent(media.tripId)}`}
+      className="card home-tile"
+      aria-label={waiting ? `Upload · ${waiting} waiting to upload` : 'Upload photos and videos'}
+    >
+      <span className="home-tile-title">
+        <CloudUpload size={20} aria-hidden="true" className="accent" />
+        Upload
+      </span>
+      {waiting ? (
+        <span className="home-tile-sub home-tile-lines is-unread">
+          <span>{waiting} waiting</span>
+          <span>to upload</span>
+        </span>
+      ) : (
+        <span className="home-tile-sub">
+          {media.count ? `${media.count.toLocaleString('en-US')} so far` : 'Photos & videos'}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** After the trip: the top of Best of (Home-After mockup), "See all" opening Best of. */
+function HomeBestOf({ media, year }: { media: HomeMedia; year: string }) {
+  const location = useLocation();
+  if (!media.bestOf.length) return null;
+  // The viewer steps through Best of, and Close comes back here (requirements §12).
+  const list = bestOfList(media.bestOf, location.pathname + location.search);
+  return (
+    <section className="best-strip" aria-labelledby="home-best-h">
+      <div className="best-strip-head">
+        <div>
+          <h2 id="home-best-h">Best of {year}</h2>
+          <span className="footnote muted">Most-favorited photos & videos</span>
+        </div>
+        <Link
+          to={`/media/best?trip=${encodeURIComponent(media.tripId)}`}
+          className="card-link best-strip-link"
+          aria-label={`See all of Best of ${year}`}
+        >
+          See all <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+      <div className="best-strip-row">
+        {media.bestOf.slice(0, 4).map((t, i) => (
+          <MediaTileLink
+            key={t.id}
+            tile={t}
+            state={list}
+            className={i === 0 ? 'best-tile-wide' : 'best-tile'}
+            label={tileLabel(t, { favoritesCount: true })}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Computers: drop photos and videos on Home's upload card (Desktop-Home mockup). */
+function HomeUploadCard({ home }: { home: HomeData }) {
+  const navigate = useNavigate();
+  const wide = useWide();
+  const trip = home.current;
+  if (!wide || !home.media || !trip || home.mode === 'none') return null;
+  return (
+    <UploadDropCard
+      trip={{ id: home.media.tripId, name: trip.name, startDate: trip.startDate }}
+      onChosen={(t) => void navigate(`/media/upload?trip=${encodeURIComponent(t.id)}`)}
+    />
+  );
+}
+
 function TripContent({ home, now }: { home: HomeData; now: number }) {
   const trip = home.current;
   // Computers show the newest chat messages in a card; phones have the Chat tab and tile.
@@ -459,8 +512,15 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
   if (home.mode === 'during') {
     return (
       <>
-        <RightNow trip={trip} now={now} />
-        {wide ? null : <ChatTile />}
+        <RightNow
+          trip={trip}
+          now={now}
+          tiles={
+            wide ? null : (
+              <ChatTile before={home.media ? <UploadTile media={home.media} /> : null} />
+            )
+          }
+        />
         <GettingThere trip={trip} />
         <LiveLocations />
         {wide ? <ChatCard /> : null}
@@ -541,7 +601,7 @@ export function Home() {
         {moneyAlerts.length ? (
           <section className="stack-sm" aria-label="Money alerts">
             {moneyAlerts.map(({ n, ids }) => (
-              <MoneyAlertCard
+              <LinkAlertCard
                 key={n.id}
                 n={n}
                 now={now}
@@ -659,6 +719,8 @@ export function Home() {
             ) : null}
           </div>
         </div>
+
+        {data ? <HomeUploadCard home={data} /> : null}
 
         <p className="footnote center home-note">
           <ShieldCheck size={14} aria-hidden="true" className="inline-icon" /> Private to the gang.

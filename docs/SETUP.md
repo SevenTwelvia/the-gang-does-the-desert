@@ -156,6 +156,32 @@ Photos, videos and voice notes are stored encrypted like everything else. Videos
 - Before updating, take a manual snapshot: **Datasets**, `desert-gang`, **Create Snapshot**.
 - **No updates during trip week** (the release freeze).
 - To stay on a particular version, edit the app and change `:latest` at the end of the image line to a version number like `:1.2.0`. To move a test install over to releases, change `:edge` to `:latest` the same way. Going back to an *older* version after an update can fail if the update changed the database; restore the snapshot from before the update instead, and tell the developer.
+- **Once, for the Media version:** if you installed the app before Media came out, edit the app's YAML and delete these two lines near the end, then save (see the next section for why):
+
+  ```yaml
+      security_opt:
+        - no-new-privileges:true
+  ```
+
+  Until you do, photos and videos stay on "Processing…", chat videos and voice notes wait too, and the app's logs say "Media conversion is waiting: the container can't switch to the media user". Nothing is lost: they're converted as soon as the line is gone.
+
+- **Once, for the Media fixes:** edit the app's YAML and make two small changes, then save:
+  1. Under `tmpfs:`, change the line `- /tmp` to `- /tmp:size=256m`. Change the line that's there; don't add a second `tmpfs:` (TrueNAS refuses a YAML with two).
+  2. Add this line under the `cap_drop` list, at the same indent as `cap_drop`:
+
+     ```yaml
+         pids_limit: 4096
+     ```
+
+  If you added `group_add` lines for an earlier test version, delete them (the `group_add:` line and the four numbers under it). Until you do, photos and videos stay on "Processing…" and the app's logs say "Media conversion is waiting: the container can't run the media tools as their own users".
+
+### Media tools run as their own user
+
+ffmpeg, Whisper and the photo tools read files people upload, so the app runs them as separate users (`media`, number 569, and three more, 570 to 572, one for each kind of conversion) that can't read the master key, the database or the stored files. A booby-trapped photo or video then can't reach anyone's data, or spy on another conversion running at the same time. To switch to those users, the app uses small helper programs in the image (the only ones there allowed to change users; they can only give up rights, never gain them). Docker's `no-new-privileges` option blocks that switch, which is why the YAML no longer has it. Keep `read_only: true` and `cap_drop: ALL`: they still apply, and the helper relies on the app's files being read-only.
+
+Each conversion works in a folder with a random name that the media users can write in but can't list. The app must not be in the media users' groups (no `group_add` in the YAML): the tools would inherit those groups and could then open each other's folders, so with them the helpers refuse and conversions wait. `pids_limit` caps the processes in the container (each media user may run 512), so a booby-trapped file can't fork-bomb the NAS, and the `tmpfs` line keeps `/tmp` small.
+
+The app also makes the `desert-gang` dataset's top folder `drwx--x--x` (others may pass through to the app's work folder, not look inside), and its database and files readable by the app's user only. If the app's logs say it couldn't set a folder's permissions, give the `apps` user ownership of the dataset (**Datasets**, `desert-gang`, **Edit Permissions**).
 
 ## Owner tools
 
@@ -189,7 +215,8 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | Setting | What it's for |
 |---|---|
 | `GIPHY_API_KEY` | GIF search in chat ([step 11](#11-chat)). A free key from developers.giphy.com. It allows about 100 searches an hour for the whole group. |
-| `WHISPER_MODEL` | Rarely needed: a different Whisper model file for voice-note transcripts (a `ggml-*.bin` file on the `desert-gang` dataset, given as its path inside the app, like `/data/models/ggml-medium.en.bin`). Bigger models are more accurate and slower. The app comes with English `small.en`. Set it to `off` to turn transcripts off. |
+| `WHISPER_MODEL` | Rarely needed: a different Whisper model file for voice-note transcripts (a `ggml-*.bin` file on the `desert-gang` dataset, given as its path inside the app, like `/data/models/ggml-medium.en.bin`). Bigger models are more accurate and slower. The app comes with English `small.en`. Set it to `off` to turn transcripts off. Whisper runs as the `media` user, so the file must be readable by everyone (`chmod 644`, and `755` on its folder). |
+| `MEDIA_SANDBOX` | Leave it out. The image sets it to its helper (`/opt/sandbox/media-sandbox`), which runs ffmpeg, Whisper and the photo tools as the separate `media` user ([Media tools run as their own user](#media-tools-run-as-their-own-user)). `off` runs them as the app's own user instead: only if the helper can't work on your NAS, and tell the developer. |
 | `ORS_API_KEY` | The driving route preview on **Getting there** (miles and time from you to the off-ramp). A free key from openrouteservice.org (sign up, then **Dashboard**, **Tokens**). Without it, the maps-app buttons and the straight-line distance still work. |
 | `ALLOWED_HOSTS` | Only answer on these addresses, comma-separated, like `desert.yourdomain.com,desert.other.gg`. Empty means any. |
 | `TRUSTED_PROXIES` | Only if NPM runs somewhere other than your home network. By default the app trusts proxies on private addresses. |
@@ -209,5 +236,6 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | "Route previews aren't set up on this server yet" | Add `ORS_API_KEY` (Optional settings) and restart the app. |
 | The GIF picker shows only House GIFs | Add `GIPHY_API_KEY` ([step 11](#11-chat)) and restart the app. If it says "Search limit reached", the free key's hourly searches are used up; they come back within the hour. |
 | No link previews | The NAS couldn't reach that website, or the page doesn't offer a preview. Check the app's **Logs**. |
+| Photos, videos or voice notes stay on "Processing…", and the logs say "Media conversion is waiting" | Delete the `no-new-privileges` lines from the app's YAML ([Updating](#updating)) and save. |
 | A video stays on "Processing…" or voice notes have no transcript | Check the app's **Logs** for `ffmpeg` or `whisper` errors. Very long videos take a while; the app tries each one a few times. |
 | "Desert Gang is unavailable" | The app is locked: see [Restoring the master key](#restoring-the-master-key). The logs say exactly what's missing. |

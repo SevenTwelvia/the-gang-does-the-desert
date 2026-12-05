@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import Fastify, { LogController, type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import fastifyCookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
@@ -14,6 +15,8 @@ import { registerSearchRoutes } from './chat/search';
 import { HttpError } from './http/errors';
 import { maskUrl, registerSecurity } from './http/security';
 import { registerLiveRoutes } from './live/routes';
+import { registerMediaDownloadRoutes } from './media/download';
+import { registerMediaRoutes } from './media/routes';
 import { registerMoneyRoutes } from './money/routes';
 import type { PushTransport } from './notifications/push';
 import { registerNotificationRoutes } from './notifications/routes';
@@ -91,6 +94,16 @@ export async function buildApp(
   registerSecurity(app, s);
   registerAuthLoader(app, s);
 
+  // HEAD answers with a GET's headers only. Fastify reads a stream to the end and throws it away
+  // for HEAD, which for an original or a whole trip's zip means decrypting gigabytes for nothing
+  // (and nothing stops it): the stream is dropped unread instead, its headers (Content-Length,
+  // Content-Range) kept.
+  app.addHook('onSend', async (req, _reply, payload) => {
+    if (req.method !== 'HEAD' || !(payload instanceof Readable)) return payload;
+    payload.destroy();
+    return Readable.from([]);
+  });
+
   // Short access log for API calls only (tokens masked, no bodies).
   app.addHook('onResponse', async (req, reply) => {
     if (!req.url.startsWith('/api/') || req.url === '/api/health') return;
@@ -146,6 +159,8 @@ export async function buildApp(
     registerAssetRoutes(api, s);
     registerSearchRoutes(api, s);
     registerUploadRoutes(api, s);
+    registerMediaRoutes(api, s);
+    registerMediaDownloadRoutes(api, s);
   });
 
   const webDir = s.config.webDir;

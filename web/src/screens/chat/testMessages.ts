@@ -38,6 +38,7 @@ export function msg(over: Partial<ChatMessage> & { id: string }): ChatMessage {
     reactions: [],
     attachments: [],
     voice: null,
+    media: null,
     gif: null,
     sticker: null,
     poll: null,

@@ -2,7 +2,7 @@
 // location ("Mojave Mo · Live · 12 mi out · 2 min ago", opening it in the chat); on computers,
 // before and during the trip, a Chat card with the newest messages and an Open link.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChatMessage, MessagePage } from '@dg/shared/client';
@@ -18,11 +18,12 @@ import { liveChip, unreadText } from './homeChat';
 const LATEST = ['chat', 'home-latest'] as const;
 
 /** The Chat tile among Home's quick actions during the trip. */
-export function ChatTile() {
+export function ChatTile({ before }: { before?: ReactNode } = {}) {
   const badge = useChatBadge();
   const unread = badge.data?.unread ?? 0;
   return (
     <section className="home-tiles" aria-label="Quick actions">
+      {before}
       <Link
         to="/chat"
         className="card home-tile"

@@ -10,6 +10,8 @@ import { ToastProvider } from './session';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/chat.css';
+import './styles/media.css';
+import './styles/media-upload.css';
 
 applyAppearance(storedAppearance());
 listenForInstallPrompt();

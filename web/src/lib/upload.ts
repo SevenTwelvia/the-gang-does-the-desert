@@ -8,12 +8,15 @@ import type { UploadStatus } from '@dg/shared/client';
 import { ApiError } from '../api/client';
 
 export interface UploadMeta {
-  purpose: 'chat' | 'voice';
+  purpose: 'chat' | 'voice' | 'media';
   mime: string;
   size: number;
   width?: number;
   height?: number;
   durationMs?: number;
+  /** Media uploads: the trip it goes to, and the file's name (kept for downloads). */
+  tripId?: string;
+  name?: string;
 }
 
 /** Talking to the server; each call throws an ApiError when it fails. */
@@ -35,7 +38,11 @@ export class Conflict extends Error {
 const OFFLINE = 'Can’t reach the app right now. Check your connection and try again.';
 
 /** The real transport, over fetch (any fetch, so tests can pass their own). */
-export function httpTransport(fetcher: typeof fetch = (...a) => fetch(...a)): UploadTransport {
+export function httpTransport(
+  fetcher: typeof fetch = (...a) => fetch(...a),
+  /** The person uploading: the server refuses (401) if someone else has signed in since. */
+  as?: string,
+): UploadTransport {
   const call = async (
     method: string,
     path: string,
@@ -45,6 +52,7 @@ export function httpTransport(fetcher: typeof fetch = (...a) => fetch(...a)): Up
   ): Promise<UploadStatus> => {
     const headers: Record<string, string> = { 'x-requested-with': 'fetch' };
     if (type) headers['content-type'] = type;
+    if (as) headers['x-dg-user'] = as;
     let res: Response;
     try {
       res = await fetcher(path, {
@@ -73,10 +81,14 @@ export function httpTransport(fetcher: typeof fetch = (...a) => fetch(...a)): Up
       const e = (data as { error?: { code?: string; message?: string } } | null)?.error;
       if (res.status >= 502 && res.status <= 504)
         throw new ApiError(res.status, 'network', OFFLINE);
+      // "Too many uploads": how long the server asks to wait (seconds), as api/client.ts reads it.
+      const retry = Number(res.headers.get('retry-after'));
       throw new ApiError(
         res.status,
         (e?.code ?? 'server_error') as ApiError['code'],
         e?.message ?? 'The upload didn’t go through.',
+        undefined,
+        Number.isFinite(retry) && retry > 0 ? retry : undefined,
       );
     }
     return data as UploadStatus;

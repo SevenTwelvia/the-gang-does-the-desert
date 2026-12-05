@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DB } from '../db';
 
@@ -13,6 +14,17 @@ import type { DB } from '../db';
  */
 /** 'light' (the default) or a heavy job's own lane name. */
 export type JobLane = string;
+
+const laneOfRun = new AsyncLocalStorage<JobLane>();
+
+/**
+ * The lane of the job this code is running in, or null outside the job queue. The media tools
+ * use it to run each lane's tools as a different user (media/tools.ts), so tools running side by
+ * side can't look into each other's work.
+ */
+export function currentLane(): JobLane | null {
+  return laneOfRun.getStore() ?? null;
+}
 
 export interface JobDef {
   name: string;
@@ -133,7 +145,7 @@ export class JobRunner {
     let timer: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
-        Promise.resolve().then(def.run),
+        laneOfRun.run(def.lane ?? 'light', () => Promise.resolve().then(def.run)),
         new Promise((_, reject) => {
           timer = setTimeout(
             () => reject(new Error(`timed out after ${def.timeoutMs ?? 120_000} ms`)),

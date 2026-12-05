@@ -21,6 +21,7 @@ import type {
 } from '@dg/shared/client';
 import { catchUp, chatApi, chatStateChanged, putMessage } from '../../api/chat';
 import { errorMessage } from '../../api/client';
+import { mediaApi, mediaChanged } from '../../api/media';
 import { setViewing } from '../../lib/live';
 import { useToast } from '../../session';
 import type { ChatExtras } from './extras';
@@ -76,6 +77,12 @@ export function useMessageActions() {
       deleteTranscript: (m: ChatMessage) =>
         run(() => chatApi.deleteTranscript(m.id), 'Transcript deleted'),
       stopLocation: (m: ChatMessage) => run(() => chatApi.stopLocation(m.id)),
+      /** The author adds a sent message's photos and videos to Media. */
+      addToMedia: async (m: ChatMessage) => {
+        const r = await run(() => mediaApi.addChatToMedia(m.id), 'Added to Media');
+        if (r) mediaChanged(client);
+        return r;
+      },
     }),
     [run, client],
   );

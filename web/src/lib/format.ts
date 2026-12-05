@@ -9,6 +9,10 @@ const dateYearFmt = new Intl.DateTimeFormat(undefined, {
 const monthYearFmt = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' });
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
+/** "2028 · Golden Hour": a trip with its year (trip names come back from year to year). */
+export const tripLabel = (t: { startDate: string; name: string }) =>
+  `${t.startDate.slice(0, 4)} · ${t.name}`;
+
 /** "Jan 15" this year, "Jan 15, 2026" otherwise. */
 export function formatDate(ms: number, now: number): string {
   const sameYear = new Date(ms).getFullYear() === new Date(now).getFullYear();

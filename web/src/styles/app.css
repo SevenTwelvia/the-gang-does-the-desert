@@ -661,6 +661,8 @@ button.row:active {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  /* Alerts quote what people wrote: a long word or link wraps instead of widening the screen. */
+  overflow-wrap: anywhere;
 }
 
 .banner-title {

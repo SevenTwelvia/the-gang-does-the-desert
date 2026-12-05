@@ -13,6 +13,8 @@ import {
   ChevronUp,
   CircleCheck,
   HandCoins,
+  Images,
+  ImageOff,
   MapPin,
   Pause,
   PiggyBank,
@@ -25,6 +27,7 @@ import {
   formatClock,
   type ChatAttachment,
   type ChatGif,
+  type ChatMediaRef,
   type ChatMessage,
   type ChatSticker,
   type LinkPreview,
@@ -118,12 +121,82 @@ function MediaTile({ a, single }: { a: ChatAttachment; single: boolean }) {
 export function MediaGrid({ m }: { m: ChatMessage }) {
   const n = m.attachments.length;
   if (!n) return null;
-  return (
+  // Photos and videos also in Media: the first opens there (Media's viewer goes on to the rest).
+  const inMedia = m.attachments.find((a) => a.mediaId)?.mediaId ?? null;
+  const all = m.attachments.every((a) => a.mediaId);
+  const grid = (
     <div className={cx('media-grid', n === 1 ? 'media-one' : n === 2 ? 'media-two' : 'media-many')}>
       {m.attachments.map((a) => (
         <MediaTile key={a.id} a={a} single={n === 1} />
       ))}
     </div>
+  );
+  if (!inMedia) return grid;
+  // The mockup's "Also in Media" pill sits on the grid's top corner.
+  return (
+    <div className="media-grid-wrap">
+      {grid}
+      <Link
+        className="media-also"
+        to={`/media/item/${encodeURIComponent(inMedia)}`}
+        aria-label={
+          n === 1
+            ? `Also in Media: open this ${m.attachments[0]!.type} in Media`
+            : all
+              ? 'Also in Media: open these in Media'
+              : 'Some are also in Media: open them in Media'
+        }
+      >
+        <span className="media-also-pill">
+          <Images size={14} aria-hidden="true" />
+          Also in Media
+        </span>
+      </Link>
+    </div>
+  );
+}
+
+/** A Media item shared with "Share to chat": opens it in Media, or says it's unavailable. */
+export function MediaShareCard({ media }: { media: ChatMediaRef }) {
+  const kind = media.type === 'video' ? 'Video' : 'Photo';
+  if (!media.available) {
+    return (
+      <div className="media-share media-share-gone">
+        <span className="media-share-thumb" aria-hidden="true">
+          <ImageOff size={20} />
+        </span>
+        <span className="media-share-text">
+          <span className="media-share-title">{kind} unavailable</span>
+          <span className="media-share-sub">It was hidden, deleted or is in another trip.</span>
+        </span>
+      </div>
+    );
+  }
+  const caption = media.caption.trim();
+  const length = media.durationMs ? `, ${formatClock(media.durationMs)}` : '';
+  return (
+    <Link
+      className="media-share"
+      to={`/media/item/${encodeURIComponent(media.id)}`}
+      aria-label={`Open ${kind.toLowerCase()} in Media${length}: ${caption || kind}, ${media.tripName}`}
+    >
+      <span className="media-share-thumb">
+        {media.thumb ? <img src={media.thumb} alt="" loading="lazy" /> : null}
+        {media.type === 'video' ? (
+          <span className="media-badge" aria-hidden="true">
+            <Play size={10} fill="currentColor" />
+            {media.durationMs ? formatClock(media.durationMs) : null}
+          </span>
+        ) : null}
+      </span>
+      <span className="media-share-text">
+        <span className="media-share-title">{caption || kind}</span>
+        <span className="media-share-sub">
+          <Images size={12} aria-hidden="true" /> {media.tripName} · Media
+        </span>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" className="media-share-chevron" />
+    </Link>
   );
 }
 

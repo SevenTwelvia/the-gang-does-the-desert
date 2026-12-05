@@ -231,6 +231,13 @@ export function memberCountText(s: Pick<ChatState, 'memberCount' | 'guestCount'>
   return s.guestCount ? `${members} + ${plural(s.guestCount, 'guest')}` : members;
 }
 
+/** The drop overlay's second line: whether dropped photos and videos also go to Media. */
+export function dropNote(addToMedia: boolean): string {
+  return addToMedia
+    ? 'Photos and videos also go to Media · switch that off in the + menu'
+    : 'Chat only · Also add to Media is off';
+}
+
 /** "Jan 9 – Feb 6": from the RSVP (local date) to the window's last day (camp date). */
 export function windowDates(w: Pick<GuestWindow, 'from' | 'lastDay'>): string {
   return `${shortDateFmt.format(w.from)} – ${monthDay(w.lastDay)}`;
@@ -288,6 +295,11 @@ export function messageSummary(m: ChatMessage, meId: string | null = null): stri
     case 'system':
       return m.system ? systemText(m.system, meId) : text();
     default:
+      // A Media item shared to the chat, with no words of its own.
+      if (m.media && !text()) {
+        const kind = m.media.type === 'video' ? 'Video' : 'Photo';
+        return m.media.caption.trim() ? `${kind} · ${m.media.caption.trim()}` : kind;
+      }
       return text();
   }
 }

@@ -164,6 +164,13 @@ export function PersonScreen() {
         />
       </div>
 
+      <dl className="stat-row" aria-label="Stats across all trips in the app">
+        <div>
+          <dt>{p.uploads === 1 ? 'upload' : 'uploads'}</dt>
+          <dd>{p.uploads.toLocaleString('en-US')}</dd>
+        </div>
+      </dl>
+
       <Section title="Payment handles" foot="Money’s Pay buttons use these.">
         <div className="list">
           {handles.length ? (

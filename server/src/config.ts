@@ -39,6 +39,19 @@ const EnvSchema = z.object({
   /** ffmpeg and ffprobe, for converting chat videos and voice notes (ffprobe: next to ffmpeg). */
   FFMPEG_BIN: z.string().optional(),
   FFPROBE_BIN: z.string().optional(),
+  /**
+   * libvips' tools, for Media photos: a folder holding vipsthumbnail and vipsheader, or each
+   * tool's path (default: found on PATH).
+   */
+  VIPS_BIN: z.string().optional(),
+  VIPSTHUMBNAIL_BIN: z.string().optional(),
+  VIPSHEADER_BIN: z.string().optional(),
+  /**
+   * The setuid helper that runs ffmpeg, ffprobe, whisper-cli and the vips tools as the separate
+   * media user (requirements §13): its full path (the image sets it). Empty runs the tools as
+   * the app's own user (development and tests); off turns the helper off on purpose.
+   */
+  MEDIA_SANDBOX: z.string().optional(),
   /** OpenRouteService key, for the in-app route preview (free account). */
   ORS_API_KEY: z.string().optional(),
   /**
@@ -69,6 +82,11 @@ export interface Config {
   whisperModel: string | null;
   ffmpegBin: string;
   ffprobeBin: string;
+  /** libvips' tools (Media photos). */
+  vipsthumbnailBin: string;
+  vipsheaderBin: string;
+  /** The media user's helper (an absolute path), or null to run tools as the app's user. */
+  mediaSandbox: string | null;
   /** Tests only: one address that stands in for every outside service. */
   outsideServicesUrl: string | null;
 }
@@ -90,6 +108,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const outside = e.OUTSIDE_SERVICES_URL?.replace(/\/+$/, '') || null;
   const ffmpegBin = e.FFMPEG_BIN?.trim() || 'ffmpeg';
   const whisperModel = e.WHISPER_MODEL?.trim() || null;
+  const vipsDir = e.VIPS_BIN?.trim() || null;
+  const vips = (name: string, own: string | undefined) =>
+    own?.trim() || (vipsDir ? path.join(vipsDir, name) : name);
+  const sandbox = e.MEDIA_SANDBOX?.trim() || null;
+  if (sandbox && sandbox.toLowerCase() !== 'off' && !path.isAbsolute(sandbox)) {
+    throw new Error('Bad settings: MEDIA_SANDBOX: the helper’s full path, or off');
+  }
   return {
     production,
     port: e.PORT,
@@ -110,6 +135,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     whisperModel: whisperModel && whisperModel.toLowerCase() !== 'off' ? whisperModel : null,
     ffmpegBin,
     ffprobeBin: e.FFPROBE_BIN?.trim() || siblingTool(ffmpegBin, 'ffprobe'),
+    vipsthumbnailBin: vips('vipsthumbnail', e.VIPSTHUMBNAIL_BIN),
+    vipsheaderBin: vips('vipsheader', e.VIPSHEADER_BIN),
+    mediaSandbox: sandbox && sandbox.toLowerCase() !== 'off' ? sandbox : null,
     outsideServicesUrl: outside,
   };
 }

@@ -208,6 +208,22 @@ describe('the upload transport', () => {
     );
   });
 
+  it('says who every request is for, when told (x-dg-user)', async () => {
+    const fetcher = vi.fn(async () => ok(st));
+    const t = httpTransport(fetcher as unknown as typeof fetch, 'user-1');
+    await t.create({ purpose: 'voice', mime: 'audio/webm', size: 10, durationMs: 4000 });
+    await t.status('u1');
+    await t.put('u1', 4, new Blob([new Uint8Array(4)]));
+    const calls = fetcher.mock.calls as unknown as [string, RequestInit][];
+    for (const [, init] of calls) {
+      expect((init.headers as Record<string, string>)['x-dg-user']).toBe('user-1');
+    }
+    const plain = vi.fn(async () => ok(st));
+    await httpTransport(plain as unknown as typeof fetch).status('u1');
+    const [, init] = (plain.mock.calls as unknown as [string, RequestInit][])[0]!;
+    expect((init.headers as Record<string, string>)['x-dg-user']).toBeUndefined();
+  });
+
   it('turns a 409 into the server’s own status', async () => {
     const t = httpTransport((async () => ok(st, 409)) as unknown as typeof fetch);
     const err = await t.put('u1', 0, new Blob(['x'])).catch((e: unknown) => e);
@@ -227,6 +243,19 @@ describe('the upload transport', () => {
     const refused = httpTransport((async () =>
       ok({ error: { code: 'bad_request', message: 'Too big' } }, 413)) as unknown as typeof fetch);
     await expect(refused.status('u1')).rejects.toMatchObject({ status: 413, message: 'Too big' });
+  });
+
+  it('passes on how long a 429 asks to wait', async () => {
+    const t = httpTransport(
+      (async () =>
+        new Response(JSON.stringify({ error: { code: 'rate_limited', message: 'Slow down' } }), {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': '600' },
+        })) as unknown as typeof fetch,
+    );
+    await expect(
+      t.create({ purpose: 'media', mime: 'image/jpeg', size: 10, tripId: 't', name: 'a.jpg' }),
+    ).rejects.toMatchObject({ status: 429, code: 'rate_limited', retryAfter: 600 });
   });
 });
 

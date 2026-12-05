@@ -4,6 +4,7 @@ import { addDays, daysBetween, todayIn } from './dates';
 import type { Person } from './types';
 import type { WeatherAlert } from './weather';
 import type { HomeMoney } from './money';
+import type { HomeMedia } from './media';
 
 export type RsvpStatus = 'going' | 'not_going';
 /** Where a trip is, by camp's calendar. */
@@ -30,6 +31,13 @@ export interface TripCover {
   accentInkDark: string;
   /** The photo's own colour needed darkening (or lightening) to be easy to read. */
   adjusted: boolean;
+  /**
+   * Where it comes from: uploaded in Trip setup, picked from the trip's Media, or (no cover set)
+   * the trip's most-favorited photo, which only changes by favoriting.
+   */
+  source: 'upload' | 'media' | 'favorite';
+  /** The Media item it shows ('media' and 'favorite'). */
+  mediaId: string | null;
 }
 
 export interface TripSummary {
@@ -100,6 +108,8 @@ export interface TripSetupData {
   candidates: PersonLite[];
   /** Guests from other trips an admin can add to this one. */
   otherGuests: PersonLite[];
+  /** Photos and videos in the trip's Media (deleting the trip erases them; the confirmation says how many). */
+  mediaCount: number;
 }
 
 export type HomeMode = 'none' | 'before' | 'during' | 'after';
@@ -118,6 +128,8 @@ export interface HomeData {
   hiddenAlerts: WeatherAlert[];
   /** The money card (current trip) and the Money tab's badge; null with no trip. */
   money: HomeMoney | null;
+  /** The current trip's Media (count and the top of Best of); null with no trip. */
+  media: HomeMedia | null;
 }
 
 export interface RoutePreview {
@@ -171,7 +183,7 @@ export function inAlertWindow(
  * accent text sits on the light or dark page, so each is moved just far enough to read easily
  * (WCAG 4.5:1).
  */
-export function accentFrom(hex: string): Omit<TripCover, 'url'> {
+export function accentFrom(hex: string): Omit<TripCover, 'url' | 'source' | 'mediaId'> {
   const base = /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : '#bf5522';
   const toward = (target: string, against: string) => {
     for (let i = 0; i <= 20; i++) {

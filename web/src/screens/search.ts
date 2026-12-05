@@ -2,35 +2,39 @@
 // their counts, which results each section shows, the words to highlight, the line under a
 // result, and the recent searches kept on this phone (8 per person). Tested in search.test.ts.
 
-import { formatMoney, type SearchResults } from '@dg/shared/client';
+import { dayLabel, formatMoney, type PersonLite, type SearchResults } from '@dg/shared/client';
 
-export type SearchTab = 'all' | 'chat' | 'money' | 'people';
+export type SearchTab = 'all' | 'chat' | 'media' | 'money' | 'people';
 
 /** Results a section shows on the All tab before "See all". */
 export const SECTION_PREVIEW = 3;
 /** Recent searches kept per person. */
 export const RECENT_MAX = 8;
+/** The search field's hint: everything it finds, photos included (Search mockup). */
+export const SEARCH_PLACEHOLDER = 'Chat, photos, pools, people…';
 
 export interface TabOption {
   value: SearchTab;
   label: string;
 }
 
-/** "All 8", "Chat 3", "Money 1", "People 1": the tabs, with how many each holds. */
+/** "All 8", "Chat 3", "Media 2", "Money 1", "People 1": the tabs, with how many each holds. */
 export function searchTabs(r: SearchResults): TabOption[] {
   const chat = r.chat.length;
+  const media = r.media.length;
   const money = r.pools.length;
   const people = r.people.length;
   return [
-    { value: 'all', label: `All ${chat + money + people}` },
+    { value: 'all', label: `All ${chat + media + money + people}` },
     { value: 'chat', label: `Chat ${chat}` },
+    { value: 'media', label: `Media ${media}` },
     { value: 'money', label: `Money ${money}` },
     { value: 'people', label: `People ${people}` },
   ];
 }
 
 export function totalResults(r: SearchResults): number {
-  return r.chat.length + r.pools.length + r.people.length;
+  return r.chat.length + r.media.length + r.pools.length + r.people.length;
 }
 
 export interface SectionPlan<T> {
@@ -184,6 +188,41 @@ export function poolResultLines(
     amount: p.goalCents > 0 ? formatMoney(p.goalCents) : '',
     sub: [who, POOL_MODES[p.mode], trip].filter(Boolean).join(' · '),
   };
+}
+
+/**
+ * "Sandy · Thu, Jan 27 · tagged Tumbleweed": who uploaded it, its day, and what matched when it
+ * wasn't the caption (the people tagged that match, found among the People results, or the
+ * hashtags), plus the trip when it's another one.
+ */
+export function mediaResultLine(
+  hit: SearchResults['media'][number],
+  meId: string,
+  currentTripId: string | null,
+  people: readonly PersonLite[],
+  words: readonly string[],
+): string {
+  const t = hit.item;
+  const who = t.uploader.id === meId ? 'You' : t.uploader.nickname;
+  const lower = words.map((w) => w.toLocaleLowerCase('en').replace(/^#/, ''));
+  let matched: string | null = null;
+  if (hit.matchedIn === 'person') {
+    const names = people
+      .filter((p) => t.tagged.includes(p.id))
+      .map((p) => (p.id === meId ? 'you' : p.nickname));
+    matched = names.length ? `tagged ${names.join(', ')}` : 'people tagged';
+  } else if (hit.matchedIn === 'hashtag') {
+    const tags = t.hashtags.filter((h) => lower.some((w) => h.includes(w)));
+    matched = (tags.length ? tags : t.hashtags).map((h) => `#${h}`).join(' ') || null;
+  }
+  const trip = currentTripId && t.tripId !== currentTripId ? hit.tripName : null;
+  return [who, dayLabel(t.day), trip, matched].filter(Boolean).join(' · ');
+}
+
+/** A result's main line: its caption, or what it is. */
+export function mediaResultTitle(hit: SearchResults['media'][number]): string {
+  const caption = hit.item.caption.trim().split('\n')[0] ?? '';
+  return caption || (hit.item.type === 'video' ? 'Video' : 'Photo');
 }
 
 /** "Member" or "Guest". */

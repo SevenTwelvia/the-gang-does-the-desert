@@ -32,6 +32,8 @@ export interface TripRow {
   offramp_lon: number | null;
   time_zone: string | null;
   cover_file_id: string | null;
+  /** A cover picked from Media (that item can't be deleted while it's the cover). */
+  cover_media_id: string | null;
   accent: string | null;
   /** The guest chat window's last day (YYYY-MM-DD, camp time); null: a week after the trip. */
   guest_chat_end: string | null;
@@ -207,11 +209,49 @@ export function rsvps(db: DB, trip: TripRow, viewer: UserRow, now: number): Trip
   };
 }
 
-export function coverOf(row: TripRow): TripCover | null {
-  if (!row.cover_file_id) return null;
+/**
+ * A trip without a cover of its own shows its most-favorited photo (at least one favorite;
+ * ready, not hidden or deleted, its chat message still there). Everyone who can see the trip
+ * can see that photo, so its file is served to them.
+ */
+export function fallbackCover(
+  db: DB,
+  tripId: string,
+): { mediaId: string; fileId: string; accent: string | null } | null {
+  const row = db
+    .prepare(
+      `SELECT m.id, m.accent, coalesce(d.file_id, t.file_id) AS file_id FROM media_items m
+       JOIN (SELECT media_id, count(*) AS n, max(created_at) AS reached FROM media_favorites
+             GROUP BY media_id) f ON f.media_id = m.id
+       LEFT JOIN media_files d ON d.media_id = m.id AND d.role = 'display'
+       LEFT JOIN media_files t ON t.media_id = m.id AND t.role = 'thumb'
+       WHERE m.trip_id = ? AND m.type = 'photo' AND m.status = 'ready' AND m.hidden_at IS NULL
+         AND m.deleted_at IS NULL AND coalesce(d.file_id, t.file_id) IS NOT NULL
+         AND (m.source = 'upload' OR EXISTS (SELECT 1 FROM messages x WHERE x.id = m.message_id
+           AND x.deleted IS NULL AND x.erased_at IS NULL))
+       ORDER BY f.n DESC, f.reached, m.taken_at, m.id LIMIT 1`,
+    )
+    .get(tripId) as { id: string; accent: string | null; file_id: string } | undefined;
+  return row ? { mediaId: row.id, fileId: row.file_id, accent: row.accent } : null;
+}
+
+/** The trip's cover: its own (uploaded or picked from Media), else its most-favorited photo. */
+export function coverOf(db: DB, row: TripRow): TripCover | null {
+  if (row.cover_file_id) {
+    return {
+      url: `/api/files/${row.cover_file_id}`,
+      ...accentFrom(row.accent ?? '#bf5522'),
+      source: row.cover_media_id ? 'media' : 'upload',
+      mediaId: row.cover_media_id,
+    };
+  }
+  const fallback = fallbackCover(db, row.id);
+  if (!fallback) return null;
   return {
-    url: `/api/files/${row.cover_file_id}`,
-    ...accentFrom(row.accent ?? '#bf5522'),
+    url: `/api/files/${fallback.fileId}`,
+    ...accentFrom(fallback.accent ?? '#bf5522'),
+    source: 'favorite',
+    mediaId: fallback.mediaId,
   };
 }
 
@@ -223,7 +263,7 @@ export function toSummary(db: DB, row: TripRow, now: number): TripSummary {
     endDate: row.end_date,
     timeZone: tz(row),
     status: tripStatus(dates(row), now),
-    cover: coverOf(row),
+    cover: coverOf(db, row),
     goingCount: goingCount(db, row.id),
   };
 }

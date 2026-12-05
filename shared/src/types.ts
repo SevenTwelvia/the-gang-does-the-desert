@@ -38,6 +38,8 @@ export interface PersonProfile extends Person {
   payHandles: PayHandles;
   nicknameHistory: NicknameChange[];
   joinedAt: number;
+  /** Ready photos and videos they uploaded that the viewer can see ("48 uploads"). */
+  uploads: number;
 }
 
 export interface PasskeyInfo {
@@ -175,6 +177,18 @@ export const MONEY_ALERT_TYPES = [
   'money_confirm_nudge',
 ] as const;
 
+/**
+ * Media alerts about one photo or video (comments, tags, take-down requests and their outcomes;
+ * not the daily digest): the Media screen shows the newest unread ones, so people without push
+ * see them too. GET /api/notifications?kind=media lists only these.
+ */
+export const MEDIA_ALERT_TYPES = [
+  'media_comment',
+  'media_tagged',
+  'media_takedown',
+  'media_takedown_done',
+] as const;
+
 export interface AppNotification {
   id: string;
   type:
@@ -198,7 +212,12 @@ export interface AppNotification {
     | 'money_due'
     | 'money_last_call'
     | 'money_debt'
-    | 'money_confirm_nudge';
+    | 'money_confirm_nudge'
+    | 'media_digest'
+    | 'media_comment'
+    | 'media_tagged'
+    | 'media_takedown'
+    | 'media_takedown_done';
   createdAt: number;
   readAt: number | null;
   data: Record<string, unknown>;

@@ -11,6 +11,7 @@ import {
   CaptionsOff,
   CheckCheck,
   Copy,
+  ImagePlus,
   MessagesSquare,
   Pencil,
   Pin,
@@ -51,6 +52,9 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
   };
   const canThread = ui.canPost && live && !ui.inThread && !m.threadId && m.kind !== 'system';
   const transcript = mine && m.voice?.transcript.status === 'done';
+  // The writer's photos and videos that aren't in Media yet.
+  const toMedia =
+    mine && live && m.kind === 'media' && m.attachments.some((a) => a.mediaId === null);
 
   return (
     <Sheet open onClose={onClose} title="Message" closeLabel="Close">
@@ -160,6 +164,17 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
               })}
             />
           ) : null}
+        </div>
+      ) : null}
+
+      {toMedia ? (
+        <div className="list">
+          <RowButton
+            icon={icon(ImagePlus)}
+            title="Add to Media"
+            value="Photos & videos"
+            onClick={then(() => void ui.actions.addToMedia(m))}
+          />
         </div>
       ) : null}
 

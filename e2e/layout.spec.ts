@@ -8,6 +8,7 @@ import {
   openAttachMenu,
   say,
 } from './support/chatExtras';
+import { exifJpeg, makeVideo, uploadApi } from './support/mediaExtras';
 import { newPool, payApi, pngBytes, rsvp, uploadReceipt } from './support/money';
 import { Cast, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
@@ -26,6 +27,10 @@ let pastId: string;
 let firewoodId: string;
 let kitchenId: string;
 let threadId: string;
+/** Media on the upcoming trip (see beforeAll). */
+let photoId: string;
+let videoId: string;
+let theirPhotoId: string;
 
 test.beforeAll(async ({ browser }) => {
   app = await startApp();
@@ -135,6 +140,54 @@ test.beforeAll(async ({ browser }) => {
   await callApi(member.page, 'POST', '/api/chat/read', {
     seq: Math.max(...messages.map((m) => m.seq)),
   });
+
+  // Media on the upcoming trip: a photo with a long caption, long hashtags, both people tagged,
+  // comments and favorites (so it's in Best of); a video; Marisol's photo (Dusty can ask for its
+  // take-down); and one in Recently deleted.
+  const photo = await uploadApi(
+    owner.page,
+    tripId,
+    exifJpeg('IMG_20280127_174112_HDR_PANORAMA.JPG'),
+    {
+      caption:
+        'Golden hour from the ridge above camp, with the whole gang squinting into the sun and the dust',
+      hashtags: ['goldenhour', 'supercalifragilistic_dustridge', 'camp'],
+      tags: [ownerId, memberId],
+    },
+  );
+  photoId = photo.id;
+  for (const [person, body] of [
+    [member, 'Supercalifragilisticexpialidociouslylongwordwithnospacesatall in a comment'],
+    [owner, 'That light! Framing this one for the trailer, no question about it at all.'],
+  ] as const) {
+    await callApi(person.page, 'POST', `/api/media/items/${photoId}/comments`, { body });
+  }
+  for (const person of [owner, member]) {
+    await callApi(person.page, 'PUT', `/api/media/items/${photoId}/favorite`, { on: true });
+  }
+  videoId = (
+    await uploadApi(owner.page, tripId, makeVideo('ridge-walk.mp4', { seconds: 3 }), {
+      caption: 'Walking the ridge at dusk',
+    })
+  ).id;
+  theirPhotoId = (
+    await uploadApi(
+      member.page,
+      tripId,
+      {
+        name: 'cactus.png',
+        mimeType: 'image/png',
+        buffer: await pngBytes(member.page, { width: 900, height: 1200, color: '#2a9d8f' }),
+      },
+      { caption: 'Marisol’s cactus' },
+    )
+  ).id;
+  const blurry = await uploadApi(owner.page, tripId, {
+    name: 'blurry.png',
+    mimeType: 'image/png',
+    buffer: await pngBytes(owner.page, { width: 1600, height: 900, color: '#bc6c25' }),
+  });
+  await callApi(owner.page, 'DELETE', `/api/media/items/${blurry.id}`);
   await member.close();
 });
 
@@ -156,6 +209,16 @@ const moneyScreens = () => [
   `/money/pools/${firewoodId}`,
   `/money/pools/${firewoodId}/edit`,
   `/money/pools/${kitchenId}`,
+];
+
+/** The Media screens, checked the same way. */
+const mediaScreens = () => [
+  `/media?trip=${tripId}`,
+  `/media/best?trip=${tripId}`,
+  `/media/trash?trip=${tripId}`,
+  `/media/item/${photoId}`,
+  `/media/item/${videoId}`,
+  `/media/upload?trip=${tripId}`,
 ];
 
 /** The chat screens, checked the same way. */
@@ -371,6 +434,165 @@ test('chat screens and every chat sheet fit a phone at the largest text size', a
   expect(overflowing).toEqual([]);
 });
 
+test('Media screens and every Media sheet fit a phone at the largest text size', async () => {
+  test.setTimeout(120_000);
+  await owner.context.addInitScript(largestText);
+  const { page, context } = owner;
+  const overflowing: string[] = [];
+  const check = async (what: string, sheet?: Locator) => {
+    const overflow = Math.max(await sidewaysOverflow(page), sheet ? await sheetOverflow(sheet) : 0);
+    if (overflow > 1) overflowing.push(`${what}: ${overflow}px too wide`);
+  };
+  /** Opens a sheet, measures it, and closes it with Escape. */
+  const sheet = async (what: string, name: string, opener: () => Promise<void>) => {
+    await opener();
+    const dialog = page.getByRole('dialog', { name });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.spinner')).toHaveCount(0);
+    await check(what, dialog);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  };
+  for (const path of mediaScreens()) {
+    await open(page, path);
+    await check(path);
+  }
+
+  // The timeline: Best of, the trip picker and the people filters.
+  await open(page, `/media?trip=${tripId}`);
+  await expect(page.getByRole('link', { name: /most-favorited\. See all$/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Recently deleted 1' })).toBeVisible();
+  await check('/media with Best of');
+  await sheet('the trip picker', 'Switch trip', () =>
+    page.getByRole('button', { name: /^Switch trip\. Showing / }).click(),
+  );
+  // Select mode: its bar at the bottom, with one picked.
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByRole('button', { name: /^Golden hour from the ridge.*, not selected$/ }).click();
+  const bar = page.getByRole('toolbar', { name: 'Download selected photos and videos' });
+  await expect(bar).toContainText('1 selected');
+  await check('select mode', bar);
+  await bar.getByRole('button', { name: 'Stop selecting' }).click();
+  await expect(bar).toHaveCount(0);
+
+  // The photo's viewer, with its comments open, and its sheets.
+  await open(page, `/media/item/${photoId}`);
+  await page.getByRole('button', { name: '2 comments' }).click();
+  await expect(page.getByRole('button', { name: 'Add a reaction' })).toBeVisible();
+  await expect(page.getByText(/^Supercalifragilistic/)).toBeVisible();
+  await check('the viewer with comments open');
+  await sheet('the tag sheet', 'People in it', () =>
+    page.getByRole('button', { name: 'Tag or untag people' }).click(),
+  );
+  await sheet('the share sheet', 'Share to chat', () =>
+    page.getByRole('button', { name: 'Share to chat' }).click(),
+  );
+  await page.getByRole('button', { name: 'More options' }).click();
+  await expect(page.getByRole('group', { name: 'More options' })).toBeVisible();
+  await check('the viewer’s menu', page.getByRole('group', { name: 'More options' }));
+  await page.keyboard.press('Escape');
+  await sheet('the caption sheet', 'Edit caption', async () => {
+    await page.getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('button', { name: 'Edit caption' }).click();
+  });
+  // The video, playing.
+  await open(page, `/media/item/${videoId}`);
+  await page.getByRole('button', { name: /^Play video/ }).click();
+  const video = page.locator('video');
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 20_000 })
+    .toBeGreaterThanOrEqual(2);
+  await check('the video viewer');
+  // Someone else's photo: asking for a take-down.
+  await open(page, `/media/item/${theirPhotoId}`);
+  await sheet('the take-down sheet', 'Request take-down', async () => {
+    await page.getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('button', { name: 'Request take-down' }).click();
+  });
+
+  // The Upload screen with files in its queue: done, a duplicate, and two waiting for signal.
+  await open(page, `/media/upload?trip=${tripId}`);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  const choose = page.getByRole('button', { name: 'Choose photos & videos' });
+  const pickFiles = async (files: { name: string; mimeType: string; buffer: Buffer }[]) => {
+    const chooser = page.waitForEvent('filechooser');
+    await choose.click();
+    await (await chooser).setFiles(files);
+  };
+  await pickFiles([
+    exifJpeg('IMG_20280127_174112_HDR_PANORAMA_COPY.JPG'),
+    {
+      name: 'sunset-over-the-dry-lake-bed-from-the-north-ridge.png',
+      mimeType: 'image/png',
+      buffer: await pngBytes(page, { width: 1200, height: 800, color: '#e76f51' }),
+    },
+  ]);
+  const heading = page.getByRole('heading', { name: 'All uploaded' });
+  await expect(heading).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Skipped 1 duplicate')).toBeVisible();
+  await context.setOffline(true);
+  try {
+    await pickFiles([
+      makeVideo('long-drive-home-with-the-windows-down.mp4', { seconds: 2, color: 'navy' }),
+      {
+        name: 'stars.png',
+        mimeType: 'image/png',
+        buffer: await pngBytes(page, { width: 800, height: 1200, color: '#03045e' }),
+      },
+    ]);
+    await expect(page.getByText('Waiting for signal')).toHaveCount(2);
+    await check('the Upload screen with its queue');
+    await page.getByRole('button', { name: /^Add details to all/ }).click();
+    await expect(page.getByLabel('Caption for all 2')).toBeVisible();
+    await check('the Upload screen with details open');
+    await sheet('the batch tag sheet', 'Tag people', () =>
+      page.getByRole('button', { name: 'Tag people', exact: true }).click(),
+    );
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(heading).toBeVisible({ timeout: 60_000 });
+  // (Requests that failed while offline are expected.)
+  cast.takeProblems();
+  await sheet('the upload trip sheet', 'Upload to', () =>
+    page.getByRole('button', { name: 'Change trip' }).click(),
+  );
+
+  // Trip setup's cover picker.
+  await open(page, `/trips/${tripId}/setup`);
+  await sheet('the cover picker', 'Pick a cover', () =>
+    page.getByRole('button', { name: 'Pick from Media' }).click(),
+  );
+  expect(overflowing).toEqual([]);
+});
+
+test('Media on a desktop', async () => {
+  const desk = await cast.add('desktop light', {
+    viewport: { width: 1440, height: 900 },
+    signedInLike: owner,
+  });
+  const { page } = desk;
+  for (const path of mediaScreens()) {
+    await open(page, path);
+    expect(await sidewaysOverflow(page), path).toBeLessThanOrEqual(1);
+  }
+  await open(page, `/media?trip=${tripId}`);
+  const panel = page.getByRole('complementary', { name: 'Selected photo or video' });
+  await expect(panel.getByRole('link', { name: 'Open full screen' })).toBeVisible();
+  // The panel fits beside the grid, and the grid shows several tiles in a row.
+  const box = (await panel.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(1440);
+  expect(await sheetOverflow(panel), 'the side panel').toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByRole('button', { name: /^Golden hour from the ridge.*, not selected$/ }).click();
+  const bar = page.getByRole('toolbar', { name: 'Download selected photos and videos' });
+  await expect(bar).toContainText('1 selected');
+  expect(await sheetOverflow(bar), 'the select bar').toBeLessThanOrEqual(1);
+  await desk.close();
+});
+
 test('signed-out screens fit a phone at the largest text size', async () => {
   const invite = await createInvite(owner);
   const newcomer = await cast.add('newcomer');
@@ -407,6 +629,7 @@ test('dark mode on a desktop screen', async () => {
     ...tripScreens(),
     ...moneyScreens(),
     ...chatScreens(),
+    ...mediaScreens(),
     '/admin/members',
   ]) {
     await open(desk.page, path);

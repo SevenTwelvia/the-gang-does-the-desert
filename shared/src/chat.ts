@@ -3,6 +3,7 @@
 // No zod here: the web app imports this through @dg/shared/client.
 
 import type { PersonLite } from './trips';
+import type { ChatMediaRef, MediaSearchHit } from './media';
 import { FORBIDDEN_CHARS, charCount } from './text';
 
 // ---- Limits ----
@@ -92,8 +93,10 @@ export interface ChatAttachment {
   height: number | null;
   durationMs: number | null;
   caption: string;
-  /** "Also add to Media" was on (Media picks these up once it exists). */
+  /** "Also add to Media" was on. */
   addToMedia: boolean;
+  /** Its Media item, once it's there ("Also in Media"; opens /media/item/<id>). */
+  mediaId: string | null;
 }
 
 export interface VoiceNote {
@@ -310,6 +313,8 @@ export interface ChatMessage {
   location: LiveLocation | null;
   preview: LinkPreview | null;
   system: SystemPost | null;
+  /** A Media item shared with "Share to chat" (text, if any, is the message's text). */
+  media: ChatMediaRef | null;
   pinned: { by: PersonLite | null; at: number } | null;
   bookmarked: boolean;
   /** On the viewer's own messages: how many others have read this far. */
@@ -459,6 +464,8 @@ export interface SearchResults {
     tripName: string;
   }>;
   people: PersonLite[];
+  /** Photos and videos: captions, hashtags and people tagged (requirements §4). */
+  media: MediaSearchHit[];
 }
 
 // ---- Live channel ----

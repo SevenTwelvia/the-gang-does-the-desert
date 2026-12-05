@@ -1,5 +1,6 @@
 import {
   ACCOUNT_ALERT_TYPES,
+  MEDIA_ALERT_TYPES,
   MONEY_ALERT_TYPES,
   dayLabel,
   type AppNotification,
@@ -53,6 +54,36 @@ export function moneyAlertCards(
   for (const n of list) {
     if (n.readAt || !isMoneyAlert(n)) continue;
     const key = moneyAlertKey(n);
+    const g = groups.get(key);
+    if (g) g.ids.push(n.id);
+    else groups.set(key, { n, ids: [n.id] });
+  }
+  return [...groups.values()].slice(0, max);
+}
+
+const MEDIA_TYPES: ReadonlySet<AppNotification['type']> = new Set(MEDIA_ALERT_TYPES);
+
+/**
+ * Media alerts (comments, tags, take-downs): the Media screen shows the newest unread ones,
+ * unless Media is muted, so people without push see them too (/api/notifications?kind=media).
+ */
+export function isMediaAlert(n: AppNotification): boolean {
+  return MEDIA_TYPES.has(n.type);
+}
+
+/**
+ * Unread Media alerts as the Media screen shows them: one card per kind of alert about one item
+ * (three comments on a photo are one card, with the newest), up to `max`, each with every
+ * unread id in its group so dismissing it marks them all read. The list comes newest first.
+ */
+export function mediaAlertCards(
+  list: AppNotification[],
+  max = 3,
+): { n: AppNotification; ids: string[] }[] {
+  const groups = new Map<string, { n: AppNotification; ids: string[] }>();
+  for (const n of list) {
+    if (n.readAt || !isMediaAlert(n)) continue;
+    const key = typeof n.data.mediaId === 'string' ? `${n.type}-${n.data.mediaId}` : n.id;
     const g = groups.get(key);
     if (g) g.ids.push(n.id);
     else groups.set(key, { n, ids: [n.id] });
@@ -130,6 +161,16 @@ export function alertText(n: AppNotification, now: number): { title: string; bod
     case 'money_debt':
     case 'money_confirm_nudge':
       return moneyText(n);
+    case 'media_digest':
+    case 'media_comment':
+    case 'media_tagged':
+    case 'media_takedown':
+    case 'media_takedown_done':
+      // Sent with their words, like money alerts.
+      return {
+        title: str(n.data.title, 'Media'),
+        body: str(n.data.body, 'Open Media for the details.'),
+      };
     default:
       return {
         title: 'Recovery code made for your account',

@@ -32,6 +32,7 @@ import {
   LinkCard,
   LocationCard,
   MediaGrid,
+  MediaShareCard,
   PollView,
   StickerView,
   SystemPostRow,
@@ -354,7 +355,14 @@ export function MessageContent({ m, pending = false }: { m: ChatMessage; pending
     case 'location':
       return m.location ? <LocationCard m={m} /> : null;
     default:
-      return text;
+      return m.media ? (
+        <>
+          <MediaShareCard media={m.media} />
+          {text}
+        </>
+      ) : (
+        text
+      );
   }
 }
 
