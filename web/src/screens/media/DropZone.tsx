@@ -8,10 +8,14 @@ import { createPortal } from 'react-dom';
 import { CloudUpload, X } from 'lucide-react';
 import { useMediaQueue, refusedNote } from '../../lib/mediaQueue';
 import { cx } from '../../components/ui';
+import { plural } from '../../lib/format';
+import { useToast } from '../../session';
 import { UploadTripSheet, type UploadTrip } from './uploadParts';
 
 /** Dropped files wait this long before they start, while "Change trip" shows. */
 export const DROP_HOLD_MS = 10_000;
+/** While the trip list is open they wait (up to this long), so the choice still reaches them. */
+const CHOOSING_HOLD_MS = 10 * 60_000;
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
 
@@ -35,6 +39,7 @@ export function MediaDropZone({
   overlay?: 'screen' | 'box';
 }) {
   const queue = useMediaQueue();
+  const toast = useToast();
   const [over, setOver] = useState(false);
   const depth = useRef(0);
   const [dropped, setDropped] = useState<Dropped | null>(null);
@@ -117,7 +122,10 @@ export function MediaDropZone({
                 <button
                   type="button"
                   className="drop-note-button"
-                  onClick={() => setChoosing(true)}
+                  onClick={() => {
+                    queue.hold(dropped.ids, CHOOSING_HOLD_MS);
+                    setChoosing(true);
+                  }}
                 >
                   Change trip
                 </button>
@@ -136,14 +144,25 @@ export function MediaDropZone({
         : null}
       <UploadTripSheet
         open={choosing}
-        onClose={() => setChoosing(false)}
+        onClose={() => {
+          setChoosing(false);
+          // Back to the usual few seconds (the note shows them again).
+          if (dropped) queue.hold(dropped.ids, DROP_HOLD_MS);
+        }}
         currentId={dropped?.trip.id ?? trip.id}
         title="Upload these to"
         onPick={(t) => {
           setChoosing(false);
           if (!dropped) return;
-          queue.moveTo(dropped.ids, t);
-          setDropped({ ...dropped, trip: t });
+          const moved = queue.moveTo(dropped.ids, t);
+          const stayed = dropped.ids.length - moved.length;
+          if (stayed) {
+            toast(
+              `${plural(stayed, 'file')} had already started, so ${stayed === 1 ? 'it goes' : 'they go'} to ${dropped.trip.name}.`,
+            );
+          }
+          queue.hold(moved, DROP_HOLD_MS);
+          setDropped(moved.length ? { ...dropped, ids: moved, trip: t } : null);
         }}
       />
     </div>

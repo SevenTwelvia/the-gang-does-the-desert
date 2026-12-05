@@ -93,8 +93,13 @@ export interface MediaQueue {
     /** Don't start them for this long (a drop's "Change trip" can still move them). */
     opts?: { holdMs?: number },
   ): { ids: string[]; refused: string[] };
-  /** Moves entries that haven't started uploading to another trip ("Change trip"). */
-  moveTo(ids: string[], trip: { id: string; name: string }): void;
+  /**
+   * Moves entries that haven't started uploading to another trip ("Change trip"); returns the
+   * ids it moved (the others had already started).
+   */
+  moveTo(ids: string[], trip: { id: string; name: string }): string[];
+  /** Keeps entries that haven't started from starting for `ms` more (0: they may go now). */
+  hold(ids: string[], ms: number): void;
   /** Details for entries not yet saved (and the batch being added). */
   setDetails(ids: string[], details: BatchDetails): void;
   retry(id: string): void;
@@ -213,11 +218,12 @@ export function afterFailure(e: StoredEntry, err: unknown, now: number): StoredE
 /** An entry as it comes back after the app restarted (`hasFile`: its file was kept). */
 export function restored(e: StoredEntry, hasFile: boolean): StoredEntry {
   if (FINISHED.has(e.status)) return e;
+  // A refusal stays until Retry or Remove (Retry asks for the file if it wasn't kept).
+  if (e.status === 'failed') return { ...e, offline: false };
   const reset = { ...e, attempts: 0, nextAt: 0, offline: false };
   // An upload the server already has only needs saving, file or not.
-  if (e.uploaded && e.status !== 'failed') return { ...reset, status: 'waiting' };
+  if (e.uploaded) return { ...reset, status: 'waiting' };
   if (!hasFile) return { ...reset, status: 'needs-file' };
-  if (e.status === 'failed') return e;
   return { ...reset, status: 'waiting' };
 }
 
@@ -275,6 +281,7 @@ export class MediaQueueEngine {
   private again = false;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private timerAt = 0;
   private readonly now: () => number;
   private readonly online: () => boolean;
   readonly ready: Promise<void>;
@@ -329,6 +336,8 @@ export class MediaQueueEngine {
   }
 
   private makeView(): MediaQueue {
+    // No signal at all: everything still to send says it's waiting for it.
+    const noSignal = !this.online();
     const entries = queueOrder(this.items).map((e): QueueEntry => ({
       id: e.id,
       tripId: e.tripId,
@@ -344,13 +353,14 @@ export class MediaQueueEngine {
       previewUrl: this.previews.get(e.id) ?? null,
       lastModified: e.lastModified,
       addedAt: e.addedAt,
-      offline: e.offline,
+      offline: e.offline || (noSignal && e.status === 'waiting'),
     }));
     return {
       entries,
       waiting: waitingCount(entries),
       add: this.add,
       moveTo: this.moveTo,
+      hold: this.hold,
       setDetails: this.setDetails,
       retry: this.retry,
       remove: this.remove,
@@ -426,6 +436,15 @@ export class MediaQueueEngine {
         refused.push(file.name);
         continue;
       }
+      // A file the queue lost after a restart, picked again from the usual picker: it finishes.
+      const lost = this.items.find(
+        (e) => e.tripId === trip.id && e.status === 'needs-file' && fileMatches(e, file),
+      );
+      if (lost) {
+        this.repick(lost.id, file);
+        ids.push(lost.id);
+        continue;
+      }
       // The same file picked twice for the same trip goes once.
       const again = [...this.items, ...added].some(
         (e) =>
@@ -472,40 +491,52 @@ export class MediaQueueEngine {
     if (!added.length) return { ids, refused };
     this.items = [...this.items, ...added];
     this.changed();
+    // The entries are written first (cheap), then the files one by one; uploading starts at once
+    // rather than after every file has been copied.
+    for (const e of added) this.persist(e);
     void this.keep(added).then(() => this.kick());
     if (opts.holdMs) this.wakeAt(now + opts.holdMs);
+    else this.kick();
     return { ids, refused };
   };
 
-  /** Writes new entries, and their files when small enough, so they survive a restart. */
+  /** Writes files small enough to keep, so their uploads survive a restart. */
   private async keep(added: StoredEntry[]): Promise<void> {
+    const done = (id: string) => {
+      const e = this.find(id);
+      return !e || e.uploaded || FINISHED.has(e.status);
+    };
     for (const e of added) {
       if (this.stopped) return;
       const file = this.files.get(e.id);
-      let kept = false;
-      if (file && e.size <= MEDIA_QUEUE_KEEP_MAX_BYTES) {
-        try {
-          await this.deps.store.putFile(e.id, file);
-          kept = true;
-        } catch {
-          // Storage full: it still uploads while the app stays open.
-        }
-      }
-      const current = this.find(e.id);
-      if (!current) {
-        void this.deps.store.remove(e.id).catch(() => undefined);
+      if (!file || e.size > MEDIA_QUEUE_KEEP_MAX_BYTES || done(e.id)) continue;
+      try {
+        await this.deps.store.putFile(e.id, file);
+      } catch {
+        // Storage full: it still uploads while the app stays open.
         continue;
       }
-      if (kept) this.update(e.id, { kept: true }, false);
-      this.persist({ ...this.find(e.id)! });
+      // Sent (or removed) while its file was being written: the copy isn't needed.
+      if (this.stopped || done(e.id)) {
+        void this.deps.store.removeFile(e.id).catch(() => undefined);
+        continue;
+      }
+      this.update(e.id, { kept: true });
     }
   }
 
-  moveTo = (ids: string[], trip: { id: string; name: string }): void => {
+  moveTo = (ids: string[], trip: { id: string; name: string }): string[] => {
     const activeUpload = this.active && this.active.phase !== 'hash' ? this.active.id : null;
+    const moved: string[] = [];
     for (const id of ids) {
       const e = this.find(id);
-      if (!e || !canMove(e, activeUpload) || e.tripId === trip.id) continue;
+      if (!e) continue;
+      if (e.tripId === trip.id) {
+        moved.push(id);
+        continue;
+      }
+      if (!canMove(e, activeUpload)) continue;
+      moved.push(id);
       this.update(id, {
         tripId: trip.id,
         tripName: trip.name,
@@ -519,6 +550,20 @@ export class MediaQueueEngine {
       if (!this.files.has(id)) this.update(id, { status: 'needs-file' });
     }
     this.kick();
+    return moved;
+  };
+
+  hold = (ids: string[], ms: number): void => {
+    const now = this.now();
+    const activeUpload = this.active && this.active.phase !== 'hash' ? this.active.id : null;
+    for (const id of ids) {
+      const e = this.find(id);
+      // Only files that haven't started, and aren't waiting to try again after a failure.
+      if (!e || e.status !== 'waiting' || e.attempts > 0 || !canMove(e, activeUpload)) continue;
+      this.update(id, { nextAt: now + ms }, false);
+    }
+    if (ms > 0) this.wakeAt(now + ms);
+    else this.kick();
   };
 
   setDetails = (ids: string[], details: BatchDetails): void => {
@@ -789,8 +834,15 @@ export class MediaQueueEngine {
         const e = this.find(g.id);
         if (e?.status === 'checking') this.update(e.id, { status: 'waiting' }, false);
       }
-      const current = this.find(first.id);
-      if (current) this.update(first.id, afterFailure(current, err, this.now()));
+      // No signal: the first waits and tries again. A refusal (the trip is gone, or can't be
+      // added to any more) is the same for every file of the group: each says so.
+      const failing = failureKind(err) === 'stop' ? group.map((g) => g.id) : [first.id];
+      for (const id of failing) {
+        const current = this.find(id);
+        if (current && current.tripId === tripId && current.status === 'waiting') {
+          this.update(id, afterFailure(current, err, this.now()));
+        }
+      }
       return failureKind(err) !== 'retry';
     } finally {
       if (this.active === active) this.active = null;
@@ -810,8 +862,10 @@ export class MediaQueueEngine {
           this.update(e.id, {
             status: 'duplicate',
             duplicateOf: item.duplicateOf ? this.nameOf(item.duplicateOf.uploader) : null,
+            mediaId: item.duplicateOf?.id ?? e.mediaId,
             followUpAt: null,
           });
+          this.onSaved(item);
         } else {
           const n = e.followUps + 1;
           const later = item.status === 'processing' ? FOLLOW_UP_MS[n] : undefined;
@@ -833,12 +887,15 @@ export class MediaQueueEngine {
 
   private wakeAt(at: number): void {
     if (this.stopped) return;
+    const when = this.now() + Math.max(0, Math.min(at - this.now(), RETRY_EVERY_MS));
+    // A wake-up already set for sooner stays (it looks again then).
+    if (this.timer && this.timerAt <= when) return;
     if (this.timer) clearTimeout(this.timer);
-    const wait = Math.max(0, Math.min(at - this.now(), RETRY_EVERY_MS));
+    this.timerAt = when;
     this.timer = setTimeout(() => {
       this.timer = null;
       this.kick();
-    }, wait);
+    }, when - this.now());
   }
 
   /** Wakes up for the next retry or follow-up (checking every 15 s at most). */
@@ -856,12 +913,17 @@ export class MediaQueueEngine {
   start(): () => void {
     const kick = () => {
       if (document.visibilityState === 'visible') this.retryAll();
+      else this.changed();
     };
+    // Signal gone: the list says so at once (uploads stop by themselves).
+    const offline = () => this.changed();
     window.addEventListener('online', kick);
+    window.addEventListener('offline', offline);
     document.addEventListener('visibilitychange', kick);
     this.kick();
     return () => {
       window.removeEventListener('online', kick);
+      window.removeEventListener('offline', offline);
       document.removeEventListener('visibilitychange', kick);
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
@@ -893,7 +955,8 @@ const EMPTY: MediaQueue = {
   entries: [],
   waiting: 0,
   add: () => ({ ids: [], refused: [] }),
-  moveTo: () => undefined,
+  moveTo: () => [],
+  hold: () => undefined,
   setDetails: () => undefined,
   retry: () => undefined,
   remove: () => undefined,

@@ -63,18 +63,21 @@ export function TripPicker({
   trips,
   current,
   onPick,
+  withYear,
 }: {
   trips: MediaTripChoice[];
   current: { id: string; name: string; startDate: string };
   onPick: (id: string) => void;
+  /** "2028 · Golden Hour" (computers); phones show just the name, next to Select and Upload. */
+  withYear?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const label = `${current.startDate.slice(0, 4)} · ${current.name}`;
+  const full = `${current.startDate.slice(0, 4)} · ${current.name}`;
   return (
     <>
       <MenuChip
-        label={label}
-        aria={`Switch trip. Showing ${label}`}
+        label={withYear ? full : current.name}
+        aria={`Switch trip. Showing ${full}`}
         onClick={() => setOpen(true)}
       />
       <Sheet open={open} onClose={() => setOpen(false)} title="Switch trip">

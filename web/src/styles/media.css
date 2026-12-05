@@ -263,16 +263,16 @@
 
 /* Phone header: Select is a plain text button, and the trip chip gives way before anything wraps. */
 .media-screen:not(.is-wide) .media-head .media-select {
-  padding: 0 8px;
+  padding: 0 6px;
   border: 0;
   background: none;
   color: var(--accent-ink);
   font-size: var(--t-body);
 }
 
-.media-head > .media-chip-hit {
-  flex-shrink: 1;
-  min-width: 0;
+.media-screen:not(.is-wide) .media-head > .media-chip-hit {
+  flex: 1 1 0;
+  min-width: 6rem;
 }
 
 .media-select.is-plain {

@@ -483,7 +483,7 @@ export function MediaScreen() {
           <div className="media-top">
             <header className="media-head">
               <h1 className="media-title">Media</h1>
-              <TripPicker trips={tl.trips} current={tl.trip} onPick={pickTrip} />
+              <TripPicker trips={tl.trips} current={tl.trip} onPick={pickTrip} withYear />
               <div className="media-search">
                 <Search size={18} aria-hidden="true" />
                 <input
