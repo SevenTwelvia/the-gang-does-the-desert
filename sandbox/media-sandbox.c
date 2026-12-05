@@ -23,6 +23,8 @@
  * per media user at a time, so nothing else is caught. This process is the "subreaper" of what
  * the tool starts, so it collects them; the parent-death signal covers the tool itself if this
  * process is killed outright. The media user may run at most MEDIA_NPROC processes and threads.
+ * The app must not be in any other media user's group (the tool would inherit it): the helper
+ * refuses then.
  *
  * Build: cc -Wall -Wextra -O2 -o media-sandbox media-sandbox.c
  * (-DMEDIA_UID=… -DMEDIA_GID=… for another user, e.g. in tests.)
@@ -49,6 +51,13 @@
 #endif
 #ifndef MEDIA_GID
 #define MEDIA_GID 569
+#endif
+/* Every media user's group (one per heavy job lane; see the Dockerfile). */
+#ifndef MEDIA_GID_FIRST
+#define MEDIA_GID_FIRST 569
+#endif
+#ifndef MEDIA_GID_LAST
+#define MEDIA_GID_LAST 572
 #endif
 
 /* Exit codes of the helper itself (126 like a shell's "found but couldn't run"). */
@@ -83,6 +92,25 @@ static volatile sig_atomic_t stopped_by = 0;
 static void fail(const char *what) {
   fprintf(stderr, "media-sandbox: %s\n", what);
   exit(EXIT_REFUSED);
+}
+
+/*
+ * Whether this process's supplementary groups include a media user's group other than its own
+ * (or can't be read). Each lane's user is the same number as its group (569 to 572).
+ */
+static int in_other_media_group(void) {
+  int n = getgroups(0, NULL);
+  if (n < 0) return 1;
+  if (n == 0) return 0;
+  gid_t *list = calloc((size_t)n, sizeof *list);
+  if (!list) return 1;
+  int got = getgroups(n, list);
+  int found = got < 0;
+  for (int i = 0; i < got && !found; i++) {
+    if (list[i] != MEDIA_GID && list[i] >= MEDIA_GID_FIRST && list[i] <= MEDIA_GID_LAST) found = 1;
+  }
+  free(list);
+  return found;
 }
 
 /*
@@ -286,11 +314,17 @@ int main(int argc, char **argv) {
 
   /*
    * The group first, for this process too (it holds nothing of the app's). Supplementary
-   * groups can't be changed without privileges; the app runs with none.
+   * groups can't be changed without privileges, so the tool inherits the app's: if one of them
+   * is another media user's group, the tool could open that user's work folders (and anything
+   * else it made group-accessible). Refuse instead, so the app waits and says how to fix it.
    */
   if (setresgid(MEDIA_GID, MEDIA_GID, MEDIA_GID) != 0) {
     perror("media-sandbox: setresgid");
     return EXIT_REFUSED;
+  }
+  if (in_other_media_group()) {
+    fail("the app is in another media user's group (remove group_add from the app's settings), "
+         "so tools could open each other's work folders");
   }
 
   /*

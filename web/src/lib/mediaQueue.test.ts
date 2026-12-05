@@ -912,3 +912,179 @@ describe('the upload queue in two tabs', () => {
     expect(await store.entries('me')).toEqual([]);
   });
 });
+
+describe('the upload queue in several tabs, after review fixes', () => {
+  /** A store whose entries read slowly once `slow` is on (IndexedDB with kept files). */
+  function slowly(store: MediaQueueStore) {
+    const s = { slow: false };
+    const wrapped: MediaQueueStore = {
+      ...store,
+      entries: async (u) => {
+        if (s.slow) await new Promise((r) => setTimeout(r, 300));
+        return store.entries(u);
+      },
+    };
+    return { s, store: wrapped };
+  }
+
+  it('takes on files added in another tab while it is still taking over', async () => {
+    const store = memoryQueueStore();
+    const slow = slowly(store);
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store: slow.store, tabs: browser.tab(), uploads: a.uploads });
+    const c = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.q.lead();
+    b.q.lead();
+    c.q.lead();
+    await settleTabs(a, b, c);
+    slow.s.slow = true;
+    // Tab A closes: B gets the lock and reads the queue back (slowly).
+    a.q.stop();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(b.q.isLeading).toBe(false);
+    // Dropped in tab C meanwhile.
+    c.q.add([photo('dropped.jpg', 'dddd')], TRIP);
+    await new Promise((r) => setTimeout(r, 400));
+    await settleTabs(b, c);
+    expect(b.q.isLeading).toBe(true);
+    expect([...a.uploads.uploads.values()].map((u) => u.meta.name)).toEqual(['dropped.jpg']);
+    expect(b.entry('dropped.jpg').status).toBe('done');
+    expect(c.entry('dropped.jpg').status).toBe('done');
+  });
+
+  it('runs taps from another tab made while it is still taking over', async () => {
+    const store = memoryQueueStore();
+    const slow = slowly(store);
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store: slow.store, tabs: browser.tab(), uploads: a.uploads });
+    const c = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    b.q.lead();
+    c.q.lead();
+    await settleTabs(a, b, c);
+    a.q.add([photo('gone.jpg', 'gggg')], TRIP);
+    await settleTabs(a, b, c);
+    expect(c.entry('gone.jpg').status).toBe('waiting');
+    slow.s.slow = true;
+    a.q.stop();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(b.q.isLeading).toBe(false);
+    // Removed in tab C while B takes over.
+    c.q.remove(c.entry('gone.jpg').id);
+    await new Promise((r) => setTimeout(r, 400));
+    await settleTabs(b, c);
+    expect(b.q.isLeading).toBe(true);
+    expect(a.uploads.uploads.size).toBe(0);
+    expect(b.q.getView().entries).toEqual([]);
+    expect(await store.entries('me')).toEqual([]);
+  });
+
+  it('sends files added while no tab runs the queue again to the next one that does', async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    // Tab B's lock is granted a moment after A lets go (as with Web Locks).
+    const bTabs = browser.tab();
+    const b = setup({
+      store,
+      uploads: a.uploads,
+      tabs: {
+        ...bTabs,
+        lead: (name, granted) => bTabs.lead(name, () => void setTimeout(granted, 50)),
+      },
+    });
+    const c = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.q.lead();
+    b.q.lead();
+    c.q.lead();
+    await settleTabs(a, b, c);
+    a.q.stop();
+    // Nobody runs the queue for a moment: the file is dropped in tab C then.
+    c.q.add([photo('between.jpg', 'bbbb')], TRIP);
+    await new Promise((r) => setTimeout(r, 100));
+    await settleTabs(b, c);
+    expect(b.q.isLeading).toBe(true);
+    expect([...a.uploads.uploads.values()].map((u) => u.meta.name)).toEqual(['between.jpg']);
+    expect(c.entry('between.jpg').status).toBe('done');
+  });
+
+  it('keeps the files it just added when an older state from the running tab arrives', async () => {
+    const store = memoryQueueStore();
+    // Storage full in tab A: the file isn't kept on the device, only in memory.
+    const full: MediaQueueStore = {
+      ...store,
+      putFile: async () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    const browser = fakeBrowser();
+    const aTabs = browser.tab();
+    let afterState: (() => void) | null = null;
+    const a = setup({
+      store: full,
+      tabs: {
+        ...aTabs,
+        post(m) {
+          aTabs.post(m);
+          if (m.type === 'state' && afterState) {
+            const f = afterState;
+            afterState = null;
+            f();
+          }
+        },
+      },
+    });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.setOnline(false);
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    // Just after A posts a state, and before B has read it, a file is dropped in B.
+    let added = '';
+    afterState = () => {
+      added = b.q.add([video('big.MOV', 'vvvvvvvv')], TRIP).ids[0]!;
+    };
+    a.q.add([photo('x.jpg', 'xx')], OTHER);
+    // (A posts its state 200 ms after a change.)
+    await new Promise((r) => setTimeout(r, 250));
+    expect(added).not.toBe('');
+    // The older state doesn't take the file (or its entry) away in B.
+    expect(b.q.getView().entries.map((e) => e.name).sort()).toEqual(['big.MOV', 'x.jpg']);
+    await settleTabs(a, b);
+    expect(a.q.getView().entries.map((e) => e.name).sort()).toEqual(['big.MOV', 'x.jpg']);
+    // Tab A closes before it could send them: B still has the file.
+    a.q.stop();
+    await settleTabs(b);
+    expect(b.q.isLeading).toBe(true);
+    expect(b.entry('big.MOV').status).toBe('done');
+    expect([...a.uploads.uploads.values()].map((u) => u.meta.name)).toContain('big.MOV');
+  });
+
+  it('retries waiting uploads at once when another tab comes back on screen', async () => {
+    const store = memoryQueueStore();
+    const browser = fakeBrowser();
+    const a = setup({ store, tabs: browser.tab() });
+    const b = setup({ store, tabs: browser.tab(), uploads: a.uploads });
+    a.q.lead();
+    b.q.lead();
+    await settleTabs(a, b);
+    let fail = true;
+    const create = a.uploads.create.bind(a.uploads);
+    a.uploads.create = async (meta: UploadMeta) => {
+      if (fail) throw new ApiError(0, 'network', 'offline');
+      return create(meta);
+    };
+    a.q.add([photo('p.jpg', 'pppp')], TRIP);
+    await settleTabs(a, b);
+    expect(a.q.stored()[0]).toMatchObject({ status: 'waiting', attempts: 1 });
+    fail = false;
+    // The person comes back to tab B (A runs the queue, hidden).
+    b.q.retryAll();
+    await settleTabs(a, b);
+    expect(a.q.stored()[0]!.status).toBe('done');
+    expect(b.entry('p.jpg').status).toBe('done');
+  });
+});

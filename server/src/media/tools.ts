@@ -57,8 +57,9 @@ const CHECK_FILE = 'sandbox-check';
 const CHECK_LIMIT_MS = 15_000;
 
 export const SANDBOX_HELP =
-  'Media conversion is waiting: the container can’t switch to the media user. Remove ' +
-  'no-new-privileges from the app’s YAML (docs/SETUP.md) or set MEDIA_SANDBOX=off.';
+  'Media conversion is waiting: the container can’t run the media tools as their own users. ' +
+  'Remove no-new-privileges and any group_add lines from the app’s YAML (docs/SETUP.md) or set ' +
+  'MEDIA_SANDBOX=off.';
 
 type ToolServices = Pick<Services, 'config' | 'log'>;
 
@@ -188,7 +189,7 @@ export async function runTool(
     spawnCollect(argv[0]!, argv.slice(1), path.basename(exe), { ...opts, helper: !!sandbox });
   if (!sandbox) return run();
   return oneAtATime(sandbox, () => {
-    openToTool(s, opts.cwd, sandboxChecks.get(s.config)?.get(sandbox)?.gid ?? null);
+    openToTool(opts.cwd);
     return run();
   });
 }
@@ -238,41 +239,21 @@ export function helperFor(base: string, lane: string | null = currentLane()): st
   return slot ? `${base}-${slot}` : base;
 }
 
-/** Servers already told their work folders can't use the lanes' groups. */
-const toldNoGroups = new WeakSet<object>();
-
 /**
- * Lets a lane's media user into a work folder: it may create files there and open the ones it's
- * told about (write and enter, but not list), and read the inputs the app put there. With the
- * lane's group (`gid`; the app is in the media users' groups, the YAML's group_add), the folder
- * and inputs belong to that group and other users get nothing (01730, inputs 0640), so another
- * lane's tool can't even enter; without it, everyone may write and enter (01733, inputs 0644).
- * The sticky bit keeps the tool from renaming or deleting the app's inputs. What the tool writes
+ * Lets the media user into a work folder: it may create files there and open the ones it's told
+ * about (write and enter, but not list: 01733), and read the inputs the app put there (0644). The
+ * sticky bit keeps the tool from renaming or deleting the app's inputs. What the tool writes
  * comes back 0644 (the helper's umask), so the app can read it, and the app owns the folder, so
- * it can delete it all afterwards.
+ * it can delete it all afterwards. The folders are open to every media user, not only the
+ * lane's: another lane's tool would have to guess the folder's random name (DATA_DIR/tmp can't be
+ * listed). Closing them by group doesn't work, because a tool inherits the app's supplementary
+ * groups (the helper can't drop them), so the helper refuses to run while the app is in another
+ * media user's group.
  */
-function openToTool(s: Pick<Services, 'config' | 'log'>, dir: string, gid: number | null): void {
+function openToTool(dir: string): void {
   const uid = process.getuid?.() ?? -1;
   const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK, O_DIRECTORY } = fs.constants;
-  let group = gid;
-  const share = (fd: number, isDir: boolean) => {
-    if (group !== null) {
-      try {
-        fs.fchownSync(fd, uid, group);
-      } catch (err) {
-        if (!toldNoGroups.has(s.config)) {
-          toldNoGroups.add(s.config);
-          s.log.warn(
-            { err: (err as Error).message },
-            'The app isn’t in the media users’ groups (group_add in the app’s YAML, docs/SETUP.md), so each conversion’s work folder is open to every media user.',
-          );
-        }
-        group = null;
-      }
-    }
-    const open = group === null;
-    fs.fchmodSync(fd, isDir ? (open ? 0o1733 : 0o1730) : open ? 0o644 : 0o640);
-  };
+  const share = (fd: number, isDir: boolean) => fs.fchmodSync(fd, isDir ? 0o1733 : 0o644);
   const walk = (d: string, dfd: number) => {
     share(dfd, true);
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -313,8 +294,6 @@ interface SandboxCheck {
   failedAt: number | null;
   /** The user the helper ran its check as (once it passed). */
   uid: string | null;
-  /** Its group. */
-  gid: number | null;
 }
 /** Per server (its config), per helper. */
 const sandboxChecks = new WeakMap<object, Map<string, SandboxCheck>>();
@@ -335,16 +314,15 @@ export function requireSandbox(s: ToolServices, helper = s.config.mediaSandbox!)
   if (known && (known.failedAt === null || Date.now() - known.failedAt < RECHECK_MS)) {
     return known.check;
   }
-  const entry: SandboxCheck = { check: Promise.resolve(), failedAt: null, uid: null, gid: null };
+  const entry: SandboxCheck = { check: Promise.resolve(), failedAt: null, uid: null };
   const others = checks;
-  entry.check = checkSandbox(s, helper).then(({ uid, gid }) => {
+  entry.check = checkSandbox(s, helper).then((uid) => {
     for (const [other, e] of others) {
       if (other !== helper && e.uid === uid) {
         throw new SandboxBroken(`${helper} and ${other} both run tools as user ${uid}.`);
       }
     }
     entry.uid = uid;
-    entry.gid = gid;
   });
   checks.set(helper, entry);
   entry.check.catch((err: unknown) => {
@@ -354,11 +332,8 @@ export function requireSandbox(s: ToolServices, helper = s.config.mediaSandbox!)
   return entry.check;
 }
 
-/** Runs the helper's --check; answers the user (and group) it ran the check as. */
-async function checkSandbox(
-  s: ToolServices,
-  helper: string,
-): Promise<{ uid: string; gid: number | null }> {
+/** Runs the helper's --check; answers the user it ran the check as. */
+async function checkSandbox(s: ToolServices, helper: string): Promise<string> {
   if (!findTool(helper)) throw new SandboxBroken(`The media helper ${helper} isn’t there.`);
   startMediaWork(s);
   // The helper belongs to the media user, so on a writable filesystem a tool that was taken
@@ -372,7 +347,7 @@ async function checkSandbox(
   }
   const dir = makeWorkDir(s.config.dataDir);
   try {
-    openToTool(s, dir, null);
+    openToTool(dir);
     let out: string;
     try {
       out = (
@@ -405,8 +380,7 @@ async function checkSandbox(
       throw new SandboxBroken('The media user couldn’t write in its work folder.');
     }
     if (String(st.uid) !== uid) throw new SandboxBroken('The check file has the wrong owner.');
-    const gid = /\bgid=(\d+)/.exec(out)?.[1];
-    return { uid, gid: gid ? Number(gid) : null };
+    return uid;
   } finally {
     removeDir(s, dir);
   }
