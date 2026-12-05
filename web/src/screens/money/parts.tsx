@@ -1,4 +1,13 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,13 +18,19 @@ import {
   formatMoney,
   monthDay,
   parseMoney,
+  toPay,
+  toRefund,
   todayIn,
   type Debt,
   type DebtLine,
   type Deadline,
+  type ElsewhereMoney,
   type PayHandles,
   type PaymentInfo,
   type PersonLite,
+  type PoolComment,
+  type PoolDetail,
+  type PoolPerson,
   type PoolSummary,
   type TripSummary,
 } from '@dg/shared/client';
@@ -31,11 +46,13 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { api, errorMessage, isApiError } from '../../api/client';
-import { moneyChanged } from '../../api/queries';
+import { keys, moneyChanged } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Banner, Button, FormError, Spinner, cx } from '../../components/ui';
 import { plural } from '../../lib/format';
-import { useMe, useNow } from '../../session';
+import { useMe, useNow, useToast } from '../../session';
+import type { UndoableConfirm } from './history';
+import { cantConfirm, didntArrive } from './HomeCard';
 
 // ---- Amounts, trips and links ----
 
@@ -118,6 +135,10 @@ export interface DebtGroup {
   cents: number;
   lines: DebtLine[];
   payHandles: PayHandles;
+  /** A refund to someone who can't open the trip anymore: it counts once it's sent. */
+  countsWhenSent?: boolean;
+  /** A share owed to a collector who can't open the trip anymore: it waits for a new one. */
+  collectorAway?: boolean;
 }
 
 /**
@@ -136,17 +157,359 @@ export function splitDebts(debts: Debt[]): DebtGroup[] {
         lines,
         cents: sum(lines.map((l) => l.cents)),
         payHandles: d.payHandles,
+        ...(kind === 'refund' && d.countsWhenSent ? { countsWhenSent: true } : {}),
+        ...(kind === 'share' && d.collectorAway ? { collectorAway: true } : {}),
       });
     }
   }
   return out;
 }
 
+/**
+ * Another trip's row at the bottom of My to-do: "You owe $21.00 · 2 payments to confirm", "A
+ * payment didn’t arrive" when one of the viewer's own payments there is waiting for their answer,
+ * or "A payment can’t be confirmed" when nobody can tap Got it on one (theirs to cancel).
+ */
+export function elsewhereText(
+  e: Pick<ElsewhereMoney, 'oweCents' | 'owedCents' | 'toConfirm' | 'toCheck' | 'stuck'>,
+): string {
+  return [
+    e.oweCents ? `you owe ${money(e.oweCents)}` : null,
+    e.owedCents ? `you’re owed ${money(e.owedCents)}` : null,
+    e.toConfirm ? `${plural(e.toConfirm, 'payment')} to confirm` : null,
+    e.toCheck ? didntArrive(e.toCheck).toLowerCase() : null,
+    e.stuck ? cantConfirm(e.stuck).toLowerCase() : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
 /** "Already bought" pools were made bought: their bought time is their creation time. */
 export const startedBought = (p: { boughtAt: number | null; createdAt: number }) =>
   p.boughtAt !== null && p.boughtAt === p.createdAt;
 
+// ---- One pool's page ----
+
+/**
+ * How a split shares out: "$13.31 each, split 14 ways · 6 pay $13.32 so it adds up", or
+ * "$60.00 · 1 person so far" while only one person has a share.
+ */
+export function splitText(pool: { people: { shareCents: number }[] }): string | null {
+  const shares = pool.people.filter((p) => p.shareCents > 0).map((p) => p.shareCents);
+  if (!shares.length) return null;
+  const n = shares.length;
+  if (n === 1) return `${money(shares[0]!)} · 1 person so far`;
+  const low = Math.min(...shares);
+  const high = Math.max(...shares);
+  const extra = shares.filter((c) => c === high).length;
+  const each = `${money(low)} each, split ${plural(n, 'way')}`;
+  return low === high
+    ? each
+    : `${each} · ${extra} ${extra === 1 ? 'pays' : 'pay'} ${money(high)} so it adds up`;
+}
+
+/**
+ * Who sees a pool's collector tools: whoever started it, whoever collects, organizers and admins.
+ * "Only you, Dusty, organizers and admins see this".
+ */
+export function toolsNote(
+  pool: {
+    createdBy: Pick<PersonLite, 'id' | 'nickname'>;
+    collector: Pick<PersonLite, 'id' | 'nickname'>;
+  },
+  meId: string,
+): string {
+  const managers = [pool.createdBy, pool.collector];
+  const names = managers.some((p) => p.id === meId) ? ['you'] : [];
+  const named = new Set([meId]);
+  for (const p of managers) {
+    if (named.has(p.id)) continue;
+    named.add(p.id);
+    names.push(p.nickname);
+  }
+  return `Only ${[...names, 'organizers and admins'].join(', ')} see this`;
+}
+
+/**
+ * What the viewer can do on a pool's page. The collector pledges or opts in like anyone going
+ * (their own share counts as paid), but never pays, pays for others or waives a refund: they'd be
+ * paying themselves.
+ */
+export function myControls(
+  pool: Pick<
+    PoolDetail,
+    'collector' | 'collectorAway' | 'mode' | 'status' | 'can' | 'mine' | 'people'
+  >,
+  meId: string,
+) {
+  const isCollector = pool.collector.id === meId;
+  // A collector who can't open the trip anymore can't be paid until someone else collects.
+  const payable = !isCollector && !pool.collectorAway;
+  const mine = pool.mine;
+  const refund = toRefund(mine.balanceCents, mine.waitingCents);
+  const othersOwe = pool.people.some(
+    (p) => !p.isCollector && p.person.id !== meId && toPay(p.balanceCents, p.waitingCents) > 0,
+  );
+  return {
+    isCollector,
+    /** Pledge, change or withdraw (pledge pools, until it's bought). */
+    pledge: pool.mode === 'pledge' && pool.can.join && pool.status !== 'bought',
+    /** I'm in or Opt out. */
+    optIn: pool.mode === 'optin' && pool.can.join,
+    pay: payable && mine.toPayCents > 0,
+    payInParts: payable && mine.toPayCents > 100,
+    payForSomeone: payable && othersOwe,
+    /** Let the collector keep a refund they owe the viewer. */
+    keepRefund: !isCollector && mine.state === 'refund' && refund > 0,
+    refund,
+  };
+}
+
+/**
+ * Pool money someone took in as an earlier collector and hasn't passed on yet (it's part of what
+ * they owe): "Holds $30.00 collected for this pool · passes it to Theo", or to "you".
+ */
+export function heldText(
+  heldCents: number,
+  collector: Pick<PersonLite, 'id' | 'nickname'>,
+  meId: string,
+): string {
+  const to = collector.id === meId ? 'you' : collector.nickname;
+  return `Holds ${money(heldCents)} collected for this pool · passes it to ${to}`;
+}
+
+/**
+ * What the collector can forgive: what someone has left to pay, counting a payment the collector
+ * said didn't arrive as not sent (one still waiting for Got it might yet arrive).
+ */
+export function forgivable(
+  p: Pick<PoolPerson, 'balanceCents' | 'waitingCents' | 'disputedCents'>,
+): number {
+  return toPay(p.balanceCents, p.waitingCents - p.disputedCents);
+}
+
+/**
+ * Where someone stands on a pool's People tab, beside their pledge or share: "Pledged", "Paid
+ * $10 · $20 to go", "Waiting for Got it", "Confirmed", "Owed a $10.00 refund", "Collects".
+ */
+export function personState(
+  pool: Pick<PoolDetail, 'mode' | 'status' | 'boughtAt' | 'createdAt'>,
+  p: Pick<
+    PoolPerson,
+    | 'pledgeCents'
+    | 'shareCents'
+    | 'paidCents'
+    | 'heldCents'
+    | 'waitingCents'
+    | 'disputedCents'
+    | 'balanceCents'
+    | 'isCollector'
+    | 'state'
+  >,
+): { text: string; amount: number } {
+  const amount = pool.mode === 'pledge' ? (p.pledgeCents ?? p.shareCents) : p.shareCents;
+  if (p.isCollector) return { text: startedBought(pool) ? 'Bought it' : 'Collects', amount };
+  switch (p.state) {
+    case 'owes': {
+      const unpaid =
+        pool.mode === 'pledge' && pool.status === 'open' && (p.pledgeCents ?? 0) > 0
+          ? 'Pledged'
+          : 'Not paid';
+      // Someone holding pool money as an earlier collector owes more than their share.
+      if (p.paidCents > 0 || p.heldCents > 0) {
+        const paid = p.paidCents > 0 ? `Paid ${shortMoney(p.paidCents)}` : unpaid;
+        return { text: `${paid} · ${shortMoney(p.balanceCents)} to go`, amount };
+      }
+      return { text: unpaid, amount };
+    }
+    case 'waiting':
+      // Only the people involved see a "Didn't get it"; for them it isn't on its way.
+      return {
+        text:
+          p.disputedCents > 0 && forgivable(p) > 0
+            ? 'Payment didn’t arrive · asked to check'
+            : 'Waiting for Got it',
+        amount,
+      };
+    case 'paid':
+      return { text: 'Confirmed', amount };
+    case 'forgiven':
+      return { text: 'Forgiven', amount };
+    case 'refund': {
+      // What's left to send, once refunds waiting for their Got it are counted.
+      const back = toRefund(p.balanceCents, p.waitingCents);
+      if (back) return { text: `Owed a ${money(back)} refund`, amount };
+      // Only the people involved see a "Didn't get it" (refunds to them count below zero); for
+      // them the refund isn't on its way.
+      if (p.disputedCents < 0 && toRefund(p.balanceCents, p.waitingCents - p.disputedCents) > 0) {
+        return { text: 'Refund didn’t arrive · asked to check', amount };
+      }
+      return { text: 'Refund sent · waiting for Got it', amount };
+    }
+    default:
+      return { text: 'Not in', amount };
+  }
+}
+
+/** The one name in a list, or null when there are none or several. */
+function onlyName(names: string[]): string | null {
+  const set = new Set(names);
+  return set.size === 1 ? [...set][0]! : null;
+}
+
+/**
+ * A payment (not a refund) to someone who can't open the trip anymore, still waiting for Got it
+ * or marked "Didn't get it": nobody can tap Got it on it, so its payer cancels it and pays
+ * whoever collects now. (A refund to them counts once it's said to be sent.)
+ */
+export const stuckPay = (p: Pick<PaymentInfo, 'kind' | 'recipientAway'>): boolean =>
+  p.kind === 'pay' && p.recipientAway === true;
+
+/**
+ * Where the viewer's own share stands, after the amount on their card: "not paid yet", "$36.59
+ * left to pay", "$36.59 waiting for Dusty’s Got it", "paid · confirmed", "Dusty owes you a $20.00
+ * refund". A payment the person paid said didn't arrive isn't on its way, as the People tab says
+ * too: "Dusty didn’t get your payment" (the viewer answers it on the card), or "Dusty didn’t get
+ * Theo’s payment for you"; and likewise a refund the viewer said didn't arrive. One to someone
+ * who can't open the trip anymore says so: "Jess can’t tap Got it on your payment".
+ */
+export function myShareState(
+  pool: Pick<PoolDetail, 'id' | 'collector' | 'mine' | 'people' | 'payments'>,
+  meId: string,
+): string | null {
+  const mine = pool.mine;
+  const row = pool.people.find((p) => p.person.id === meId);
+  const collector = pool.collector.nickname;
+  // Payments for the viewer on this pool that the person paid said didn't arrive.
+  const asked = pool.payments.filter(
+    (p) =>
+      p.status === 'disputed' &&
+      p.forPerson.id === meId &&
+      p.parts.some((x) => x.poolId === pool.id),
+  );
+  switch (mine.state) {
+    case 'owes':
+      return (row?.paidCents ?? 0) > 0 || (row?.heldCents ?? 0) > 0
+        ? `${money(mine.toPayCents)} left to pay`
+        : 'not paid yet';
+    case 'waiting': {
+      // A payment for the viewer to someone who can't open the trip anymore: nobody can tap Got
+      // it on it, whatever else is said about it.
+      const stuck = pool.payments.filter(
+        (p) => stuckPay(p) && p.forPerson.id === meId && p.parts.some((x) => x.poolId === pool.id),
+      );
+      if (stuck.length) {
+        const to = onlyName(stuck.map((p) => p.recipient.nickname));
+        const what = stuck.some((p) => p.payer.id === meId) ? 'your payment' : 'a payment for you';
+        return to ? `${to} can’t tap Got it on ${what}` : `nobody can tap Got it on ${what}`;
+      }
+      if (!row || row.disputedCents <= 0 || forgivable(row) <= 0) {
+        return `${money(mine.waitingCents)} waiting for ${collector}’s Got it`;
+      }
+      const pays = asked.filter((p) => p.kind === 'pay');
+      const to = onlyName(pays.map((p) => p.recipient.nickname)) ?? collector;
+      const own = pays.filter((p) => p.payer.id === meId).length;
+      if (own || !pays.length) {
+        return own > 1
+          ? `${to} didn’t get ${own} of your payments`
+          : `${to} didn’t get your payment`;
+      }
+      const by = onlyName(pays.map((p) => p.payer.nickname));
+      return by ? `${to} didn’t get ${by}’s payment for you` : `${to} didn’t get a payment for you`;
+    }
+    case 'paid':
+      return 'paid · confirmed';
+    case 'forgiven':
+      return `${collector} forgave it`;
+    case 'refund': {
+      const back = toRefund(mine.balanceCents, mine.waitingCents);
+      if (back) return `${collector} owes you a ${money(back)} refund`;
+      // Sent, but the viewer said it didn't arrive (refunds to them count below zero).
+      if (row && row.disputedCents < 0) {
+        const from =
+          onlyName(asked.filter((p) => p.kind === 'refund').map((p) => p.payer.nickname)) ??
+          collector;
+        return `you told ${from} the refund didn’t arrive`;
+      }
+      return 'your refund is waiting for your Got it';
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * "Withdraw your $25 pledge? You can pledge again until Big Mike buys on Fri, Jan 21.", or
+ * "until you buy" for the collector's own pledge.
+ */
+export function withdrawQuestion(
+  pool: Pick<PoolDetail, 'buyOn' | 'collector' | 'mine'>,
+  meId: string,
+): string {
+  const until = pool.buyOn
+    ? ` until ${pool.collector.id === meId ? 'you buy' : `${pool.collector.nickname} buys`} on ${dayLabel(pool.buyOn)}`
+    : ' until it’s bought';
+  return `Withdraw your ${shortMoney(pool.mine.pledgeCents ?? 0)} pledge? You can pledge again${until}.`;
+}
+
+/** A pool's comment as the viewer sees it: there, or deleted by them a moment ago (with Undo). */
+export interface CommentRow {
+  c: PoolComment;
+  deleted: boolean;
+}
+
+/**
+ * The comments, oldest first, with the ones the viewer deleted on this screen back in their place
+ * as "Comment deleted · Undo". One that's listed again (restored elsewhere) shows as itself.
+ */
+export function commentRows(
+  comments: PoolComment[],
+  deleted: Record<string, PoolComment>,
+): CommentRow[] {
+  const listed = new Set(comments.map((c) => c.id));
+  return [
+    ...comments.map((c) => ({ c, deleted: false })),
+    ...Object.values(deleted)
+      .filter((c) => !listed.has(c.id))
+      .map((c) => ({ c, deleted: true })),
+  ].sort((a, b) => a.c.createdAt - b.c.createdAt);
+}
+
 // ---- Little pieces ----
+
+/**
+ * Focus for a part of the screen that changes after a tap: the focused button goes away (a form
+ * closes, Got it turns into Undo), so focus would drop to the top of the page and nothing would be
+ * read out. `focusLater(find)` asks for focus on whatever `find` returns, as soon as it's on screen
+ * and enabled. It lets go if focus has moved somewhere else outside `within` meanwhile, or after a
+ * few seconds.
+ */
+export function useFocusLater(within: RefObject<HTMLElement | null>) {
+  const wanted = useRef<{ find: () => HTMLElement | null | undefined; until: number } | null>(null);
+  // After every render: the thing to focus shows up once the answer and the fresh lists are in.
+  useEffect(() => {
+    const w = wanted.current;
+    if (!w) return;
+    if (Date.now() > w.until) {
+      wanted.current = null;
+      return;
+    }
+    const el = w.find();
+    if (!el || el.matches(':disabled')) return;
+    wanted.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && !within.current?.contains(active)) return;
+    el.focus();
+  });
+  return useCallback((find: () => HTMLElement | null | undefined) => {
+    wanted.current = { find, until: Date.now() + 5000 };
+  }, []);
+}
+
+/** The element marked `data-focus="<name>"` inside a part of the screen. */
+export const marked = (within: RefObject<HTMLElement | null>, name: string) => () =>
+  within.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`);
 
 type ChipTone = 'plain' | 'warning' | 'success' | 'danger' | 'dark' | 'accent' | 'pledged';
 
@@ -287,13 +650,40 @@ export function MoneyHeader({
   );
 }
 
-/** While a trip's money loads, or when there's none to show. The heading stays put. */
-export function MoneyFallback({ error, label }: { error: unknown; label?: string }) {
+/**
+ * While a trip's money loads, or when there's none to show. The heading stays put. A trip asked
+ * for in the address that isn't there (deleted, or not one the viewer can see) says so, with the
+ * way back; "No trip yet" is only for when there's no trip at all.
+ */
+export function MoneyFallback({
+  error,
+  label,
+  tripParam,
+}: {
+  error: unknown;
+  label?: string;
+  tripParam?: string;
+}) {
   if (!error) {
     return (
       <div className="page page-top">
         <MoneyHeader trip={null} canCreate={false} />
         <Spinner label={label ?? 'Loading money'} />
+      </div>
+    );
+  }
+  if (isApiError(error, 'not_found') && tripParam) {
+    return (
+      <div className="page page-top">
+        <MoneyHeader trip={null} canCreate={false} />
+        <Banner tone="info" title="That trip isn’t here">
+          <p>It may have been deleted, or it’s not a trip you can see.</p>
+          <p>
+            <Link to="/money" className="link-button">
+              Back to the current trip
+            </Link>
+          </p>
+        </Banner>
       </div>
     );
   }
@@ -427,6 +817,7 @@ export function Stepper({
   less,
   more,
   max = MONEY_MAX_CENTS,
+  autoFocus,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -435,6 +826,8 @@ export function Stepper({
   less: string;
   more: string;
   max?: number;
+  /** Put the cursor in the amount box (when it opens after a tap). */
+  autoFocus?: boolean;
 }) {
   const cents = parseMoney(value) ?? 0;
   const bump = (d: number) => {
@@ -458,6 +851,7 @@ export function Stepper({
           aria-label={label}
           inputMode="decimal"
           autoComplete="off"
+          autoFocus={autoFocus}
           value={value}
           size={Math.max(2, value.length)}
           onChange={(e) => onChange(e.target.value)}
@@ -516,17 +910,24 @@ export function DebtRow({
               <span className="amount">{amount}</span>
             </span>
             <span className="row-sub">
-              {refund ? `Paid more than their share · ${linesText(group.lines)}` : sub}
+              {refund
+                ? `Paid more than their share · ${linesText(group.lines)}`
+                : group.collectorAway
+                  ? 'Can’t take payments anymore · waiting for a new collector'
+                  : sub}
             </span>
           </span>
         </button>
-        <Button
-          className="btn-pill"
-          aria-label={refund ? `Send ${name} a ${amount} refund` : `Pay ${name} ${amount}`}
-          onClick={() => onPay(group)}
-        >
-          {refund ? 'Send refund' : 'Pay'}
-        </Button>
+        {/* Nobody can pay a collector who can't open the trip: it waits for a hand-off. */}
+        {group.collectorAway ? null : (
+          <Button
+            className="btn-pill"
+            aria-label={refund ? `Send ${name} a ${amount} refund` : `Pay ${name} ${amount}`}
+            onClick={() => onPay(group)}
+          >
+            {refund ? 'Send refund' : 'Pay'}
+          </Button>
+        )}
       </div>
       {open ? (
         <ul className="debt-lines">
@@ -550,19 +951,64 @@ export function DebtRow({
   );
 }
 
+/**
+ * "Let Big Mike keep your $12.40 refund on Ice? You can't undo this.": letting the collector keep
+ * a refund can't be taken back, so it asks first.
+ */
+export function KeepRefundBox({
+  name,
+  cents,
+  poolName,
+  busy,
+  onCancel,
+  onKeep,
+}: {
+  /** The collector's nickname. */
+  name: string;
+  cents: number;
+  poolName: string;
+  busy: boolean;
+  onCancel: () => void;
+  onKeep: () => void;
+}) {
+  return (
+    <div className="stack-sm confirm-box" role="group" aria-label={`Let ${name} keep your refund?`}>
+      <p className="callout">
+        Let {name} keep your {money(cents)} refund on {poolName}? You can’t undo this.
+      </p>
+      <div className="cluster">
+        {/* The way out comes first, and has focus: the box replaced the button that had it. */}
+        <Button small variant="quiet" autoFocus onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button small variant="danger" busy={busy} onClick={onKeep}>
+          Let {name} keep it
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** Someone who owes the viewer (as a collector), or a collector who owes them a refund. */
 export function OwedRow({ group }: { group: DebtGroup }) {
   const client = useQueryClient();
   const tripParam = useTripParam();
   const [open, setOpen] = useState(false);
+  // The pool whose refund the viewer is about to let go of: it asks first.
+  const [asking, setAsking] = useState<string | null>(null);
+  const row = useRef<HTMLLIElement>(null);
+  const focusLater = useFocusLater(row);
   const name = group.person.nickname;
   const refund = group.kind === 'refund';
   const keep = useMutation({
     mutationFn: (poolId: string) => api.post(`/api/pools/${encodeURIComponent(poolId)}/waive`),
-    onSuccess: () => moneyChanged(client),
+    onSuccess: () => {
+      setAsking(null);
+      moneyChanged(client);
+    },
   });
   return (
-    <li className="debt">
+    <li className="debt" ref={row}>
       <div className="debt-head">
         <button
           type="button"
@@ -597,13 +1043,28 @@ export function OwedRow({ group }: { group: DebtGroup }) {
                 <span className="amount-sm">{money(l.cents)}</span>
                 <ChevronRight size={16} aria-hidden="true" className="row-chevron" />
               </Link>
-              {refund ? (
+              {refund && asking === l.poolId ? (
+                <KeepRefundBox
+                  name={name}
+                  cents={l.cents}
+                  poolName={l.poolName}
+                  busy={keep.isPending && keep.variables === l.poolId}
+                  onCancel={() => {
+                    setAsking(null);
+                    focusLater(marked(row, `keep:${l.poolId}`));
+                  }}
+                  onKeep={() => keep.mutate(l.poolId)}
+                />
+              ) : refund ? (
                 <Button
                   small
                   variant="quiet"
-                  busy={keep.isPending && keep.variables === l.poolId}
+                  data-focus={`keep:${l.poolId}`}
                   aria-label={`Let ${name} keep the ${money(l.cents)} refund on ${l.poolName}`}
-                  onClick={() => keep.mutate(l.poolId)}
+                  onClick={() => {
+                    keep.reset();
+                    setAsking(l.poolId);
+                  }}
                 >
                   Keep it
                 </Button>
@@ -642,10 +1103,36 @@ function askedWho(p: PaymentInfo): string {
     : `only you, ${p.payer.nickname} and ${p.forPerson.nickname} see this`;
 }
 
+/** A row of To confirm: a payment and where it stands. */
+export interface ConfirmRow {
+  p: PaymentInfo;
+  status: PaymentInfo['status'];
+}
+
+/**
+ * The rows of To confirm. Payments the server lists show as the server has them, so a payment the
+ * payer sent again, or a Got it undone on another device, shows as it is now. Payments confirmed on
+ * this screen leave the server's list, so they're added back as confirmed, with their Undo, until
+ * the screen is left; one that's listed again isn't doubled. Oldest first, so answering a payment
+ * never moves its row.
+ */
+export function confirmRows(
+  payments: PaymentInfo[],
+  confirmed: Record<string, PaymentInfo>,
+): ConfirmRow[] {
+  const listed = new Set(payments.map((p) => p.id));
+  return [
+    ...payments.map((p) => ({ p, status: p.status })),
+    ...Object.values(confirmed)
+      .filter((p) => !listed.has(p.id))
+      .map((p) => ({ p, status: 'confirmed' as const })),
+  ].sort((a, b) => a.p.createdAt - b.p.createdAt);
+}
+
 /**
  * The "To confirm" panel: payments waiting for the viewer's Got it. Each counts once confirmed;
  * "Didn't get it" privately asks the payer to check. Right after either, Undo stays at hand, even
- * when that was the last one (the panel stays until the screen is left).
+ * when that was the last one (the panel stays until the screen is left), and has focus.
  */
 export function ConfirmList({
   payments,
@@ -657,41 +1144,50 @@ export function ConfirmList({
 }) {
   const client = useQueryClient();
   const now = useNow();
-  const [recent, setRecent] = useState<
-    Record<string, { payment: PaymentInfo; status: 'confirmed' | 'disputed' }>
-  >({});
+  const list = useRef<HTMLUListElement>(null);
+  const focusLater = useFocusLater(list);
+  // Confirmed here: the server's list no longer has them, and they keep their Undo.
+  const [confirmed, setConfirmed] = useState<Record<string, PaymentInfo>>({});
   const answer = useMutation({
     mutationFn: ({ p, action }: { p: PaymentInfo; action: Answer }) =>
       api.post(`/api/payments/${encodeURIComponent(p.id)}/${action}`),
-    onSuccess: (_r, { p, action }) => {
-      setRecent((r) => {
-        const next = { ...r };
-        if (action === 'undo') delete next[p.id];
-        else next[p.id] = { payment: p, status: action === 'confirm' ? 'confirmed' : 'disputed' };
-        return next;
+    // The button stays busy until the lists are fresh, so the row never flicks back.
+    onSuccess: async (_r, { p, action }) => {
+      if (action === 'confirm') setConfirmed((c) => ({ ...c, [p.id]: p }));
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.moneyAll }),
+        client.invalidateQueries({ queryKey: keys.home }),
+      ]);
+      if (action === 'undo') {
+        setConfirmed((c) => {
+          const next = { ...c };
+          delete next[p.id];
+          return next;
+        });
+      }
+      // Undo after an answer, Got it after an Undo: where the next tap would be.
+      focusLater(() => {
+        const row = [...(list.current?.children ?? [])].find(
+          (li) => li instanceof HTMLElement && li.dataset.payment === p.id,
+        );
+        return row?.querySelector<HTMLElement>(
+          `[data-focus="${action === 'undo' ? 'confirm' : 'undo'}"]`,
+        );
       });
-      moneyChanged(client);
     },
   });
-  // The server's list, plus the ones just answered (a confirmed payment leaves the list).
-  const listed = new Set(payments.map((p) => p.id));
-  const rows = [
-    ...payments.map((p) => ({ p, status: recent[p.id]?.status ?? p.status })),
-    ...Object.values(recent)
-      .filter((r) => !listed.has(r.payment.id))
-      .map((r) => ({ p: r.payment, status: r.status })),
-  ];
+  const rows = confirmRows(payments, confirmed);
   if (!rows.length) return null;
   const busy = (p: PaymentInfo, action: Answer) =>
     answer.isPending && answer.variables?.p.id === p.id && answer.variables.action === action;
   return (
     <Panel title="To confirm" aside="Each payment or part counts after Got it">
-      <ul className="confirm-list">
+      <ul className="confirm-list" ref={list}>
         {rows.map(({ p, status }) => {
           const name = p.payer.nickname;
           const amount = money(p.cents);
           return (
-            <li key={p.id} className="confirm">
+            <li key={p.id} className="confirm" data-payment={p.id}>
               <Avatar person={p.payer} size={28} />
               <div className="confirm-main">
                 <div className="confirm-top">
@@ -707,6 +1203,7 @@ export function ConfirmList({
                     <Button
                       small
                       variant="plain"
+                      data-focus="undo"
                       busy={busy(p, 'undo')}
                       aria-label={`Undo Got it on ${name}’s ${amount}`}
                       onClick={() => answer.mutate({ p, action: 'undo' })}
@@ -722,6 +1219,7 @@ export function ConfirmList({
                     <Button
                       small
                       variant="plain"
+                      data-focus="undo"
                       busy={busy(p, 'undo')}
                       aria-label={`Undo Didn’t get it on ${name}’s ${amount}`}
                       onClick={() => answer.mutate({ p, action: 'undo' })}
@@ -742,6 +1240,7 @@ export function ConfirmList({
                     </Button>
                     <Button
                       className="btn-pill"
+                      data-focus="confirm"
                       busy={busy(p, 'confirm')}
                       aria-label={
                         p.kind === 'refund'
@@ -764,6 +1263,46 @@ export function ConfirmList({
   );
 }
 
+/**
+ * Undo for a Got it, from the change history: the person who tapped it can take it back for as
+ * long as it stands (To confirm only keeps its Undo until the screen is left). It takes back the
+ * whole payment, so it says so wherever only one pool's part is listed.
+ */
+export function UndoGotIt({ undo }: { undo: UndoableConfirm }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const run = useMutation({
+    mutationFn: () => api.post(`/api/payments/${encodeURIComponent(undo.paymentId)}/undo`),
+    onSuccess: () => {
+      moneyChanged(client);
+      toast('Got it undone');
+    },
+  });
+  const amount = money(undo.cents);
+  const what = undo.refund ? 'refund' : 'payment';
+  return (
+    <div className="stack-sm">
+      <div className="cluster">
+        <Button
+          small
+          variant="secondary"
+          busy={run.isPending}
+          aria-label={`Undo Got it on ${undo.payer}’s ${amount}${undo.refund ? ' refund' : ''}`}
+          onClick={() => run.mutate()}
+        >
+          Undo Got it
+        </Button>
+        <span className="footnote">
+          {undo.severalPools
+            ? `The whole ${amount} ${what} goes back to waiting for your Got it, on every pool it covers.`
+            : `The ${what} goes back to waiting for your Got it.`}
+        </span>
+      </div>
+      <FormError message={run.error ? errorMessage(run.error) : null} />
+    </div>
+  );
+}
+
 // ---- The viewer's own payments ----
 
 /** "You paid Big Mike $38.31", "You paid Big Mike $25.00 for Sandy", "You sent Sandy a refund". */
@@ -776,7 +1315,9 @@ function sentText(p: PaymentInfo): string {
 
 /**
  * The viewer's payments still waiting for Got it. One the recipient didn't get asks the payer to
- * check their payment app, then say it's sent or cancel it.
+ * check their payment app, then say it's sent or cancel it. One to someone who can't open the
+ * trip anymore can't count, as nobody can tap Got it on it: the payer cancels it and pays whoever
+ * collects now. A refund to them counts once it's said to be sent.
  */
 export function SentList({
   payments,
@@ -813,10 +1354,29 @@ export function SentList({
       Cancel payment
     </Button>
   );
+  const waiting = payments.filter((p) => p.status === 'waiting' && !stuckPay(p));
   return (
     <div className="stack-sm">
+      {payments.filter(stuckPay).map((p) => {
+        const to = p.recipient.nickname;
+        const forWhom = p.forPerson.id !== p.payer.id ? ` for ${p.forPerson.nickname}` : '';
+        return (
+          <Banner
+            key={p.id}
+            tone="warning"
+            title={`${to} can’t tap Got it on your ${money(p.cents)}${forWhom}`}
+          >
+            <p>
+              {partsText(p)} · {campDay(p.createdAt, timeZone, now)}. {to} can’t see this trip
+              anymore, so nobody can tap Got it on it. Cancel it, then pay whoever collects now. If
+              you sent it, ask {to} to send it back.
+            </p>
+            <div className="cluster banner-actions">{cancel(p)}</div>
+          </Banner>
+        );
+      })}
       {payments
-        .filter((p) => p.status === 'disputed')
+        .filter((p) => p.status === 'disputed' && !stuckPay(p))
         .map((p) => (
           <Banner
             key={p.id}
@@ -824,8 +1384,10 @@ export function SentList({
             title={`${p.recipient.nickname} didn’t get your ${money(p.cents)}`}
           >
             <p>
-              {partsText(p)} · {campDay(p.createdAt, timeZone, now)}. Check your payment app, then
-              tell {p.recipient.nickname} it’s sent or cancel it. Only the two of you see this.
+              {partsText(p)} · {campDay(p.createdAt, timeZone, now)}.{' '}
+              {p.recipientAway
+                ? `Check your payment app, then say it’s sent or cancel it. ${p.recipient.nickname} can’t see this trip anymore, so once you say it’s sent, it counts.`
+                : `Check your payment app, then tell ${p.recipient.nickname} it’s sent or cancel it. Only the two of you see this.`}
             </p>
             <div className="cluster banner-actions">
               <Button
@@ -840,43 +1402,44 @@ export function SentList({
             </div>
           </Banner>
         ))}
-      {payments.some((p) => p.status === 'waiting') ? (
+      {waiting.length ? (
         <ul className="sent-list">
-          {payments
-            .filter((p) => p.status === 'waiting')
-            .map((p) => (
-              <li key={p.id} className="sent">
-                <span className="row-icon row-icon-warning">
-                  <Hourglass size={16} aria-hidden="true" />
+          {waiting.map((p) => (
+            <li key={p.id} className="sent">
+              <span className="row-icon row-icon-warning">
+                <Hourglass size={16} aria-hidden="true" />
+              </span>
+              <span className="row-main">
+                <span className="row-title">{sentText(p)}</span>
+                <span className="row-sub">
+                  {partsText(p)} ·{' '}
+                  {p.recipientAway
+                    ? `${p.recipient.nickname} can’t see this trip anymore, so it counts soon, without a Got it`
+                    : `waiting for ${p.recipient.nickname}’s Got it`}{' '}
+                  · {campDay(p.createdAt, timeZone, now)}
                 </span>
-                <span className="row-main">
-                  <span className="row-title">{sentText(p)}</span>
-                  <span className="row-sub">
-                    {partsText(p)} · waiting for {p.recipient.nickname}’s Got it ·{' '}
-                    {campDay(p.createdAt, timeZone, now)}
-                  </span>
+              </span>
+              {cancelling === p.id ? (
+                <span className="row-end">
+                  <Button small variant="plain" onClick={() => setCancelling(null)}>
+                    Keep it
+                  </Button>
+                  {cancel(p)}
                 </span>
-                {cancelling === p.id ? (
-                  <span className="row-end">
-                    <Button small variant="plain" onClick={() => setCancelling(null)}>
-                      Keep it
-                    </Button>
-                    {cancel(p)}
-                  </span>
-                ) : (
-                  <span className="row-end">
-                    <Button
-                      small
-                      variant="plain"
-                      aria-label={`Cancel your ${money(p.cents)} payment to ${p.recipient.nickname}?`}
-                      onClick={() => setCancelling(p.id)}
-                    >
-                      Cancel
-                    </Button>
-                  </span>
-                )}
-              </li>
-            ))}
+              ) : (
+                <span className="row-end">
+                  <Button
+                    small
+                    variant="plain"
+                    aria-label={`Cancel your ${money(p.cents)} payment to ${p.recipient.nickname}?`}
+                    onClick={() => setCancelling(p.id)}
+                  >
+                    Cancel
+                  </Button>
+                </span>
+              )}
+            </li>
+          ))}
         </ul>
       ) : null}
       <FormError message={act.error ? errorMessage(act.error) : null} />
@@ -959,7 +1522,13 @@ export function ComingUp({
         } else if (d.joined) {
           const state = pool?.mine.state;
           const paid =
-            state === 'paid' ? 'Paid' : state === 'waiting' ? 'Waiting for Got it' : 'Not paid';
+            state === 'collector'
+              ? 'You collect · counts as paid'
+              : state === 'paid'
+                ? 'Paid'
+                : state === 'waiting'
+                  ? 'Waiting for Got it'
+                  : 'Not paid';
           title = `Your ${d.poolName} pledge`;
           value = shortMoney(d.cents);
           sub = `${paid} · change or withdraw until ${monthDay(d.date)}`;

@@ -143,6 +143,10 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   await expect(summary).toContainText('$240 to go');
   await expect(summary).toContainText(`Pay by ${dayLabel(payBy)} · in 5 days`);
   await expect(summary).toContainText(`Buys ${dayLabel(buyOn)}`);
+  // She started it, so she has the collector tools too, and they say who else does.
+  await expect(page.getByRole('region', { name: 'Collector tools' })).toContainText(
+    'Only you, Dusty, organizers and admins see this',
+  );
 
   // Sandy pledges $30, changes it to $45, withdraws it, then pledges $30 again.
   const s = sandy.page;
@@ -175,6 +179,10 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   );
   await sure.getByRole('button', { name: 'Withdraw' }).click();
   await expect(sandySummary).toContainText('$0 pledged of $240');
+  // The card says what happened, and pledging again is a tap away.
+  await expect(pledge).toContainText('You withdrew your pledge. It’s in the change history.');
+  await pledge.getByRole('button', { name: 'Pledge again' }).click();
+  await expect(pledge.getByLabel('Pledge amount')).toHaveValue('45');
   await pledge.getByLabel('Pledge amount').fill('30');
   await pledge.getByRole('button', { name: 'Pledge $30', exact: true }).click();
   await expect(pledge).toContainText('$30 · not paid yet');
@@ -280,10 +288,12 @@ test('an opt-in split: I’m in and Opt out change everyone’s share', async ()
   await expect(share).toContainText('Tap I’m in to share it.');
   await share.getByRole('button', { name: 'I’m in' }).click();
   await expect(share).toContainText('You’re in · $60.00');
+  await expect(summary).toContainText('$60.00 · 1 person so far');
 
   // Sandy's in too: it's split two ways.
   const sandyShare = sandy.page.getByRole('region', { name: 'Your share' });
   await sandy.page.goto(`/money/pools/${canopyId}`);
+  await expect(sandyShare).toContainText('Tap I’m in to share it (now $60.00 · 1 person so far).');
   await sandyShare.getByRole('button', { name: 'I’m in' }).click();
   await expect(sandyShare).toContainText('You’re in · $30.00');
   await page.reload();
@@ -295,6 +305,32 @@ test('an opt-in split: I’m in and Opt out change everyone’s share', async ()
     '$30.00',
   );
   await expect(people.getByRole('listitem').filter({ hasText: 'Sandy' })).toContainText('$30.00');
+
+  // Dusty collects it, and opts in like anyone going: his own share counts as paid, so he has
+  // nothing to pay (and doesn't pay for anyone either: he'd be paying himself).
+  const o = owner.page;
+  await o.goto(`/money/pools/${canopyId}`);
+  const his = o.getByRole('region', { name: 'Your share' });
+  await expect(his).toContainText('People pay you and you tap Got it.');
+  await expect(his).toContainText(
+    'Tap I’m in if you share it too (now $30.00 each, split 2 ways).',
+  );
+  await his.getByRole('button', { name: 'I’m in' }).click();
+  await expect(his).toContainText('You’re in · $20.00');
+  await expect(his).toContainText('Your own share ($20.00) counts as paid.');
+  await expect(o.getByRole('region', { name: 'Pool summary' })).toContainText(
+    '$20.00 each, split 3 ways',
+  );
+  await expect(his.getByRole('button', { name: /^Pay/ })).toHaveCount(0);
+  await page.reload();
+  await expect(share).toContainText('You’re in · $20.00');
+  // He wasn't under it after all: back to two ways.
+  await his.getByRole('button', { name: 'Opt out' }).click();
+  await expect(his).toContainText(
+    'Tap I’m in if you share it too (now $30.00 each, split 2 ways).',
+  );
+  await page.reload();
+  await expect(share).toContainText('You’re in · $30.00');
 
   // Marisol opts out: it's all Sandy's again.
   await share.getByRole('button', { name: 'Opt out' }).click();
@@ -384,6 +420,43 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await expect(moneyTab(dusty)).toHaveAccessibleName('Money');
 
+  // Once he has left the screen, the change history keeps his Undo, for the whole payment. One
+  // pool's history lists only its own $40.00 part, so it says the Undo covers the whole $50.00.
+  const undoGotIt = dusty.getByRole('button', { name: 'Undo Got it on Marisol’s $50.00' });
+  const wholePaymentText =
+    'The whole $50.00 payment goes back to waiting for your Got it, on every pool it covers.';
+  const wholePayment = dusty.getByText(wholePaymentText);
+  await dusty.goto(`/money/pools/${firewoodId}`);
+  await pick(dusty, 'Pool details', 'History');
+  const recent = dusty.getByRole('list', { name: 'Recent changes' });
+  await expect(recent).toContainText('Dusty confirmed Marisol’s $40');
+  await expect(recent.getByRole('button', { name: /^Undo Got it/ })).toHaveCount(1);
+  await expect(
+    recent.getByRole('button', { name: 'Undo Got it on Marisol’s $50.00' }),
+  ).toBeVisible();
+  await expect(recent.getByText(wholePaymentText)).toBeVisible();
+  await dusty.getByRole('link', { name: 'See all changes' }).click();
+  await expect(dusty).toHaveURL(`/money/history?pool=${firewoodId}`);
+  await expect(dusty.getByText('Firewood · visible to everyone')).toBeVisible();
+  await expect(dusty.getByRole('button', { name: /^Undo Got it/ })).toHaveCount(1);
+  await expect(undoGotIt).toBeVisible();
+  await expect(wholePayment).toBeVisible();
+  await dusty.goto('/money/history');
+  await expect(undoGotIt).toHaveCount(1);
+  await expect(wholePayment).toBeVisible();
+  await undoGotIt.click();
+  await expect(dusty.getByRole('status').filter({ hasText: 'Got it undone' })).toHaveCount(1);
+  await expect(undoGotIt).toHaveCount(0);
+  await expect(moneyTab(dusty)).toHaveAccessibleName('Money, 1 to do');
+  // It waits for his answer again.
+  await dusty.goto('/money');
+  await expect(
+    confirm.getByRole('button', { name: 'Didn’t get it: ask Marisol to check the $50.00 payment' }),
+  ).toBeVisible();
+  await confirm.getByRole('button', { name: 'Got it: Marisol paid you $50.00' }).click();
+  await expect(confirm.getByRole('status')).toContainText('Confirmed');
+  await expect(moneyTab(dusty)).toHaveAccessibleName('Money');
+
   // Marisol's pledge is paid; $36.59 of the expense is left.
   await page.goto(`/money/pools/${firewoodId}`);
   await expect(page.getByRole('region', { name: 'Your pledge' })).toContainText(
@@ -418,6 +491,8 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
   await expect(
     page.getByText('Dusty didn’t get Marisol’s $36.59 · asked them to check'),
   ).toBeVisible();
+  // Only the person paid can undo a Got it.
+  await expect(page.getByRole('button', { name: /^Undo Got it/ })).toHaveCount(0);
 
   // Sandy doesn't see it: to everyone else the payment is still waiting.
   const s = sandy.page;
@@ -440,13 +515,26 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
     }),
   ).toContainText('Waiting for Got it');
 
-  // "I did send it": it waits for Got it again, and Dusty confirms it.
+  // Her share on the expense's page says so too (not "waiting for Dusty's Got it"), and she can
+  // answer it there. "I did send it": it waits for Got it again, and Dusty confirms it.
+  await page.goto(`/money/pools/${kitchenId}`);
+  await expect(share).toContainText('$46.59 · Dusty didn’t get your payment');
+  await expect(share).not.toContainText('waiting for Dusty’s Got it');
+  const askedHere = share.getByText('Dusty didn’t get your $36.59');
+  await expect(askedHere).toBeVisible();
+  await expect(share).toContainText('Only the two of you see this.');
+  await expect(
+    share.getByRole('button', { name: 'Cancel your $36.59 payment to Dusty' }),
+  ).toBeVisible();
+  await share.getByRole('button', { name: 'I did send it' }).click();
+  await expect(askedHere).toBeHidden();
+  await expect(share).toContainText('$46.59 · $36.59 waiting for Dusty’s Got it');
   await page.goto('/money');
-  await page.getByRole('button', { name: 'I did send it' }).click();
-  await expect(asked).toBeHidden();
   await expect(page.getByRole('region', { name: 'Your payments' })).toContainText(
     'You paid Dusty $36.59',
   );
+  await expect(asked).toBeHidden();
+  await expect(page.getByRole('button', { name: 'I did send it' })).toHaveCount(0);
   await dusty.goto('/money');
   await confirm.getByRole('button', { name: 'Got it: Marisol paid you $36.59' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
@@ -481,6 +569,15 @@ test('paying for someone else', async () => {
   await owing.getByRole('button', { name: /Jess/ }).click();
   await expect(sheet).toContainText('For Jess');
   await expect(sheet).toContainText('Camp kitchen run $46.58');
+  // Second thoughts: paying her own share instead forgets Jess.
+  await sheet.getByRole('button', { name: 'Pay for someone else instead' }).click();
+  await sheet.getByRole('button', { name: 'Pay your own $136.59 instead' }).click();
+  await expect(sheet).not.toContainText('For Jess');
+  await expect(sheet.getByRole('button', { name: 'I paid $136.59' })).toBeVisible();
+  // Third thoughts: Jess after all.
+  await sheet.getByRole('button', { name: 'Paying for someone else?' }).click();
+  await owing.getByRole('button', { name: /Jess/ }).click();
+  await expect(sheet).toContainText('For Jess');
   await sheet.getByRole('button', { name: 'I paid $46.58' }).click();
   await expect(sheet.getByRole('status')).toContainText('$46.58 to Dusty for Jess.');
   await sheet.getByRole('button', { name: 'Done' }).click();
@@ -537,9 +634,23 @@ test('a guest sees this trip’s money, pledges and pays, but starts no pools an
   await pick(page, 'Pool details', 'Comments (0)');
   await page.getByLabel('Add a comment').fill('Sent mine on Venmo. Mesquite please!');
   await page.getByRole('button', { name: 'Send comment' }).click();
-  await expect(page.getByRole('list', { name: 'Comments' })).toContainText(
-    'Sent mine on Venmo. Mesquite please!',
-  );
+  const comments = page.getByRole('list', { name: 'Comments' });
+  await expect(comments).toContainText('Sent mine on Venmo. Mesquite please!');
+  // A mis-tap on the trash: Undo takes its place (and the focus) while the pool is open.
+  await comments.getByRole('button', { name: 'Delete Jess’s comment' }).click();
+  const undo = comments.getByRole('button', { name: 'Undo deleting Jess’s comment' });
+  await expect(undo).toBeFocused();
+  await expect(comments).toContainText('Comment deleted');
+  await expect(comments).not.toContainText('Mesquite please!');
+  // Nobody else sees it meanwhile, not even its placeholder.
+  await sandy.page.goto(`/money/pools/${firewoodId}`);
+  await pick(sandy.page, 'Pool details', 'Comments (0)');
+  await expect(sandy.page.getByText('No comments yet.')).toBeVisible();
+  await expect(sandy.page.getByText('Comment deleted')).toHaveCount(0);
+  await undo.click();
+  await expect(comments).toContainText('Sent mine on Venmo. Mesquite please!');
+  await expect(comments).not.toContainText('Comment deleted');
+  await expect(comments.getByRole('button', { name: 'Delete Jess’s comment' })).toBeFocused();
 
   // No new pools from guests.
   await page.goto('/money/new');
@@ -551,7 +662,11 @@ test('a guest sees this trip’s money, pledges and pays, but starts no pools an
   // Another trip's money isn't there for a guest, in the app or through the API.
   await page.goto(`/money?trip=${pastId}`);
   await expect(page.getByRole('heading', { name: 'Money', exact: true })).toBeVisible();
+  await expect(page.getByText('That trip isn’t here')).toBeVisible();
   await expect(page.getByText('Mirage')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to the current trip' }).click();
+  await expect(page).toHaveURL(at('/money'));
+  await expect(page.getByText(tripLabel)).toBeVisible();
   await page.goto(`/money/pools/${pastPoolId}`);
   await expect(page.getByText('That pool isn’t here')).toBeVisible();
   await expect(page.getByText('Ice', { exact: true })).toHaveCount(0);

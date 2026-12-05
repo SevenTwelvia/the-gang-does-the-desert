@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { POOL_PHOTO_MAX_BYTES, type PoolDetail } from '@dg/shared';
-import { DAY, HOUR, MIN, type Client, type TestApp } from './helpers';
+import { DAY, HOUR, MIN, addMember, type Client, type TestApp } from './helpers';
 import {
   RAY,
   act,
+  alerts,
   at,
   createTrip,
   gang,
@@ -99,6 +100,107 @@ describe('deleting pools', () => {
     expect((await owner.post(`/api/pools/${fw.id}/restore`)).status).toBe(200);
   });
 
+  it('logs each payment it cancels and tells the people involved (D8)', async () => {
+    const ray = await addMember(t, owner, RAY);
+    await going(t, g.trip.id, ray.client);
+    const collect = { collectorId: g.id.mari };
+    const fw = await newPool(owner, { goalCents: 12_000, payBy: '2027-01-20', ...collect });
+    await newPool(owner, { name: 'Ice', goalCents: 8000, payBy: '2027-01-22', ...collect });
+    const own = await paid(theo, {
+      tripId: g.trip.id,
+      to: g.id.mari,
+      cents: 3000,
+      parts: [{ poolId: fw.id, cents: 3000 }],
+    });
+    const forRay = await paid(theo, {
+      tripId: g.trip.id,
+      to: g.id.mari,
+      cents: 5000,
+      forUserId: ray.me.id,
+    });
+    expect(forRay.parts.map((x) => [x.poolName, x.cents])).toEqual([
+      ['Firewood', 3000],
+      ['Ice', 2000],
+    ]);
+    expect((await owner.del(`/api/pools/${fw.id}`)).status).toBe(200);
+
+    // In the history for everyone, just before the deletion.
+    const events = (await history(ray.client)).events;
+    expect(events.map((e) => e.type).slice(0, 3)).toEqual([
+      'pool_deleted',
+      'cancelled',
+      'cancelled',
+    ]);
+    expect(events.slice(1, 3)).toMatchObject([
+      {
+        paymentId: forRay.id,
+        actor: { nickname: 'Dustin' },
+        pool: { id: fw.id, name: 'Firewood' },
+        private: false,
+        data: {
+          cents: 3000,
+          kind: 'pay',
+          payer: 'Theo',
+          recipient: 'Marisol',
+          forName: 'Ray',
+          reason: 'pool_deleted',
+        },
+      },
+      {
+        paymentId: own.id,
+        data: { cents: 3000, payer: 'Theo', recipient: 'Marisol', reason: 'pool_deleted' },
+      },
+    ]);
+    expect(events[2]!.data).not.toHaveProperty('forName');
+
+    // Everyone involved hears, except whoever deleted it.
+    const told = (userId: string) =>
+      alerts(t, userId, 'money_paid')
+        .filter((a) => a.data.cancelled === true)
+        .map((a) => [a.data.title, a.data.body]);
+    expect(told(g.id.theo)).toEqual([
+      [
+        'Firewood was deleted, so your $30 to Marisol was cancelled',
+        'If you sent it, ask Marisol to send it back.',
+      ],
+      [
+        'Firewood was deleted, so $30 of your $50 to Marisol for Ray was cancelled',
+        'If you sent it, ask Marisol to send the $30 back.',
+      ],
+    ]);
+    expect(told(ray.me.id)).toEqual([
+      [
+        'Firewood was deleted, so $30 of Theo’s $50 for you was cancelled',
+        'If it was sent, Marisol can send it back to Theo.',
+      ],
+    ]);
+    expect(told(g.id.mari)).toEqual([
+      [
+        'Firewood was deleted, so Theo’s $30 to you was cancelled',
+        'If it arrived, send it back to Theo.',
+      ],
+      [
+        'Firewood was deleted, so $30 of Theo’s $50 to you was cancelled',
+        'If it arrived, send the $30 back to Theo.',
+      ],
+    ]);
+    expect(told(g.id.owner)).toEqual([]);
+    expect(alerts(t, g.id.theo, 'money_paid')[0]!.data).toMatchObject({
+      paymentId: own.id,
+      poolId: fw.id,
+      cents: 3000,
+      totalCents: 3000,
+      reason: 'pool_deleted',
+      url: `/money?trip=${g.trip.id}`,
+    });
+
+    // The CSV has them too.
+    const csv = (await owner.get(`/api/money/export.csv?trip=${g.trip.id}`)).text;
+    expect(csv).toContain(
+      ',Firewood,Change,Dustin,30.00,Theo’s $30 payment was cancelled when Dustin deleted the pool',
+    );
+  });
+
   it('isn’t possible once a payment on it is confirmed', async () => {
     const fw = await newPool(owner);
     const p = await paid(mari, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
@@ -145,6 +247,64 @@ describe('deleting pools', () => {
     ]);
     expect(events.every((e) => e.pool === null && !e.canRestore)).toBe(true);
     expect((await owner.post(`/api/pools/${fw.id}/restore`)).status).toBe(404);
+  });
+
+  it('take cancelled payments with them when they covered only that pool, and trim the rest', async () => {
+    const fw = await newPool(owner);
+    const ice = await newPool(owner, { name: 'Ice', goalCents: 3000 });
+    // Cancelled by the delete: it was only for Firewood.
+    const onlyFirewood = await paid(mari, {
+      tripId: g.trip.id,
+      to: g.id.owner,
+      cents: 3000,
+      parts: [{ poolId: fw.id, cents: 3000 }],
+    });
+    // Cancelled by Theo before the delete, so the delete leaves its Firewood part alone.
+    const both = await paid(theo, {
+      tripId: g.trip.id,
+      to: g.id.owner,
+      cents: 4000,
+      parts: [
+        { poolId: fw.id, cents: 3000 },
+        { poolId: ice.id, cents: 1000 },
+      ],
+    });
+    expect((await theo.del(`/api/payments/${both.id}`)).status).toBe(200);
+    // Theo pays again, and it's still waiting: the delete takes its Firewood part off.
+    const live = await paid(theo, {
+      tripId: g.trip.id,
+      to: g.id.owner,
+      cents: 4000,
+      parts: [
+        { poolId: fw.id, cents: 3000 },
+        { poolId: ice.id, cents: 1000 },
+      ],
+    });
+    await owner.del(`/api/pools/${fw.id}`);
+    const cents = (id: string) =>
+      (
+        t.db.prepare('SELECT cents FROM payments WHERE id = ?').get(id) as
+          { cents: number } | undefined
+      )?.cents;
+    // In the trash, nothing changes yet.
+    expect(cents(onlyFirewood.id)).toBe(3000);
+    expect(cents(both.id)).toBe(4000);
+    expect(cents(live.id)).toBe(1000);
+
+    t.clock.advance(30 * DAY);
+    await t.s.jobs.runNow('maintenance');
+    expect(cents(onlyFirewood.id)).toBeUndefined();
+    expect(count(`SELECT count(*) AS n FROM payment_parts WHERE payment_id = '${both.id}'`)).toBe(
+      1,
+    );
+    expect(cents(both.id)).toBe(1000);
+    expect(cents(live.id)).toBe(1000);
+
+    const csv = (await owner.get(`/api/money/export.csv?trip=${g.trip.id}`)).text;
+    expect(csv).not.toMatch(/^[^,]*,,Payment,/m);
+    expect(csv).toContain('Ice,Payment,Theo → Dustin,10.00,cancelled\r\n');
+    expect(csv).toContain('Ice,Payment,Theo → Dustin,10.00,waiting\r\n');
+    expect(csv).not.toContain('Payment,Marisol → Dustin');
   });
 });
 
@@ -323,6 +483,75 @@ describe('receipts and photos', () => {
     expect(none).toMatchObject({ receipt: null, hasReceipt: false });
     expect(t.s.files.read(second.id)).toBeNull();
     expect((await theo.get(second.url)).status).toBe(404);
+  });
+
+  it('sent with a new expense show in its “added” entry, not as an edit', async () => {
+    const kitchen = await newPool(owner, {
+      name: 'Camp kitchen run',
+      bought: true,
+      goalCents: 18640,
+    });
+    t.clock.advance(MIN);
+    const p = poolOf(await upload(t, owner, `/api/pools/${kitchen.id}/receipt`));
+    expect(p.hasReceipt).toBe(true);
+    expect(p.history).toHaveLength(1);
+    expect(p.history[0]).toMatchObject({
+      type: 'pool_created',
+      data: { bought: true, goalCents: 18640, receipt: true },
+    });
+    expect((await history(theo)).events.map((e) => e.type)).toEqual(['pool_created']);
+    const csv = (await owner.get('/api/money/export.csv')).text;
+    expect(csv).toContain(
+      ',Camp kitchen run,Change,Dustin,,Dustin added a $186.40 expense · receipt attached\r\n',
+    );
+
+    // A new receipt after that is an edit.
+    const again = poolOf(await upload(t, owner, `/api/pools/${kitchen.id}/receipt`));
+    expect(again.history.map((e) => e.type)).toEqual(['pool_edited', 'pool_created']);
+    expect(again.history[0]!.data).toEqual({
+      changes: [{ field: 'Receipt', from: 'photo', to: 'new photo' }],
+    });
+
+    // So is one sent later, or by someone else, or after something else happened to the pool.
+    const edited = async (
+      name: string,
+      by: Client,
+      before: (x: PoolDetail) => unknown = () => undefined,
+    ) => {
+      const x = await newPool(mari, { name, bought: true, goalCents: 6000 });
+      await before(x);
+      return poolOf(await upload(t, by, `/api/pools/${x.id}/receipt`)).history.map((e) => e.type);
+    };
+    const later = await edited('Ice', mari, () => t.clock.advance(10 * MIN));
+    const byOwner = await edited('Tarp', owner);
+    const afterPay = await edited('Rope', mari, (x) =>
+      paid(theo, {
+        tripId: g.trip.id,
+        to: g.id.mari,
+        cents: 2000,
+        parts: [{ poolId: x.id, cents: 2000 }],
+      }),
+    );
+    for (const types of [later, byOwner]) expect(types).toEqual(['pool_edited', 'pool_created']);
+    expect(afterPay).toEqual(['pool_edited', 'paid', 'pool_created']);
+  });
+
+  it('keep a trip with a confirmed payment from being deleted (D6)', async () => {
+    await newPool(owner);
+    const p = await paid(mari, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
+    await confirm(owner, p.id);
+    const res = await owner.del(`/api/trips/${g.trip.id}`);
+    expect(res.status).toBe(409);
+    expect(res.text).toContain(
+      'Payments are confirmed on this trip, so it stays. Refund or forgive in Money instead.',
+    );
+    for (const table of ['trips', 'pools', 'payments', 'payment_parts']) {
+      expect(count(`SELECT count(*) AS n FROM ${table}`), table).toBe(1);
+    }
+    // With Got it undone, it can go.
+    await owner.post(`/api/payments/${p.id}/undo`);
+    expect((await owner.del(`/api/trips/${g.trip.id}`)).status).toBe(200);
+    expect(count('SELECT count(*) AS n FROM trips')).toBe(0);
   });
 
   it('go with an upcoming trip when it’s deleted', async () => {

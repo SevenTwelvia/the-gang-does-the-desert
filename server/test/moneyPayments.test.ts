@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PaymentInfo } from '@dg/shared';
-import type { Client, TestApp } from './helpers';
+import { moneyEventText, type PaymentInfo } from '@dg/shared';
+import { addMember, type Client, type TestApp } from './helpers';
 import {
+  RAY,
   act,
   alerts,
+  at,
   createTrip,
   gang,
   going,
   history,
   home,
+  joinAsGuest,
   money,
   newPool,
   owing,
@@ -50,9 +53,12 @@ const types = async (c: Client, query: string) =>
 describe('paying', () => {
   it('counts once the person paid taps Got it', async () => {
     const fw = await newPool(owner);
-    const live = vi.spyOn(t.s.hub, 'broadcast');
+    const live = vi.spyOn(t.s.hub, 'sendWhere');
     const p = await sent(mari, { to: g.id.owner, cents: 3000, app: 'venmo' });
-    expect(live).toHaveBeenLastCalledWith({ type: 'money-changed', tripId: g.trip.id });
+    expect(live).toHaveBeenLastCalledWith(expect.any(Function), {
+      type: 'money-changed',
+      tripId: g.trip.id,
+    });
     expect(p).toMatchObject({
       kind: 'pay',
       status: 'waiting',
@@ -92,7 +98,10 @@ describe('paying', () => {
     }
     live.mockClear();
     const got = await tap(owner, p.id, 'confirm');
-    expect(live).toHaveBeenCalledWith({ type: 'money-changed', tripId: g.trip.id });
+    expect(live).toHaveBeenCalledWith(expect.any(Function), {
+      type: 'money-changed',
+      tripId: g.trip.id,
+    });
     expect(got).toMatchObject({ status: 'confirmed', confirmedAt: t.clock.t });
     seen = await pool(theo, fw.id);
     expect(person(seen, 'Marisol')).toMatchObject({
@@ -136,6 +145,8 @@ describe('paying', () => {
     expect((await mari.post(`/api/payments/${p.id}/undo`)).status).toBe(403);
     expect((await tap(owner, p.id, 'undo')).status).toBe('waiting');
     expect(person(await pool(theo, fw.id), 'Marisol').state).toBe('waiting');
+    // A second Undo (a double tap, or another device) changes nothing.
+    expect((await tap(owner, p.id, 'undo')).status).toBe('waiting');
     // Undoing Got it is on the record for everyone.
     expect(await types(theo, `pool=${fw.id}`)).toEqual([
       'unconfirmed',
@@ -155,6 +166,9 @@ describe('paying', () => {
       const c = what === 'resend' ? mari : owner;
       expect((await c.post(`/api/payments/${p.id}/${what}`)).status).toBe(409);
     }
+    expect((await owner.post(`/api/payments/${p.id}/undo`)).text).toContain(
+      'This payment was cancelled.',
+    );
     expect((await mari.del(`/api/payments/${p.id}`)).status).toBe(200);
   });
 
@@ -213,17 +227,26 @@ describe('paying', () => {
       { poolId: ice.id, poolName: 'Ice', cents: 2000 },
       { poolId: fw.id, poolName: 'Firewood', cents: 2500 },
     ]);
-    // Each pool's history has its part.
+    // Each pool's history has its part, and the whole payment's amount.
     expect((await history(theo, `pool=${fw.id}&filter=payments`)).events).toMatchObject([
       {
         type: 'paid',
         paymentId: p.id,
         actor: { nickname: 'Marisol' },
         pool: { id: fw.id, name: 'Firewood' },
-        data: { cents: 2500, kind: 'pay', payer: 'Marisol', recipient: 'Dustin' },
+        data: { cents: 2500, total: 4500, kind: 'pay', payer: 'Marisol', recipient: 'Dustin' },
         private: false,
       },
     ]);
+    // So does its Got it: an Undo there takes back all of it, Ice's part too.
+    await tap(owner, p.id, 'confirm');
+    const [got] = (await history(owner, `pool=${fw.id}&filter=payments`)).events;
+    expect(got).toMatchObject({ type: 'confirmed', data: { cents: 2500, total: 4500 } });
+    await tap(owner, p.id, 'undo');
+    expect((await history(theo, `pool=${ice.id}&filter=payments`)).events[0]).toMatchObject({
+      type: 'unconfirmed',
+      data: { cents: 2000, total: 4500 },
+    });
     expect(alerts(t, g.id.owner, 'money_paid')[0]!.data).toMatchObject({
       title: 'Marisol says they paid you $45',
       body: 'Ice + Firewood. Tap Got it once it arrives.',
@@ -259,6 +282,293 @@ describe('paying', () => {
     expect((await money(mari)).me.owe).toMatchObject([
       { person: { nickname: 'Dustin' }, cents: 500, lines: [{ poolName: 'Firewood', cents: 500 }] },
       { person: { nickname: 'Theo' }, cents: 500 },
+    ]);
+  });
+});
+
+describe('paying someone who can’t see the trip', () => {
+  it('isn’t possible: they couldn’t tap Got it', async () => {
+    const fw = await newPool(owner, { collectorId: g.id.theo });
+    expect((await owner.post(`/api/admin/members/${g.id.theo}/remove`)).status).toBe(200);
+    const res = await send(mari, { to: g.id.theo, cents: 3000 });
+    expect(res.status).toBe(409);
+    expect(res.text).toContain(
+      'Theo can’t take payments for this trip anymore. Ask an organizer to hand off collecting.',
+    );
+    // My to-do, Home and the pool say so. It's still owed ($45 each for Dustin and Marisol now),
+    // but not on her to-do count: it waits for someone else to collect.
+    expect((await money(mari)).me.owe).toMatchObject([
+      { person: { id: g.id.theo }, cents: 4500, collectorAway: true },
+    ]);
+    expect((await home(mari)).money).toMatchObject({
+      oweCents: 4500,
+      owePeople: 1,
+      owe: [{ person: { id: g.id.theo }, collectorAway: true }],
+      badge: 0,
+    });
+    expect(await pool(mari, fw.id)).toMatchObject({ collectorAway: true });
+    // Once someone else collects, people pay them.
+    await act(owner.post(`/api/pools/${fw.id}/collector`, { userId: g.id.owner }));
+    const owe = (await money(mari)).me.owe;
+    expect(owe).toMatchObject([{ person: { id: g.id.owner }, cents: 4500 }]);
+    expect(owe[0]).not.toHaveProperty('collectorAway');
+    expect((await home(mari)).money).toMatchObject({ badge: 1 });
+    expect(await pool(mari, fw.id)).not.toHaveProperty('collectorAway');
+    expect((await send(mari, { to: g.id.owner, cents: 3000 })).status).toBe(200);
+  });
+
+  it('but a refund to a guest who lost the trip counts once it’s sent: nobody could tap Got it', async () => {
+    const { client: jess, me } = await joinAsGuest(t, owner, g.trip.id);
+    await going(t, g.trip.id, jess);
+    const fw = await newPool(owner, { goalCents: 12_000 });
+    await tap(owner, (await sent(jess, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    // Jess stops going: $40 each for the other three, and her $30 comes back to her.
+    await jess.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' });
+    for (const c of [mari, theo]) {
+      await tap(owner, (await sent(c, { to: g.id.owner, cents: 4000 })).id, 'confirm');
+    }
+    // While she can still open the trip, a refund to her waits for her Got it as usual.
+    const before = (await money(owner)).me.owe;
+    expect(before).toMatchObject([{ person: { id: me.id }, cents: 3000 }]);
+    expect(before[0]).not.toHaveProperty('countsWhenSent');
+    expect(person(await pool(owner, fw.id), 'Jess')).not.toHaveProperty('countsWhenSent');
+    t.clock.t = at(2027, 2, 2);
+    expect((await jess.get(`/api/money?trip=${g.trip.id}`)).status).toBe(404);
+    // Now she can't: My to-do, Home and the pool say it counts once it's sent.
+    expect((await money(owner)).me.owe).toMatchObject([
+      {
+        person: { id: me.id },
+        cents: 3000,
+        lines: [{ kind: 'refund', cents: 3000 }],
+        countsWhenSent: true,
+      },
+    ]);
+    expect((await home(owner)).money).toMatchObject({
+      owePeople: 1,
+      badge: 1,
+      settled: false,
+      owe: [{ person: { id: me.id }, countsWhenSent: true }],
+    });
+    expect(person(await pool(owner, fw.id), 'Jess')).toMatchObject({
+      state: 'refund',
+      countsWhenSent: true,
+    });
+
+    const p = await sent(owner, { kind: 'refund', to: me.id, cents: 3000, app: 'venmo' });
+    expect(p).toMatchObject({ kind: 'refund', status: 'confirmed', confirmedAt: t.clock.t });
+    // Off Dustin's to-do and badge, and the trip is settled.
+    const m = await money(owner);
+    expect(m.me).toMatchObject({ owe: [], oweCents: 0, sent: [] });
+    expect(m.totals.settled).toBe(true);
+    expect((await home(owner)).money).toMatchObject({ owePeople: 0, badge: 0, settled: true });
+    expect((await pool(owner, fw.id)).people.find((x) => x.person.id === me.id)).toBeUndefined();
+    // Nobody is told: Jess can't open the trip, and Dustin did it himself.
+    expect(alerts(t, me.id, 'money_paid')).toEqual([]);
+    expect(alerts(t, g.id.owner, 'money_confirmed')).toEqual([]);
+    // The history says it counted without a Got it, and why.
+    const [counted, paidEntry] = (await history(theo, `pool=${fw.id}&filter=payments`)).events;
+    expect(paidEntry).toMatchObject({
+      type: 'paid',
+      actor: { nickname: 'Dustin' },
+      private: false,
+    });
+    expect(counted).toMatchObject({
+      type: 'confirmed',
+      paymentId: p.id,
+      actor: { nickname: 'Dustin' },
+      data: { cents: 3000, total: 3000, kind: 'refund', reason: 'no_access' },
+      private: false,
+    });
+    expect(moneyEventText(counted!)).toBe(
+      'Dustin’s $30 refund to Jess counts without a Got it · Jess can’t see this trip anymore',
+    );
+    // Nobody can take it back: only Jess could undo it, and it can't be cancelled.
+    expect((await owner.post(`/api/payments/${p.id}/undo`)).status).toBe(403);
+    const cancel = await owner.del(`/api/payments/${p.id}`);
+    expect(cancel.status).toBe(409);
+    expect(cancel.text).toContain(
+      'This already counts. Jess can’t see this trip anymore, so it can’t be undone.',
+    );
+  });
+
+  it('and likewise to a member who left the group before the trip (D2)', async () => {
+    const ray = await addMember(t, owner, RAY);
+    await going(t, g.trip.id, ray.client);
+    await newPool(owner, { goalCents: 12_000 });
+    await tap(owner, (await sent(ray.client, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    expect((await ray.client.post('/api/me/leave')).status).toBe(200);
+    expect((await money(owner)).me.owe).toMatchObject([
+      { person: { id: ray.me.id }, cents: 3000, lines: [{ kind: 'refund' }], countsWhenSent: true },
+    ]);
+    expect((await home(owner)).money).toMatchObject({ badge: 1 });
+    // Part of it, then the rest: each counts at once.
+    expect(await sent(owner, { kind: 'refund', to: ray.me.id, cents: 1000 })).toMatchObject({
+      status: 'confirmed',
+    });
+    expect((await money(owner)).me.owe).toMatchObject([{ person: { id: ray.me.id }, cents: 2000 }]);
+    await sent(owner, { kind: 'refund', to: ray.me.id, cents: 2000 });
+    expect((await money(owner)).me.owe).toEqual([]);
+    expect((await home(owner)).money).toMatchObject({ badge: 0 });
+    expect(alerts(t, ray.me.id, 'money_paid')).toEqual([]);
+    // Paying someone who left is still refused: they collect nothing now.
+    expect((await send(mari, { to: ray.me.id, cents: 100 })).status).toBe(409);
+  });
+
+  it('leaves payments already sent to them to the payer to cancel, then pay whoever collects now', async () => {
+    // Jess, a guest who isn't going, collects Firewood: $30 each for Dustin, Marisol and Theo.
+    const { client: jess, me } = await joinAsGuest(t, owner, g.trip.id);
+    await jess.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' });
+    const fw = await newPool(owner, { collectorId: me.id });
+    t.clock.t = at(2027, 1, 29);
+    const fromMari = await sent(mari, { to: me.id, cents: 3000 });
+    const fromTheo = await sent(theo, { to: me.id, cents: 3000 });
+    await tap(jess, fromTheo.id, 'dispute');
+    expect(fromMari).not.toHaveProperty('recipientAway');
+    expect((await home(mari)).money).toMatchObject({ stuck: 0, badge: 0 });
+    expect((await home(theo)).money).toMatchObject({ asked: 1, stuck: 0, badge: 1 });
+
+    // The trip is over: Jess didn't go, so she can't open it to tap Got it on either of them.
+    t.clock.t = at(2027, 2, 2);
+    expect((await jess.post(`/api/payments/${fromMari.id}/confirm`)).status).toBe(404);
+    // They're the payers' to cancel: My to-do, Home, the badge and the pool say so. Marisol's
+    // share isn't owed again while hers is there.
+    const m = await money(mari);
+    expect(m.me.owe).toEqual([]);
+    expect(m.me.sent).toMatchObject([{ id: fromMari.id, status: 'waiting', recipientAway: true }]);
+    expect((await home(mari)).money).toMatchObject({
+      stuck: 1,
+      asked: 0,
+      owePeople: 0,
+      badge: 1,
+      settled: false,
+    });
+    // Theo's "Didn't get it" can't be answered with "I did send it" any more: nobody can tap Got
+    // it. It's his to cancel, like Marisol's.
+    expect((await home(theo)).money).toMatchObject({ stuck: 1, asked: 0, badge: 1 });
+    const again = await theo.post(`/api/payments/${fromTheo.id}/resend`);
+    expect(again.status).toBe(409);
+    expect(again.text).toContain(
+      'Jess can’t see this trip anymore, so nobody can tap Got it on it. Cancel it, then pay whoever collects now.',
+    );
+    // Everyone sees why it's stuck; it's only a to-do for whoever sent it.
+    expect((await pool(owner, fw.id)).payments).toMatchObject([
+      { id: fromMari.id, recipientAway: true },
+      { id: fromTheo.id, status: 'waiting', recipientAway: true },
+    ]);
+    // Dusty still owes Jess his own share, but she can't be paid until someone else collects, so
+    // it isn't on his to-do count meanwhile; nor are their payments.
+    expect((await home(owner)).money).toMatchObject({
+      stuck: 0,
+      owePeople: 1,
+      owe: [{ person: { id: me.id }, collectorAway: true }],
+      badge: 0,
+    });
+
+    // Handing off collecting doesn't move them: they stay Jess's.
+    await act(owner.post(`/api/pools/${fw.id}/collector`, { userId: g.id.owner }));
+    expect((await money(mari)).me.sent).toMatchObject([
+      { id: fromMari.id, recipient: { id: me.id }, recipientAway: true },
+    ]);
+    // Marisol cancels hers, and owes Dustin, who collects now.
+    expect((await mari.del(`/api/payments/${fromMari.id}`)).status).toBe(200);
+    expect((await home(mari)).money).toMatchObject({ stuck: 0, owePeople: 1, badge: 1 });
+    expect((await money(mari)).me.owe).toMatchObject([{ person: { id: g.id.owner }, cents: 3000 }]);
+    await tap(owner, (await sent(mari, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    expect((await home(mari)).money).toMatchObject({ badge: 0 });
+
+    // On the next trip, Theo's is still on his to-do, from Golden Hour.
+    await createTrip(owner, [g.id.owner], {
+      name: 'Blue Hour',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    expect((await money(theo)).elsewhere).toMatchObject([
+      { trip: { id: g.trip.id }, oweCents: 0, toConfirm: 0, toCheck: 0, stuck: 1 },
+    ]);
+    expect((await home(theo)).money).toMatchObject({ stuck: 0, badge: 1 });
+  });
+
+  it('counts a refund already waiting for them once the money job sees it', async () => {
+    const fw = await newPool(owner);
+    for (const c of [mari, theo]) {
+      await tap(owner, (await sent(c, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    }
+    // Theo stops going: Dustin and Marisol share it ($45 each), and his $30 goes back to him.
+    await theo.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' });
+    await tap(owner, (await sent(mari, { to: g.id.owner, cents: 1500 })).id, 'confirm');
+    const back = await sent(owner, { kind: 'refund', to: g.id.theo, cents: 3000 });
+    expect(back.status).toBe('waiting');
+    // Then he's removed from the group, so he can't tap Got it on it.
+    expect((await owner.post(`/api/admin/members/${g.id.theo}/remove`)).status).toBe(200);
+    expect((await money(owner)).me.sent).toMatchObject([
+      { id: back.id, status: 'waiting', recipientAway: true },
+    ]);
+    // It isn't Dustin's to do anything about: it counts by itself, as one sent now would.
+    expect((await home(owner)).money).toMatchObject({ stuck: 0, asked: 0, badge: 0 });
+    expect((await money(owner)).totals.settled).toBe(false);
+
+    await t.s.jobs.runNow('money-reminders');
+    const m = await money(owner);
+    expect(m.me.sent).toEqual([]);
+    expect(m.totals.settled).toBe(true);
+    // Nothing's left between Theo and the pool.
+    expect(
+      (await pool(owner, fw.id)).people.find((x) => x.person.id === g.id.theo),
+    ).toBeUndefined();
+    const [counted] = (await history(mari, `pool=${fw.id}&filter=payments`)).events;
+    expect(counted).toMatchObject({
+      type: 'confirmed',
+      paymentId: back.id,
+      actor: { nickname: 'Dustin' },
+      data: { cents: 3000, kind: 'refund', reason: 'no_access' },
+      private: false,
+    });
+    expect(moneyEventText(counted!)).toBe(
+      'Dustin’s $30 refund to Theo counts without a Got it · Theo can’t see this trip anymore',
+    );
+    // Dustin hears; Theo can't open the trip.
+    expect(alerts(t, g.id.owner, 'money_confirmed').map((a) => a.data)).toMatchObject([
+      {
+        title: 'Your $30 refund to Theo counts now',
+        body: 'Theo can’t see this trip anymore, so there’s no Got it to wait for.',
+        paymentId: back.id,
+        reason: 'no_access',
+      },
+    ]);
+    expect(alerts(t, g.id.theo).filter((a) => a.data.paymentId === back.id)).toMatchObject([
+      { type: 'money_paid', data: { title: 'Dustin says they sent you a $30 refund' } },
+    ]);
+    // Once is enough.
+    await t.s.jobs.runNow('money-reminders');
+    expect(alerts(t, g.id.owner, 'money_confirmed')).toHaveLength(1);
+  });
+
+  it('and a refund they said didn’t arrive counts once the collector says it was sent', async () => {
+    await newPool(owner);
+    await tap(owner, (await sent(theo, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    await theo.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' });
+    const back = await sent(owner, { kind: 'refund', to: g.id.theo, cents: 3000 });
+    await tap(theo, back.id, 'dispute');
+    expect((await owner.post(`/api/admin/members/${g.id.theo}/remove`)).status).toBe(200);
+    // The money job leaves it to Dustin: he's asked to check, as before.
+    await t.s.jobs.runNow('money-reminders');
+    expect((await money(owner)).me.sent).toMatchObject([
+      { id: back.id, status: 'disputed', recipientAway: true },
+    ]);
+    expect((await home(owner)).money).toMatchObject({ asked: 1, stuck: 0 });
+    // "I did send it": nobody can tap Got it, so it counts now.
+    expect(await tap(owner, back.id, 'resend')).toMatchObject({
+      status: 'confirmed',
+      confirmedAt: t.clock.t,
+    });
+    expect((await home(owner)).money).toMatchObject({ asked: 0, badge: 0 });
+    // Theo heard when it was sent, not now: he can't open the trip.
+    expect(alerts(t, g.id.theo, 'money_paid').map((a) => a.data.resent)).toEqual([false]);
+    expect(
+      (await history(owner, 'filter=payments')).events.slice(0, 2).map((e) => [e.type, e.private]),
+    ).toEqual([
+      ['confirmed', false],
+      ['resent', true],
     ]);
   });
 });
@@ -357,14 +667,87 @@ describe('“Didn’t get it”', () => {
       'pool_created',
     ]);
 
-    // Taking back a "Didn't get it" is quiet too; Got it works on a disputed payment.
+    // Taking back a "Didn't get it" is quiet too, and reads as Dustin taking it back (not as
+    // him saying it was sent); Got it works on a disputed payment.
     await tap(owner, p.id, 'dispute');
     expect((await tap(owner, p.id, 'undo')).status).toBe('waiting');
+    for (const c of [mari, owner]) {
+      const [taken] = (await history(c, `pool=${fw.id}`)).events;
+      expect(taken).toMatchObject({
+        type: 'resent',
+        private: true,
+        actor: { nickname: 'Dustin' },
+        data: { cents: 3000, payer: 'Marisol', undo: true },
+      });
+      expect(moneyEventText(taken!)).toBe('Dustin took back “Didn’t get it” on Marisol’s $30');
+    }
+    // Undo again: nothing changes, nothing more is logged.
+    expect((await tap(owner, p.id, 'undo')).status).toBe('waiting');
+    expect(await types(mari, `pool=${fw.id}`)).toEqual([
+      'resent',
+      'disputed',
+      'resent',
+      'disputed',
+      'paid',
+      'pool_created',
+    ]);
+    // Marisol's own "I did send it" still reads as hers.
+    expect(moneyEventText((await history(mari, `pool=${fw.id}`)).events[2]!)).toBe(
+      'Marisol says the $30 was sent',
+    );
     await tap(owner, p.id, 'dispute');
     expect((await tap(owner, p.id, 'confirm')).status).toBe('confirmed');
     expect(await types(theo, `pool=${fw.id}`)).toEqual(['confirmed', 'paid', 'pool_created']);
     expect((await owner.post(`/api/payments/${p.id}/dispute`)).status).toBe(409);
     expect((await mari.post(`/api/payments/${p.id}/resend`)).status).toBe(409);
+  });
+});
+
+describe('an unanswered “Didn’t get it”', () => {
+  it('is a to-do for the payer on Home, in the badge and on other trips (D4)', async () => {
+    const fw = await newPool(owner);
+    const p = await sent(mari, { to: g.id.owner, cents: 3000 });
+    expect((await home(mari)).money).toMatchObject({ asked: 0, badge: 0 });
+    await tap(owner, p.id, 'dispute');
+    expect((await home(mari)).money).toMatchObject({ owePeople: 0, asked: 1, badge: 1 });
+    expect((await home(owner)).money).toMatchObject({ toConfirm: 0, asked: 0, badge: 0 });
+    // The people involved see how much didn't arrive; everyone else sees it as waiting.
+    for (const c of [owner, mari]) {
+      expect(person(await pool(c, fw.id), 'Marisol')).toMatchObject({
+        waitingCents: 3000,
+        disputedCents: 3000,
+      });
+    }
+    expect(person(await pool(theo, fw.id), 'Marisol')).toMatchObject({
+      waitingCents: 3000,
+      disputedCents: 0,
+      state: 'waiting',
+    });
+
+    // The next trip takes over Home and the Money tab; Golden Hour still shows what's to do.
+    const blue = await createTrip(owner, [g.id.owner], {
+      name: 'Blue Hour',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    const fromTheo = await sent(theo, { to: g.id.owner, cents: 3000 });
+    expect((await home(mari)).money).toMatchObject({ tripId: blue.id, asked: 0, badge: 1 });
+    expect((await money(mari)).elsewhere).toMatchObject([
+      { trip: { id: g.trip.id }, oweCents: 0, owedCents: 0, toConfirm: 0, toCheck: 1 },
+    ]);
+    expect((await money(owner)).elsewhere).toMatchObject([
+      { trip: { id: g.trip.id }, oweCents: 0, owedCents: 0, toConfirm: 1, toCheck: 0 },
+    ]);
+    expect((await home(owner)).money).toMatchObject({ tripId: blue.id, badge: 1 });
+
+    // Mari says it was sent: it's Dustin's to confirm again.
+    await tap(mari, p.id, 'resend');
+    expect((await home(mari)).money!.badge).toBe(0);
+    expect((await money(mari)).elsewhere).toEqual([]);
+    expect((await money(owner)).elsewhere).toMatchObject([{ toConfirm: 2, toCheck: 0 }]);
+    expect((await home(owner)).money!.badge).toBe(2);
+    expect(person(await pool(mari, fw.id), 'Marisol').disputedCents).toBe(0);
+    await tap(owner, fromTheo.id, 'confirm');
   });
 });
 
@@ -458,6 +841,33 @@ describe('refunds', () => {
   });
 });
 
+describe('“Keep it”', () => {
+  it('only ever lowers a refund, even when the cost changes later (D1)', async () => {
+    const flag = await newPool(owner, { name: 'Camp flag', mode: 'pledge', goalCents: 10_000 });
+    await act(mari.put(`/api/pools/${flag.id}/pledge`, { cents: 8000 }));
+    await act(theo.put(`/api/pools/${flag.id}/pledge`, { cents: 4000 }));
+    await tap(owner, (await sent(mari, { to: g.id.owner, cents: 8000 })).id, 'confirm');
+    await tap(owner, (await sent(theo, { to: g.id.owner, cents: 4000 })).id, 'confirm');
+    await act(owner.post(`/api/pools/${flag.id}/bought`, { finalCents: 9000 }));
+    await act(theo.post(`/api/pools/${flag.id}/waive`));
+    // It really cost $105: shares grow to $70 and $35. Theo let Dustin keep $10; only $5 of
+    // that still applies, and Theo doesn't owe the other $5.
+    const p = await act(owner.post(`/api/pools/${flag.id}/bought`, { finalCents: 10_500 }));
+    expect(person(p, 'Theo')).toMatchObject({
+      shareCents: 3500,
+      waivedCents: 500,
+      balanceCents: 0,
+      state: 'paid',
+    });
+    expect(person(p, 'Marisol')).toMatchObject({
+      shareCents: 7000,
+      balanceCents: -1000,
+      state: 'refund',
+    });
+    expect((await money(theo)).me).toMatchObject({ owe: [], owed: [] });
+  });
+});
+
 describe('forgiving', () => {
   it('is the collector’s call, for part or all of what’s left', async () => {
     const fw = await newPool(mari);
@@ -503,6 +913,68 @@ describe('forgiving', () => {
   });
 });
 
+describe('forgiving, later on', () => {
+  it('never turns into a refund when the share drops (D1)', async () => {
+    const fw = await newPool(owner);
+    await act(owner.post(`/api/pools/${fw.id}/forgive`, { userId: g.id.theo }));
+    await theo.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' });
+    expect((await money(theo)).me).toMatchObject({ owe: [], owed: [] });
+    expect((await money(owner)).me.owe).toEqual([]);
+    const refund = await send(owner, { kind: 'refund', to: g.id.theo, cents: 100 });
+    expect(refund.status).toBe(409);
+
+    // A pledge lowered after it was forgiven stays settled.
+    const flag = await newPool(owner, { name: 'Camp flag', mode: 'pledge', goalCents: 5000 });
+    await act(mari.put(`/api/pools/${flag.id}/pledge`, { cents: 3000 }));
+    await act(owner.post(`/api/pools/${flag.id}/forgive`, { userId: g.id.mari }));
+    const p = await act(mari.put(`/api/pools/${flag.id}/pledge`, { cents: 1000 }));
+    expect(person(p, 'Marisol')).toMatchObject({
+      shareCents: 1000,
+      forgivenCents: 1000,
+      balanceCents: 0,
+      state: 'forgiven',
+    });
+    expect((await money(mari)).me.owed).toEqual([]);
+  });
+
+  it('counts a payment the collector didn’t get as not sent (D4)', async () => {
+    const fw = await newPool(owner);
+    const p = await sent(mari, { to: g.id.owner, cents: 3000 });
+    // While it waits for Got it, there's nothing to forgive: it's on its way.
+    const waiting = await owner.post(`/api/pools/${fw.id}/forgive`, { userId: g.id.mari });
+    expect(waiting.status).toBe(409);
+    expect(waiting.text).toContain('Marisol has nothing left to pay on this pool.');
+    await tap(owner, p.id, 'dispute');
+    const tooMuch = await owner.post(`/api/pools/${fw.id}/forgive`, {
+      userId: g.id.mari,
+      cents: 3001,
+    });
+    expect(tooMuch.status).toBe(400);
+    expect(tooMuch.body).toMatchObject({ error: { field: 'cents' } });
+    expect(tooMuch.text).toContain('That’s more than Marisol has left to pay on this pool.');
+    const forgiven = await act(owner.post(`/api/pools/${fw.id}/forgive`, { userId: g.id.mari }));
+    expect(person(forgiven, 'Marisol')).toMatchObject({
+      forgivenCents: 3000,
+      waitingCents: 3000,
+      disputedCents: 3000,
+      balanceCents: 0,
+      state: 'forgiven',
+    });
+    expect(alerts(t, g.id.mari, 'money_forgiven').map((a) => a.data)).toMatchObject([
+      { title: 'Dustin forgave $30 of your Firewood share', body: 'Nothing’s left to pay on it.' },
+    ]);
+    // If it turns up after all, it doesn't become a refund.
+    await tap(mari, p.id, 'resend');
+    await tap(owner, p.id, 'confirm');
+    expect(person(await pool(owner, fw.id), 'Marisol')).toMatchObject({
+      paidCents: 3000,
+      forgivenCents: 0,
+      balanceCents: 0,
+      state: 'paid',
+    });
+  });
+});
+
 describe('a new collector', () => {
   it('leaves payments already sent with the old one to confirm', async () => {
     const fw = await newPool(owner);
@@ -519,10 +991,85 @@ describe('a new collector', () => {
       paidCents: 1000,
       balanceCents: 2000,
     });
-    // Dustin isn't collecting any more, so his own share is owed to Theo like everyone's.
+    // Dustin isn't collecting any more, so his own share is owed to Theo like everyone's, and so
+    // is the $10 of Mari's he took in.
     expect((await money(owner)).me.owe).toMatchObject([
-      { person: { nickname: 'Theo' }, cents: 3000 },
+      { person: { nickname: 'Theo' }, cents: 4000 },
     ]);
+  });
+
+  it('is owed what the old collector took in, as well as their share (D3)', async () => {
+    const fw = await newPool(owner);
+    await tap(owner, (await sent(mari, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    await act(owner.post(`/api/pools/${fw.id}/collector`, { userId: g.id.theo }));
+    let seen = await pool(theo, fw.id);
+    expect(person(seen, 'Dustin')).toMatchObject({
+      shareCents: 3000,
+      paidCents: 0,
+      heldCents: 3000,
+      balanceCents: 6000,
+      state: 'owes',
+    });
+    expect(person(seen, 'Marisol')).toMatchObject({ paidCents: 3000, heldCents: 0, state: 'paid' });
+    // Only Theo's own share has reached Theo.
+    expect(seen.totals).toMatchObject({ targetCents: 9000, paidCents: 3000 });
+    expect((await money(owner)).me.owe).toMatchObject([
+      { person: { nickname: 'Theo' }, cents: 6000 },
+    ]);
+    expect((await money(theo)).me.owed).toMatchObject([
+      { person: { nickname: 'Dustin' }, cents: 6000 },
+    ]);
+    expect((await home(theo)).money!.settled).toBe(false);
+    const csv = (await owner.get(`/api/money/export.csv?trip=${g.trip.id}`)).text;
+    expect(csv).toContain(
+      ',Firewood,Share,Dustin,30.00,paid $0.00; holds $30.00 collected for this pool; owes $60.00',
+    );
+
+    // Dustin passes it on, his share with it.
+    const p = await sent(owner, { to: g.id.theo, cents: 6000 });
+    expect(p.parts).toMatchObject([{ poolId: fw.id, cents: 6000 }]);
+    await tap(theo, p.id, 'confirm');
+    seen = await pool(theo, fw.id);
+    expect(person(seen, 'Dustin')).toMatchObject({
+      paidCents: 3000,
+      heldCents: 0,
+      balanceCents: 0,
+      state: 'paid',
+    });
+    expect(seen.totals.paidCents).toBe(9000);
+    expect((await money(theo)).me.owed).toEqual([]);
+    expect((await money(theo)).totals.settled).toBe(true);
+
+    // Handed back to Dustin: now Theo holds it all.
+    await act(theo.post(`/api/pools/${fw.id}/collector`, { userId: g.id.owner }));
+    expect(person(await pool(owner, fw.id), 'Theo')).toMatchObject({
+      heldCents: 6000,
+      balanceCents: 9000,
+    });
+    expect((await money(theo)).me.owe).toMatchObject([
+      { person: { nickname: 'Dustin' }, cents: 9000 },
+    ]);
+  });
+
+  it('is owed back what they paid the old collector themselves', async () => {
+    const fw = await newPool(owner);
+    await tap(owner, (await sent(theo, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    await act(owner.post(`/api/pools/${fw.id}/collector`, { userId: g.id.theo }));
+    expect((await money(owner)).me.owe).toMatchObject([
+      { person: { nickname: 'Theo' }, cents: 6000 },
+    ]);
+    expect((await money(theo)).me.owe).toEqual([]);
+  });
+
+  it('refunds someone who stops going, while the old collector owes it on', async () => {
+    const fw = await newPool(owner);
+    await tap(owner, (await sent(mari, { to: g.id.owner, cents: 3000 })).id, 'confirm');
+    await act(owner.post(`/api/pools/${fw.id}/collector`, { userId: g.id.theo }));
+    await mari.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' });
+    expect((await money(theo)).me).toMatchObject({
+      owe: [{ person: { nickname: 'Marisol' }, cents: 3000, lines: [{ kind: 'refund' }] }],
+      owed: [{ person: { nickname: 'Dustin' }, cents: 7500 }],
+    });
   });
 });
 
@@ -538,6 +1085,8 @@ describe('Home’s money card', () => {
       owePeople: 0,
       owedCents: 0,
       toConfirm: 0,
+      asked: 0,
+      stuck: 0,
       settled: true,
       next: null,
       badge: 0,

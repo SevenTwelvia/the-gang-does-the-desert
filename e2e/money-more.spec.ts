@@ -214,6 +214,7 @@ test('a pledge pool bought for less: shares shrink, and overpayers get refunds o
   await owe.getByRole('button', { name: 'Send Marisol a $20.00 refund' }).click();
   const sheet = o.getByRole('dialog', { name: 'Refund Marisol' });
   await expect(sheet).toContainText('Marisol hasn’t added a payment app');
+  await expect(sheet).toContainText('It counts once Marisol taps Got it.');
   await sheet.getByRole('button', { name: 'I sent $20.00' }).click();
   await expect(sheet.getByRole('status')).toContainText('Marked as sent · waiting for Got it');
   await sheet.getByRole('button', { name: 'Done' }).click();
@@ -225,12 +226,29 @@ test('a pledge pool bought for less: shares shrink, and overpayers get refunds o
   await m.goto(`/money/pools/${iceRunId}`);
   await expect(mine).toContainText('$40 pledged · your share is $20.00 · paid · confirmed');
 
-  // Sandy lets Dusty keep her $30 ("Keep it"), which settles it.
+  // Sandy lets Dusty keep her $30 ("Keep it"), which settles it. That can't be undone, so it
+  // asks first; Cancel leaves the refund owed.
   const s = sandy.page;
   await s.goto('/money');
   const owed = s.getByRole('region', { name: 'Owed to you' });
   await owed.getByRole('button', { name: /^Dusty owes you a refund/ }).click();
-  await owed.getByRole('button', { name: 'Let Dusty keep the $30.00 refund on Ice run' }).click();
+  const keep = owed.getByRole('button', { name: 'Let Dusty keep the $30.00 refund on Ice run' });
+  await keep.click();
+  const keepIt = owed.getByRole('group', { name: 'Let Dusty keep your refund?' });
+  await expect(keepIt).toContainText(
+    'Let Dusty keep your $30.00 refund on Ice run? You can’t undo this.',
+  );
+  await keepIt.getByRole('button', { name: 'Cancel' }).click();
+  await expect(keepIt).toHaveCount(0);
+  await expect(keep).toBeFocused();
+  const logged = await callApi<{ events: { type: string }[] }>(
+    s,
+    'GET',
+    `/api/money/history?trip=${tripId}`,
+  );
+  expect(logged.events.map((e) => e.type)).not.toContain('waived');
+  await keep.click();
+  await keepIt.getByRole('button', { name: 'Let Dusty keep it' }).click();
   await expect(owed).toHaveCount(0);
   await s.goto(`/money/pools/${iceRunId}`);
   await expect(s.getByRole('region', { name: 'Your pledge' })).toContainText(
@@ -324,12 +342,20 @@ test('the change history: entries, the Show filter, and restoring a deleted pool
   await remove.getByRole('button', { name: 'Cancel' }).click();
   await expect(remove).toBeHidden();
 
-  // Snacks has none: it goes to the trash.
+  // Snacks has none: it goes to the trash. Sandy has it open meanwhile.
+  const s = sandy.page;
+  await s.goto(`/money/pools/${snacksId}`);
+  const sandyPledge = s.getByRole('region', { name: 'Your pledge' });
+  await expect(sandyPledge.getByLabel('Pledge amount')).toBeVisible();
   await o.goto(`/money/pools/${snacksId}`);
   await o.getByRole('button', { name: /^Collector tools/ }).click();
   await o.getByRole('button', { name: /^Delete pool/ }).click();
   await remove.getByRole('button', { name: 'Delete pool' }).click();
   await expect(o).toHaveURL(at('/money/pools'));
+  // Her screen hears of it at once: the pool is gone, and so are its buttons.
+  await expect(s.getByText('That pool isn’t here')).toBeVisible();
+  await expect(sandyPledge).toHaveCount(0);
+  await expect(s.getByRole('heading', { name: 'Snacks' })).toHaveCount(0);
   await expect(o.getByRole('status').filter({ hasText: 'Pool deleted.' })).toHaveCount(1);
   await expect(o.getByRole('link', { name: /^Gas,/ })).toBeVisible();
   await expect(o.getByRole('link', { name: /^Snacks,/ })).toHaveCount(0);
@@ -367,9 +393,9 @@ test('the change history: entries, the Show filter, and restoring a deleted pool
   for (const e of [pledge, payment, forgave]) await expect(e).toHaveCount(0);
 
   // Sandy sees the deletion, but only the pool's managers can restore it.
-  await sandy.page.goto('/money/history');
-  await expect(sandy.page.getByText('Dusty deleted the pool', { exact: true })).toBeVisible();
-  await expect(sandy.page.getByRole('button', { name: 'Restore Snacks' })).toHaveCount(0);
+  await s.goto('/money/history');
+  await expect(s.getByText('Dusty deleted the pool', { exact: true })).toBeVisible();
+  await expect(s.getByRole('button', { name: 'Restore Snacks' })).toHaveCount(0);
 
   await pick(o, 'Show', 'All');
   await o.getByRole('button', { name: 'Restore Snacks' }).click();
@@ -427,6 +453,50 @@ test('paying a collector whose PayPal is an email: Copy, not a link', async () =
     .getByRole('button', { name: 'Didn’t get it: ask Sandy to check the $5.00 payment' })
     .click();
   await expect(confirm.getByRole('status')).toContainText('Asked Sandy to check');
+});
+
+test('a payment that didn’t arrive is on Home: the alert, the card’s to-do and the tab', async () => {
+  // Sandy has no push, so Home shows her the alert, newest first, as it was sent.
+  const s = sandy.page;
+  await s.goto('/');
+  const alerts = s.getByRole('region', { name: 'Money alerts' });
+  await expect(alerts.getByRole('button', { name: /^Dismiss: / }).first()).toHaveAccessibleName(
+    'Dismiss: Marisol didn’t get your $5',
+  );
+  await expect(alerts).toContainText(
+    'Check your payment app, then tell them it’s sent or cancel it.',
+  );
+  // It's hers to answer: the card says so, and the tab counts it.
+  const card = s.getByRole('region', { name: 'Money to-do' });
+  await expect(card).toContainText('A payment didn’t arrive');
+  await expect(card).not.toContainText('Nothing for you to do');
+  await expect(moneyTab(s)).toHaveAccessibleName('Money, 1 to do');
+
+  // Opening the alert goes to her Money to-do, and marks it read.
+  const read = s.waitForResponse((r) => r.url().includes('/api/notifications/read'));
+  await alerts.getByRole('link', { name: 'Open: Marisol didn’t get your $5' }).click();
+  expect((await read).ok()).toBe(true);
+  await expect(s).toHaveURL(`/money?trip=${tripId}`);
+  await expect(s.getByText('Marisol didn’t get your $5.00')).toBeVisible();
+  await s.goto('/');
+  await expect(card).toContainText('A payment didn’t arrive');
+  await expect(alerts.getByText('Marisol didn’t get your $5', { exact: true })).toHaveCount(0);
+
+  // On a desktop, the card has a row for it, which opens Money.
+  const desk = await cast.add('Sandy on a desktop', {
+    viewport: { width: 1280, height: 800 },
+    signedInLike: sandy,
+  });
+  const d = desk.page;
+  await d.goto('/');
+  const row = d
+    .getByRole('region', { name: 'Money to-do' })
+    .getByRole('link', { name: /^A payment didn’t arrive/ });
+  await expect(row).toContainText('Check your payment app, then say it’s sent or cancel it');
+  await row.click();
+  await expect(d).toHaveURL(at('/money'));
+  await expect(d.getByRole('button', { name: 'I did send it' })).toBeVisible();
+  await desk.close();
 });
 
 test('admins export the trip’s money as CSV; members can’t', async () => {
@@ -531,8 +601,15 @@ test('Home’s money card: before the trip and after it, not during; then all sq
   await expect(card).toContainText('you owe 1 person');
   await d.goto('/');
   await expect(d.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
-  await deskCard.getByRole('button', { name: 'Pay Dusty $6.00' }).click();
+  const payDusty = deskCard.getByRole('button', { name: 'Pay Dusty $6.00' });
+  await payDusty.click();
   const sheet = d.getByRole('dialog', { name: 'Pay Dusty' });
+  await expect(sheet).toContainText('Gas $6.00');
+  // Not yet: Escape puts her back on Pay, and Enter opens it again straight away.
+  await d.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(payDusty).toBeFocused();
+  await d.keyboard.press('Enter');
   await expect(sheet).toContainText('Gas $6.00');
   await sheet.getByRole('button', { name: 'I paid $6.00' }).click();
   await expect(sheet.getByRole('status')).toContainText('Marked as paid');

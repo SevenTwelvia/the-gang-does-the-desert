@@ -21,7 +21,8 @@ export function Pools() {
   const query = useMoney(tripParam);
   const home = useHome();
   const m = query.data;
-  if (!m) return <MoneyFallback error={query.error} label="Loading the pools" />;
+  if (!m)
+    return <MoneyFallback error={query.error} label="Loading the pools" tripParam={tripParam} />;
   const current = home.data?.current?.id ?? null;
   const other = tripParam && tripParam !== current ? m.trip : null;
   const t = m.totals;

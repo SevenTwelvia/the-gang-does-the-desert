@@ -172,6 +172,19 @@ describe('push notifications', () => {
       title: 'Desert Gang',
       body: 'New notification',
     });
+    // An alert with names only shows who or what it's from, never its title's amounts (D12).
+    const alert = { title: 'Dustin didn’t get your $30', body: 'Check your app.', name: 'Dustin' };
+    expect(applyPreview(alert, 'name')).toEqual({ title: 'Dustin', body: 'New notification' });
+    expect(applyPreview(alert, 'full')).toEqual({ title: alert.title, body: alert.body });
+    expect(applyPreview(alert, 'generic')).toEqual({
+      title: 'Desert Gang',
+      body: 'New notification',
+    });
+    // Alerts without a name (account and trip alerts) keep their title, as before.
+    expect(applyPreview({ title: 'New sign-in to your account', body: 'x' }, 'name')).toEqual({
+      title: 'New sign-in to your account',
+      body: 'New notification',
+    });
   });
 
   async function signedInOwner(): Promise<Client> {

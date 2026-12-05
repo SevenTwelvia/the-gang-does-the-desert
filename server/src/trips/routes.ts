@@ -1,11 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import {
   COVER_MAX_BYTES,
+  TRASH_DAYS,
   addTripGuestSchema,
   coverQuerySchema,
   createTripSchema,
+  dayLabel,
   formatCoordinates,
   rsvpSchema,
+  todayIn,
   tripDates,
   tripStatus,
   updateTripSchema,
@@ -23,7 +26,8 @@ import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
 import { getUser, type UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
-import { homeMoney, poolFileIds, poolFileTrip } from '../money/repo';
+import { moneyChanged } from '../money/alerts';
+import { homeMoney, loadMoney, poolFileIds, poolFileTrip } from '../money/repo';
 import { announceChange, announceOrganizer, announceTrip } from './alerts';
 import {
   canCreateTrip,
@@ -34,16 +38,19 @@ import {
   getTrip,
   isTripGuest,
   organizers,
+  rsvpOf,
   toLite,
   toSummary,
   toTrip,
   tripEdits,
   tripGuests,
+  tz,
   visibleTrips,
   type TripRow,
 } from './repo';
 
 const NOT_FOUND = 'We couldn’t find that trip.';
+const DAY = 24 * 60 * 60 * 1000;
 
 /** A trip this person may see, or a 404 (guests don't learn about other trips). */
 function seeTrip(s: Services, user: UserRow, id: string): TripRow {
@@ -338,13 +345,27 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     return { trip: toTrip(s.db, trip, user, now) };
   });
 
-  /** Only a trip that hasn't started can be deleted (a mistake, or plans fell through). */
+  /**
+   * Only a trip that hasn't started can be deleted (a mistake, or plans fell through), and only
+   * while no payment on it is confirmed (decision D6): its pools and payments go with it.
+   * Undoing Got it on every confirmed payment allows it again.
+   */
   app.delete('/api/trips/:id', async (req) => {
     const { user } = requireAuth(req);
     const trip = editTrip(s, user, (req.params as { id: string }).id);
     const now = s.now();
     if (tripStatus(dates(trip), now) !== 'upcoming') {
       throw new HttpError(409, 'conflict', 'Trips that have started stay in the app for good.');
+    }
+    const confirmed = s.db
+      .prepare("SELECT 1 FROM payments WHERE trip_id = ? AND status = 'confirmed' LIMIT 1")
+      .get(trip.id);
+    if (confirmed) {
+      throw new HttpError(
+        409,
+        'conflict',
+        'Payments are confirmed on this trip, so it stays. Refund or forgive in Money instead.',
+      );
     }
     tx(s.db, () => {
       // Its pools go with it (their rows by cascade); their receipts and photos are files.
@@ -393,7 +414,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       .run(trip.id, targetId, input.status, now, now, user.id);
     changed();
     // Even splits follow who's going, and only people going pledge or opt in.
-    s.hub.broadcast({ type: 'money-changed', tripId: trip.id });
+    moneyChanged(s, trip);
     return { trip: toTrip(s.db, trip, user, now) };
   });
 
@@ -417,10 +438,68 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     return { guests: tripGuests(s.db, trip.id).map(toLite) };
   });
 
+  /**
+   * Takes a guest off a trip (decision D7): not once they went on it (it has started and they're
+   * going), and not while they collect a pool on it (one in the trash too, while it can be
+   * restored) or have money on it. Someone who only owes a share on an upcoming trip can go: they
+   * drop out of the split.
+   */
   app.delete('/api/trips/:id/guests/:userId', async (req) => {
     const auth = requireAdmin(req);
     const { id, userId } = req.params as { id: string; userId: string };
     const trip = seeTrip(s, auth.user, id);
+    // Nothing to do for someone who isn't a guest here (and a member's RSVP stays put).
+    if (!isTripGuest(s.db, trip.id, userId)) {
+      return { guests: tripGuests(s.db, trip.id).map(toLite) };
+    }
+    const now = s.now();
+    const name = getUser(s.db, userId)?.nickname ?? 'That guest';
+    if (tripStatus(dates(trip), now) !== 'upcoming' && rsvpOf(s.db, trip.id, userId) === 'going') {
+      throw new HttpError(
+        409,
+        'conflict',
+        `${name} went on this trip, so stays on it. To end their access, remove them in Members.`,
+      );
+    }
+    // A pool in the trash counts while it can still be restored (it would come back with a
+    // collector who can't see the trip); once its 30 days are up it's as good as erased.
+    const collects = s.db
+      .prepare(
+        `SELECT name, deleted_at FROM pools WHERE trip_id = ? AND collector_id = ?
+           AND (deleted_at IS NULL OR deleted_at > ?)
+         ORDER BY deleted_at IS NOT NULL, created_at LIMIT 1`,
+      )
+      .get(trip.id, userId, now - TRASH_DAYS * DAY) as
+      { name: string; deleted_at: number | null } | undefined;
+    if (collects?.deleted_at != null) {
+      const erased = dayLabel(todayIn(tz(trip), collects.deleted_at + TRASH_DAYS * DAY));
+      throw new HttpError(
+        409,
+        'conflict',
+        `${name} collects ${collects.name}, which is in the trash. Restore it from the change history and hand off collecting first, or wait until it’s erased on ${erased}.`,
+      );
+    }
+    if (collects) {
+      throw new HttpError(
+        409,
+        'conflict',
+        `${name} collects ${collects.name} on this trip. Hand off collecting first.`,
+      );
+    }
+    const state = loadMoney(s.db, trip, now);
+    const hasMoney =
+      state.pools.some((ps) => {
+        const p = ps.byUser.get(userId);
+        return !!p && (p.paidCents !== 0 || p.heldCents !== 0 || p.waitingCents !== 0);
+      }) ||
+      state.payments.some(
+        (p) =>
+          (p.status === 'waiting' || p.status === 'disputed') &&
+          [p.payer_id, p.recipient_id, p.for_user_id].includes(userId),
+      );
+    if (hasMoney) {
+      throw new HttpError(409, 'conflict', `${name} has money on this trip. Settle up first.`);
+    }
     tx(s.db, () => {
       s.db
         .prepare('DELETE FROM trip_guests WHERE trip_id = ? AND user_id = ?')
@@ -428,7 +507,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       s.db.prepare('DELETE FROM rsvps WHERE trip_id = ? AND user_id = ?').run(trip.id, userId);
     });
     changed();
-    s.hub.broadcast({ type: 'money-changed', tripId: trip.id });
+    // They drop out of its splits (the guest themself hears through trips-changed).
+    moneyChanged(s, trip);
     return { guests: tripGuests(s.db, trip.id).map(toLite) };
   });
 

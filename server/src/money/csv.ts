@@ -94,6 +94,7 @@ export function moneyCsv(
       if (p.isCollector) details.push('collector');
       if (p.pledgeCents !== null) details.push(`pledged ${formatMoney(p.pledgeCents)}`);
       if (!p.isCollector) details.push(`paid ${formatMoney(p.paidCents)}`);
+      if (p.heldCents) details.push(`holds ${formatMoney(p.heldCents)} collected for this pool`);
       if (p.waitingCents) details.push(`waiting ${formatMoney(p.waitingCents)}`);
       if (p.forgivenCents) details.push(`forgiven ${formatMoney(p.forgivenCents)}`);
       if (p.waivedCents) details.push(`refund kept by the collector ${formatMoney(p.waivedCents)}`);
@@ -115,6 +116,8 @@ export function moneyCsv(
     .all(trip.id) as PaymentRow[];
   for (const row of payments) {
     const p = paymentInfo(db, users, row, viewer.id);
+    // A payment whose pools were all erased from the trash has nothing left to show.
+    if (!p.parts.length) continue;
     const who = `${p.payer.nickname} → ${p.recipient.nickname}${
       p.kind === 'pay' && p.forPerson.id !== p.payer.id ? ` for ${p.forPerson.nickname}` : ''
     }`;

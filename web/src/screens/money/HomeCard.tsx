@@ -1,7 +1,7 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { dayLabel, formatMoney, type Deadline, type Debt, type HomeData } from '@dg/shared/client';
-import { ChevronRight, CircleCheck, HandCoins } from 'lucide-react';
+import { ChevronRight, CircleCheck, HandCoins, TriangleExclamationPoint } from 'lucide-react';
 import { Avatar } from '../../components/art';
 import { Button } from '../../components/ui';
 import { plural } from '../../lib/format';
@@ -14,6 +14,19 @@ const PaySheet = lazy(() => import('./PaySheet').then((m) => ({ default: m.PaySh
 const money = (cents: number) => formatMoney(cents);
 const short = (cents: number) => formatMoney(cents, { short: true });
 
+/** "A payment didn’t arrive", "2 payments didn’t arrive": the viewer's, said the person paid. */
+export function didntArrive(n: number): string {
+  return n === 1 ? 'A payment didn’t arrive' : `${n} payments didn’t arrive`;
+}
+
+/**
+ * "A payment can’t be confirmed", "2 payments can’t be confirmed": the viewer's, to someone who
+ * can't open the trip anymore, so nobody can tap Got it on them. The viewer cancels them.
+ */
+export function cantConfirm(n: number): string {
+  return n === 1 ? 'A payment can’t be confirmed' : `${n} payments can’t be confirmed`;
+}
+
 function nextText(d: Deadline, meId: string): string {
   if (d.kind === 'pay') return `${d.poolName} is due ${dayLabel(d.date)}`;
   return d.joined || d.collector.id === meId
@@ -24,24 +37,30 @@ function nextText(d: Deadline, meId: string): string {
 function OweRow({ d, onPay }: { d: Debt; onPay: (d: Debt) => void }) {
   const refund = d.lines.some((l) => l.kind === 'refund');
   const name = d.person.nickname;
+  // A collector who can't open the trip anymore can't be paid: it waits for a hand-off.
+  const away = !refund && d.collectorAway;
   return (
     <li className="money-card-row">
       <Avatar person={d.person} size={32} />
       <span className="row-main">
         <span className="row-title">{refund ? `You owe ${name} a refund` : `You owe ${name}`}</span>
         <span className="row-sub">
-          {d.lines.map((l) => `${l.poolName} ${money(l.cents)}`).join(' + ')}
+          {away
+            ? `${money(d.cents)} · ${name} can’t take payments anymore · waiting for a new collector`
+            : d.lines.map((l) => `${l.poolName} ${money(l.cents)}`).join(' + ')}
         </span>
       </span>
-      <Button
-        small
-        aria-label={
-          refund ? `Send ${name} a ${money(d.cents)} refund` : `Pay ${name} ${money(d.cents)}`
-        }
-        onClick={() => onPay(d)}
-      >
-        {refund ? 'Send' : 'Pay'} {money(d.cents)}
-      </Button>
+      {away ? null : (
+        <Button
+          small
+          aria-label={
+            refund ? `Send ${name} a ${money(d.cents)} refund` : `Pay ${name} ${money(d.cents)}`
+          }
+          onClick={() => onPay(d)}
+        >
+          {refund ? 'Send' : 'Pay'} {money(d.cents)}
+        </Button>
+      )}
     </li>
   );
 }
@@ -51,15 +70,57 @@ function OweRow({ d, onPay }: { d: Debt; onPay: (d: Debt) => void }) {
  * all square" once nobody owes anybody. Hidden while the trip has no pools.
  */
 export function MoneyCard({ home }: { home: HomeData }) {
-  const me = useMe();
   const [pay, setPay] = useState<PayTarget | null>(null);
+  // The sheet loads on the first tap, then stays: closing it goes back to the Pay button.
+  const [loaded, setLoaded] = useState(false);
+  const card = useRef<HTMLElement | null>(null);
+  const cardRef = useCallback((el: HTMLElement | null) => {
+    card.current = el;
+  }, []);
+  useEffect(() => {
+    // Closed, and the button that opened it is gone (that debt is paid, or the trip settled):
+    // back to the card rather than the top of the page.
+    if (loaded && !pay && document.activeElement === document.body) card.current?.focus();
+  }, [loaded, pay]);
+  return (
+    <>
+      <CardBody
+        home={home}
+        cardRef={cardRef}
+        onPay={(target) => {
+          setLoaded(true);
+          setPay(target);
+        }}
+      />
+      {/* Beside the card, not in it: it stays open whatever the card turns into meanwhile (a
+          refund that counts as soon as it's sent can settle the trip while the sheet says so). */}
+      {loaded ? (
+        <Suspense fallback={null}>
+          <PaySheet target={pay} onClose={() => setPay(null)} />
+        </Suspense>
+      ) : null}
+    </>
+  );
+}
+
+function CardBody({
+  home,
+  cardRef,
+  onPay,
+}: {
+  home: HomeData;
+  /** The card itself, to put focus on when the button that opened the sheet is gone. */
+  cardRef: (el: HTMLElement | null) => void;
+  onPay: (target: PayTarget) => void;
+}) {
+  const me = useMe();
   const m = home.money;
   const trip = home.current;
   if (!m || !trip || !m.poolCount) return null;
 
   if (m.settled) {
     return (
-      <Link to="/money" className="card money-square">
+      <Link ref={cardRef} to="/money" className="card money-square">
         <span className="row-icon row-icon-success">
           <CircleCheck size={20} aria-hidden="true" />
         </span>
@@ -86,10 +147,20 @@ export function MoneyCard({ home }: { home: HomeData }) {
   }
   if (m.toConfirm) lines.push(`${plural(m.toConfirm, 'payment')} to confirm`);
   if (m.oweCents && m.owedCents) lines.push(`${money(m.owedCents)} owed to you`);
-  const nothing = !m.oweCents && !m.owedCents && !m.toConfirm;
+  if (m.asked) lines.push(didntArrive(m.asked).toLowerCase());
+  if (m.stuck) lines.push(cantConfirm(m.stuck).toLowerCase());
+  // The viewer's own payment that didn't arrive is theirs to answer, and one nobody can tap Got
+  // it on is theirs to cancel, so both are something to do.
+  const nothing = !m.oweCents && !m.owedCents && !m.toConfirm && !m.asked && !m.stuck;
+  const summary = lines.join(' · ');
 
   return (
-    <section className="card stack-sm money-card" aria-label="Money to-do">
+    <section
+      ref={cardRef}
+      tabIndex={-1}
+      className="card stack-sm money-card"
+      aria-label="Money to-do"
+    >
       <div className="card-head">
         <strong>{nothing ? 'Money' : 'Money to-do'}</strong>
         <Link to="/money" className="card-link">
@@ -100,21 +171,24 @@ export function MoneyCard({ home }: { home: HomeData }) {
       <p className="footnote">
         {nothing
           ? `Nothing for you to do · ${short(m.totalCents)} across ${plural(m.poolCount, 'pool')}`
-          : lines.join(' · ')}
+          : big
+            ? summary
+            : summary.replace(/^./, (c) => c.toUpperCase())}
       </p>
-      {m.owe.length || m.toConfirm ? (
+      {m.owe.length || m.toConfirm || m.asked || m.stuck ? (
         <ul className="money-card-rows">
           {m.owe.map((d) => (
             <OweRow
               key={`${d.person.id}:${d.lines[0]?.kind ?? 'share'}`}
               d={d}
               onPay={(debt) =>
-                setPay({
+                onPay({
                   kind: debt.lines.some((l) => l.kind === 'refund') ? 'refund' : 'pay',
                   tripId: m.tripId,
                   to: debt.person,
                   handles: debt.payHandles,
                   lines: debt.lines,
+                  countsWhenSent: debt.countsWhenSent,
                 })
               }
             />
@@ -133,14 +207,39 @@ export function MoneyCard({ home }: { home: HomeData }) {
               </Link>
             </li>
           ) : null}
+          {m.asked ? (
+            <li>
+              <Link to="/money" className="money-card-row">
+                <span className="row-icon row-icon-warning">
+                  <TriangleExclamationPoint size={18} aria-hidden="true" />
+                </span>
+                <span className="row-main">
+                  <span className="row-title">{didntArrive(m.asked)}</span>
+                  <span className="row-sub">
+                    Check your payment app, then say it’s sent or cancel it
+                  </span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
+              </Link>
+            </li>
+          ) : null}
+          {m.stuck ? (
+            <li>
+              <Link to="/money" className="money-card-row">
+                <span className="row-icon row-icon-warning">
+                  <TriangleExclamationPoint size={18} aria-hidden="true" />
+                </span>
+                <span className="row-main">
+                  <span className="row-title">{cantConfirm(m.stuck)}</span>
+                  <span className="row-sub">Cancel it, then pay whoever collects now</span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
+              </Link>
+            </li>
+          ) : null}
         </ul>
       ) : null}
       {m.next ? <p className="footnote money-next">{nextText(m.next, me.id)}</p> : null}
-      {pay ? (
-        <Suspense fallback={null}>
-          <PaySheet target={pay} onClose={() => setPay(null)} />
-        </Suspense>
-      ) : null}
     </section>
   );
 }

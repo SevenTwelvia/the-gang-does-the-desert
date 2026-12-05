@@ -36,6 +36,7 @@ import {
 } from '@dg/shared';
 import type { DB } from '../db';
 import {
+  canSeeTrip,
   currentTrip,
   dates,
   isOrganizer,
@@ -231,7 +232,8 @@ export interface MoneyState {
   users: Map<string, UserRow>;
   /**
    * Who shares costs, in RSVP order (first answered first): everyone going. Someone who left the
-   * group before the trip doesn't count; someone who went still does.
+   * group (or was removed) before the trip's first day doesn't count, then or later; someone who
+   * left on or after it went, so keeps their share.
    */
   going: string[];
 }
@@ -241,25 +243,38 @@ export interface MoneyState {
  * poolMath() (the one source of truth for shares and balances):
  * - Even splits are shared by everyone going; opt-in splits by the people going who opted in;
  *   pledge pools by the people going who pledged. A pledge or opt-in of someone who stops going
- *   stops counting (and counts again if they go again), like an even split.
+ *   stops counting (and counts again if they go again), like an even split. People who left the
+ *   group before the trip's first day stay out; people who left on or after it stay in.
  * - Confirmed payment parts count as paid (refunds take away); waiting ones, and the ones the
  *   recipient didn't get (which look like waiting to everyone else), count as waiting.
+ * - Confirmed payment parts received by someone who no longer collects the pool (less refunds
+ *   they sent from it) are money they hold: owed on to the current collector.
  */
 export function loadMoney(db: DB, trip: TripRow, now: number): MoneyState {
   const status = tripStatus(dates(trip), now);
+  const zone = tz(trip);
   const going = (
     db
       .prepare(
-        `SELECT r.user_id FROM rsvps r JOIN users u ON u.id = r.user_id
-         WHERE r.trip_id = ? AND r.status = 'going' AND (u.status = 'active' OR ? = 1)
+        `SELECT r.user_id, u.status, u.status_changed_at FROM rsvps r JOIN users u ON u.id = r.user_id
+         WHERE r.trip_id = ? AND r.status = 'going'
          ORDER BY r.first_at, r.rowid`,
       )
-      .all(trip.id, status === 'upcoming' ? 0 : 1) as { user_id: string }[]
-  ).map((r) => r.user_id);
+      .all(trip.id) as { user_id: string; status: string; status_changed_at: number | null }[]
+  )
+    .filter(
+      (r) =>
+        r.status === 'active' ||
+        // They left (or were removed) on or after the first day, so they went.
+        (status !== 'upcoming' &&
+          r.status_changed_at !== null &&
+          todayIn(zone, r.status_changed_at) >= trip.start_date),
+    )
+    .map((r) => r.user_id);
   const state: MoneyState = {
     trip,
     status,
-    today: todayIn(tz(trip), now),
+    today: todayIn(zone, now),
     pools: [],
     pool: new Map(),
     payments: [],
@@ -303,10 +318,11 @@ export function loadMoney(db: DB, trip: TripRow, now: number): MoneyState {
     )
     .all(trip.id) as AdjustmentRow[];
 
-  type Sums = Record<'paid' | 'waiting' | 'forgiven' | 'waived', Record<string, number>>;
+  type Sums = Record<'paid' | 'waiting' | 'forgiven' | 'waived' | 'held', Record<string, number>>;
   const sums = new Map<string, Sums>(
-    rows.map((r) => [r.id, { paid: {}, waiting: {}, forgiven: {}, waived: {} }]),
+    rows.map((r) => [r.id, { paid: {}, waiting: {}, forgiven: {}, waived: {}, held: {} }]),
   );
+  const collectorOf = new Map(rows.map((r) => [r.id, r.collector_id]));
   const add = (map: Record<string, number>, id: string, cents: number) => {
     map[id] = (map[id] ?? 0) + cents;
   };
@@ -317,6 +333,12 @@ export function loadMoney(db: DB, trip: TripRow, now: number): MoneyState {
       // A part counts toward the person it's for: payments add, refunds take away.
       const cents = p.kind === 'pay' ? part.cents : -part.cents;
       add(p.status === 'confirmed' ? sum.paid : sum.waiting, p.for_user_id, cents);
+      // Whoever has the money: the person paid, or the collector who sent a refund. If that's
+      // not the current collector (a hand-off since), they hold it for the pool.
+      if (p.status === 'confirmed') {
+        const holder = p.kind === 'pay' ? p.recipient_id : p.payer_id;
+        if (holder !== collectorOf.get(part.pool_id)) add(sum.held, holder, cents);
+      }
     }
   }
   for (const a of adjustments) {
@@ -367,6 +389,29 @@ export function loadMoney(db: DB, trip: TripRow, now: number): MoneyState {
 /** Whether a payment has a part on a pool. */
 export function touchesPool(state: MoneyState, paymentId: string, poolId: string): boolean {
   return (state.parts.get(paymentId) ?? []).some((p) => p.pool_id === poolId);
+}
+
+/**
+ * Per person, the part of what's waiting on a pool that the person paid said didn't arrive
+ * (refunds to them: negative). It still counts as waiting in the math. With a viewer, only the
+ * payments they're involved in count: everyone else sees those as waiting.
+ */
+export function disputedOn(
+  state: MoneyState,
+  poolId: string,
+  viewerId?: string,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const p of state.payments) {
+    if (p.status !== 'disputed') continue;
+    if (viewerId && ![p.payer_id, p.recipient_id, p.for_user_id].includes(viewerId)) continue;
+    for (const part of state.parts.get(p.id) ?? []) {
+      if (part.pool_id !== poolId) continue;
+      const cents = p.kind === 'pay' ? part.cents : -part.cents;
+      out.set(p.for_user_id, (out.get(p.for_user_id) ?? 0) + cents);
+    }
+  }
+  return out;
 }
 
 /** Pledge and opt-in pools take new pledges and opt-ins from people going until they're bought. */
@@ -421,6 +466,29 @@ export function byPayBy(
     a.createdAt - b.createdAt ||
     a.poolId.localeCompare(b.poolId)
   );
+}
+
+/**
+ * Whether someone can still open the trip, and so tap Got it on a payment to them. Someone who
+ * left the group (or was removed) can't, nor can a guest once the trip is over without them.
+ */
+export function canTapGotIt(db: DB, u: UserRow, trip: TripRow, now: number): boolean {
+  return u.status === 'active' && canSeeTrip(db, u, trip, now);
+}
+
+/**
+ * Marks what the viewer owes people who can't tap Got it (they can't open the trip anymore): a
+ * refund to them counts once it's sent; a share owed to them as collector can't be paid until
+ * someone else collects.
+ */
+function markAway(db: DB, state: MoneyState, debts: Debt[], now: number): Debt[] {
+  for (const d of debts) {
+    const u = state.users.get(d.person.id);
+    if (!u || canTapGotIt(db, u, state.trip, now)) continue;
+    if (d.lines.some((l) => l.kind === 'refund')) d.countsWhenSent = true;
+    if (d.lines.some((l) => l.kind === 'share')) d.collectorAway = true;
+  }
+  return debts;
 }
 
 /**
@@ -647,13 +715,15 @@ export function poolSummary(state: MoneyState, ps: PoolState, me: string): PoolS
 
 /**
  * A payment as the viewer sees it. "Didn't get it" is between the payer, the recipient and the
- * person it's for: everyone else sees it as still waiting.
+ * person it's for: everyone else sees it as still waiting. Given the trip and the moment, one
+ * nobody can tap Got it on anymore (the person paid can't open the trip) says so.
  */
 export function paymentInfo(
   db: DB,
   users: Map<string, UserRow>,
   p: PaymentRow,
   viewerId: string,
+  at?: { trip: TripRow; now: number },
 ): PaymentInfo {
   const parts = db
     .prepare(
@@ -674,14 +744,32 @@ export function paymentInfo(
     parts: parts.map((x) => ({ poolId: x.pool_id, poolName: x.name, cents: x.cents })),
     createdAt: p.created_at,
     confirmedAt: p.confirmed_at,
+    ...(at && recipientAway(db, users, p, at.trip, at.now) ? { recipientAway: true } : {}),
   };
 }
 
-export function myMoney(db: DB, state: MoneyState, viewer: UserRow): MyMoney {
+/**
+ * A payment waiting for Got it (or marked "Didn't get it") whose person paid can't open the trip
+ * anymore: nobody can tap Got it on it.
+ */
+export function recipientAway(
+  db: DB,
+  users: Map<string, UserRow>,
+  p: PaymentRow,
+  trip: TripRow,
+  now: number,
+): boolean {
+  if (p.status !== 'waiting' && p.status !== 'disputed') return false;
+  const u = users.get(p.recipient_id);
+  return !u || !canTapGotIt(db, u, trip, now);
+}
+
+export function myMoney(db: DB, state: MoneyState, viewer: UserRow, now: number): MyMoney {
   const { owe, owed } = myDebts(state, viewer.id);
-  const info = (p: PaymentRow) => paymentInfo(db, state.users, p, viewer.id);
+  const info = (p: PaymentRow) =>
+    paymentInfo(db, state.users, p, viewer.id, { trip: state.trip, now });
   return {
-    owe,
+    owe: markAway(db, state, owe, now),
     oweCents: owe.reduce((a, d) => a + d.cents, 0),
     owed,
     owedCents: owed.reduce((a, d) => a + d.cents, 0),
@@ -719,6 +807,7 @@ export function poolDetail(
     )
     .all(r.id) as CommentRow[];
   const collector = state.users.get(r.collector_id);
+  const disputed = disputedOn(state, r.id, viewer.id);
   return {
     ...poolSummary(state, ps, viewer.id),
     notes: r.notes,
@@ -728,18 +817,26 @@ export function poolDetail(
     photos: photos.map((p) => fileOf(p.file_id)),
     createdBy: lite(state.users, r.created_by),
     boughtAt: r.bought_at,
-    people: ps.math.people.map((p) => ({
-      person: lite(state.users, p.userId),
-      pledgeCents: p.pledgeCents,
-      shareCents: p.shareCents,
-      paidCents: p.paidCents,
-      waitingCents: p.waitingCents,
-      forgivenCents: p.forgivenCents,
-      waivedCents: p.waivedCents,
-      balanceCents: p.balanceCents,
-      isCollector: p.isCollector,
-      state: p.state,
-    })),
+    people: ps.math.people.map((p) => {
+      const u = state.users.get(p.userId);
+      return {
+        person: lite(state.users, p.userId),
+        pledgeCents: p.pledgeCents,
+        shareCents: p.shareCents,
+        paidCents: p.paidCents,
+        heldCents: p.heldCents,
+        waitingCents: p.waitingCents,
+        disputedCents: disputed.get(p.userId) ?? 0,
+        forgivenCents: p.forgivenCents,
+        waivedCents: p.waivedCents,
+        balanceCents: p.balanceCents,
+        isCollector: p.isCollector,
+        state: p.state,
+        ...(p.state === 'refund' && u && !canTapGotIt(db, u, state.trip, now)
+          ? { countsWhenSent: true }
+          : {}),
+      };
+    }),
     comments: comments.map((c): PoolComment => ({
       id: c.id,
       author: lite(state.users, c.author_id),
@@ -755,7 +852,7 @@ export function poolDetail(
         (p) =>
           (p.status === 'waiting' || p.status === 'disputed') && touchesPool(state, p.id, r.id),
       )
-      .map((p) => paymentInfo(db, state.users, p, viewer.id)),
+      .map((p) => paymentInfo(db, state.users, p, viewer.id, { trip: state.trip, now })),
     collectorHandles: collector ? payHandles(collector) : {},
     can: {
       manage,
@@ -764,6 +861,7 @@ export function poolDetail(
       comment: viewer.status === 'active',
     },
     trip: toSummary(db, state.trip, now),
+    ...(!collector || !canTapGotIt(db, collector, state.trip, now) ? { collectorAway: true } : {}),
   };
 }
 
@@ -930,7 +1028,36 @@ export function poolFileIds(db: DB, where: { poolId: string } | { tripId: string
 
 const total = (debts: Debt[]) => debts.reduce((a, d) => a + d.cents, 0);
 
-/** The Money tab for one trip, with what the viewer owes or is owed on their other trips. */
+/**
+ * The viewer's payment to-dos on a trip: payments waiting for their Got it; their own payments
+ * the person paid said didn't arrive (waiting for "I did send it" or a cancel); and their own
+ * payments (not refunds) waiting for someone who can't open the trip anymore, which nobody can
+ * tap Got it on (theirs to cancel, then they pay whoever collects now). A refund like that counts
+ * once it's said to be sent, so one marked "Didn't get it" is answered like any other.
+ */
+export function paymentTodos(
+  db: DB,
+  state: MoneyState,
+  viewerId: string,
+  now: number,
+): { toConfirm: number; asked: number; stuck: number } {
+  let toConfirm = 0;
+  let asked = 0;
+  let stuck = 0;
+  for (const p of state.payments) {
+    if (p.recipient_id === viewerId && p.status === 'waiting') toConfirm++;
+    if (p.payer_id !== viewerId) continue;
+    if (p.kind === 'pay' && recipientAway(db, state.users, p, state.trip, now)) stuck++;
+    else if (p.status === 'disputed') asked++;
+  }
+  return { toConfirm, asked, stuck };
+}
+
+/**
+ * The Money tab for one trip, with what's left for the viewer on their other trips: what they
+ * owe or are owed, payments to confirm, and their payments that didn't arrive or that nobody can
+ * tap Got it on anymore.
+ */
 export function tripMoney(db: DB, trip: TripRow, viewer: UserRow, now: number): TripMoney {
   const state = loadMoney(db, trip, now);
   const elsewhere: ElsewhereMoney[] = [];
@@ -939,11 +1066,15 @@ export function tripMoney(db: DB, trip: TripRow, viewer: UserRow, now: number): 
     const st = loadMoney(db, other, now);
     if (!st.pools.length) continue;
     const { owe, owed } = myDebts(st, viewer.id);
-    if (owe.length || owed.length) {
+    const { toConfirm, asked, stuck } = paymentTodos(db, st, viewer.id, now);
+    if (owe.length || owed.length || toConfirm || asked || stuck) {
       elsewhere.push({
         trip: toSummary(db, other, now),
         oweCents: total(owe),
         owedCents: total(owed),
+        toConfirm,
+        toCheck: asked,
+        stuck,
       });
     }
   }
@@ -951,7 +1082,7 @@ export function tripMoney(db: DB, trip: TripRow, viewer: UserRow, now: number): 
     trip: toSummary(db, trip, now),
     pools: state.pools.map((ps) => poolSummary(state, ps, viewer.id)),
     totals: tripTotals(state),
-    me: myMoney(db, state, viewer),
+    me: myMoney(db, state, viewer, now),
     canCreate: canCreatePool(db, viewer, trip, now),
     canExport: viewer.is_admin === 1 && viewer.status === 'active',
     elsewhere,
@@ -959,8 +1090,10 @@ export function tripMoney(db: DB, trip: TripRow, viewer: UserRow, now: number): 
 }
 
 /**
- * Home's money card (the current trip) and the Money tab's badge: the people the viewer owes
- * plus the payments waiting for their Got it, on every trip they can see.
+ * Home's money card (the current trip) and the Money tab's badge: the people the viewer owes,
+ * the payments waiting for their Got it, and their own payments marked "Didn't get it" (waiting
+ * for their answer) or waiting for someone who can't open the trip anymore, on every trip they
+ * can see.
  */
 export function homeMoney(
   db: DB,
@@ -975,12 +1108,13 @@ export function homeMoney(
   for (const trip of trips) {
     const state = loadMoney(db, trip, now);
     if (!state.pools.length && trip !== current) continue;
-    const { owe, owed } = myDebts(state, viewer.id);
+    const { owe: debts, owed } = myDebts(state, viewer.id);
+    const owe = markAway(db, state, debts, now);
     const owePeople = new Set(owe.map((d) => d.person.id)).size;
-    const toConfirm = state.payments.filter(
-      (p) => p.recipient_id === viewer.id && p.status === 'waiting',
-    ).length;
-    badge += owePeople + toConfirm;
+    const { toConfirm, asked, stuck } = paymentTodos(db, state, viewer.id, now);
+    // A collector who can't open the trip can't be paid: that waits for a hand-off, not for them.
+    const payable = new Set(owe.filter((d) => !d.collectorAway).map((d) => d.person.id)).size;
+    badge += payable + toConfirm + asked + stuck;
     if (trip !== current) continue;
     const totals = tripTotals(state);
     card = {
@@ -992,6 +1126,8 @@ export function homeMoney(
       owePeople,
       owedCents: total(owed),
       toConfirm,
+      asked,
+      stuck,
       settled: totals.settled,
       next: comingUp(state, viewer.id)[0] ?? null,
     };
@@ -1002,8 +1138,10 @@ export function homeMoney(
 // ---- The trash ----
 
 /**
- * Erases pools deleted more than 30 days ago, with their receipts and photos (their pledges,
+ * Erases pools deleted 30 days ago or more, with their receipts and photos (their pledges,
  * comments and payment parts go with them). History entries stay, without a pool to open.
+ * Payments that deleting the pool cancelled go too when they covered only that pool; a cancelled
+ * payment that also covered other pools keeps the rest, so its amount still matches its parts.
  */
 export function purgeDeletedPools(db: DB, files: { remove(id: string): void }, now: number) {
   const pools = db
@@ -1012,9 +1150,27 @@ export function purgeDeletedPools(db: DB, files: { remove(id: string): void }, n
   for (const { id } of pools) {
     db.transaction(() => {
       const fileIds = poolFileIds(db, { poolId: id });
+      db.prepare(
+        `DELETE FROM payments WHERE status = 'cancelled'
+           AND id IN (SELECT payment_id FROM payment_parts WHERE pool_id = ?)
+           AND NOT EXISTS (SELECT 1 FROM payment_parts pp
+             WHERE pp.payment_id = payments.id AND pp.pool_id != ?)`,
+      ).run(id, id);
+      db.prepare(
+        `UPDATE payments SET cents = cents - (SELECT pp.cents FROM payment_parts pp
+           WHERE pp.payment_id = payments.id AND pp.pool_id = ?)
+         WHERE status = 'cancelled' AND id IN (SELECT payment_id FROM payment_parts WHERE pool_id = ?)`,
+      ).run(id, id);
       db.prepare('DELETE FROM pools WHERE id = ?').run(id);
       for (const f of fileIds) files.remove(f);
     }).immediate();
   }
   return pools.length;
+}
+
+/** Erases comments deleted 30 days ago or more (until then they can be restored). */
+export function purgeDeletedComments(db: DB, now: number): number {
+  return db
+    .prepare('DELETE FROM pool_comments WHERE deleted_at IS NOT NULL AND deleted_at <= ?')
+    .run(now - TRASH_DAYS * DAY).changes;
 }

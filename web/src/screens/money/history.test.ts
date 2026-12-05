@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { MoneyEvent, MoneyEventType, PersonLite } from '@dg/shared/client';
-import { eventDetail, eventText, foldText, historyDays, paymentStates } from './history';
+import {
+  confirmedState,
+  eventDetail,
+  eventText,
+  foldText,
+  historyDays,
+  paymentPart,
+  paymentStates,
+  undoableConfirms,
+} from './history';
 
 const person = (nickname: string): PersonLite => ({
   id: nickname.toLowerCase(),
@@ -92,9 +101,39 @@ describe('the change history', () => {
       ev('paid', NOW - 2000, { paymentId: 'b' }),
       ev('cancelled', NOW - 500, { paymentId: 'c' }),
     ]);
-    expect(states.get('a')).toBe('confirmed');
-    expect(states.get('b')).toBe('waiting');
-    expect(states.get('c')).toBe('cancelled');
+    const on = (paymentId: string) => paymentPart({ paymentId, pool: { id: 'p1', name: 'X' } });
+    expect(states.get(on('a'))).toBe('confirmed');
+    expect(states.get(on('b'))).toBe('waiting');
+    expect(states.get(on('c'))).toBe('cancelled');
+  });
+
+  it('keeps a payment going on its other pools when one pool is deleted', () => {
+    const ice = { pool: { id: 'p2', name: 'Ice' } };
+    const deleted = { paymentId: 'a', by: 'Dusty', data: { cents: 1000, reason: 'pool_deleted' } };
+    const events = [
+      ev('cancelled', NOW, { ...ice, ...deleted }),
+      ev('paid', NOW - HOUR, { paymentId: 'a', data: { cents: 3000 } }),
+      ev('paid', NOW - HOUR, { ...ice, paymentId: 'a', data: { cents: 1000 } }),
+    ];
+    const states = paymentStates(events);
+    expect(states.get(paymentPart(events[1]!))).toBe('waiting');
+    expect(states.get(paymentPart(events[0]!))).toBe('cancelled');
+    // Then Got it, for what's left: it can be undone.
+    const got = ev('confirmed', NOW + HOUR, {
+      paymentId: 'a',
+      by: 'Big Mike',
+      data: { cents: 3000, kind: 'pay', payer: 'Sandy' },
+    });
+    expect([...undoableConfirms([got, ...events], 'big mike').keys()]).toEqual([got.id]);
+  });
+
+  it('says a deleted pool cancelled the payments, not the person who deleted it', () => {
+    const events = [1, 2, 3].map((i) =>
+      ev('cancelled', NOW - i, { by: 'Dusty', data: { reason: 'pool_deleted' } }),
+    );
+    expect(foldText(events)).toBe('3 payments were cancelled when Dusty deleted the pool');
+    const own = [1, 2, 3].map((i) => ev('cancelled', NOW - i, { by: 'Sandy' }));
+    expect(foldText(own)).toBe('Sandy cancelled 3 payments');
   });
 
   it('says "you" when the money came to the viewer', () => {
@@ -115,5 +154,115 @@ describe('the change history', () => {
       data: { changes: [{ field: 'Goal', from: '$200', to: '$240' }] },
     });
     expect(eventDetail(goal)).toBeNull();
+  });
+});
+
+describe('undoing a Got it from the history', () => {
+  const MIKE = 'big mike';
+  const gotIt = (at: number, over: Partial<MoneyEvent> & { by?: string } = {}) =>
+    ev('confirmed', at, {
+      by: 'Big Mike',
+      paymentId: 'a',
+      data: { cents: 2500, total: 2500, kind: 'pay', payer: 'Sandy', recipient: 'Big Mike' },
+      ...over,
+    });
+
+  it('offers it on the viewer’s own Got it that still stands', () => {
+    const got = gotIt(NOW);
+    const undo = undoableConfirms([got, ev('paid', NOW - HOUR, { paymentId: 'a' })], MIKE);
+    expect([...undo.entries()]).toEqual([
+      [got.id, { paymentId: 'a', cents: 2500, severalPools: false, payer: 'Sandy', refund: false }],
+    ]);
+    // Only the person paid can take it back.
+    expect(undoableConfirms([got], 'sandy').size).toBe(0);
+  });
+
+  it('doesn’t offer it once the Got it was undone', () => {
+    const events = [ev('unconfirmed', NOW, { by: 'Big Mike', paymentId: 'a' }), gotIt(NOW - HOUR)];
+    expect(undoableConfirms(events, MIKE).size).toBe(0);
+  });
+
+  it('offers it on the newest Got it after confirming again', () => {
+    const again = gotIt(NOW);
+    const events = [
+      again,
+      ev('unconfirmed', NOW - 1000, { by: 'Big Mike', paymentId: 'a' }),
+      gotIt(NOW - 2000),
+    ];
+    const undo = undoableConfirms(events, MIKE);
+    expect([...undo.keys()]).toEqual([again.id]);
+    expect(undo.get(again.id)?.cents).toBe(2500);
+  });
+
+  it('takes back the whole of a payment over several pools', () => {
+    const part = { kind: 'pay', payer: 'Sandy', recipient: 'Big Mike', total: 3831 };
+    const first = gotIt(NOW, { data: { ...part, cents: 2500 } });
+    const second = gotIt(NOW, {
+      pool: { id: 'p2', name: 'Kitchen' },
+      data: { ...part, cents: 1331 },
+    });
+    const whole = {
+      paymentId: 'a',
+      cents: 3831,
+      severalPools: true,
+      payer: 'Sandy',
+      refund: false,
+    };
+    expect([...undoableConfirms([first, second], MIKE).entries()]).toEqual([[first.id, whole]]);
+    // One pool's history has only its own part, and still says what the Undo takes back.
+    expect([...undoableConfirms([second], MIKE).entries()]).toEqual([[second.id, whole]]);
+    expect([...undoableConfirms([first], MIKE).entries()]).toEqual([[first.id, whole]]);
+  });
+
+  it('adds up the parts of entries logged without the whole amount', () => {
+    const part = { kind: 'pay', payer: 'Sandy', recipient: 'Big Mike' };
+    const first = gotIt(NOW, { data: { ...part, cents: 2500 } });
+    const second = gotIt(NOW, {
+      pool: { id: 'p2', name: 'Kitchen' },
+      data: { ...part, cents: 1331 },
+    });
+    expect([...undoableConfirms([first, second], MIKE).entries()]).toEqual([
+      [
+        first.id,
+        { paymentId: 'a', cents: 3831, severalPools: true, payer: 'Sandy', refund: false },
+      ],
+    ]);
+  });
+
+  it('says when it was a refund', () => {
+    const got = gotIt(NOW, {
+      by: 'Sandy',
+      data: { cents: 500, total: 500, kind: 'refund', payer: 'Big Mike', recipient: 'Sandy' },
+    });
+    expect(undoableConfirms([got], 'sandy').get(got.id)).toEqual({
+      paymentId: 'a',
+      cents: 500,
+      severalPools: false,
+      payer: 'Big Mike',
+      refund: true,
+    });
+  });
+
+  it('isn’t offered on a refund that counted without a Got it', () => {
+    // Logged by the collector who sent it: only the person it went to could undo a Got it.
+    const counted = gotIt(NOW, {
+      by: 'Big Mike',
+      data: {
+        cents: 3000,
+        total: 3000,
+        kind: 'refund',
+        payer: 'Big Mike',
+        recipient: 'Jess',
+        reason: 'no_access',
+      },
+    });
+    expect(
+      undoableConfirms([counted, ev('paid', NOW, { by: 'Big Mike', paymentId: 'a' })], MIKE).size,
+    ).toBe(0);
+    // It shows as counted, not as a Got it.
+    const states = paymentStates([counted, ev('paid', NOW, { by: 'Big Mike', paymentId: 'a' })]);
+    expect(states.get(paymentPart(counted))).toBe('counted');
+    expect(confirmedState(counted)).toBe('counted');
+    expect(confirmedState(gotIt(NOW, { by: 'Big Mike' }))).toBe('confirmed');
   });
 });

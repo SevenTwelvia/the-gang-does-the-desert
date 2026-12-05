@@ -39,7 +39,10 @@ export const keys = {
   members: ['admin', 'members'] as const,
   invites: ['admin', 'invites'] as const,
   security: ['admin', 'security'] as const,
+  /** Every kind of alert, newest first (invalidating it refreshes the account alerts too). */
   notifications: ['notifications'] as const,
+  /** Only alerts about the viewer's account, kept apart so money alerts can't push them out. */
+  accountAlerts: ['notifications', 'account'] as const,
   push: ['push'] as const,
   home: ['home'] as const,
   trips: ['trips'] as const,
@@ -157,12 +160,25 @@ export function useSecurity() {
   });
 }
 
-export function useNotifications() {
+/** The newest 50 alerts of every kind (Home picks the unread money ones from it). */
+export function useNotifications(opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: keys.notifications,
+    enabled: opts.enabled ?? true,
     queryFn: () =>
       api
         .get<{ notifications: AppNotification[] }>('/api/notifications')
+        .then((r) => r.notifications),
+  });
+}
+
+/** Alerts about the viewer's own account (a new sign-in, a recovery code): Home and Settings. */
+export function useAccountAlerts() {
+  return useQuery({
+    queryKey: keys.accountAlerts,
+    queryFn: () =>
+      api
+        .get<{ notifications: AppNotification[] }>('/api/notifications?kind=account')
         .then((r) => r.notifications),
   });
 }

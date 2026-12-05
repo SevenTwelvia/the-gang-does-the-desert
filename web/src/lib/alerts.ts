@@ -1,15 +1,46 @@
-import { dayLabel, type AppNotification } from '@dg/shared/client';
+import { ACCOUNT_ALERT_TYPES, dayLabel, type AppNotification } from '@dg/shared/client';
 import { formatDateTime } from './format';
 
-const ACCOUNT_TYPES: ReadonlySet<AppNotification['type']> = new Set([
-  'new_device',
-  'recovery_used',
-  'account_change',
-]);
+const ACCOUNT_TYPES: ReadonlySet<AppNotification['type']> = new Set(ACCOUNT_ALERT_TYPES);
 
-/** Alerts about someone's account (shown on Home until read, and in Settings). */
+/**
+ * Alerts about someone's account (shown on Home until read, and in Settings). They come from
+ * their own list (/api/notifications?kind=account), so other alerts can't push them out.
+ */
 export function isAccountAlert(n: AppNotification): boolean {
   return ACCOUNT_TYPES.has(n.type);
+}
+
+const MONEY_TYPES: ReadonlySet<AppNotification['type']> = new Set([
+  'pool_created',
+  'money_paid',
+  'money_confirmed',
+  'money_disputed',
+  'money_paid_for_you',
+  'money_collector',
+  'money_bought',
+  'money_forgiven',
+  'money_due',
+  'money_last_call',
+  'money_debt',
+  'money_confirm_nudge',
+]);
+
+/**
+ * Money alerts (new pools, payments, reminders): Home shows the newest unread ones, unless Money
+ * is muted, so people without push see them too.
+ */
+export function isMoneyAlert(n: AppNotification): boolean {
+  return MONEY_TYPES.has(n.type);
+}
+
+/**
+ * Where an alert leads in the app: its address, if it's a path on this site ("/money?trip=…").
+ * Anything else (another site, "//host", a backslash browsers would read as one) isn't followed.
+ */
+export function alertLink(n: Pick<AppNotification, 'data'>): string | null {
+  const url = n.data.url;
+  return typeof url === 'string' && /^\/(?![/\\])[^\\\s]*$/.test(url) ? url : null;
 }
 
 const str = (v: unknown, fallback: string) => (typeof v === 'string' && v ? v : fallback);

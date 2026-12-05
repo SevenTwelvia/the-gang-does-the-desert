@@ -8,6 +8,7 @@ import {
   type PayApp,
   type PayHandles,
   type PayLink,
+  type PaymentInfo,
   type PaymentKind,
   type PersonLite,
 } from '@dg/shared/client';
@@ -34,6 +35,8 @@ export interface PayTarget {
   poolId?: string;
   /** Open on "Pay in parts", or on the list of people to pay for. */
   start?: 'parts' | 'someone';
+  /** A refund to someone who can't open the trip anymore: it counts once it's sent. */
+  countsWhenSent?: boolean;
 }
 
 const sum = (lines: DebtLine[]) => lines.reduce((a, l) => a + l.cents, 0);
@@ -197,7 +200,7 @@ function PayFlow({
         lines.map((l, i) => ({ poolId: l.poolId, cents: l.cents, payBy: l.payBy, createdAt: i })),
       );
       if (!parts) throw new Error(`That’s more than you owe ${to}.`);
-      return api.post('/api/payments', {
+      return api.post<{ payment: PaymentInfo }>('/api/payments', {
         tripId: target.tripId,
         kind: target.kind,
         to: target.to.id,
@@ -214,16 +217,23 @@ function PayFlow({
   });
 
   if (pay.isSuccess) {
+    // A refund to someone who can't see the trip anymore counts at once: nobody could tap Got it.
+    const counts = pay.data.payment.status === 'confirmed';
     return (
       <>
         <div className="pay-done" role="status">
           <span className="empty-icon">
             <CircleCheck size={32} aria-hidden="true" />
           </span>
-          <p className="title">Marked as {refund ? 'sent' : 'paid'} · waiting for Got it</p>
+          <p className="title">
+            Marked as {refund ? 'sent' : 'paid'} · {counts ? 'it counts now' : 'waiting for Got it'}
+          </p>
           <p className="callout muted">
             {money(cents)} to {to}
-            {forPerson ? ` for ${forPerson.nickname}` : ''}. It counts once {to} taps Got it.
+            {forPerson ? ` for ${forPerson.nickname}` : ''}.{' '}
+            {counts
+              ? `${to} can’t see this trip anymore, so there’s no Got it to wait for.`
+              : `It counts once ${to} taps Got it.`}
           </p>
         </div>
         <Button onClick={onDone}>Done</Button>
@@ -267,7 +277,17 @@ function PayFlow({
           <p className="callout">Nobody else owes {to} anything right now.</p>
         )}
         {target.lines.length ? (
-          <Button variant="quiet" onClick={() => setChoosing(false)}>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              // Back to the viewer's own share: forget whoever was picked before.
+              setForPerson(null);
+              setForLines([]);
+              setTyped(amountText(sum(target.lines)));
+              setHow('full');
+              setChoosing(false);
+            }}
+          >
             Pay your own {money(sum(target.lines))} instead
           </Button>
         ) : null}
@@ -353,7 +373,10 @@ function PayFlow({
       )}
 
       <p className="footnote muted">
-        The app never moves money — it opens your payment app. It counts once {to} taps Got it.
+        The app never moves money — it opens your payment app.{' '}
+        {refund && target.countsWhenSent
+          ? `${to} can’t see this trip anymore, so it counts as soon as you tap I sent.`
+          : `It counts once ${to} taps Got it.`}
       </p>
 
       <Button

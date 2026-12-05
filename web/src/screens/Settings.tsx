@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { signOut } from '../api/actions';
 import { api } from '../api/client';
-import { keys, setMe, signedOut, useBootstrap, useHome, useNotifications } from '../api/queries';
+import { keys, setMe, signedOut, useAccountAlerts, useBootstrap, useHome } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
 import {
@@ -195,7 +195,7 @@ export function Settings() {
   const now = useNow();
   const patch = usePatchMe();
   const push = usePushControls();
-  const notes = useNotifications();
+  const accountAlerts = useAccountAlerts();
   const home = useHome();
   const editable = home.data?.current?.canEdit ? home.data.current : null;
   const [sheet, setSheet] = useState<'profile' | 'handles' | 'leave' | null>(null);
@@ -210,7 +210,7 @@ export function Settings() {
       : me.passkeyCount
         ? 'Passkey'
         : 'Password';
-  const recentAlerts = (notes.data ?? []).filter(isAccountAlert).slice(0, 5);
+  const recentAlerts = (accountAlerts.data ?? []).filter(isAccountAlert).slice(0, 5);
   const closeSheet = () => setSheet(null);
 
   return (

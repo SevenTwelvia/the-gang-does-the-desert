@@ -2457,6 +2457,13 @@ a.money-square {
   padding: 8px 12px;
 }
 
+/* "Let them keep your refund?" under its line: the whole width, set off from the list. */
+.debt-line-wrap > .confirm-box {
+  flex: 1 1 100%;
+  margin: 0 0 8px 12px;
+  background: var(--surface);
+}
+
 /* To confirm: Got it / Didn't get it, then Undo. */
 .confirm {
   display: flex;
@@ -2516,6 +2523,21 @@ a.money-square {
 
 .banner-actions {
   margin-top: 8px;
+}
+
+/* A money alert on Home: when it came, with the way to what it's about on the same line. */
+.banner-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+/* A full-size target that doesn't make the line taller. */
+.banner-link {
+  min-height: 44px;
+  margin-block: -12px;
 }
 
 /* All pools: a row per pool. */
@@ -3087,6 +3109,12 @@ a.money-square {
 
 .comment-author {
   color: var(--text);
+}
+
+/* A comment deleted a moment ago: its place keeps an Undo. */
+.comment-deleted {
+  align-items: center;
+  min-height: 52px;
 }
 
 .comment-form {

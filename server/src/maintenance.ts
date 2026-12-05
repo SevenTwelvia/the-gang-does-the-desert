@@ -1,5 +1,5 @@
 import { sendMoneyReminders } from './money/reminders';
-import { purgeDeletedPools } from './money/repo';
+import { purgeDeletedComments, purgeDeletedPools } from './money/repo';
 import type { Services } from './services';
 import { sendTripReminders } from './trips/reminders';
 
@@ -22,6 +22,7 @@ export function runMaintenance(s: Services): void {
   s.blocker.sweep();
   s.limits.sweep(DAY);
   purgeDeletedPools(db, s.files, now);
+  purgeDeletedComments(db, now);
 }
 
 /**

@@ -1,33 +1,126 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { allocatePayment, createPaymentSchema, type PaymentInfo } from '@dg/shared';
 import { requireAuth } from '../auth/guards';
-import { tx } from '../db';
+import { tx, type DB } from '../db';
 import { badRequest, conflict, forbidden, notFound, parse } from '../http/errors';
 import type { Services } from '../services';
 import { canSeeTrip, getTrip, type TripRow } from '../trips/repo';
 import type { UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
-import { tellConfirmed, tellDisputed, tellPaid, type PaymentStory } from './alerts';
 import {
+  moneyChanged,
+  paymentStory,
+  tellConfirmed,
+  tellCounted,
+  tellDisputed,
+  tellPaid,
+  type PaymentStory,
+} from './alerts';
+import {
+  canTapGotIt,
   debtLines,
   getPayment,
   loadMoney,
   logEvent,
   paymentInfo,
+  recipientAway,
   usersById,
   type PaymentRow,
 } from './repo';
 
 const NO_PAYMENT = 'We couldn’t find that payment.';
 
+type PaymentEvent = 'paid' | 'confirmed' | 'disputed' | 'resent' | 'unconfirmed' | 'cancelled';
+
+/**
+ * One history entry per pool the payment covers (each with that pool's part, and the whole
+ * payment's amount), so every pool's history shows its own share of it. Private entries are
+ * seen by the people involved only; `extra` adds to each entry's details.
+ */
+export function logPaymentParts(
+  db: DB,
+  p: PaymentStory,
+  actorId: string,
+  type: PaymentEvent,
+  now: number,
+  opts: { private?: boolean; extra?: Record<string, unknown> } = {},
+): void {
+  const parts = db
+    .prepare(
+      `SELECT pp.pool_id, pp.cents, pl.name FROM payment_parts pp
+       JOIN pools pl ON pl.id = pp.pool_id WHERE pp.payment_id = ? ORDER BY pp.rowid`,
+    )
+    .all(p.payment.id) as { pool_id: string; cents: number; name: string }[];
+  for (const part of parts) {
+    logEvent(
+      db,
+      {
+        tripId: p.payment.trip_id,
+        pool: { id: part.pool_id, name: part.name },
+        paymentId: p.payment.id,
+        actorId,
+        type,
+        data: {
+          cents: part.cents,
+          // The whole payment: an Undo on one pool's entry takes back every part of it.
+          total: p.payment.cents,
+          kind: p.payment.kind,
+          payer: p.payer.nickname,
+          recipient: p.recipient.nickname,
+          ...(p.forUser.id !== p.payer.id ? { forName: p.forUser.nickname } : {}),
+          ...opts.extra,
+        },
+        ...(opts.private ? { visibleTo: [p.payer.id, p.recipient.id, p.forUser.id] } : {}),
+      },
+      now,
+    );
+  }
+}
+
+/** Counts a payment without a Got it, now: logged as such (and why) by whoever sent it. */
+function countWithoutGotIt(db: DB, p: PaymentStory, now: number): void {
+  db.prepare(
+    "UPDATE payments SET status = 'confirmed', confirmed_at = ?, updated_at = ? WHERE id = ?",
+  ).run(now, now, p.payment.id);
+  logPaymentParts(db, p, p.payer.id, 'confirmed', now, { extra: { reason: 'no_access' } });
+}
+
+/**
+ * Refunds still waiting for the Got it of someone who can't open the trip anymore (they left the
+ * group, or a guest whose trip ended without them) count from now, as a refund sent to someone
+ * like that does: nobody could ever tap Got it on them. The collector who sent each one is told.
+ * Part of the hourly money job, in the daytime at camp.
+ */
+export function settleAwayRefunds(s: Services, trip: TripRow, now: number): void {
+  const rows = s.db
+    .prepare(
+      `SELECT * FROM payments WHERE trip_id = ? AND kind = 'refund' AND status = 'waiting'
+       ORDER BY created_at, rowid`,
+    )
+    .all(trip.id) as PaymentRow[];
+  const users = usersById(s.db);
+  const counted = rows.filter((p) => recipientAway(s.db, users, p, trip, now));
+  if (!counted.length) return;
+  for (const p of counted) {
+    tx(s.db, () => countWithoutGotIt(s.db, paymentStory(s.db, p, users), now));
+    tellCounted(s, paymentStory(s.db, getPayment(s.db, p.id)!, users));
+  }
+  moneyChanged(s, trip);
+}
+
 /**
  * "I paid", and what follows it (requirements §6). A payment counts only once the person paid
- * taps Got it. "Didn't get it" stays between the payer, the recipient and the person it was for.
+ * taps Got it, except a refund to someone who can't see the trip anymore (they left the group, or
+ * a guest who didn't go once it's over): nobody could tap Got it on it, so it counts at once (one
+ * already waiting for them counts once the money job sees it). Nobody pays someone like that, and
+ * a payment already waiting for them is the payer's to cancel.
+ * "Didn't get it" stays between the payer, the recipient and the person it was for.
  * Only the recipient confirms, disputes or undoes; only the payer answers a "Didn't get it" or
  * cancels. A confirmed payment can't be cancelled: the recipient can undo Got it instead.
  */
 export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
-  const changed = (tripId: string) => s.hub.broadcast({ type: 'money-changed', tripId });
+  /** Open apps of people who can see the trip refetch its money. */
+  const changed = (trip: TripRow) => moneyChanged(s, trip);
 
   /** A payment on a trip the viewer can see, or a 404. */
   function seePayment(user: UserRow, id: string): { payment: PaymentRow; trip: TripRow } {
@@ -38,66 +131,22 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
   }
 
   /** The payment's people and pools, read fresh (for alerts and the history). */
-  function story(id: string): PaymentStory {
-    const payment = getPayment(s.db, id)!;
-    const users = usersById(s.db);
-    const pools = s.db
-      .prepare(
-        `SELECT pl.name FROM payment_parts pp JOIN pools pl ON pl.id = pp.pool_id
-         WHERE pp.payment_id = ? ORDER BY pp.rowid`,
-      )
-      .all(id) as { name: string }[];
-    return {
-      payment,
-      payer: users.get(payment.payer_id)!,
-      recipient: users.get(payment.recipient_id)!,
-      forUser: users.get(payment.for_user_id)!,
-      pools: pools.map((p) => p.name),
-    };
-  }
+  const story = (id: string): PaymentStory =>
+    paymentStory(s.db, getPayment(s.db, id)!, usersById(s.db));
 
-  /**
-   * One history entry per pool the payment covers (each with that pool's part), so every pool's
-   * history shows its own share of it. Private entries are seen by the people involved only.
-   */
-  function logParts(
+  const logParts = (
     p: PaymentStory,
     actorId: string,
-    type: 'paid' | 'confirmed' | 'disputed' | 'resent' | 'unconfirmed' | 'cancelled',
+    type: PaymentEvent,
     now: number,
-    opts: { private?: boolean } = {},
-  ): void {
-    const parts = s.db
-      .prepare(
-        `SELECT pp.pool_id, pp.cents, pl.name FROM payment_parts pp
-         JOIN pools pl ON pl.id = pp.pool_id WHERE pp.payment_id = ? ORDER BY pp.rowid`,
-      )
-      .all(p.payment.id) as { pool_id: string; cents: number; name: string }[];
-    for (const part of parts) {
-      logEvent(
-        s.db,
-        {
-          tripId: p.payment.trip_id,
-          pool: { id: part.pool_id, name: part.name },
-          paymentId: p.payment.id,
-          actorId,
-          type,
-          data: {
-            cents: part.cents,
-            kind: p.payment.kind,
-            payer: p.payer.nickname,
-            recipient: p.recipient.nickname,
-            ...(p.forUser.id !== p.payer.id ? { forName: p.forUser.nickname } : {}),
-          },
-          ...(opts.private ? { visibleTo: [p.payer.id, p.recipient.id, p.forUser.id] } : {}),
-        },
-        now,
-      );
-    }
-  }
+    opts?: { private?: boolean; extra?: Record<string, unknown> },
+  ) => logPaymentParts(s.db, p, actorId, type, now, opts);
 
-  const info = (user: UserRow, id: string): { payment: PaymentInfo } => ({
-    payment: paymentInfo(s.db, usersById(s.db), getPayment(s.db, id)!, user.id),
+  const info = (user: UserRow, id: string, trip: TripRow): { payment: PaymentInfo } => ({
+    payment: paymentInfo(s.db, usersById(s.db), getPayment(s.db, id)!, user.id, {
+      trip,
+      now: s.now(),
+    }),
   });
 
   const setStatus = (id: string, status: PaymentRow['status'], now: number) =>
@@ -119,11 +168,21 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
     }
     const now = s.now();
     const id = newId();
-    tx(s.db, () => {
+    // Whether it counts at once: a refund to someone who can't see the trip anymore.
+    const countsNow = tx(s.db, () => {
       const state = loadMoney(s.db, trip, now);
       const to = state.users.get(input.to);
       if (!to) throw notFound('We couldn’t find that person.');
       if (to.id === user.id) throw badRequest('You can’t pay yourself.', 'to');
+      // Only someone who can still open the trip can tap Got it on it. Nobody pays a collector
+      // like that (the pool gets handed off); a refund still goes to them, and counts as soon as
+      // the collector says it's sent, since nobody could ever tap Got it on it.
+      const away = !canTapGotIt(s.db, to, trip, now);
+      if (away && input.kind !== 'refund') {
+        throw conflict(
+          `${to.nickname} can’t take payments for this trip anymore. Ask an organizer to hand off collecting.`,
+        );
+      }
       let forUser: UserRow;
       if (input.kind === 'refund') {
         if (input.forUserId && input.forUserId !== to.id) {
@@ -181,8 +240,8 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
       s.db
         .prepare(
           `INSERT INTO payments (id, trip_id, kind, payer_id, recipient_id, for_user_id, cents, app,
-             status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?)`,
+             status, created_at, updated_at, confirmed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -193,18 +252,24 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
           forUser.id,
           input.cents,
           input.app ?? null,
+          away ? 'confirmed' : 'waiting',
           now,
           now,
+          away ? now : null,
         );
       const add = s.db.prepare(
         'INSERT INTO payment_parts (payment_id, pool_id, cents) VALUES (?, ?, ?)',
       );
       for (const part of parts) add.run(id, part.poolId, part.cents);
       logParts(story(id), user.id, 'paid', now);
+      // Logged as counting without a Got it, and why.
+      if (away) logParts(story(id), user.id, 'confirmed', now, { extra: { reason: 'no_access' } });
+      return away;
     });
-    tellPaid(s, story(id));
-    changed(trip.id);
-    return info(user, id);
+    // They can't open the trip, so there's nothing to tell them about it.
+    if (!countsNow) tellPaid(s, story(id));
+    changed(trip);
+    return info(user, id, trip);
   });
 
   const recipientOnly = (user: UserRow, payment: PaymentRow, what: string) => {
@@ -220,7 +285,7 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
     const { user } = requireAuth(req);
     const { payment, trip } = seePayment(user, params(req).id);
     recipientOnly(user, payment, 'tap Got it');
-    if (payment.status === 'confirmed') return info(user, payment.id);
+    if (payment.status === 'confirmed') return info(user, payment.id, trip);
     if (payment.status === 'cancelled') throw conflict('This payment was cancelled.');
     const now = s.now();
     tx(s.db, () => {
@@ -232,8 +297,8 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
       logParts(story(payment.id), user.id, 'confirmed', now);
     });
     tellConfirmed(s, story(payment.id));
-    changed(trip.id);
-    return info(user, payment.id);
+    changed(trip);
+    return info(user, payment.id, trip);
   });
 
   /** "Didn't get it": privately asks the payer to check. */
@@ -241,7 +306,7 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
     const { user } = requireAuth(req);
     const { payment, trip } = seePayment(user, params(req).id);
     recipientOnly(user, payment, 'tap Didn’t get it');
-    if (payment.status === 'disputed') return info(user, payment.id);
+    if (payment.status === 'disputed') return info(user, payment.id, trip);
     if (payment.status !== 'waiting') {
       throw conflict('Only a payment waiting for Got it can be marked as not received.');
     }
@@ -251,21 +316,21 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
       logParts(story(payment.id), user.id, 'disputed', now, { private: true });
     });
     tellDisputed(s, story(payment.id));
-    changed(trip.id);
-    return info(user, payment.id);
+    changed(trip);
+    return info(user, payment.id, trip);
   });
 
   /**
    * Undo: a confirmed payment goes back to waiting (logged for everyone); a "Didn't get it" is
-   * taken back quietly (only the people involved see it).
+   * taken back quietly (only the people involved see it, as the person paid taking it back).
+   * Undoing again changes nothing, like any repeated action.
    */
   app.post('/api/payments/:id/undo', async (req): Promise<{ payment: PaymentInfo }> => {
     const { user } = requireAuth(req);
     const { payment, trip } = seePayment(user, params(req).id);
     recipientOnly(user, payment, 'undo that');
-    if (payment.status !== 'confirmed' && payment.status !== 'disputed') {
-      throw conflict('There’s nothing to undo on this payment.');
-    }
+    if (payment.status === 'waiting') return info(user, payment.id, trip);
+    if (payment.status === 'cancelled') throw conflict('This payment was cancelled.');
     const now = s.now();
     tx(s.db, () => {
       s.db
@@ -276,30 +341,45 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
       if (payment.status === 'confirmed') {
         logParts(story(payment.id), user.id, 'unconfirmed', now);
       } else {
-        logParts(story(payment.id), user.id, 'resent', now, { private: true });
+        logParts(story(payment.id), user.id, 'resent', now, {
+          private: true,
+          extra: { undo: true },
+        });
       }
     });
-    changed(trip.id);
-    return info(user, payment.id);
+    changed(trip);
+    return info(user, payment.id, trip);
   });
 
-  /** The payer's answer to "Didn't get it": it was sent, so it waits for Got it again. */
+  /**
+   * The payer's answer to "Didn't get it": it was sent, so it waits for Got it again. When the
+   * person paid can't open the trip anymore, nobody could tap Got it: a refund then counts at once
+   * (as one sent to them now would), and a payment is the payer's to cancel instead.
+   */
   app.post('/api/payments/:id/resend', async (req): Promise<{ payment: PaymentInfo }> => {
     const { user } = requireAuth(req);
     const { payment, trip } = seePayment(user, params(req).id);
     if (payment.payer_id !== user.id) throw forbidden('Only the person who paid can answer that.');
-    if (payment.status === 'waiting') return info(user, payment.id);
+    if (payment.status === 'waiting') return info(user, payment.id, trip);
     if (payment.status !== 'disputed') {
       throw conflict('Only a payment marked as not received can be sent again.');
     }
     const now = s.now();
+    const to = usersById(s.db).get(payment.recipient_id);
+    const away = !to || !canTapGotIt(s.db, to, trip, now);
+    if (away && payment.kind === 'pay') {
+      throw conflict(
+        `${to?.nickname ?? 'They'} can’t see this trip anymore, so nobody can tap Got it on it. Cancel it, then pay whoever collects now.`,
+      );
+    }
     tx(s.db, () => {
-      setStatus(payment.id, 'waiting', now);
+      if (!away) setStatus(payment.id, 'waiting', now);
       logParts(story(payment.id), user.id, 'resent', now, { private: true });
+      if (away) countWithoutGotIt(s.db, story(payment.id), now);
     });
-    tellPaid(s, story(payment.id), { resent: true });
-    changed(trip.id);
-    return info(user, payment.id);
+    if (!away) tellPaid(s, story(payment.id), { resent: true });
+    changed(trip);
+    return info(user, payment.id, trip);
   });
 
   /** The payer cancels a payment that isn't confirmed (sent by mistake, or never sent). */
@@ -307,9 +387,16 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
     const { user } = requireAuth(req);
     const { payment, trip } = seePayment(user, params(req).id);
     if (payment.payer_id !== user.id) throw forbidden('Only the person who paid can cancel it.');
-    if (payment.status === 'cancelled') return info(user, payment.id);
+    if (payment.status === 'cancelled') return info(user, payment.id, trip);
     if (payment.status === 'confirmed') {
-      const name = usersById(s.db).get(payment.recipient_id)?.nickname ?? 'They';
+      const to = usersById(s.db).get(payment.recipient_id);
+      const name = to?.nickname ?? 'They';
+      // A refund that counted without a Got it (or one confirmed before they lost the trip).
+      if (to && !canTapGotIt(s.db, to, trip, s.now())) {
+        throw conflict(
+          `This already counts. ${name} can’t see this trip anymore, so it can’t be undone.`,
+        );
+      }
       throw conflict(`${name} already tapped Got it. Ask them to undo it if it’s wrong.`);
     }
     const now = s.now();
@@ -317,7 +404,7 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
       setStatus(payment.id, 'cancelled', now);
       logParts(story(payment.id), user.id, 'cancelled', now);
     });
-    changed(trip.id);
-    return info(user, payment.id);
+    changed(trip);
+    return info(user, payment.id, trip);
   });
 }

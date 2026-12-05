@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { expect } from 'vitest';
+import type { WebSocket } from 'ws';
 import type {
   Debt,
   HomeData,
@@ -225,3 +226,29 @@ export async function subscribePush(c: Client): Promise<string> {
   expect(res.status).toBe(200);
   return endpoint;
 }
+
+/** Someone's open app: every live event it gets, in order. */
+export interface Listener {
+  events: Record<string, unknown>[];
+  close: () => void;
+}
+
+/** Opens the live channel the way the app does (same cookies and Origin) and keeps what comes. */
+export async function listen(t: TestApp, c: Client): Promise<Listener> {
+  const events: Record<string, unknown>[] = [];
+  const ws = await t.app.injectWS(
+    '/api/live',
+    { headers: c.headers(), socket: { remoteAddress: '127.0.0.1', encrypted: false } } as never,
+    {
+      onInit: (socket: WebSocket) => {
+        socket.on('message', (data: Buffer) => {
+          events.push(JSON.parse(data.toString()) as Record<string, unknown>);
+        });
+      },
+    },
+  );
+  return { events, close: () => ws.close() };
+}
+
+/** Lets live events and fire-and-forget pushes arrive. */
+export const settle = () => new Promise((resolve) => setTimeout(resolve, 20));

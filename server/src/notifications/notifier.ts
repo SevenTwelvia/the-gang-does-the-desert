@@ -36,12 +36,19 @@ export class Notifier {
     return id;
   }
 
-  list(userId: string, limit = 50): AppNotification[] {
+  /** The newest alerts (50 unless told), of every type or only the types given. */
+  list(
+    userId: string,
+    opts: { limit?: number; types?: readonly NotificationType[] } = {},
+  ): AppNotification[] {
+    const types = opts.types ?? [];
     const rows = this.db
       .prepare(
-        'SELECT id, type, data, created_at, read_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
+        `SELECT id, type, data, created_at, read_at FROM notifications WHERE user_id = ?${
+          types.length ? ` AND type IN (${types.map(() => '?').join(', ')})` : ''
+        } ORDER BY created_at DESC LIMIT ?`,
       )
-      .all(userId, limit) as {
+      .all(userId, ...types, opts.limit ?? 50) as {
       id: string;
       type: NotificationType;
       data: string;
@@ -57,12 +64,17 @@ export class Notifier {
     }));
   }
 
-  markRead(userId: string, ids?: string[]): void {
+  /** Marks these alerts read, or all of them (of these types, if given). */
+  markRead(userId: string, ids?: string[], types: readonly NotificationType[] = []): void {
     const t = this.now();
     if (!ids) {
       this.db
-        .prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL')
-        .run(t, userId);
+        .prepare(
+          `UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL${
+            types.length ? ` AND type IN (${types.map(() => '?').join(', ')})` : ''
+          }`,
+        )
+        .run(t, userId, ...types);
       return;
     }
     const stmt = this.db.prepare(

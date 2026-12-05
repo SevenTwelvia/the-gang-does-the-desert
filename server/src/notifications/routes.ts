@@ -1,5 +1,11 @@
-import type { FastifyInstance } from 'fastify';
-import { markReadSchema, pushSubscriptionSchema, type PushStatus } from '@dg/shared';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  ACCOUNT_ALERT_TYPES,
+  markReadSchema,
+  notificationsQuerySchema,
+  pushSubscriptionSchema,
+  type PushStatus,
+} from '@dg/shared';
 import { requireAuth } from '../auth/guards';
 import { HttpError, badRequest, parse, tooMany } from '../http/errors';
 import { requestOrigin } from '../http/origin';
@@ -10,16 +16,28 @@ import { isPushEndpointAllowed } from './push';
 const TEST_LIMIT = { tries: 10, windowMs: 10 * 60_000 };
 
 export function registerNotificationRoutes(app: FastifyInstance, s: Services): void {
+  /**
+   * Which alerts a request is about: all of them, or with ?kind=account only account alerts (so
+   * lots of Money alerts can't push an unread new sign-in out of the newest 50).
+   */
+  const typesOf = (req: FastifyRequest) =>
+    parse(notificationsQuerySchema, req.query).kind === 'account' ? ACCOUNT_ALERT_TYPES : [];
+
   app.get('/api/notifications', async (req) => {
     const auth = requireAuth(req);
-    return { notifications: s.notifier.list(auth.user.id) };
+    return { notifications: s.notifier.list(auth.user.id, { types: typesOf(req) }) };
   });
 
+  /**
+   * Marks alerts read (these ids, or all of them; with ?kind=account all account alerts) and
+   * answers with the list, filtered like the GET.
+   */
   app.post('/api/notifications/read', async (req) => {
     const auth = requireAuth(req);
+    const types = typesOf(req);
     const { ids } = parse(markReadSchema, req.body);
-    s.notifier.markRead(auth.user.id, ids);
-    return { notifications: s.notifier.list(auth.user.id) };
+    s.notifier.markRead(auth.user.id, ids, types);
+    return { notifications: s.notifier.list(auth.user.id, { types }) };
   });
 
   // ---- Web Push (one subscription per signed-in browser) ----

@@ -1,4 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useRef,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -6,10 +13,10 @@ import {
   checkComment,
   dayLabel,
   todayIn,
-  toPay,
   toRefund,
   type PersonLite,
   type PersonProfile,
+  type PoolComment,
   type PoolDetail,
   type PoolPerson,
 } from '@dg/shared/client';
@@ -42,25 +49,40 @@ import {
 } from '../../components/ui';
 import { campTime, listNames, plural } from '../../lib/format';
 import { useMe, useNow, useToast } from '../../session';
-import { eventText } from './history';
+import { eventText, undoableConfirms } from './history';
 import {
   Chip,
   ConfirmList,
+  KeepRefundBox,
   Legend,
   MoneyBar,
   MoneyField,
   Panel,
+  SentList,
   Stepper,
+  UndoGotIt,
   amountText,
   campDay,
+  commentRows,
   daysAway,
+  forgivable,
+  heldText,
+  marked,
   modeLabel,
   money,
+  myControls,
+  myShareState,
+  personState,
   shortMoney,
+  splitText,
   startedBought,
+  stuckPay,
+  toolsNote,
+  useFocusLater,
   useName,
   useTripParam,
   withTrip,
+  withdrawQuestion,
 } from './parts';
 import { PaySheet, type PayTarget } from './PaySheet';
 import { useCollectors } from './PoolForm';
@@ -78,19 +100,6 @@ function useAction<T>(pool: PoolDetail, run: (v: T) => Promise<{ pool: PoolDetai
 }
 
 const path = (pool: PoolDetail, rest = '') => `/api/pools/${encodeURIComponent(pool.id)}${rest}`;
-
-/** "$13.31 each, split 14 ways · 6 pay $13.32 so it adds up" */
-function splitText(pool: PoolDetail): string | null {
-  const shares = pool.people.filter((p) => p.shareCents > 0).map((p) => p.shareCents);
-  if (!shares.length) return null;
-  const low = Math.min(...shares);
-  const high = Math.max(...shares);
-  const n = shares.length;
-  const extra = shares.filter((c) => c === high).length;
-  return low === high
-    ? `${money(low)} each, split ${n} ways`
-    : `${money(low)} each, split ${n} ways · ${extra} ${extra === 1 ? 'pays' : 'pay'} ${money(high)} so it adds up`;
-}
 
 // ---- The top: how far it's got ----
 
@@ -253,38 +262,51 @@ function Summary({ pool, timeZone }: { pool: PoolDetail; timeZone: string }) {
 
 function PledgeEditor({
   pool,
-  onDone,
   initial,
+  again,
+  autoFocus,
+  onSaved,
+  onCancel,
 }: {
   pool: PoolDetail;
-  onDone: () => void;
   initial: number;
+  /** Pledging again, after withdrawing. */
+  again?: boolean;
+  /** Opened with a tap: the amount box takes focus. */
+  autoFocus?: boolean;
+  /** `changed`: an existing pledge was changed (rather than made). */
+  onSaved: (changed: boolean) => void;
+  /** No Cancel without it (the first pledge's editor is there from the start). */
+  onCancel?: () => void;
 }) {
   const [value, setValue] = useState(amountText(initial));
   const checked = checkAmount(value, 'pledge');
   const save = useAction(pool, (cents: number) =>
     api.put<{ pool: PoolDetail }>(path(pool, '/pledge'), { cents }),
   );
+  const changing = pool.mine.pledgeCents !== null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (checked.ok) save.mutate(checked.cents, { onSuccess: onDone });
+    if (checked.ok) save.mutate(checked.cents, { onSuccess: () => onSaved(changing) });
   };
-  const changing = pool.mine.pledgeCents !== null;
   return (
     <form className="stack-sm" onSubmit={submit}>
-      <p className="label">{changing ? 'Change your pledge' : 'Your pledge'}</p>
+      <p className="label">
+        {again ? 'Pledge again' : changing ? 'Change your pledge' : 'Your pledge'}
+      </p>
       <Stepper
         value={value}
         onChange={setValue}
         label="Pledge amount"
         less="Pledge $5 less"
         more="Pledge $5 more"
+        autoFocus={autoFocus}
       />
       {!checked.ok && value.trim() ? <p className="field-error">{checked.error}</p> : null}
       <p className="hint">Any amount works. The change shows up in the history.</p>
       <div className="cluster">
-        {changing ? (
-          <Button variant="quiet" small onClick={onDone}>
+        {onCancel ? (
+          <Button variant="quiet" small onClick={onCancel}>
             Cancel
           </Button>
         ) : null}
@@ -297,13 +319,31 @@ function PledgeEditor({
   );
 }
 
+/**
+ * What the viewer's card shows under its head: the usual buttons, the pledge editor (changing a
+ * pledge, or pledging again), "Withdraw your pledge?", the note after withdrawing, or "Let them
+ * keep your refund?".
+ */
+type PartMode = 'view' | 'edit' | 'again' | 'withdraw' | 'withdrawn' | 'waive';
+
 function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => void }) {
   const me = useMe();
   const now = useNow();
-  const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const toast = useToast();
+  const [mode, setMode] = useState<PartMode>('view');
+  // Where "Let them keep your refund?" goes back to: the note after withdrawing stays.
+  const [waiveFrom, setWaiveFrom] = useState<PartMode>('view');
+  // The pledge just withdrawn: pledging again starts from it.
+  const [lastPledge, setLastPledge] = useState<number | null>(null);
+  const card = useRef<HTMLElement>(null);
+  const focusLater = useFocusLater(card);
+  const focus = (name: string) => focusLater(marked(card, name));
   const mine = pool.mine;
-  const myPaid = pool.people.find((p) => p.person.id === me.id)?.paidCents ?? 0;
+  const can = myControls(pool, me.id);
+  const myRow = pool.people.find((p) => p.person.id === me.id);
+  const myPaid = myRow?.paidCents ?? 0;
+  // Money the viewer took in as an earlier collector: it's owed on, with their own share.
+  const myHeld = myRow?.heldCents ?? 0;
   const collector = pool.collector.nickname;
   const bought = pool.status === 'bought';
   const withdraw = useAction(pool, () => api.del<{ pool: PoolDetail }>(path(pool, '/pledge')));
@@ -312,18 +352,6 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
   );
   const waive = useAction(pool, () => api.post<{ pool: PoolDetail }>(path(pool, '/waive')));
   const error = withdraw.error ?? optin.error ?? waive.error;
-
-  if (pool.collector.id === me.id) {
-    return (
-      <section className="card stack-sm" aria-label="Your part">
-        <p className="label">Your part</p>
-        <p className="callout">
-          People pay you and you tap Got it.
-          {mine.shareCents ? ` Your own share (${money(mine.shareCents)}) counts as paid.` : ''}
-        </p>
-      </section>
-    );
-  }
 
   const pay = (start?: PayTarget['start']) =>
     onPay({
@@ -347,12 +375,10 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
     });
 
   const pledged = pool.mode === 'pledge' && mine.pledgeCents !== null;
-  const canChange = pool.mode === 'pledge' && pool.can.join && !bought;
+  const canChange = can.pledge;
   const until = pool.buyOn ? ` until ${dayLabel(pool.buyOn)}` : ' until it’s bought';
-  const refund = toRefund(mine.balanceCents, mine.waitingCents);
-  const othersOwe = pool.people.some(
-    (p) => !p.isCollector && p.person.id !== me.id && toPay(p.balanceCents, p.waitingCents) > 0,
-  );
+  const refund = can.refund;
+  const split = splitText(pool);
 
   let title: string;
   let line: ReactNode;
@@ -377,7 +403,7 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
       mine.inPool && mine.shareCents
         ? `You’re in · ${money(mine.shareCents)}`
         : pool.can.join
-          ? `Tap I’m in to share it${splitText(pool) ? ` (now ${splitText(pool)})` : ''}.`
+          ? `Tap I’m in ${can.isCollector ? 'if you share it too' : 'to share it'}${split ? ` (now ${split})` : ''}.`
           : bought && !startedBought(pool)
             ? 'It’s been bought, so it’s too late to opt in.'
             : 'Only people going on the trip can opt in.';
@@ -388,28 +414,35 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
       : 'Even splits are shared by everyone going. You’re not going, so it isn’t yours.';
   }
 
-  const state =
-    mine.state === 'owes'
-      ? myPaid > 0
-        ? `${money(mine.toPayCents)} left to pay`
-        : 'not paid yet'
-      : mine.state === 'waiting'
-        ? `${money(mine.waitingCents)} waiting for ${collector}’s Got it`
-        : mine.state === 'paid'
-          ? 'paid · confirmed'
-          : mine.state === 'forgiven'
-            ? `${collector} forgave it`
-            : mine.state === 'refund'
-              ? refund
-                ? `${collector} owes you a ${money(refund)} refund`
-                : 'your refund is waiting for your Got it'
-              : null;
+  const state = myShareState(pool, me.id);
+  // The viewer's payments here that the person paid said didn't arrive, or that nobody can tap
+  // Got it on (the person paid can't open the trip anymore): theirs to answer.
+  const asked = pool.payments.filter(
+    (p) => p.payer.id === me.id && (p.status === 'disputed' || stuckPay(p)),
+  );
+
+  // The note after withdrawing wins over the editor a first pledge gets.
+  const shown =
+    mode === 'edit' || mode === 'again'
+      ? 'editor'
+      : mode === 'withdraw' && pledged && canChange
+        ? 'withdraw'
+        : mode === 'withdrawn' && !pledged
+          ? 'withdrawn'
+          : mode === 'waive' && can.keepRefund
+            ? 'waive'
+            : canChange && !pledged
+              ? 'editor'
+              : 'buttons';
+  // Asking something, or editing: the other buttons wait.
+  const asking = mode === 'edit' || mode === 'again' || shown === 'withdraw' || shown === 'waive';
 
   return (
-    <section className="card stack-sm my-part" aria-label={title}>
+    <section className="card stack-sm my-part" aria-label={title} ref={card}>
       <div className="my-part-head">
         <Avatar person={me} size={32} />
-        <span className="row-main">
+        {/* Focus comes back here after a change, so the new amount is read out. */}
+        <span className="row-main" tabIndex={-1} data-focus="head">
           <span className="label">{title}</span>
           <span className="callout">
             {line}
@@ -418,50 +451,125 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
           {canChange && pledged ? (
             <span className="footnote">Change or withdraw{until}</span>
           ) : null}
-          {pool.payBy && mine.toPayCents ? (
+          {pool.payBy && mine.toPayCents && !pool.collectorAway ? (
             <span className="footnote">
               Pay {collector} by {dayLabel(pool.payBy)} ·{' '}
               {daysAway(pool.payBy, todayIn(pool.trip.timeZone, now)).text}
             </span>
           ) : null}
+          {myHeld > 0 && !can.isCollector ? (
+            <span className="footnote">
+              You hold {money(myHeld)} collected for this pool · pass it to {collector}
+            </span>
+          ) : null}
         </span>
       </div>
+      {can.isCollector ? (
+        <p className="callout">
+          People pay you and you tap Got it.
+          {mine.shareCents ? ` Your own share (${money(mine.shareCents)}) counts as paid.` : ''}
+        </p>
+      ) : null}
+      {asked.length ? <SentList payments={asked} timeZone={pool.trip.timeZone} /> : null}
 
-      {editing || (canChange && !pledged) ? (
+      {/* The note after withdrawing sits above the buttons that still apply (Keep the refund). */}
+      {shown === 'withdrawn' ? (
+        <div className="stack-sm">
+          <p className="callout" role="status" tabIndex={-1} data-focus="withdrawn">
+            You withdrew your pledge. It’s in the change history.
+          </p>
+          {canChange ? (
+            <Button small data-focus="again" onClick={() => setMode('again')}>
+              Pledge again
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {shown === 'editor' ? (
         <PledgeEditor
           pool={pool}
+          again={mode === 'again'}
+          autoFocus={mode === 'edit' || mode === 'again'}
           initial={
             mine.pledgeCents ??
+            lastPledge ??
             Math.min(2000, Math.max(500, pool.goalCents - pool.totals.pledgedCents))
           }
-          onDone={() => setEditing(false)}
+          onSaved={(changed) => {
+            setMode('view');
+            toast(changed ? 'Pledge saved' : 'Pledged');
+            focus('head');
+          }}
+          onCancel={
+            mode === 'again'
+              ? () => {
+                  setMode('withdrawn');
+                  focus('again');
+                }
+              : mode === 'edit'
+                ? () => {
+                    setMode('view');
+                    focus('change');
+                  }
+                : undefined
+          }
         />
-      ) : confirming ? (
+      ) : shown === 'withdraw' ? (
         <div className="stack-sm confirm-box" role="group" aria-label="Withdraw your pledge?">
-          <p className="callout">
-            Withdraw your {shortMoney(mine.pledgeCents ?? 0)} pledge? You can pledge again
-            {pool.buyOn
-              ? ` until ${collector} buys on ${dayLabel(pool.buyOn)}`
-              : ' until it’s bought'}
-            .
-          </p>
+          <p className="callout">{withdrawQuestion(pool, me.id)}</p>
           <div className="cluster">
-            <Button small variant="quiet" onClick={() => setConfirming(false)}>
+            <Button
+              small
+              variant="quiet"
+              autoFocus
+              onClick={() => {
+                setMode('view');
+                focus('withdraw');
+              }}
+            >
               Keep it
             </Button>
             <Button
               small
               variant="danger"
               busy={withdraw.isPending}
-              onClick={() => withdraw.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+              onClick={() => {
+                const was = mine.pledgeCents;
+                withdraw.mutate(undefined, {
+                  onSuccess: () => {
+                    setLastPledge(was);
+                    setMode('withdrawn');
+                    focus('withdrawn');
+                  },
+                });
+              }}
             >
               Withdraw
             </Button>
           </div>
         </div>
-      ) : (
+      ) : shown === 'waive' ? (
+        <KeepRefundBox
+          name={collector}
+          cents={refund}
+          poolName={pool.name}
+          busy={waive.isPending}
+          onCancel={() => {
+            setMode(waiveFrom);
+            focus('waive');
+          }}
+          onKeep={() =>
+            waive.mutate(undefined, {
+              onSuccess: () => {
+                setMode(waiveFrom);
+                focus('head');
+              },
+            })
+          }
+        />
+      ) : can.pay || (canChange && pledged) || can.optIn || can.keepRefund ? (
         <div className="cluster my-part-actions">
-          {mine.toPayCents > 0 ? (
+          {can.pay ? (
             <Button
               small
               className="btn-pill"
@@ -473,58 +581,76 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
           ) : null}
           {canChange && pledged ? (
             <>
-              <Button small variant="secondary" onClick={() => setEditing(true)}>
+              <Button small variant="secondary" data-focus="change" onClick={() => setMode('edit')}>
                 Change amount
               </Button>
-              <Button small variant="quiet" onClick={() => setConfirming(true)}>
+              <Button
+                small
+                variant="quiet"
+                data-focus="withdraw"
+                onClick={() => {
+                  withdraw.reset();
+                  setMode('withdraw');
+                }}
+              >
                 Withdraw
               </Button>
             </>
           ) : null}
-          {pool.mode === 'optin' && pool.can.join ? (
+          {can.optIn ? (
             mine.inPool && mine.shareCents ? (
               <Button
                 small
                 variant="quiet"
+                data-focus="optin"
                 busy={optin.isPending}
-                onClick={() => optin.mutate(false)}
+                onClick={() => optin.mutate(false, { onSuccess: () => focus('optin') })}
               >
                 Opt out
               </Button>
             ) : (
-              <Button small busy={optin.isPending} onClick={() => optin.mutate(true)}>
+              <Button
+                small
+                data-focus="optin"
+                busy={optin.isPending}
+                onClick={() => optin.mutate(true, { onSuccess: () => focus('optin') })}
+              >
                 I’m in
               </Button>
             )
           ) : null}
-          {mine.state === 'refund' && refund > 0 ? (
+          {can.keepRefund ? (
             <Button
               small
               variant="quiet"
-              busy={waive.isPending}
+              data-focus="waive"
               aria-label={`Let ${collector} keep your ${money(refund)} refund`}
-              onClick={() => waive.mutate(undefined)}
+              onClick={() => {
+                waive.reset();
+                setWaiveFrom(shown === 'withdrawn' ? 'withdrawn' : 'view');
+                setMode('waive');
+              }}
             >
               Keep the refund
             </Button>
           ) : null}
         </div>
-      )}
-      {!editing && !confirming && (mine.toPayCents > 0 || othersOwe) ? (
+      ) : null}
+      {!asking && (can.payInParts || can.payForSomeone) ? (
         <div className="cluster">
-          {mine.toPayCents > 100 ? (
+          {can.payInParts ? (
             <Button small variant="plain" onClick={() => pay('parts')}>
               Pay in parts
             </Button>
           ) : null}
-          {othersOwe ? (
+          {can.payForSomeone ? (
             <Button small variant="plain" onClick={() => pay('someone')}>
               Pay for someone else
             </Button>
           ) : null}
         </div>
       ) : null}
-      {mine.state === 'refund' && refund > 0 ? (
+      {can.keepRefund && shown !== 'waive' ? (
         <p className="footnote">
           {collector} sends it back, then you tap Got it. Or let them keep it.
         </p>
@@ -581,7 +707,10 @@ function HandOff({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
     <>
       <p className="callout muted">
         From now on they collect: people pay them and they tap Got it. Payments already waiting stay
-        with {pool.collector.id === me.id ? 'you' : pool.collector.nickname}.
+        with {pool.collector.id === me.id ? 'you' : pool.collector.nickname} to confirm.{' '}
+        {pool.collector.id === me.id
+          ? 'Your own share and the money you collected for this pool are then owed to them.'
+          : `${pool.collector.nickname}’s own share and the money ${pool.collector.nickname} collected for this pool are then owed to them.`}
       </p>
       <div className="list" role="group" aria-label="Hand collecting to">
         {people.map((p) => (
@@ -599,10 +728,12 @@ function HandOff({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
   );
 }
 
+/**
+ * Forgive all or part of what someone has left to pay. A payment the collector said didn't arrive
+ * counts as not sent here, so it can be forgiven; one still waiting for Got it can't.
+ */
 function Forgive({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
-  const owing = pool.people.filter(
-    (p) => !p.isCollector && toPay(p.balanceCents, p.waitingCents) > 0,
-  );
+  const owing = pool.people.filter((p) => !p.isCollector && forgivable(p) > 0);
   const [who, setWho] = useState<PoolPerson | null>(null);
   const [value, setValue] = useState('');
   const checked = checkAmount(value, 'amount');
@@ -620,11 +751,12 @@ function Forgive({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
               key={p.person.id}
               leading={<Avatar person={p.person} size={32} />}
               title={p.person.nickname}
-              value={money(toPay(p.balanceCents, p.waitingCents))}
+              sub={p.disputedCents > 0 ? 'A payment didn’t arrive' : undefined}
+              value={money(forgivable(p))}
               chevron
               onClick={() => {
                 setWho(p);
-                setValue(amountText(toPay(p.balanceCents, p.waitingCents)));
+                setValue(amountText(forgivable(p)));
               }}
             />
           ))}
@@ -632,7 +764,7 @@ function Forgive({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
       </>
     );
   }
-  const max = toPay(who.balanceCents, who.waitingCents);
+  const max = forgivable(who);
   const over = checked.ok && checked.cents > max;
   return (
     <form
@@ -644,7 +776,8 @@ function Forgive({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
       }}
     >
       <p className="callout">
-        {who.person.nickname} owes {money(max)} on {pool.name}.
+        {who.person.nickname} owes {money(max)} on {pool.name}
+        {who.disputedCents > 0 ? ', counting the payment that didn’t arrive as not sent' : ''}.
       </p>
       <MoneyField
         label="Forgive"
@@ -714,7 +847,6 @@ function CollectorTools({ pool }: { pool: PoolDetail }) {
   const [tool, setTool] = useState<Tool | null>(null);
   const bought = pool.status === 'bought';
   const expense = startedBought(pool);
-  const who = pool.collector.id === me.id ? 'you' : pool.collector.nickname;
   const close = () => setTool(null);
   const titles: Record<Tool, string> = {
     bought: bought ? 'Change final cost' : 'Mark as bought',
@@ -735,9 +867,7 @@ function CollectorTools({ pool }: { pool: PoolDetail }) {
         </span>
         <span className="row-main">
           <strong>Collector tools</strong>
-          <span className="row-sub">
-            Only {who === 'you' ? 'you' : who}, organizers and admins see this
-          </span>
+          <span className="row-sub">{toolsNote(pool, me.id)}</span>
         </span>
         <ChevronDown size={20} aria-hidden="true" className="disclosure-icon" />
       </button>
@@ -914,43 +1044,24 @@ function Overview({ pool }: { pool: PoolDetail }) {
   );
 }
 
-/** "Pledged", "Waiting for Got it", "Confirmed", "Not paid", "Bought it". */
-function personState(pool: PoolDetail, p: PoolPerson): { text: string; amount: number } {
-  const amount = pool.mode === 'pledge' ? (p.pledgeCents ?? p.shareCents) : p.shareCents;
-  if (p.isCollector) return { text: startedBought(pool) ? 'Bought it' : 'Collects', amount };
-  switch (p.state) {
-    case 'owes':
-      if (p.paidCents > 0)
-        return {
-          text: `Paid ${shortMoney(p.paidCents)} · ${shortMoney(p.balanceCents)} to go`,
-          amount,
-        };
-      return {
-        text: pool.mode === 'pledge' && pool.status === 'open' ? 'Pledged' : 'Not paid',
-        amount,
-      };
-    case 'waiting':
-      return { text: 'Waiting for Got it', amount };
-    case 'paid':
-      return { text: 'Confirmed', amount };
-    case 'forgiven':
-      return { text: 'Forgiven', amount };
-    case 'refund':
-      return { text: `Owed a ${money(-p.balanceCents)} refund`, amount };
-    default:
-      return { text: 'Not in', amount };
-  }
+/** A refund the collector is sending, fixed when the sheet opens. */
+interface Refund {
+  person: PersonLite;
+  cents: number;
+  /** They can't open the trip anymore: it counts once it's sent. */
+  countsWhenSent?: boolean;
 }
 
 function RefundSheet({
   pool,
-  person,
+  refund,
   onClose,
 }: {
   pool: PoolDetail;
-  person: PersonLite | null;
+  refund: Refund | null;
   onClose: () => void;
 }) {
+  const person = refund?.person;
   // Their payment apps, for the pay buttons.
   const profile = useQuery({
     queryKey: keys.person(person?.id ?? ''),
@@ -960,20 +1071,27 @@ function RefundSheet({
         .get<{ person: PersonProfile }>(`/api/people/${encodeURIComponent(person!.id)}`)
         .then((r) => r.person),
   });
-  const p = person ? pool.people.find((x) => x.person.id === person.id) : undefined;
-  const cents = p ? toRefund(p.balanceCents, p.waitingCents) : 0;
   const ready = !!person && (!profile.isPending || !!profile.data);
+  // The amount stays as it was when the sheet opened: after "I sent", the pool reloads with the
+  // refund waiting, and the sheet stays to say so.
   return (
     <PaySheet
       target={
-        person && ready && cents > 0
+        refund && ready
           ? {
               kind: 'refund',
               tripId: pool.tripId,
-              to: person,
+              to: refund.person,
+              countsWhenSent: refund.countsWhenSent,
               handles: profile.data?.payHandles ?? {},
               lines: [
-                { poolId: pool.id, poolName: pool.name, cents, payBy: pool.payBy, kind: 'refund' },
+                {
+                  poolId: pool.id,
+                  poolName: pool.name,
+                  cents: refund.cents,
+                  payBy: pool.payBy,
+                  kind: 'refund',
+                },
               ],
             }
           : null
@@ -987,7 +1105,7 @@ function People({ pool }: { pool: PoolDetail }) {
   const me = useMe();
   const name = useName();
   const [all, setAll] = useState(false);
-  const [refundTo, setRefundTo] = useState<PersonLite | null>(null);
+  const [refundTo, setRefundTo] = useState<Refund | null>(null);
   const shown = pool.people.filter(
     (p) => p.isCollector || p.shareCents > 0 || (p.pledgeCents ?? 0) > 0 || p.balanceCents !== 0,
   );
@@ -1008,6 +1126,9 @@ function People({ pool }: { pool: PoolDetail }) {
         <span className="row-main">
           <span className="row-title">{name(p.person)}</span>
           <span className="row-sub">{s.text}</span>
+          {p.heldCents > 0 ? (
+            <span className="row-sub">{heldText(p.heldCents, pool.collector, me.id)}</span>
+          ) : null}
         </span>
         {pool.can.forgive && p.state === 'refund' && back > 0 ? (
           <Button
@@ -1015,7 +1136,9 @@ function People({ pool }: { pool: PoolDetail }) {
             variant="secondary"
             icon={<Send size={16} aria-hidden="true" />}
             aria-label={`Send ${p.person.nickname} a ${money(back)} refund`}
-            onClick={() => setRefundTo(p.person)}
+            onClick={() =>
+              setRefundTo({ person: p.person, cents: back, countsWhenSent: p.countsWhenSent })
+            }
           >
             Send refund
           </Button>
@@ -1074,50 +1197,110 @@ function People({ pool }: { pool: PoolDetail }) {
           {pool.mode === 'pledge' ? 'No pledges yet.' : 'Nobody’s in yet.'}
         </p>
       )}
-      <RefundSheet pool={pool} person={refundTo} onClose={() => setRefundTo(null)} />
+      <RefundSheet pool={pool} refund={refundTo} onClose={() => setRefundTo(null)} />
     </div>
   );
 }
 
-function Comments({ pool }: { pool: PoolDetail }) {
+/** Comments deleted on this pool's screen, by id: each keeps an Undo in its place. */
+type DeletedComments = Record<string, PoolComment>;
+
+function Comments({
+  pool,
+  deleted,
+  setDeleted,
+}: {
+  pool: PoolDetail;
+  deleted: DeletedComments;
+  setDeleted: Dispatch<SetStateAction<DeletedComments>>;
+}) {
+  const client = useQueryClient();
   const now = useNow();
+  const list = useRef<HTMLUListElement>(null);
+  const focusLater = useFocusLater(list);
   const [body, setBody] = useState('');
   const [tried, setTried] = useState(false);
   const checked = checkComment(body);
   const send = useAction(pool, (text: string) =>
     api.post<{ pool: PoolDetail }>(path(pool, '/comments'), { body: text }),
   );
-  const remove = useAction(pool, (id: string) =>
-    api.del<{ pool: PoolDetail }>(path(pool, `/comments/${encodeURIComponent(id)}`)),
+  const remove = useMutation({
+    mutationFn: (c: PoolComment) =>
+      api.del<{ pool: PoolDetail }>(path(pool, `/comments/${encodeURIComponent(c.id)}`)),
+    // Its place keeps an Undo for as long as the pool's screen is open (other tabs included).
+    onSuccess: (r, c) => {
+      setDeleted((d) => ({ ...d, [c.id]: c }));
+      client.setQueryData(keys.pool(pool.id), r.pool);
+      moneyChanged(client);
+    },
+  });
+  const restore = useAction(pool, (id: string) =>
+    api.post<{ pool: PoolDetail }>(path(pool, `/comments/${encodeURIComponent(id)}/restore`)),
   );
+  const forget = (id: string) =>
+    setDeleted((d) => {
+      const next = { ...d };
+      delete next[id];
+      return next;
+    });
+  const rows = commentRows(pool.comments, deleted);
   const tz = pool.trip.timeZone;
   return (
     <div className="stack">
-      {pool.comments.length ? (
-        <ul className="panel comment-list" aria-label="Comments">
-          {pool.comments.map((c) => (
-            <li key={c.id} className="comment">
-              <Avatar person={c.author} size={28} />
-              <div className="row-main">
-                <span className="footnote">
-                  <strong className="comment-author">{c.author.nickname}</strong> ·{' '}
-                  {campDay(c.createdAt, tz, now)} · {campTime(c.createdAt, tz)}
-                </span>
-                <p className="pre-line">{c.body}</p>
-              </div>
-              {c.canDelete ? (
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={`Delete ${c.author.nickname}’s comment`}
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(c.id)}
+      {rows.length ? (
+        <ul className="panel comment-list" aria-label="Comments" ref={list}>
+          {rows.map(({ c, deleted: gone }) =>
+            gone ? (
+              <li key={c.id} className="comment comment-deleted">
+                <p className="row-main callout muted">Comment deleted</p>
+                <Button
+                  small
+                  variant="plain"
+                  data-focus={`undo:${c.id}`}
+                  busy={restore.isPending && restore.variables === c.id}
+                  aria-label={`Undo deleting ${c.author.nickname}’s comment`}
+                  onClick={() =>
+                    restore.mutate(c.id, {
+                      onSuccess: () => {
+                        forget(c.id);
+                        focusLater(marked(list, `delete:${c.id}`));
+                      },
+                    })
+                  }
                 >
-                  <Trash2 size={16} aria-hidden="true" />
-                </button>
-              ) : null}
-            </li>
-          ))}
+                  Undo
+                </Button>
+              </li>
+            ) : (
+              <li key={c.id} className="comment">
+                <Avatar person={c.author} size={28} />
+                <div className="row-main">
+                  <span className="footnote">
+                    <strong className="comment-author">{c.author.nickname}</strong> ·{' '}
+                    {campDay(c.createdAt, tz, now)} · {campTime(c.createdAt, tz)}
+                  </span>
+                  <p className="pre-line">{c.body}</p>
+                </div>
+                {c.canDelete ? (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    data-focus={`delete:${c.id}`}
+                    aria-label={`Delete ${c.author.nickname}’s comment`}
+                    disabled={remove.isPending && remove.variables?.id === c.id}
+                    onClick={() =>
+                      remove.mutate(c, {
+                        // The trash button is gone: Undo, where it was, takes focus.
+                        onSuccess: () => focusLater(marked(list, `undo:${c.id}`)),
+                      })
+                    }
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </li>
+            ),
+          )}
         </ul>
       ) : (
         <p className="callout muted">No comments yet.</p>
@@ -1164,7 +1347,9 @@ function Comments({ pool }: { pool: PoolDetail }) {
               ? errorMessage(send.error)
               : remove.error
                 ? errorMessage(remove.error)
-                : null
+                : restore.error
+                  ? errorMessage(restore.error)
+                  : null
         }
       />
     </div>
@@ -1176,21 +1361,27 @@ function RecentChanges({ pool }: { pool: PoolDetail }) {
   const now = useNow();
   const tripParam = useTripParam();
   const tz = pool.trip.timeZone;
+  // The viewer's own Got its that still stand can be taken back from here too.
+  const undoable = undoableConfirms(pool.history, me.id);
   return (
     <div className="stack-sm">
       {pool.history.length ? (
         <ul className="panel event-list" aria-label="Recent changes">
-          {pool.history.map((e) => (
-            <li key={e.id} className="event">
-              {e.actor ? <Avatar person={e.actor} size={28} /> : <span className="row-icon" />}
-              <div className="event-main">
-                <span className="event-text">{eventText(e, me.nickname)}</span>
-                <span className="event-meta">
-                  {campDay(e.at, tz, now)} · {campTime(e.at, tz)}
-                </span>
-              </div>
-            </li>
-          ))}
+          {pool.history.map((e) => {
+            const undo = undoable.get(e.id);
+            return (
+              <li key={e.id} className="event">
+                {e.actor ? <Avatar person={e.actor} size={28} /> : <span className="row-icon" />}
+                <div className="event-main">
+                  <span className="event-text">{eventText(e, me.nickname)}</span>
+                  <span className="event-meta">
+                    {campDay(e.at, tz, now)} · {campTime(e.at, tz)}
+                  </span>
+                  {undo ? <UndoGotIt undo={undo} /> : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="callout muted">No changes yet.</p>
@@ -1210,12 +1401,20 @@ type Tab = 'overview' | 'people' | 'comments' | 'history';
 /** One pool or expense: where it stands, your part, the collector's tools, and the details. */
 export function Pool() {
   const { id = '' } = useParams();
+  // Another pool (from a notification, say) starts afresh: the tab, open forms and answers
+  // belong to the last one.
+  return <PoolScreen key={id} id={id} />;
+}
+
+function PoolScreen({ id }: { id: string }) {
   const me = useMe();
   const tripParam = useTripParam();
   const home = useHome();
   const query = usePool(id);
   const [tab, setTab] = useState<Tab>('overview');
   const [pay, setPay] = useState<PayTarget | null>(null);
+  // Comments deleted here keep their Undo until the screen is left, whichever tab is showing.
+  const [deletedComments, setDeletedComments] = useState<DeletedComments>({});
   const pool = query.data;
   const current = home.data?.current?.id ?? null;
   const back = {
@@ -1223,7 +1422,8 @@ export function Pool() {
     label: 'All pools',
   };
 
-  if (!pool) {
+  // Deleted while open: the last copy stays in the cache, but its buttons would all fail.
+  if (!pool || isApiError(query.error, 'not_found')) {
     return (
       <div className="page">
         <NavBar back={back} title="Pool" />
@@ -1270,6 +1470,14 @@ export function Pool() {
       <div className="pool-layout">
         <div className="stack pool-main">
           <Summary pool={pool} timeZone={pool.trip.timeZone} />
+          {pool.collectorAway ? (
+            <Banner tone="warning" title={`${pool.collector.nickname} can’t take payments anymore`}>
+              {pool.collector.nickname} can’t see this trip anymore,{' '}
+              {pool.can.manage
+                ? 'so nobody can pay them. Hand off collecting in Collector tools so people can settle up.'
+                : 'so payments wait until someone else collects.'}
+            </Banner>
+          ) : null}
           <MyPart pool={pool} onPay={setPay} />
           <ConfirmList payments={toConfirm} timeZone={pool.trip.timeZone} />
           {pool.can.manage ? <CollectorTools pool={pool} /> : null}
@@ -1295,7 +1503,9 @@ export function Pool() {
           <div className="pool-tab">
             {tab === 'overview' ? <Overview pool={pool} /> : null}
             {tab === 'people' ? <People pool={pool} /> : null}
-            {tab === 'comments' ? <Comments pool={pool} /> : null}
+            {tab === 'comments' ? (
+              <Comments pool={pool} deleted={deletedComments} setDeleted={setDeletedComments} />
+            ) : null}
             {tab === 'history' ? <RecentChanges pool={pool} /> : null}
           </div>
         </div>

@@ -6,6 +6,7 @@ import {
   type MoneyEvent,
   type MoneyEventType,
 } from '@dg/shared/client';
+import { plural } from '../../lib/format';
 
 /** Entries of these kinds, one after another on the same pool, fold into one line. */
 const FOLDS: Partial<Record<MoneyEventType, { many: string; mine: (n: number) => string }>> = {
@@ -39,6 +40,10 @@ export interface HistoryDay {
 export function foldText(events: MoneyEvent[]): string {
   const fold = FOLDS[events[0]!.type];
   const actors = [...new Set(events.map((e) => e.actor?.nickname ?? 'Someone'))];
+  // Deleting a pool cancels what was waiting on it: the payers didn't cancel them.
+  if (actors.length === 1 && events.every((e) => e.data.reason === 'pool_deleted')) {
+    return `${plural(events.length, 'payment')} were cancelled when ${actors[0]} deleted the pool`;
+  }
   if (actors.length === 1) {
     return `${actors[0]} ${fold?.mine(events.length) ?? `made ${events.length} changes`}`;
   }
@@ -97,19 +102,94 @@ export function historyDays(events: MoneyEvent[], timeZone: string, now: number)
   return days;
 }
 
-/** Where a payment stands, from its newest entry: shown next to its "says they paid" line. */
-export type PaymentState = 'waiting' | 'confirmed' | 'disputed' | 'cancelled';
+/**
+ * Where a payment stands, from its newest entry: shown next to its "says they paid" line. A refund
+ * to someone who can't see the trip anymore counted without a Got it: counted.
+ */
+export type PaymentState = 'waiting' | 'confirmed' | 'counted' | 'disputed' | 'cancelled';
 
+/**
+ * A payment's part on one pool. Payments are logged pool by pool, and deleting a pool cancels only
+ * its part: the rest of the payment still waits for Got it, or gets confirmed.
+ */
+export const paymentPart = (e: Pick<MoneyEvent, 'paymentId' | 'pool'>) =>
+  `${e.paymentId ?? ''}:${e.pool?.id ?? ''}`;
+
+/** A "confirmed" entry: a Got it, or a refund that counted without one. */
+export const confirmedState = (e: Pick<MoneyEvent, 'data'>): PaymentState =>
+  e.data.reason === 'no_access' ? 'counted' : 'confirmed';
+
+/** Where each payment's part on each pool stands, by `paymentPart`. */
 export function paymentStates(events: MoneyEvent[]): Map<string, PaymentState> {
   const out = new Map<string, PaymentState>();
-  // Newest first: the first entry seen for a payment says where it stands now.
+  // Newest first: the first entry seen for a part says where it stands now.
   for (const e of events) {
-    if (!e.paymentId || out.has(e.paymentId)) continue;
-    if (e.type === 'confirmed') out.set(e.paymentId, 'confirmed');
-    else if (e.type === 'cancelled') out.set(e.paymentId, 'cancelled');
-    else if (e.type === 'disputed') out.set(e.paymentId, 'disputed');
+    if (!e.paymentId) continue;
+    const part = paymentPart(e);
+    if (out.has(part)) continue;
+    if (e.type === 'confirmed') out.set(part, confirmedState(e));
+    else if (e.type === 'cancelled') out.set(part, 'cancelled');
+    else if (e.type === 'disputed') out.set(part, 'disputed');
     else if (e.type === 'paid' || e.type === 'resent' || e.type === 'unconfirmed')
-      out.set(e.paymentId, 'waiting');
+      out.set(part, 'waiting');
+  }
+  return out;
+}
+
+/** A Got it the viewer can still take back. */
+export interface UndoableConfirm {
+  paymentId: string;
+  /** All of the payment: one Undo takes back every pool it covers. */
+  cents: number;
+  /** It covers other pools too, so the Undo changes more than this entry shows. */
+  severalPools: boolean;
+  /** The payer's nickname. */
+  payer: string;
+  refund: boolean;
+}
+
+const centsOf = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+/**
+ * The viewer's own Got its that still stand, by the entry that offers the Undo: the newest
+ * "confirmed" entry for each payment. A payment over several pools logs an entry per pool at the
+ * same moment, each with its part and the whole payment's amount, so even one pool's history
+ * (which has only that part) knows what an Undo takes back. Entries come newest first, as the
+ * history loads them (a page never ends inside a moment, so the newest entry for a payment is
+ * always loaded). A refund that counted without a Got it (the person can't see the trip anymore)
+ * was never the viewer's to take back.
+ */
+export function undoableConfirms(events: MoneyEvent[], myId: string): Map<string, UndoableConfirm> {
+  const states = paymentStates(events);
+  const out = new Map<string, UndoableConfirm>();
+  // Each payment's newest Got it: its entry, and the moment it was tapped.
+  const newest = new Map<string, { id: string; at: number }>();
+  for (const e of events) {
+    if (e.type !== 'confirmed' || !e.paymentId) continue;
+    const cents = centsOf(e.data.cents) ?? 0;
+    const first = newest.get(e.paymentId);
+    if (first) {
+      // Another pool's part of the same Got it (entries from before the whole amount was logged
+      // add up their parts).
+      const u = out.get(first.id);
+      if (u && e.at === first.at && centsOf(e.data.total) === null) {
+        u.cents += cents;
+        u.severalPools = true;
+      }
+      continue;
+    }
+    newest.set(e.paymentId, { id: e.id, at: e.at });
+    if (e.actor?.id !== myId || e.data.reason === 'no_access') continue;
+    if (states.get(paymentPart(e)) !== 'confirmed') continue;
+    const total = centsOf(e.data.total);
+    out.set(e.id, {
+      paymentId: e.paymentId,
+      cents: total ?? cents,
+      severalPools: total !== null && total !== cents,
+      payer: typeof e.data.payer === 'string' ? e.data.payer : 'someone',
+      refund: e.data.kind === 'refund',
+    });
   }
   return out;
 }

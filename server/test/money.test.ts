@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Client, addMember, type TestApp } from './helpers';
+import type { PoolDetail } from '@dg/shared';
+import { Client, DAY, HOUR, addMember, type TestApp } from './helpers';
 import {
   JESS,
   KAI,
@@ -11,14 +12,18 @@ import {
   gang,
   going,
   history,
+  home,
   joinAsGuest,
+  listen,
   money,
   newPool,
   paid,
   person,
   pool,
+  settle,
   shares,
   type Gang,
+  type Listener,
 } from './moneyKit';
 
 // Pools: who shares what (requirements §6), and who may do what.
@@ -91,9 +96,12 @@ describe('even splits', () => {
   it('follow RSVPs as they change', async () => {
     await going(t, g.trip.id, owner, mari, theo);
     const fw = await newPool(owner, { goalCents: 10_000 });
-    const live = vi.spyOn(t.s.hub, 'broadcast');
+    const live = vi.spyOn(t.s.hub, 'sendWhere');
     await theo.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' });
-    expect(live).toHaveBeenCalledWith({ type: 'money-changed', tripId: g.trip.id });
+    expect(live).toHaveBeenCalledWith(expect.any(Function), {
+      type: 'money-changed',
+      tripId: g.trip.id,
+    });
     expect(shares(await pool(owner, fw.id))).toEqual({ Dustin: 5000, Marisol: 5000 });
     expect((await pool(theo, fw.id)).mine).toMatchObject({
       inPool: false,
@@ -118,6 +126,47 @@ describe('even splits', () => {
     expect((await money(theo)).me.owed).toMatchObject([
       { person: { nickname: 'Dustin' }, cents: 3333, lines: [{ kind: 'refund', cents: 3333 }] },
     ]);
+  });
+
+  it('leave out people who left the group before the trip, for good (D2)', async () => {
+    const ray = await addMember(t, owner, RAY);
+    const kai = await addMember(t, owner, KAI);
+    await going(t, g.trip.id, owner, mari, theo, ray.client, kai.client);
+    const fw = await newPool(owner, { goalCents: 15_000 });
+    expect(shares(fw)).toEqual({ Dustin: 3000, Marisol: 3000, Theo: 3000, Ray: 3000, Kai: 3000 });
+    // Ray leaves on his own; Kai is removed.
+    expect((await ray.client.post('/api/me/leave')).status).toBe(200);
+    expect((await owner.post(`/api/admin/members/${kai.me.id}/remove`)).status).toBe(200);
+    const three = { Dustin: 5000, Marisol: 5000, Theo: 5000 };
+    expect(shares(await pool(owner, fw.id))).toEqual(three);
+    for (const c of [mari, theo]) {
+      const p = await paid(c, { tripId: g.trip.id, to: g.id.owner, cents: 5000 });
+      await owner.post(`/api/payments/${p.id}/confirm`);
+    }
+    // Once the trip starts, and after it, they're still out of it.
+    for (const when of [at(2027, 1, 27), at(2027, 2, 5)]) {
+      t.clock.t = when;
+      expect(shares(await pool(owner, fw.id))).toEqual(three);
+      const m = await money(owner, g.trip.id);
+      expect(m.totals.settled).toBe(true);
+      expect(m.me).toMatchObject({ owe: [], owed: [] });
+    }
+    t.clock.t = at(2027, 1, 28);
+    expect((await home(owner)).money).toMatchObject({ tripId: g.trip.id, badge: 0 });
+  });
+
+  it('keep the share of someone who leaves once the trip has started', async () => {
+    const kai = await addMember(t, owner, KAI);
+    await going(t, g.trip.id, owner, mari, theo, kai.client);
+    const fw = await newPool(owner, { goalCents: 12_000 });
+    t.clock.t = at(2027, 1, 28, 12);
+    expect((await owner.post(`/api/admin/members/${kai.me.id}/remove`)).status).toBe(200);
+    for (const when of [at(2027, 1, 29, 12), at(2027, 2, 5)]) {
+      t.clock.t = when;
+      const p = await pool(owner, fw.id);
+      expect(shares(p)).toEqual({ Dustin: 3000, Marisol: 3000, Theo: 3000, Kai: 3000 });
+      expect(person(p, 'Kai')).toMatchObject({ balanceCents: 3000, state: 'owes' });
+    }
   });
 });
 
@@ -344,6 +393,8 @@ describe('starting pools', () => {
       [{ mode: 'split' }, 'mode'],
       [{ payBy: '2027-02-30' }, 'payBy'],
       [{ link: 'javascript:alert(1)' }, 'link'],
+      // Short as typed, but 2,893 characters stored.
+      [{ link: 'https://a.co/' + 'é'.repeat(480) }, 'link'],
       [{ items: [{ name: 'Oak', qty: 0, unitCents: 100 }] }, 'items.0.qty'],
     ];
     for (const [body, field] of bad) {
@@ -363,6 +414,13 @@ describe('starting pools', () => {
       tripId: 'nope',
     });
     expect(nowhere.status).toBe(404);
+    // Edits are checked the same way.
+    const fw = await newPool(mari);
+    const long = await mari.patch(`/api/pools/${fw.id}`, {
+      link: 'https://a.co/' + 'é'.repeat(480),
+    });
+    expect(long.status).toBe(400);
+    expect(long.body).toMatchObject({ error: { field: 'link' } });
   });
 
   it('works on the current trip, or on any trip that isn’t over', async () => {
@@ -568,6 +626,34 @@ describe('managing pools', () => {
     const nobody = await owner.post(`/api/pools/${fw.id}/collector`, { userId: 'nobody' });
     expect(nobody.body).toMatchObject({ error: { field: 'userId' } });
   });
+
+  it('tells people whose share changed, but not whoever changed it', async () => {
+    await going(t, g.trip.id, owner, mari, theo);
+    // Marisol collects; Dustin organizes the trip and is in the split.
+    const ice = await newPool(mari, { name: 'Ice', goalCents: 9000 });
+    await act(owner.post(`/api/pools/${ice.id}/bought`, { finalCents: 12_000 }));
+    expect(alerts(t, g.id.theo, 'money_bought').map((a) => a.data)).toMatchObject([
+      { title: 'Ice was bought for $120', body: 'Your share is now $40.' },
+    ]);
+    expect(alerts(t, g.id.owner, 'money_bought')).toEqual([]);
+    expect(alerts(t, g.id.mari, 'money_bought')).toEqual([]);
+
+    // The same when the cost of an "already bought" pool is edited.
+    const kitchen = await newPool(mari, { name: 'Kitchen', goalCents: 6000, bought: true });
+    await act(owner.patch(`/api/pools/${kitchen.id}`, { goalCents: 9000 }));
+    expect(alerts(t, g.id.theo, 'money_bought').map((a) => a.data.title)).toEqual([
+      'Ice was bought for $120',
+      'Kitchen now costs $90',
+    ]);
+    expect(alerts(t, g.id.owner, 'money_bought')).toEqual([]);
+    // Theo changing it tells Dustin.
+    await owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [g.id.owner, g.id.theo] });
+    await act(theo.post(`/api/pools/${kitchen.id}/bought`, { finalCents: 12_000 }));
+    expect(alerts(t, g.id.owner, 'money_bought').map((a) => a.data.title)).toEqual([
+      'Kitchen now costs $120',
+    ]);
+    expect(alerts(t, g.id.theo, 'money_bought')).toHaveLength(2);
+  });
 });
 
 describe('comments', () => {
@@ -591,6 +677,59 @@ describe('comments', () => {
     p = await act(owner.del(`/api/pools/${fw.id}/comments/${id}`));
     expect(p.comments).toEqual([]);
     expect((await mari.del(`/api/pools/${fw.id}/comments/${id}`)).status).toBe(404);
+  });
+
+  it('can be restored by their author, whoever deleted them and admins, for 30 days (D9)', async () => {
+    const fw = await newPool(owner);
+    let p = await act(mari.post(`/api/pools/${fw.id}/comments`, { body: 'Oak burns longer.' }));
+    const id = p.comments[0]!.id;
+    const restore = (c: Client) =>
+      c.post<{ pool: PoolDetail }>(`/api/pools/${fw.id}/comments/${id}/restore`);
+    await act(owner.del(`/api/pools/${fw.id}/comments/${id}`));
+    const no = await restore(theo);
+    expect(no.status).toBe(403);
+    expect(no.text).toContain(
+      'Only the person who wrote it, whoever deleted it and admins can restore it.',
+    );
+    // The author brings it back, as it was.
+    p = await act(restore(mari));
+    expect(p.comments).toMatchObject([{ id, body: 'Oak burns longer.', canDelete: true }]);
+    // Restoring one that's back is fine.
+    expect((await restore(theo)).status).toBe(200);
+    // Deleted by the author: an admin can restore it too.
+    await act(mari.del(`/api/pools/${fw.id}/comments/${id}`));
+    expect((await act(restore(owner))).comments).toHaveLength(1);
+    // After 30 days it's gone.
+    await act(owner.del(`/api/pools/${fw.id}/comments/${id}`));
+    t.clock.advance(30 * DAY);
+    const gone = await restore(owner);
+    expect(gone.status).toBe(404);
+    expect(gone.text).toContain('That comment is gone.');
+    expect((await mari.post(`/api/pools/${fw.id}/comments/nope/restore`)).status).toBe(404);
+  });
+
+  it('are erased 30 days after they’re deleted (D9)', async () => {
+    const fw = await newPool(owner);
+    await act(mari.post(`/api/pools/${fw.id}/comments`, { body: 'Call me at 555-0118' }));
+    const p = await act(mari.post(`/api/pools/${fw.id}/comments`, { body: 'Oak burns longer.' }));
+    const phone = p.comments.find((c) => c.body.startsWith('Call'))!.id;
+    await act(mari.del(`/api/pools/${fw.id}/comments/${phone}`));
+    const kept = () =>
+      (
+        t.db.prepare('SELECT body FROM pool_comments ORDER BY created_at, rowid').all() as {
+          body: string;
+        }[]
+      ).map((r) => r.body);
+
+    // Still in the trash an hour before.
+    t.clock.advance(30 * DAY - HOUR);
+    await t.s.jobs.runNow('maintenance');
+    expect(kept()).toEqual(['Call me at 555-0118', 'Oak burns longer.']);
+    t.clock.advance(HOUR);
+    await t.s.jobs.runNow('maintenance');
+    expect(kept()).toEqual(['Oak burns longer.']);
+    expect((await mari.post(`/api/pools/${fw.id}/comments/${phone}/restore`)).status).toBe(404);
+    expect((await pool(theo, fw.id)).comments.map((c) => c.body)).toEqual(['Oak burns longer.']);
   });
 });
 
@@ -640,6 +779,132 @@ describe('guests', () => {
       jess.post('/api/pools', { name: 'X', mode: 'even', goalCents: 100, tripId: blue.id }),
     ];
     for (const res of await Promise.all(tries)) expect(res.status).toBe(404);
+  });
+
+  it('hear live only about the money of their own trip', async () => {
+    const { client: jess, me } = await joinAsGuest(t, owner, g.trip.id);
+    await going(t, g.trip.id, owner, mari, jess);
+    const blue = await createTrip(owner, [g.id.owner], {
+      name: 'Blue Hour',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    const jessApp = await listen(t, jess);
+    const mariApp = await listen(t, mari);
+    const heard = (app: Listener) =>
+      app.events.filter((e) => e.type === 'money-changed').map((e) => e.tripId);
+
+    // Blue Hour's pools and RSVPs: Marisol's app refetches, Jess's never hears of the trip.
+    const bp = await newPool(owner, { name: 'Blue firewood', tripId: blue.id });
+    await mari.put(`/api/trips/${blue.id}/rsvp`, { status: 'going' });
+    await act(mari.post(`/api/pools/${bp.id}/comments`, { body: 'Oak?' }));
+    await settle();
+    expect(heard(mariApp)).toEqual([blue.id, blue.id, blue.id]);
+    expect(heard(jessApp)).toEqual([]);
+    expect(JSON.stringify(jessApp.events)).not.toContain(blue.id);
+
+    // Golden Hour's: both hear.
+    await newPool(owner, { tripId: g.trip.id });
+    await settle();
+    expect(heard(mariApp)).toEqual([blue.id, blue.id, blue.id, g.trip.id]);
+    expect(heard(jessApp)).toEqual([g.trip.id]);
+
+    // Taken off the trip, Jess hears that her trips changed, not about its money.
+    jessApp.events.length = 0;
+    expect((await owner.del(`/api/trips/${g.trip.id}/guests/${me.id}`)).status).toBe(200);
+    await settle();
+    expect(jessApp.events).toEqual([{ type: 'trips-changed' }]);
+    expect(heard(mariApp).at(-1)).toBe(g.trip.id);
+    jessApp.close();
+    mariApp.close();
+  });
+
+  it('stay on a trip they went on, and on one where they collect or have money (D7)', async () => {
+    const { client: jess, me } = await joinAsGuest(t, owner, g.trip.id);
+    await going(t, g.trip.id, owner, mari, theo, jess);
+    const fw = await newPool(owner, { goalCents: 12_000 });
+    const remove = () => owner.del(`/api/trips/${g.trip.id}/guests/${me.id}`);
+    const settleFirst = 'Jess has money on this trip. Settle up first.';
+    // A payment waiting for Got it, then confirmed.
+    const p = await paid(jess, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
+    let res = await remove();
+    expect(res.status).toBe(409);
+    expect(res.text).toContain(settleFirst);
+    await owner.post(`/api/payments/${p.id}/confirm`);
+    res = await remove();
+    expect(res.status).toBe(409);
+    expect(res.text).toContain(settleFirst);
+    // Collecting a pool, even one in the trash (it could be restored).
+    const snacks = await newPool(mari, { name: 'Snacks', goalCents: 3000, collectorId: me.id });
+    res = await remove();
+    expect(res.status).toBe(409);
+    expect(res.text).toContain('Jess collects Snacks on this trip. Hand off collecting first.');
+    expect((await mari.del(`/api/pools/${snacks.id}`)).status).toBe(200);
+    res = await remove();
+    expect(res.status).toBe(409);
+    expect(res.text).toContain(
+      'Jess collects Snacks, which is in the trash. Restore it from the change history and hand off collecting first, or wait until it’s erased on Thu, Feb 4.',
+    );
+    // Once the trip has started, someone going stays on it.
+    t.clock.t = at(2027, 1, 28);
+    res = await remove();
+    expect(res.status).toBe(409);
+    expect(res.text).toContain(
+      'Jess went on this trip, so stays on it. To end their access, remove them in Members.',
+    );
+    expect(shares(await pool(owner, fw.id))).toEqual({
+      Dustin: 3000,
+      Marisol: 3000,
+      Theo: 3000,
+      Jess: 3000,
+    });
+    expect((await jess.get(`/api/money?trip=${g.trip.id}`)).status).toBe(200);
+  });
+
+  it('who collect a pool in the trash can go once it’s handed off, or once it’s erased', async () => {
+    const { me: jess } = await joinAsGuest(t, owner, g.trip.id);
+    const { me: ray } = await joinAsGuest(t, owner, g.trip.id, RAY);
+    const remove = (id: string) => owner.del(`/api/trips/${g.trip.id}/guests/${id}`);
+    const snacks = await newPool(mari, { name: 'Snacks', goalCents: 3000, collectorId: jess.id });
+    const ice = await newPool(mari, { name: 'Ice', goalCents: 3000, collectorId: ray.id });
+    // Deleted on Tue, Jan 5: in the trash until Thu, Feb 4.
+    for (const p of [snacks, ice]) expect((await mari.del(`/api/pools/${p.id}`)).status).toBe(200);
+    for (const [id, name, pool] of [
+      [jess.id, 'Jess', 'Snacks'],
+      [ray.id, 'Ray', 'Ice'],
+    ]) {
+      const res = await remove(id!);
+      expect(res.status).toBe(409);
+      expect(res.text).toContain(
+        `${name} collects ${pool}, which is in the trash. Restore it from the change history and hand off collecting first, or wait until it’s erased on Thu, Feb 4.`,
+      );
+    }
+    // Restored and handed off (then deleted again, as the admin likes): Jess can go.
+    await act(owner.post(`/api/pools/${snacks.id}/restore`));
+    await act(owner.post(`/api/pools/${snacks.id}/collector`, { userId: g.id.mari }));
+    expect((await owner.del(`/api/pools/${snacks.id}`)).status).toBe(200);
+    expect((await remove(jess.id)).status).toBe(200);
+    // Ice can't be restored once its 30 days are up, so Ray can go then.
+    t.clock.t = at(2027, 2, 4, 9);
+    expect((await remove(ray.id)).status).toBe(409);
+    t.clock.t = at(2027, 2, 4, 11);
+    expect((await owner.post(`/api/pools/${ice.id}/restore`)).status).toBe(404);
+    expect((await remove(ray.id)).status).toBe(200);
+    const setup = await owner.get<{ guests: { id: string }[] }>(`/api/trips/${g.trip.id}/setup`);
+    expect(setup.body.guests).toEqual([]);
+  });
+
+  it('who only owe a share can be taken off an upcoming trip, out of the split', async () => {
+    const { client: jess, me } = await joinAsGuest(t, owner, g.trip.id);
+    await going(t, g.trip.id, owner, mari, theo, jess);
+    const fw = await newPool(owner, { goalCents: 12_000 });
+    expect((await owner.del(`/api/trips/${g.trip.id}/guests/${me.id}`)).status).toBe(200);
+    const three = { Dustin: 4000, Marisol: 4000, Theo: 4000 };
+    expect(shares(await pool(owner, fw.id))).toEqual(three);
+    expect((await jess.get(`/api/money?trip=${g.trip.id}`)).status).toBe(404);
+    // Someone who isn't a guest of the trip: nothing changes (Marisol's RSVP stays).
+    expect((await owner.del(`/api/trips/${g.trip.id}/guests/${g.id.mari}`)).status).toBe(200);
+    expect(shares(await pool(owner, fw.id))).toEqual(three);
   });
 
   it('who didn’t go lose the trip’s money once it ends', async () => {

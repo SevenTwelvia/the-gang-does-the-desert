@@ -29,11 +29,18 @@ import {
   X,
 } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
-import { keys, useHome, useNotifications, usePeople, useWeather } from '../api/queries';
+import {
+  keys,
+  useAccountAlerts,
+  useHome,
+  useNotifications,
+  usePeople,
+  useWeather,
+} from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
-import { alertText, isAccountAlert } from '../lib/alerts';
-import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
+import { alertLink, alertText, isAccountAlert, isMoneyAlert } from '../lib/alerts';
+import { campTime, deg, formatAgo, formatSpan, listNames, plural } from '../lib/format';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
@@ -62,6 +69,7 @@ function readDismissed(): boolean {
   }
 }
 
+/** An alert about the viewer's account: it stays on Home until they tap the X. */
 function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone: () => void }) {
   const { title, body } = alertText(n, now);
   return (
@@ -75,6 +83,54 @@ function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone
       }
     >
       {body}
+    </Banner>
+  );
+}
+
+/**
+ * A money alert, as it was sent (people without push see them only here): when it came, and the
+ * way to what it's about. Opening it, or the X, marks it read.
+ */
+function MoneyAlertCard({
+  n,
+  now,
+  onDone,
+}: {
+  n: AppNotification;
+  now: number;
+  onDone: () => void;
+}) {
+  const { title, body } = alertText(n, now);
+  const to = alertLink(n);
+  return (
+    <Banner
+      tone="info"
+      title={title}
+      action={
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onDone}
+          aria-label={`Dismiss: ${title}`}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      }
+    >
+      <p>{body}</p>
+      <div className="banner-foot">
+        <span className="footnote">{formatAgo(n.createdAt, now)}</span>
+        {to ? (
+          <Link
+            to={to}
+            className="card-link banner-link"
+            aria-label={`Open: ${title}`}
+            onClick={onDone}
+          >
+            Open <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        ) : null}
+      </div>
     </Banner>
   );
 }
@@ -422,16 +478,34 @@ export function Home() {
   const now = useNow();
   const home = useHome();
   const people = usePeople();
-  const notes = useNotifications();
+  const accountAlerts = useAccountAlerts();
+  // Money alerts come from the list of every alert; muting Money hides them here too.
+  const notes = useNotifications({ enabled: me.notify.money });
   const push = usePushControls();
   const [installDismissed, setInstallDismissed] = useState(readDismissed);
   const markRead = useMutation({
-    mutationFn: (ids: string[]) =>
-      api.post<{ notifications: AppNotification[] }>('/api/notifications/read', { ids }),
-    onSuccess: (r) => client.setQueryData(keys.notifications, r.notifications),
+    mutationFn: ({ n }: { n: AppNotification; key: readonly string[] }) =>
+      api.post<{ notifications: AppNotification[] }>(
+        isAccountAlert(n) ? '/api/notifications/read?kind=account' : '/api/notifications/read',
+        { ids: [n.id] },
+      ),
+    // It goes at once; the list is fetched again afterwards, so quick taps can't undo each other.
+    onMutate: async ({ n, key }) => {
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData<AppNotification[]>(key, (list) =>
+        list?.map((x) => (x.id === n.id ? { ...x, readAt: x.readAt ?? Date.now() } : x)),
+      );
+    },
+    onSettled: (_r, _e, { key }) => client.invalidateQueries({ queryKey: key, exact: true }),
   });
+  const dismiss = (n: AppNotification) =>
+    markRead.mutate({ n, key: isAccountAlert(n) ? keys.accountAlerts : keys.notifications });
 
-  const unread = (notes.data ?? []).filter((n) => !n.readAt && isAccountAlert(n));
+  const unread = (accountAlerts.data ?? []).filter((n) => !n.readAt && isAccountAlert(n));
+  // The newest three unread (the list is newest first), unless Money is muted.
+  const moneyAlerts = me.notify.money
+    ? (notes.data ?? []).filter((n) => !n.readAt && isMoneyAlert(n)).slice(0, 3)
+    : [];
   const gang = (people.data ?? []).filter((p) => p.status === 'active');
   const showInstall = isPhoneOrTablet() && !isStandalone() && !installDismissed;
   const showPush = !showInstall && push.state === 'off';
@@ -446,9 +520,16 @@ export function Home() {
       <div className="page page-after-cover">
         <OfflineNote />
         {unread.map((n) => (
-          <AlertCard key={n.id} n={n} now={now} onDone={() => markRead.mutate([n.id])} />
+          <AlertCard key={n.id} n={n} now={now} onDone={() => dismiss(n)} />
         ))}
         {data ? <AlertBanners home={data} /> : null}
+        {moneyAlerts.length ? (
+          <section className="stack-sm" aria-label="Money alerts">
+            {moneyAlerts.map((n) => (
+              <MoneyAlertCard key={n.id} n={n} now={now} onDone={() => dismiss(n)} />
+            ))}
+          </section>
+        ) : null}
 
         {showInstall ? (
           <div className="card install-card">

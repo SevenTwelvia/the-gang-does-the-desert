@@ -32,12 +32,23 @@ import type { Services } from '../services';
 import { canSeeTrip, getTrip, toSummary, visibleTrips, type TripRow } from '../trips/repo';
 import { getUser, type UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
-import { amount, announcePool, tellCollector, tellForgiven, tellShares } from './alerts';
+import {
+  amount,
+  announcePool,
+  moneyChanged,
+  paymentStory,
+  tellCancelledByDelete,
+  tellCollector,
+  tellForgiven,
+  tellShares,
+  type CancelledPart,
+} from './alerts';
 import { moneyCsv } from './csv';
 import { registerPaymentRoutes } from './payments';
 import {
   canCreatePool,
   canManagePool,
+  disputedOn,
   getPool,
   loadMoney,
   logEvent,
@@ -47,12 +58,16 @@ import {
   poolDetail,
   startedBought,
   tripMoney,
+  usersById,
   type MoneyState,
+  type PaymentRow,
   type PoolRow,
   type PoolState,
 } from './repo';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** A receipt sent this soon after its creator added the expense came with the New pool form. */
+const WITH_NEW_EXPENSE_MS = 10 * 60 * 1000;
 const NO_TRIP = 'We couldn’t find that trip.';
 const NO_POOL = 'We couldn’t find that pool.';
 const NOT_MANAGER =
@@ -152,37 +167,70 @@ function checkJoin(state: MoneyState, ps: PoolState, user: UserRow, kind: 'pledg
 /**
  * Deleting a pool cancels the parts of payments on it that are still waiting (or that the
  * recipient didn't get). A payment with nothing else left is cancelled; one that also covers
- * other pools keeps going for the rest.
+ * other pools keeps going for the rest. Each one is logged for everyone, before the pool_deleted
+ * entry, and returned so the people involved can be told (decision D8).
  */
-function cancelWaitingParts(s: Services, poolId: string, now: number): void {
+function cancelWaitingParts(
+  s: Services,
+  pool: { id: string; name: string },
+  actorId: string,
+  now: number,
+): CancelledPart[] {
   const rows = s.db
     .prepare(
-      `SELECT p.id, pp.cents AS part_cents FROM payments p
+      `SELECT p.*, pp.cents AS part_cents FROM payments p
        JOIN payment_parts pp ON pp.payment_id = p.id
-       WHERE pp.pool_id = ? AND p.status IN ('waiting', 'disputed')`,
+       WHERE pp.pool_id = ? AND p.status IN ('waiting', 'disputed')
+       ORDER BY p.created_at, p.rowid`,
     )
-    .all(poolId) as { id: string; part_cents: number }[];
-  for (const r of rows) {
+    .all(pool.id) as (PaymentRow & { part_cents: number })[];
+  const users = usersById(s.db);
+  const cancelled: CancelledPart[] = [];
+  for (const { part_cents: cents, ...payment } of rows) {
+    const story = paymentStory(s.db, payment, users);
+    logEvent(
+      s.db,
+      {
+        tripId: payment.trip_id,
+        pool,
+        paymentId: payment.id,
+        actorId,
+        type: 'cancelled',
+        data: {
+          cents,
+          total: payment.cents,
+          kind: payment.kind,
+          payer: story.payer.nickname,
+          recipient: story.recipient.nickname,
+          ...(payment.for_user_id !== payment.payer_id ? { forName: story.forUser.nickname } : {}),
+          reason: 'pool_deleted',
+        },
+      },
+      now,
+    );
     const others = s.db
       .prepare('SELECT count(*) AS n FROM payment_parts WHERE payment_id = ? AND pool_id != ?')
-      .get(r.id, poolId) as { n: number };
+      .get(payment.id, pool.id) as { n: number };
     if (others.n === 0) {
       s.db
         .prepare("UPDATE payments SET status = 'cancelled', updated_at = ? WHERE id = ?")
-        .run(now, r.id);
+        .run(now, payment.id);
     } else {
       s.db
         .prepare('DELETE FROM payment_parts WHERE payment_id = ? AND pool_id = ?')
-        .run(r.id, poolId);
-      s.db
-        .prepare('UPDATE payments SET cents = cents - ?, updated_at = ? WHERE id = ?')
-        .run(r.part_cents, now, r.id);
+        .run(payment.id, pool.id);
+      // Its status stays, and so does updated_at: the Got it nudge and the "Didn't get it"
+      // reminder count from the last change of status.
+      s.db.prepare('UPDATE payments SET cents = cents - ? WHERE id = ?').run(cents, payment.id);
     }
+    cancelled.push({ story, pool, cents });
   }
+  return cancelled;
 }
 
 export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
-  const changed = (tripId: string) => s.hub.broadcast({ type: 'money-changed', tripId });
+  /** Open apps of people who can see the trip refetch its money. */
+  const changed = (trip: TripRow) => moneyChanged(s, trip);
 
   // ---- Reads ----
 
@@ -319,7 +367,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     });
     const state = loadMoney(s.db, trip, now);
     announcePool(s, state, row, user);
-    changed(trip.id);
+    changed(trip);
     return { pool: poolDetail(s.db, state, poolState(state, id), user, now) };
   });
 
@@ -425,11 +473,11 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     });
     if (finalChange && beforeState) {
       const after = poolState(loadMoney(s.db, trip, now), p.id);
-      tellShares(s, after.row, finalChange.to, false, poolState(beforeState, p.id).byUser, [
+      tellShares(s, after.row, user, finalChange.to, false, poolState(beforeState, p.id).byUser, [
         ...after.math.people,
       ]);
     }
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, p.id);
   });
 
@@ -438,7 +486,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     const { user } = requireAuth(req);
     const { pool, trip } = managePool(s, user, params(req).id!);
     const now = s.now();
-    tx(s.db, () => {
+    const cancelled = tx(s.db, () => {
       const confirmed = s.db
         .prepare(
           `SELECT 1 FROM payment_parts pp JOIN payments p ON p.id = pp.payment_id
@@ -447,7 +495,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
         .get(pool.id);
       if (confirmed)
         throw conflict('Payments are confirmed on this pool. Forgive or refund instead.');
-      cancelWaitingParts(s, pool.id, now);
+      const parts = cancelWaitingParts(s, { id: pool.id, name: pool.name }, user.id, now);
       s.db
         .prepare('UPDATE pools SET deleted_at = ?, deleted_by = ?, updated_at = ? WHERE id = ?')
         .run(now, user.id, now, pool.id);
@@ -461,8 +509,10 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
         },
         now,
       );
+      return parts;
     });
-    changed(trip.id);
+    for (const c of cancelled) tellCancelledByDelete(s, c, user);
+    changed(trip);
     return { ok: true };
   });
 
@@ -489,7 +539,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
         now,
       );
     });
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -541,7 +591,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       }
       return true;
     });
-    if (done) changed(trip.id);
+    if (done) changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -571,7 +621,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       );
       return true;
     });
-    if (done) changed(trip.id);
+    if (done) changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -609,7 +659,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       );
       return true;
     });
-    if (done) changed(trip.id);
+    if (done) changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -665,8 +715,8 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       }
     });
     const after = poolState(loadMoney(s.db, trip, now), pool.id);
-    tellShares(s, after.row, finalCents, firstTime, before.byUser, after.math.people);
-    changed(trip.id);
+    tellShares(s, after.row, user, finalCents, firstTime, before.byUser, after.math.people);
+    changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -696,11 +746,15 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       );
     });
     tellCollector(s, pool, user, to);
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, pool.id);
   });
 
-  /** Only the collector forgives: all of what someone has left to pay, or part of it. */
+  /**
+   * Only the collector forgives: all of what someone has left to pay, or part of it. A payment
+   * the collector said didn't arrive counts as not sent here (decision D4), so it can be forgiven;
+   * one still waiting for Got it can't.
+   */
   app.post('/api/pools/:id/forgive', async (req): Promise<{ pool: PoolDetail }> => {
     const { user } = requireAuth(req);
     const { pool, trip } = seePool(s, user, params(req).id!);
@@ -718,11 +772,15 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       const person = state.users.get(input.userId);
       const p = ps.byUser.get(input.userId);
       if (!person || !p || p.isCollector) throw notFound('That person isn’t in this pool.');
-      const left = toPay(p.balanceCents, p.waitingCents);
+      const disputed = disputedOn(state, pool.id).get(person.id) ?? 0;
+      const left = toPay(p.balanceCents, p.waitingCents - disputed);
       const cents = input.cents ?? left;
-      if (cents <= 0) throw conflict(`${person.nickname} has nothing left to pay on this pool.`);
-      if (cents > p.balanceCents) {
-        throw badRequest(`That’s more than ${person.nickname} owes on this pool.`, 'cents');
+      if (left <= 0) throw conflict(`${person.nickname} has nothing left to pay on this pool.`);
+      if (cents > left) {
+        throw badRequest(
+          `That’s more than ${person.nickname} has left to pay on this pool.`,
+          'cents',
+        );
       }
       s.db
         .prepare(
@@ -741,10 +799,10 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
         },
         now,
       );
-      return { person, cents, left: toPay(p.balanceCents - cents, p.waitingCents) };
+      return { person, cents, left: left - cents };
     });
     tellForgiven(s, pool, user, done.person, done.cents, done.left);
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -777,7 +835,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
         now,
       );
     });
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -813,32 +871,54 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
             s.db
               .prepare('UPDATE pools SET receipt_file_id = ?, updated_at = ? WHERE id = ?')
               .run(fileId, now, pool.id);
-            logEvent(
-              s.db,
-              {
-                tripId: trip.id,
-                pool: { id: pool.id, name: pool.name },
-                actorId: user.id,
-                type: 'pool_edited',
-                data: {
-                  changes: [
-                    {
-                      field: 'Receipt',
-                      from: pool.receipt_file_id ? 'photo' : 'none',
-                      to: 'new photo',
-                    },
-                  ],
+            // The New pool form sends an expense's receipt right after adding it: then the
+            // "added a $… expense" entry says "receipt attached" instead of a separate edit, as
+            // long as nothing else has happened to the pool since.
+            const withNewExpense =
+              !pool.receipt_file_id &&
+              startedBought(pool) &&
+              pool.created_by === user.id &&
+              now - pool.created_at < WITH_NEW_EXPENSE_MS &&
+              !s.db
+                .prepare(
+                  "SELECT 1 FROM money_events WHERE pool_id = ? AND type != 'pool_created' LIMIT 1",
+                )
+                .get(pool.id);
+            if (withNewExpense) {
+              s.db
+                .prepare(
+                  `UPDATE money_events SET data = json_set(data, '$.receipt', json('true'))
+                   WHERE pool_id = ? AND type = 'pool_created'`,
+                )
+                .run(pool.id);
+            } else {
+              logEvent(
+                s.db,
+                {
+                  tripId: trip.id,
+                  pool: { id: pool.id, name: pool.name },
+                  actorId: user.id,
+                  type: 'pool_edited',
+                  data: {
+                    changes: [
+                      {
+                        field: 'Receipt',
+                        from: pool.receipt_file_id ? 'photo' : 'none',
+                        to: 'new photo',
+                      },
+                    ],
+                  },
                 },
-              },
-              now,
-            );
+                now,
+              );
+            }
             if (pool.receipt_file_id) s.files.remove(pool.receipt_file_id);
           });
         } catch (err) {
           s.files.remove(fileId);
           throw err;
         }
-        changed(trip.id);
+        changed(trip);
         return detail(s, user, pool.id);
       },
     );
@@ -893,7 +973,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
           s.files.remove(fileId);
           throw err;
         }
-        changed(trip.id);
+        changed(trip);
         return detail(s, user, pool.id);
       },
     );
@@ -928,7 +1008,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       );
       s.files.remove(fileId);
     });
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -943,7 +1023,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
         'INSERT INTO pool_comments (id, pool_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)',
       )
       .run(newId(), pool.id, user.id, body, s.now());
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, pool.id);
   });
 
@@ -962,9 +1042,45 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     s.db
       .prepare('UPDATE pool_comments SET deleted_at = ?, deleted_by = ? WHERE id = ?')
       .run(s.now(), user.id, params(req).commentId!);
-    changed(trip.id);
+    changed(trip);
     return detail(s, user, pool.id);
   });
+
+  /**
+   * Brings a deleted comment back (Undo, or from the trash): its author, whoever deleted it and
+   * admins can, for 30 days. After that it's erased. Restoring one that's back already is fine.
+   */
+  app.post(
+    '/api/pools/:id/comments/:commentId/restore',
+    async (req): Promise<{ pool: PoolDetail }> => {
+      const { user } = requireAuth(req);
+      const { pool, trip } = seePool(s, user, params(req).id!);
+      const id = params(req).commentId!;
+      const comment = s.db
+        .prepare(
+          'SELECT author_id, deleted_at, deleted_by FROM pool_comments WHERE id = ? AND pool_id = ?',
+        )
+        .get(id, pool.id) as
+        { author_id: string; deleted_at: number | null; deleted_by: string | null } | undefined;
+      const now = s.now();
+      if (!comment || (comment.deleted_at !== null && now - comment.deleted_at >= TRASH_DAYS * DAY))
+        throw notFound('That comment is gone.');
+      if (comment.deleted_at === null) return detail(s, user, pool.id);
+      const allowed =
+        user.status === 'active' &&
+        (comment.author_id === user.id || comment.deleted_by === user.id || user.is_admin === 1);
+      if (!allowed) {
+        throw forbidden(
+          'Only the person who wrote it, whoever deleted it and admins can restore it.',
+        );
+      }
+      s.db
+        .prepare('UPDATE pool_comments SET deleted_at = NULL, deleted_by = NULL WHERE id = ?')
+        .run(id);
+      changed(trip);
+      return detail(s, user, pool.id);
+    },
+  );
 
   registerPaymentRoutes(app, s);
 }

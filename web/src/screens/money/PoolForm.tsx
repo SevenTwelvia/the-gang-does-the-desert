@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  MONEY_MAX_CENTS,
   POOL_ITEMS_MAX,
   POOL_ITEM_QTY_MAX,
   POOL_MODE_LABELS,
@@ -14,10 +15,12 @@ import {
   checkPoolName,
   checkPoolNotes,
   parseMoney,
+  type Person,
   type PersonLite,
   type PoolDetail,
   type PoolItem,
   type PoolMode,
+  type Trip,
   type TripSummary,
 } from '@dg/shared/client';
 import {
@@ -77,7 +80,7 @@ const KINDS: ReadonlyArray<{ value: Kind; title: string; text: string; icon: Rea
   },
 ];
 
-interface ItemDraft {
+export interface ItemDraft {
   key: number;
   name: string;
   qty: string;
@@ -124,8 +127,12 @@ function draftFrom(pool: PoolDetail | null, meId: string): Draft {
 const amountLabel = (k: Kind) =>
   k === 'pledge' ? 'Goal' : k === 'bought' ? 'What you paid' : 'Total to split';
 
+/** The amount inside a sentence: "Enter the amount you paid in dollars", "Use $45.00 as the goal". */
+export const amountNoun = (k: Kind) =>
+  k === 'pledge' ? 'goal' : k === 'bought' ? 'amount you paid' : 'total to split';
+
 /** The items with something typed in, read as numbers, or what to fix. */
-function readItems(items: ItemDraft[]): { items: PoolItem[]; error: string | null } {
+export function readItems(items: ItemDraft[]): { items: PoolItem[]; error: string | null } {
   const out: PoolItem[] = [];
   for (const [n, it] of items.entries()) {
     if (!it.name.trim() && !it.price.trim()) continue;
@@ -136,6 +143,8 @@ function readItems(items: ItemDraft[]): { items: PoolItem[]; error: string | nul
       return { items: out, error: `${name.value}: the quantity is a whole number, 1 to 999.` };
     const unit = parseMoney(it.price);
     if (unit === null) return { items: out, error: `${name.value}: enter a price, like 15.` };
+    if (unit > MONEY_MAX_CENTS)
+      return { items: out, error: `${name.value}: a price can be up to $100,000.` };
     out.push({ name: name.value, qty, unitCents: unit });
   }
   return { items: out, error: null };
@@ -199,31 +208,50 @@ function PhotoButton({
   );
 }
 
-/** Who can collect: active members, and this trip's guests. */
-export function useCollectors(tripId: string): PersonLite[] {
-  const people = usePeople();
-  const trip = useTrip(tripId);
+/**
+ * Who can collect, as the server sees it: active members, and this trip's guests who are still in
+ * the group (once the trip is over, only the guests who went can see it).
+ */
+export function collectorsFrom(
+  people: Person[] | undefined,
+  trip: Pick<Trip, 'status' | 'rsvp'> | undefined,
+): PersonLite[] {
+  const active = new Set((people ?? []).filter((p) => p.status === 'active').map((p) => p.id));
   const out = new Map<string, PersonLite>();
-  for (const p of people.data ?? []) {
+  for (const p of people ?? []) {
     if (p.status === 'active' && p.kind === 'member') out.set(p.id, p);
   }
-  const rsvp = trip.data?.rsvp;
-  for (const p of [...(rsvp?.going ?? []), ...(rsvp?.notGoing ?? []), ...(rsvp?.noAnswer ?? [])]) {
-    if (p.kind === 'guest') out.set(p.id, p);
+  const rsvp = trip?.rsvp;
+  const guests = [
+    ...(rsvp?.going ?? []),
+    ...(trip?.status === 'past' ? [] : [...(rsvp?.notGoing ?? []), ...(rsvp?.noAnswer ?? [])]),
+  ];
+  for (const p of guests) {
+    if (p.kind === 'guest' && active.has(p.id)) out.set(p.id, p);
   }
   return [...out.values()].sort((a, b) =>
     a.nickname.localeCompare(b.nickname, 'en', { sensitivity: 'base' }),
   );
 }
 
+/** Who can collect on a trip (the "Who collects?" sheet and Hand off collecting). */
+export function useCollectors(tripId: string): PersonLite[] {
+  const people = usePeople();
+  const trip = useTrip(tripId);
+  return collectorsFrom(people.data, trip.data);
+}
+
 function CollectorPicker({
   tripId,
   value,
   onChange,
+  error,
 }: {
   tripId: string;
   value: string;
   onChange: (id: string) => void;
+  /** The server's answer about the collector picked. */
+  error?: string | null;
 }) {
   const me = useMe();
   const [open, setOpen] = useState(false);
@@ -248,6 +276,11 @@ function CollectorPicker({
           </Button>
         </div>
       </div>
+      {error ? (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <Sheet open={open} onClose={() => setOpen(false)} title="Who collects?">
         <p className="callout muted">
           They hold the money: people pay them, and they tap Got it. Anyone in the group who can see
@@ -286,13 +319,14 @@ function Items({
   onChange,
   onUseTotal,
   amountCents,
-  goalLabel,
+  goalNoun,
 }: {
   items: ItemDraft[];
   onChange: (items: ItemDraft[]) => void;
   onUseTotal: (cents: number) => void;
   amountCents: number | null;
-  goalLabel: string;
+  /** "goal", "amount you paid", "total to split" */
+  goalNoun: string;
 }) {
   const read = readItems(items);
   const total = itemsTotal(read.items);
@@ -363,7 +397,7 @@ function Items({
       </div>
       {read.items.length && total > 0 && total !== amountCents ? (
         <Button small variant="plain" onClick={() => onUseTotal(total)}>
-          Use {money(total)} as the {goalLabel.toLowerCase()}
+          Use {money(total)} as the {goalNoun}
         </Button>
       ) : null}
     </fieldset>
@@ -568,6 +602,9 @@ function PoolForm({
   const toast = useToast();
   const navigate = useNavigate();
   const formId = useId();
+  // The pool as it was when the form opened: saving sends only what this person changed, even
+  // if someone else changed the pool meanwhile (it reloads underneath the form).
+  const [original] = useState(pool);
   const [d, setD] = useState<Draft>(() => draftFrom(pool, me.id));
   const [more, setMore] = useState(
     () => !!pool && (pool.items.length > 0 || !!pool.notes || !!pool.link || !!pool.photos.length),
@@ -582,7 +619,7 @@ function PoolForm({
   const kind = d.kind;
   const label = amountLabel(kind);
   const name = checkPoolName(d.name);
-  const amount = checkAmount(d.amount, label.toLowerCase());
+  const amount = checkAmount(d.amount, amountNoun(kind));
   const link = checkLink(d.link);
   const notes = checkPoolNotes(d.notes);
   const items = readItems(d.items);
@@ -610,15 +647,16 @@ function PoolForm({
       const payBy = d.payBy || null;
       const buyOn = joinable && d.buyOn ? d.buyOn : null;
       if (pool) {
-        const before = draftFrom(pool, me.id);
+        const base = original ?? pool;
+        const before = draftFrom(base, me.id);
         const body: Record<string, unknown> = {};
-        if (name.value !== pool.name) body.name = name.value;
-        if (amount.cents !== pool.goalCents) body.goalCents = amount.cents;
+        if (name.value !== base.name) body.name = name.value;
+        if (amount.cents !== base.goalCents) body.goalCents = amount.cents;
         if (d.payBy !== before.payBy) body.payBy = payBy;
         if (joinable && d.buyOn !== before.buyOn) body.buyOn = buyOn;
-        if (notes.value !== pool.notes) body.notes = notes.value;
-        if ((link.value || null) !== pool.link) body.link = link.value || null;
-        if (JSON.stringify(items.items) !== JSON.stringify(pool.items)) body.items = items.items;
+        if (notes.value !== base.notes) body.notes = notes.value;
+        if ((link.value || null) !== base.link) body.link = link.value || null;
+        if (JSON.stringify(items.items) !== JSON.stringify(base.items)) body.items = items.items;
         return (await api.patch<{ pool: PoolDetail }>(`/api/pools/${pool.id}`, body)).pool;
       }
       const made = (
@@ -670,15 +708,41 @@ function PoolForm({
     setTried(true);
     save.mutate();
   };
+  // The fields that show the server's answer next to them; anything else shows at the bottom.
+  const inline = new Set([
+    'name',
+    'goalCents',
+    'payBy',
+    ...(joinable ? ['buyOn'] : []),
+    ...(more ? ['notes', 'link'] : []),
+    ...(editing ? [] : ['collectorId']),
+  ]);
   const generalError =
-    save.error && !(isApiError(save.error) && save.error.field)
+    save.error && !(isApiError(save.error) && save.error.field && inline.has(save.error.field))
       ? isApiError(save.error)
         ? errorMessage(save.error)
         : save.error.message
       : null;
+  const changedMeanwhile =
+    !!pool &&
+    !!original &&
+    !save.isPending &&
+    !save.isSuccess &&
+    (pool.name !== original.name ||
+      pool.goalCents !== original.goalCents ||
+      pool.payBy !== original.payBy ||
+      pool.buyOn !== original.buyOn ||
+      pool.notes !== original.notes ||
+      pool.link !== original.link ||
+      JSON.stringify(pool.items) !== JSON.stringify(original.items));
 
   return (
     <form className="stack-lg" onSubmit={submit} noValidate>
+      {changedMeanwhile ? (
+        <Banner tone="warning" title="This pool changed while you were editing" live>
+          Saving changes only what you changed here; the rest stays as it is now.
+        </Banner>
+      ) : null}
       {editing ? (
         <p className="callout muted">
           {POOL_MODE_LABELS[pool.mode]}
@@ -780,6 +844,7 @@ function PoolForm({
             tripId={trip.id}
             value={d.collectorId}
             onChange={(id) => set('collectorId', id)}
+            error={serverField('collectorId')}
           />
         ) : null}
         <div className="field-pair">
@@ -828,7 +893,7 @@ function PoolForm({
               onChange={(items) => set('items', items)}
               onUseTotal={(c) => set('amount', amountText(c))}
               amountCents={amount.ok ? amount.cents : null}
-              goalLabel={label}
+              goalNoun={amountNoun(kind)}
             />
             <TextArea
               label="Notes"
@@ -928,19 +993,28 @@ export function NewPool() {
 /** Edit pool: the same form, filled in. */
 export function EditPool() {
   const { id = '' } = useParams();
+  // Another pool's form starts from that pool.
+  return <EditPoolScreen key={id} id={id} />;
+}
+
+function EditPoolScreen({ id }: { id: string }) {
   const tripParam = useTripParam();
   const pool = usePool(id);
   const p = pool.data;
+  // Deleted while open: the last copy stays in the cache, but saving it would fail.
+  const gone = isApiError(pool.error, 'not_found');
   const back = { to: withTrip(`/money/pools/${id}`, tripParam), label: p?.name ?? 'Pool' };
   return (
     <div className="page">
       <NavBar back={back} title="Edit pool" />
-      {!p ? (
+      {!p || gone ? (
         pool.isPending ? (
           <Spinner label="Loading the pool" />
         ) : (
-          <Banner tone="info" title="That pool isn’t here">
-            {errorMessage(pool.error)}
+          <Banner tone="info" title={gone ? 'That pool isn’t here' : 'The pool isn’t loading'}>
+            {gone
+              ? 'It may have been deleted. Deleted pools can be restored from the change history for 30 days.'
+              : errorMessage(pool.error)}
           </Banner>
         )
       ) : p.can.manage ? (

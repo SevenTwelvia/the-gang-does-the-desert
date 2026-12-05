@@ -150,6 +150,12 @@ export interface RecoverySheet {
   createdAt: number;
 }
 
+/**
+ * Alerts about someone's own account (a new sign-in, a recovery code made or used): Home and
+ * Settings show these. GET /api/notifications?kind=account lists only these.
+ */
+export const ACCOUNT_ALERT_TYPES = ['new_device', 'recovery_used', 'account_change'] as const;
+
 export interface AppNotification {
   id: string;
   type:

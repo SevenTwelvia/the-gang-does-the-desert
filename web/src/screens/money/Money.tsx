@@ -15,25 +15,34 @@ import {
   PaidForYou,
   Panel,
   SentList,
+  elsewhereText,
   money,
   paidForMe,
   people,
   splitDebts,
+  stuckPay,
   tripLabel,
   useTripParam,
   withTrip,
 } from './parts';
+import { cantConfirm } from './HomeCard';
 import { PaySheet, type PayTarget } from './PaySheet';
 
 /** Money · My to-do: who the viewer owes, payments to confirm, and what's coming up. */
 export function Money() {
   const tripParam = useTripParam();
+  // Another trip's to-do (same screen, other address) starts afresh: open rows, answers and
+  // questions belong to the trip they were on.
+  return <MoneyScreen key={tripParam ?? ''} tripParam={tripParam} />;
+}
+
+function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
   const me = useMe();
   const query = useMoney(tripParam);
   const home = useHome();
   const [pay, setPay] = useState<PayTarget | null>(null);
   const m = query.data;
-  if (!m) return <MoneyFallback error={query.error} />;
+  if (!m) return <MoneyFallback error={query.error} tripParam={tripParam} />;
 
   const current = home.data?.current?.id ?? null;
   const other = tripParam && tripParam !== current ? m.trip : null;
@@ -43,8 +52,11 @@ export function Money() {
   const waiting = m.me.toConfirm.filter((p) => p.status === 'waiting');
   const owedTotal = m.me.owedCents + m.me.toConfirm.reduce((a, p) => a + p.cents, 0);
   const owePeople = new Set(owe.map((d) => d.person.id)).size;
-  const sentWaiting = m.me.sent.filter((p) => p.status === 'waiting');
-  const sentDisputed = m.me.sent.filter((p) => p.status === 'disputed');
+  // Payments nobody can tap Got it on (the person paid can't open the trip anymore) and ones the
+  // person paid said didn't arrive are the viewer's to answer, at the top; the rest wait.
+  const stuck = m.me.sent.filter(stuckPay);
+  const sentWaiting = m.me.sent.filter((p) => p.status === 'waiting' && !stuckPay(p));
+  const sentAsk = m.me.sent.filter((p) => p.status === 'disputed' || stuckPay(p));
   const forMe = paidForMe(m.pools, m.me.sent, me.id);
   const square =
     !owe.length && !owed.length && !m.me.toConfirm.length && !m.me.sent.length && !forMe.length;
@@ -56,7 +68,7 @@ export function Money() {
       <MoneyViews current="todo" tripParam={tripParam} />
       {other ? <OtherTrip trip={other} /> : null}
 
-      <SentList payments={sentDisputed} timeZone={m.trip.timeZone} />
+      <SentList payments={sentAsk} timeZone={m.trip.timeZone} />
 
       {!m.pools.length ? (
         <div className="card empty">
@@ -106,7 +118,9 @@ export function Money() {
                 ? `to ${people(owePeople)}`
                 : sentWaiting.length + forMe.length
                   ? `${sentWaiting.length + forMe.length} waiting for Got it`
-                  : 'All paid up'}
+                  : stuck.length
+                    ? cantConfirm(stuck.length)
+                    : 'All paid up'}
             </span>
           </div>
           <div className="money-stat">
@@ -141,6 +155,7 @@ export function Money() {
                     to: d.person,
                     handles: d.payHandles,
                     lines: d.lines,
+                    countsWhenSent: d.countsWhenSent,
                   })
                 }
               />
@@ -149,7 +164,8 @@ export function Money() {
         </Panel>
       ) : null}
 
-      <ConfirmList payments={m.me.toConfirm} timeZone={m.trip.timeZone} />
+      {/* Keyed by trip: answers on one trip's screen don't carry over to another's. */}
+      <ConfirmList key={m.trip.id} payments={m.me.toConfirm} timeZone={m.trip.timeZone} />
 
       {owed.length ? (
         <Panel title="Owed to you" aside="Not paid yet">
@@ -180,15 +196,10 @@ export function Money() {
             key={e.trip.id}
             to={e.trip.id === current ? '/money' : withTrip('/money', e.trip.id)}
             title={`From ${tripLabel(e.trip)}`}
-            sub={[
-              e.oweCents ? `You owe ${money(e.oweCents)}` : null,
-              e.owedCents ? `you’re owed ${money(e.owedCents)}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-              .replace(/^y/, 'Y')}
+            sub={elsewhereText(e)}
           />
         ))}
+        {/* Only when no other trip has anything left: no debts, nothing to confirm or check. */}
         {!m.elsewhere.length && lastPast ? (
           <Row
             icon={<CircleCheck size={18} aria-hidden="true" />}

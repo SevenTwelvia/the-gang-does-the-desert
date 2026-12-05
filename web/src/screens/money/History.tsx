@@ -9,14 +9,18 @@ import { Avatar } from '../../components/art';
 import { Banner, Button, FormError, NavBar, Segmented, Spinner } from '../../components/ui';
 import { campTime } from '../../lib/format';
 import { useMe, useNow, useToast } from '../../session';
-import { Chip, tripLabel, useTripParam, withTrip } from './parts';
+import { Chip, UndoGotIt, tripLabel, useTripParam, withTrip } from './parts';
 import {
+  confirmedState,
   eventDetail,
   eventText,
   historyDays,
+  paymentPart,
   paymentStates,
+  undoableConfirms,
   type HistoryItem,
   type PaymentState,
+  type UndoableConfirm,
 } from './history';
 
 const FILTERS = [
@@ -29,6 +33,7 @@ const FILTERS = [
 const STATE_CHIP: Record<PaymentState, { text: string; tone: 'warning' | 'success' | 'plain' }> = {
   waiting: { text: 'Waiting', tone: 'warning' },
   confirmed: { text: 'Got it', tone: 'success' },
+  counted: { text: 'Counted', tone: 'success' },
   disputed: { text: 'Didn’t get it', tone: 'warning' },
   cancelled: { text: 'Cancelled', tone: 'plain' },
 };
@@ -37,11 +42,14 @@ function EventRow({
   e,
   timeZone,
   states,
+  undoable,
   tripParam,
 }: {
   e: MoneyEvent;
   timeZone: string;
   states: Map<string, PaymentState>;
+  /** The viewer's Got its that still stand, by the entry that offers Undo. */
+  undoable: Map<string, UndoableConfirm>;
   tripParam?: string;
 }) {
   const me = useMe();
@@ -55,11 +63,12 @@ function EventRow({
     },
   });
   const detail = eventDetail(e);
+  const undo = undoable.get(e.id);
   const state =
     e.type === 'paid' && e.paymentId
-      ? states.get(e.paymentId)
+      ? states.get(paymentPart(e))
       : e.type === 'confirmed'
-        ? 'confirmed'
+        ? confirmedState(e)
         : undefined;
   return (
     <li className="event">
@@ -101,6 +110,7 @@ function EventRow({
             <span className="footnote">Deleted pools can be restored for 30 days.</span>
           </div>
         ) : null}
+        {undo ? <UndoGotIt undo={undo} /> : null}
         <FormError message={restore.error ? errorMessage(restore.error) : null} />
       </div>
     </li>
@@ -115,6 +125,7 @@ function FoldedRow({
   item: Extract<HistoryItem, { kind: 'many' }>;
   timeZone: string;
   states: Map<string, PaymentState>;
+  undoable: Map<string, UndoableConfirm>;
   tripParam?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -158,6 +169,7 @@ function FoldedRow({
 
 /** Every pledge, payment and edit on a trip's money, newest first. */
 export function MoneyHistory() {
+  const me = useMe();
   const tripParam = useTripParam();
   const [params] = useSearchParams();
   const poolParam = params.get('pool') || undefined;
@@ -168,6 +180,7 @@ export function MoneyHistory() {
   const trip = pages[0]?.trip;
   const events = pages.flatMap((p) => p.events);
   const states = paymentStates(events);
+  const undoable = undoableConfirms(events, me.id);
   const timeZone = trip?.timeZone ?? 'UTC';
   const poolName = poolParam ? events.find((e) => e.pool?.id === poolParam)?.pool?.name : null;
   const days = historyDays(events, timeZone, now);
@@ -222,6 +235,7 @@ export function MoneyHistory() {
                       e={item.event}
                       timeZone={timeZone}
                       states={states}
+                      undoable={undoable}
                       tripParam={tripParam}
                     />
                   ) : (
@@ -230,6 +244,7 @@ export function MoneyHistory() {
                       item={item}
                       timeZone={timeZone}
                       states={states}
+                      undoable={undoable}
                       tripParam={tripParam}
                     />
                   ),
