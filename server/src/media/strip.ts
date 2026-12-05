@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { UPLOAD_CHUNK_BYTES } from '@dg/shared';
 import { tx } from '../db';
 import type { Services } from '../services';
@@ -69,7 +70,11 @@ export async function stripLocation(s: Services, row: MediaRow): Promise<Strippe
       for await (const chunk of chunks) {
         pending.push(Buffer.from(chunk));
         pendingBytes += chunk.length;
-        flush(false);
+        if (pendingBytes >= UPLOAD_CHUNK_BYTES) {
+          flush(false);
+          // Nothing above waits on I/O: let the server answer between pieces (a 10 GB video).
+          await nextTurn();
+        }
       }
       flush(true);
     });

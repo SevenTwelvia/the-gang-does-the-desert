@@ -799,6 +799,26 @@ describe.skipIf(!HAVE_TOOLS)('location removed on upload', () => {
     expect(stored(uploaded).equals(pngFile)).toBe(true);
   });
 
+  it('lets the server work between pieces while it rewrites a big original', async () => {
+    await start();
+    // A photo with a location, then 12 MB more (three pieces' worth).
+    const big = Buffer.concat([EXIF_JPEG, crypto.randomBytes(12 * 1024 * 1024)]);
+    const id = addUpload(ids.mari, big);
+    const { stripLocation } = await import('../src/media/strip');
+    let turns = 0;
+    const tick = setInterval(() => turns++, 0);
+    try {
+      await stripLocation(t.s, item(id));
+    } finally {
+      clearInterval(tick);
+    }
+    expect(turns).toBeGreaterThan(1);
+    const kept = stored(item(id).original_file_id!);
+    expect(kept.length).toBe(big.length);
+    expect(kept.subarray(EXIF_JPEG.length).equals(big.subarray(EXIF_JPEG.length))).toBe(true);
+    expect(kept.subarray(0, EXIF_JPEG.length).equals(blanked(EXIF_JPEG).bytes)).toBe(true);
+  });
+
   it('strips only once: a retried job keeps the stripped copy and the uploaded hash', async () => {
     await start();
     const sha = crypto.createHash('sha256').update(EXIF_JPEG).digest('hex');
