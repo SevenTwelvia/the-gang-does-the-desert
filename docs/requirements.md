@@ -1,7 +1,7 @@
 # The Gang Does the Desert — Requirements & Decisions
 
-_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Build under way: accounts, invites and passkeys are done; see docs/HANDOFF.md._
-_Last updated: 2026-12-04 (defaults set while building accounts added to section 12)_
+_Status: interview complete; clickable mockups delivered and reviewed (section 10); every mockup question answered (section 14a); architecture approved by the owner (section 13, Dec 4). Nothing is needed from the owner before the build (section 14). Build under way: accounts, invites and passkeys, trips and weather, and Money are done; see docs/HANDOFF.md._
+_Last updated: 2026-12-05 (defaults set while building Money added to section 12)_
 
 This is the living record of what the app must do, as decided by the owner in the requirements interview.
 
@@ -279,7 +279,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Where the master key lives:** on its own small encrypted dataset next to the data (`desert-gang-keys`), not on the boot drive itself, which TrueNAS keeps for the system. TrueNAS keeps both datasets' unlock keys on its boot drive and unlocks them by itself after a reboot, so unlocking stays automatic and a copy of the data alone can't be read (section 3).
 - **Missing or wrong key:** the app stays locked ("Desert Gang is unavailable") until the owner restores the key from the recovery sheet. It never makes a new key while data exists, because that data could never be opened again.
 
-**Set while building trips, Home and weather (Dec 4, milestone 2):**
+**Set while building trips, Home and weather (Dec 4, milestone 2; the owner kept all of them, Dec 5):**
 
 - **Trips can't overlap.** A new trip, or new dates, that overlap another trip are refused.
 - **Deleting a trip:** only before it starts (a mistake, or plans fell through). Once it starts it stays for good; deletions are in the security log.
@@ -298,6 +298,32 @@ The app must look modern, be easy to use, and put data security first.
 - **Trip limits:** names up to 60 characters, descriptions up to 500, trips up to 21 days, 1–3 organizers.
 - **Updates:** TrueNAS installs follow the newest release. The private test install can follow `edge` instead, to get each change as it's merged.
 - **The container** runs as TrueNAS's `apps` user (568), read-only and with no extra privileges.
+
+**Set while building Money (Dec 5, milestone 3):**
+
+- **Money belongs to a trip.** The Money tab shows the current trip (the one on Home); other trips' pools are on their trip page's Money tab. Debts from earlier trips stay on those trips and show at the bottom of "My to-do" until they're settled.
+- **Starting pools:** any member, on the current trip or one that hasn't ended. Guests don't start pools, but they pledge, opt in, pay, comment and can be picked as a collector.
+- **Who manages a pool** (edit, mark as bought, change the final cost, hand off collecting, receipt and photos, delete): its creator, its collector, the trip's organizers and admins. Only the collector forgives a debt.
+- **A pool's kind is fixed** once it's created. "Already bought" pools are split evenly among everyone going or among the people who opt in; they can't be pledge pools.
+- **Pledging and opting in** are for people going (guests included), until the pool is marked bought. Then pledges lock.
+- **Even splits** follow the RSVP list as it changes: someone who stops going drops out of the split, and is owed back anything they'd paid.
+- **The collector's own share counts as paid** (they hold the money). After a hand-off, the old collector's share is owed to the new one like anyone else's.
+- **Pledges short of the final cost:** each person pays what they pledged and the collector covers the rest. Pledges above it shrink in proportion, so anyone who already paid more is owed a refund.
+- **Refunds:** the collector taps "I sent the refund" and the person taps "Got it", like any payment. The person can also tap "Keep it" to let the collector keep a small refund (it's logged).
+- **"I paid"** can be any amount up to what's owed ("Pay in parts"). It's spread over that collector's pools by the earliest pay-by date. The payer can cancel it while it's waiting; once confirmed, only the collector can undo Got it.
+- **"Didn't get it"** is private to the two people (and the person it was paid for). The payer then answers "I did send it" (it waits for Got it again) or cancels it.
+- **Forgiving** can be all or part of what someone still owes. It's logged and the person is told.
+- **Deleting a pool:** only while no payment on it has been confirmed (otherwise forgive or refund instead). Waiting payments on it are cancelled. It goes to the 30-day trash, and its managers can restore it from the change history.
+- **Reminders** (all can be muted under Money): pay-by dates 2 days before and on the day, to people who still owe; a "last call" 2 days before a pool's buy date to people going who haven't joined it; once a pool is past its pay-by date or the trip is over, a weekly reminder until it's paid or forgiven; and a nudge to collectors about payments waiting 3 days for their Got it.
+- **New pools** notify everyone going. "X says they paid you", "Got it" and "Didn't get it" notify the two people; paying for someone else tells that person.
+- **Optional "Buys on" date** for pledge and opt-in pools: when the collector plans to buy (shown with the pool and used for the last call). Pledges still lock only when it's marked bought.
+- **Pay buttons:** Venmo, Cash App and PayPal open with the amount filled in (PayPal only for a PayPal.me name, not an email); Zelle and Apple Cash are copy-only. Every handle has a Copy button.
+- **Change history:** everyone on the trip sees every pledge, payment and edit, except the private "Didn't get it" entries. 50 at a time, filtered by pledges, payments or edits.
+- **CSV export** (admins): one file per trip with every pool, payment and change. Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe so spreadsheets don't run them as formulas.
+- **The Money badge** counts the people you owe plus the payments waiting for your Got it, on every trip.
+- **Limits:** pool names up to 60 characters, notes and comments up to 1,000, up to 30 items and 6 photos plus a receipt (resized on the phone to 2,000 pixels), and up to $100,000 per pool, item, pledge or payment. Store links must be web links.
+- **Comments** on a pool can be deleted by their writer and the pool's managers.
+- **Automatic chat posts** for money updates, and New pool's "Post in chat" switch, arrive with Chat.
 
 ---
 
