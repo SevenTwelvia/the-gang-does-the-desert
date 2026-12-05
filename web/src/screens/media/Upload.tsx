@@ -5,12 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  MEDIA_ACCEPT,
-  checkCaption,
-  type HomeData,
-  type MediaTimeline,
-} from '@dg/shared/client';
+import { MEDIA_ACCEPT, checkCaption, type HomeData, type MediaTimeline } from '@dg/shared/client';
 import {
   ArrowUp,
   Check,
@@ -325,22 +320,22 @@ function UploadPage({
 
   // New details reach every file of this trip not saved yet (typing settles first, and
   // whatever was typed last still goes when the screen closes before it settled).
-  const latest = useRef(details);
-  latest.current = details;
   const applied = useRef<BatchDetails | null>(null);
   useEffect(() => {
     const apply = (d: BatchDetails) => {
       if (!touched.current || applied.current === d) return;
       applied.current = d;
       const q = mediaQueueNow();
-      const ids = q.entries
-        .filter((e) => e.tripId === trip.id && takesDetails(e))
-        .map((e) => e.id);
+      const ids = q.entries.filter((e) => e.tripId === trip.id && takesDetails(e)).map((e) => e.id);
       if (ids.length) q.setDetails(ids, usable(d));
     };
     apply(settled);
-    return () => apply(latest.current);
-  }, [settled, trip.id]);
+    // `kept` holds what was typed last.
+    return () => {
+      const last = kept.get(keptKey)?.details;
+      if (last) apply(last);
+    };
+  }, [settled, trip.id, keptKey]);
 
   return (
     <div className="page upload-page">
@@ -426,8 +421,7 @@ export function MediaUpload() {
   const client = useQueryClient();
   // No signal: files can still be queued for the current trip, from what Home last knew.
   const noSignal =
-    !timeline.data &&
-    (timeline.fetchStatus === 'paused' || isApiError(timeline.error, 'network'));
+    !timeline.data && (timeline.fetchStatus === 'paused' || isApiError(timeline.error, 'network'));
   const shown =
     timeline.data ??
     (noSignal

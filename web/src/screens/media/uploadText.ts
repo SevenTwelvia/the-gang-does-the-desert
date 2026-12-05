@@ -98,7 +98,9 @@ export function detailsSummary(
   if (d.hashtags.length) parts.push(d.hashtags.map((h) => `#${h}`).join(' '));
   if (parts.length > 1 || d.caption.trim()) return parts.join(' · ');
   if (count > 1) return `Caption, people and hashtags for all ${count}`;
-  return count ? 'Caption, people and hashtags for the one waiting' : 'Caption, people and hashtags';
+  return count
+    ? 'Caption, people and hashtags for the one waiting'
+    : 'Caption, people and hashtags';
 }
 
 /** "Copied to each of the 5. Edit any one later." */
