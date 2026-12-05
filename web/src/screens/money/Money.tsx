@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CircleCheck, History, PiggyBank, Plus } from 'lucide-react';
 import { useHome, useMoney } from '../../api/queries';
 import { ButtonLink, Row, RowLink } from '../../components/ui';
@@ -20,8 +20,10 @@ import {
   paidForMe,
   people,
   splitDebts,
+  stuckForMe,
   stuckPay,
   tripLabel,
+  useFocusLater,
   useTripParam,
   withTrip,
 } from './parts';
@@ -41,6 +43,12 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
   const query = useMoney(tripParam);
   const home = useHome();
   const [pay, setPay] = useState<PayTarget | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const focusLater = useFocusLater(page);
+  // After cancelling or answering a payment its banner or row may be gone: focus goes to the
+  // summary at the top, which is always there.
+  const backToSummary = () =>
+    focusLater(() => page.current?.querySelector<HTMLElement>('[data-focus="summary"]'));
   const m = query.data;
   if (!m) return <MoneyFallback error={query.error} tripParam={tripParam} />;
 
@@ -57,21 +65,28 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
   const stuck = m.me.sent.filter(stuckPay);
   const sentWaiting = m.me.sent.filter((p) => p.status === 'waiting' && !stuckPay(p));
   const sentAsk = m.me.sent.filter((p) => p.status === 'disputed' || stuckPay(p));
-  const forMe = paidForMe(m.pools, m.me.sent, me.id);
+  const forMe = paidForMe(m.pools, m.me.sent, m.me.forMe, me.id);
+  // Paid for the viewer, but nobody can tap Got it on it: its payer's to cancel.
+  const forMeStuck = stuckForMe(m.me.forMe);
   const square =
-    !owe.length && !owed.length && !m.me.toConfirm.length && !m.me.sent.length && !forMe.length;
+    !owe.length &&
+    !owed.length &&
+    !m.me.toConfirm.length &&
+    !m.me.sent.length &&
+    !forMe.length &&
+    !forMeStuck.length;
   const lastPast = !other ? home.data?.past[0] : undefined;
 
   return (
-    <div className="page page-top">
+    <div className="page page-top" ref={page}>
       <MoneyHeader trip={m.trip} canCreate={m.canCreate} tripParam={tripParam} />
       <MoneyViews current="todo" tripParam={tripParam} />
       {other ? <OtherTrip trip={other} /> : null}
 
-      <SentList payments={sentAsk} timeZone={m.trip.timeZone} />
+      <SentList payments={sentAsk} timeZone={m.trip.timeZone} onDone={backToSummary} />
 
       {!m.pools.length ? (
-        <div className="card empty">
+        <div className="card empty" tabIndex={-1} data-focus="summary">
           <span className="empty-icon">
             <PiggyBank size={30} aria-hidden="true" />
           </span>
@@ -99,7 +114,7 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
           ) : null}
         </div>
       ) : square ? (
-        <div className="card money-square">
+        <div className="card money-square" tabIndex={-1} data-focus="summary">
           <span className="row-icon row-icon-success">
             <CircleCheck size={20} aria-hidden="true" />
           </span>
@@ -109,7 +124,12 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
           </span>
         </div>
       ) : (
-        <section className="card money-summary" aria-label="Summary">
+        <section
+          className="card money-summary"
+          aria-label="Summary"
+          tabIndex={-1}
+          data-focus="summary"
+        >
           <div className="money-stat">
             <span className="footnote">You owe</span>
             <span className="money-big">{money(m.me.oweCents)}</span>
@@ -120,7 +140,11 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
                   ? `${sentWaiting.length + forMe.length} waiting for Got it`
                   : stuck.length
                     ? cantConfirm(stuck.length)
-                    : 'All paid up'}
+                    : forMeStuck.length
+                      ? forMeStuck.length === 1
+                        ? 'A payment for you can’t be confirmed'
+                        : `${forMeStuck.length} payments for you can’t be confirmed`
+                      : 'All paid up'}
             </span>
           </div>
           <div className="money-stat">
@@ -165,7 +189,12 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
       ) : null}
 
       {/* Keyed by trip: answers on one trip's screen don't carry over to another's. */}
-      <ConfirmList key={m.trip.id} payments={m.me.toConfirm} timeZone={m.trip.timeZone} />
+      <ConfirmList
+        key={m.trip.id}
+        payments={m.me.toConfirm}
+        timeZone={m.trip.timeZone}
+        onDone={backToSummary}
+      />
 
       {owed.length ? (
         <Panel title="Owed to you" aside="Not paid yet">
@@ -177,10 +206,10 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
         </Panel>
       ) : null}
 
-      {sentWaiting.length || forMe.length ? (
+      {sentWaiting.length || forMe.length || forMeStuck.length ? (
         <Panel title="Your payments" aside="Waiting for Got it">
-          <SentList payments={sentWaiting} timeZone={m.trip.timeZone} />
-          <PaidForYou items={forMe} />
+          <SentList payments={sentWaiting} timeZone={m.trip.timeZone} onDone={backToSummary} />
+          <PaidForYou items={forMe} stuck={forMeStuck} />
         </Panel>
       ) : null}
 

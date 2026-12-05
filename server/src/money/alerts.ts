@@ -241,10 +241,10 @@ export function tellStillDisputed(s: Services, p: PaymentStory): void {
 
 /**
  * A refund that counts without a Got it: the person refunded can't open the trip anymore. The
- * collector who sent it hears (if they still can).
+ * collector who sent it hears (if they can still open the trip).
  */
-export function tellCounted(s: Services, p: PaymentStory): void {
-  if (p.payer.status !== 'active') return;
+export function tellCounted(s: Services, p: PaymentStory, trip: TripRow, now: number): void {
+  if (p.payer.status !== 'active' || !canSeeTrip(s.db, p.payer, trip, now)) return;
   const to = p.recipient.nickname;
   notifyMoney(
     s,
@@ -259,6 +259,57 @@ export function tellCounted(s: Services, p: PaymentStory): void {
       name: to,
     },
   );
+}
+
+/**
+ * A "Didn't get it" cancelled because its payer can't open the trip anymore, so nobody could
+ * answer it: the person paid hears, and so does the person it was for (whatever is left on their
+ * share is owed again). Not `except` (whoever cancelled it just saw it), nor anyone who can't
+ * open the trip.
+ */
+export function tellCancelledAway(
+  s: Services,
+  p: PaymentStory,
+  trip: TripRow,
+  now: number,
+  opts: { except?: string } = {},
+): void {
+  const tell = (u: UserRow) =>
+    u.id !== opts.except && u.status === 'active' && canSeeTrip(s.db, u, trip, now);
+  const from = p.payer.nickname;
+  const what = `${from}’s ${amount(p.payment.cents)}${p.payment.kind === 'refund' ? ' refund' : ' payment'}`;
+  const data = { ...paymentData(p), cancelled: true, reason: 'no_access' };
+  const push = (title: string, body: string) => ({
+    title,
+    body,
+    url: moneyUrl(p.payment.trip_id),
+    tag: `payment-${p.payment.id}`,
+    name: from,
+  });
+  if (tell(p.recipient)) {
+    notifyMoney(
+      s,
+      p.recipient.id,
+      'money_paid',
+      data,
+      push(
+        `${what} was cancelled`,
+        `${from} can’t see this trip anymore, so nobody can say it was sent.`,
+      ),
+    );
+  }
+  if (p.forUser.id !== p.payer.id && p.forUser.id !== p.recipient.id && tell(p.forUser)) {
+    notifyMoney(
+      s,
+      p.forUser.id,
+      'money_paid',
+      data,
+      push(
+        `${what} for you was cancelled`,
+        `${p.recipient.nickname} didn’t get it, and ${from} can’t see this trip anymore.`,
+      ),
+    );
+  }
 }
 
 /**

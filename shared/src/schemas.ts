@@ -179,8 +179,11 @@ export const markReadSchema = z.object({
   ids: z.array(z.string().min(1).max(64)).max(200).optional(),
 });
 
-/** The alerts list: everything, or only account alerts (ACCOUNT_ALERT_TYPES) with kind=account. */
-export const notificationsQuerySchema = z.object({ kind: z.enum(['account']).optional() });
+/**
+ * The alerts list: everything, only account alerts (ACCOUNT_ALERT_TYPES) with kind=account, or
+ * only money alerts (MONEY_ALERT_TYPES) with kind=money.
+ */
+export const notificationsQuerySchema = z.object({ kind: z.enum(['account', 'money']).optional() });
 
 const base64url = z.string().regex(/^[A-Za-z0-9_-]+={0,2}$/);
 

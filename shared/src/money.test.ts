@@ -328,6 +328,20 @@ describe('words and checks', () => {
       text('cancelled', { cents: 2500, payer: 'Chef', kind: 'refund', reason: 'pool_deleted' }),
     ).toBe('Chef’s $25 refund was cancelled when Big Mike deleted the pool');
     expect(text('cancelled', { cents: 2500 })).toBe('Big Mike cancelled a $25 payment');
+    // A "Didn't get it" its payer can't answer anymore.
+    expect(text('cancelled', { cents: 3000, payer: 'Theo', reason: 'no_access' })).toBe(
+      'Theo’s $30 payment was cancelled · Theo can’t see this trip anymore',
+    );
+    expect(
+      text('cancelled', { cents: 1200, payer: 'Chef', kind: 'refund', reason: 'no_access' }),
+    ).toBe('Chef’s $12 refund was cancelled · Chef can’t see this trip anymore');
+    // A count without a Got it, undone by the person paid once they're back.
+    expect(
+      text('unconfirmed', { cents: 1200, payer: 'Chef', kind: 'refund', reason: 'no_access' }),
+    ).toBe('Big Mike undid Chef’s $12 refund that counted without a Got it');
+    expect(text('unconfirmed', { cents: 1200, payer: 'Chef' })).toBe(
+      'Big Mike undid Got it on Chef’s $12',
+    );
     expect(text('pool_created', { bought: true, goalCents: 18640, receipt: true })).toBe(
       'Big Mike added a $186.40 expense · receipt attached',
     );

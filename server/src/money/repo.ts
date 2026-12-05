@@ -429,6 +429,8 @@ export interface Line {
   cents: number;
   payBy: string | null;
   createdAt: number;
+  /** Of cents, money an earlier collector took in for the pool (see DebtLine.heldCents). */
+  heldCents?: number;
 }
 
 /**
@@ -505,6 +507,7 @@ export function myDebts(state: MoneyState, me: string): { owe: Debt[]; owed: Deb
     ps: PoolState,
     cents: number,
     withHandles: boolean,
+    heldCents = 0,
   ) => {
     const key = `${personId}:${kind}`;
     let d = map.get(key);
@@ -520,22 +523,31 @@ export function myDebts(state: MoneyState, me: string): { owe: Debt[]; owed: Deb
       map.set(key, d);
     }
     d.cents += cents;
-    d.order.push({ poolId: ps.row.id, cents, payBy: ps.row.pay_by, createdAt: ps.row.created_at });
+    d.order.push({
+      poolId: ps.row.id,
+      cents,
+      payBy: ps.row.pay_by,
+      createdAt: ps.row.created_at,
+      ...(heldCents > 0 ? { heldCents } : {}),
+    });
   };
+  // Of what an earlier collector still owes on a pool, the money they took in for it: payments go
+  // to their own share first, so it's the last part left.
+  const held = (p: PoolMathPerson, left: number) => Math.min(p.heldCents, left);
   for (const ps of state.pools) {
     const collector = ps.row.collector_id;
     if (collector !== me) {
       const p = ps.byUser.get(me);
       if (!p) continue;
       const pay = toPay(p.balanceCents, p.waitingCents);
-      if (pay > 0) addLine(owe, collector, 'share', ps, pay, true);
+      if (pay > 0) addLine(owe, collector, 'share', ps, pay, true, held(p, pay));
       const back = toRefund(p.balanceCents, p.waitingCents);
       if (back > 0) addLine(owed, collector, 'refund', ps, back, false);
     } else {
       for (const p of ps.math.people) {
         if (p.isCollector) continue;
         const pay = toPay(p.balanceCents, p.waitingCents);
-        if (pay > 0) addLine(owed, p.userId, 'share', ps, pay, false);
+        if (pay > 0) addLine(owed, p.userId, 'share', ps, pay, false, held(p, pay));
         const back = toRefund(p.balanceCents, p.waitingCents);
         if (back > 0) addLine(owe, p.userId, 'refund', ps, back, true);
       }
@@ -551,6 +563,7 @@ export function myDebts(state: MoneyState, me: string): { owe: Debt[]; owed: Deb
           cents: l.cents,
           payBy: l.payBy,
           kind,
+          ...(l.heldCents ? { heldCents: l.heldCents } : {}),
         }));
         return d;
       })
@@ -592,10 +605,11 @@ export function owingTo(state: MoneyState, collectorId: string): Debt[] {
 }
 
 /**
- * What's coming up for the viewer: pay-by dates where they still owe, and buy dates of open
+ * What's coming up for the viewer: pay-by dates where they still owe (to a collector who can take
+ * payments), and buy dates of open
  * pledge and opt-in pools they're in or could join. Soonest first, at most 5.
  */
-export function comingUp(state: MoneyState, me: string): Deadline[] {
+export function comingUp(db: DB, state: MoneyState, me: string, now: number): Deadline[] {
   const out: Deadline[] = [];
   const going = state.going.includes(me);
   for (const ps of state.pools) {
@@ -603,7 +617,11 @@ export function comingUp(state: MoneyState, me: string): Deadline[] {
     const p = ps.byUser.get(me);
     const collector = lite(state.users, r.collector_id);
     const left = p ? toPay(p.balanceCents, p.waitingCents) : 0;
-    if (r.pay_by && r.pay_by >= state.today && left > 0) {
+    // A collector who can't open the trip can't be paid: nothing's due to them until someone
+    // else collects.
+    const cu = state.users.get(r.collector_id);
+    const canCollect = !!cu && canTapGotIt(db, cu, state.trip, now);
+    if (r.pay_by && r.pay_by >= state.today && left > 0 && canCollect) {
       out.push({
         poolId: r.id,
         poolName: r.name,
@@ -637,6 +655,10 @@ export function comingUp(state: MoneyState, me: string): Deadline[] {
     )
     .slice(0, 5);
 }
+
+/** Money is still owed on a pool, either way (someone other than the collector has a balance). */
+export const moneyOwed = (ps: PoolState): boolean =>
+  ps.math.people.some((p) => !p.isCollector && p.balanceCents !== 0);
 
 /** Nobody owes anybody anything, and no payment is waiting for Got it. */
 export function isSettled(state: MoneyState): boolean {
@@ -690,8 +712,30 @@ export function myPoolState(ps: PoolState, me: string): MyPoolState {
   };
 }
 
-export function poolSummary(state: MoneyState, ps: PoolState, me: string): PoolSummary {
+/**
+ * The part of what's waiting on a pool for this person that nobody can tap Got it on: payments
+ * toward their share whose person paid can't open the trip anymore.
+ */
+function stuckOn(db: DB, state: MoneyState, poolId: string, me: string, now: number): number {
+  let cents = 0;
+  for (const p of state.payments) {
+    if (p.kind !== 'pay' || p.for_user_id !== me) continue;
+    if (!recipientAway(db, state.users, p, state.trip, now)) continue;
+    for (const part of state.parts.get(p.id) ?? [])
+      if (part.pool_id === poolId) cents += part.cents;
+  }
+  return cents;
+}
+
+export function poolSummary(
+  db: DB,
+  state: MoneyState,
+  ps: PoolState,
+  me: string,
+  now: number,
+): PoolSummary {
   const r = ps.row;
+  const stuck = stuckOn(db, state, r.id, me, now);
   return {
     id: r.id,
     tripId: r.trip_id,
@@ -704,7 +748,7 @@ export function poolSummary(state: MoneyState, ps: PoolState, me: string): PoolS
     payBy: r.pay_by,
     buyOn: r.buy_on,
     totals: ps.math.totals,
-    mine: myPoolState(ps, me),
+    mine: { ...myPoolState(ps, me), ...(stuck ? { stuckCents: stuck } : {}) },
     toConfirmCount: state.payments.filter(
       (p) => p.recipient_id === me && p.status === 'waiting' && touchesPool(state, p.id, r.id),
     ).length,
@@ -784,7 +828,18 @@ export function myMoney(db: DB, state: MoneyState, viewer: UserRow, now: number)
         (p) => p.payer_id === viewer.id && (p.status === 'waiting' || p.status === 'disputed'),
       )
       .map(info),
-    comingUp: comingUp(state, viewer.id),
+    // Someone else's payments toward the viewer's share, not counted yet (not in their badge: a
+    // stuck one is its payer's to cancel).
+    forMe: state.payments
+      .filter(
+        (p) =>
+          p.kind === 'pay' &&
+          p.for_user_id === viewer.id &&
+          p.payer_id !== viewer.id &&
+          (p.status === 'waiting' || p.status === 'disputed'),
+      )
+      .map(info),
+    comingUp: comingUp(db, state, viewer.id, now),
   };
 }
 
@@ -809,7 +864,7 @@ export function poolDetail(
   const collector = state.users.get(r.collector_id);
   const disputed = disputedOn(state, r.id, viewer.id);
   return {
-    ...poolSummary(state, ps, viewer.id),
+    ...poolSummary(db, state, ps, viewer.id, now),
     notes: r.notes,
     link: r.link,
     items: parseItems(r.items),
@@ -861,7 +916,10 @@ export function poolDetail(
       comment: viewer.status === 'active',
     },
     trip: toSummary(db, state.trip, now),
-    ...(!collector || !canTapGotIt(db, collector, state.trip, now) ? { collectorAway: true } : {}),
+    // Said while there's still money to settle on it either way, as the alert to hand off is.
+    ...((!collector || !canTapGotIt(db, collector, state.trip, now)) && moneyOwed(ps)
+      ? { collectorAway: true }
+      : {}),
   };
 }
 
@@ -1080,7 +1138,7 @@ export function tripMoney(db: DB, trip: TripRow, viewer: UserRow, now: number): 
   }
   return {
     trip: toSummary(db, trip, now),
-    pools: state.pools.map((ps) => poolSummary(state, ps, viewer.id)),
+    pools: state.pools.map((ps) => poolSummary(db, state, ps, viewer.id, now)),
     totals: tripTotals(state),
     me: myMoney(db, state, viewer, now),
     canCreate: canCreatePool(db, viewer, trip, now),
@@ -1129,7 +1187,7 @@ export function homeMoney(
       asked,
       stuck,
       settled: totals.settled,
-      next: comingUp(state, viewer.id)[0] ?? null,
+      next: comingUp(db, state, viewer.id, now)[0] ?? null,
     };
   }
   return { ...card!, badge };

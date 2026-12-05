@@ -136,7 +136,7 @@ export function paymentStates(events: MoneyEvent[]): Map<string, PaymentState> {
   return out;
 }
 
-/** A Got it the viewer can still take back. */
+/** A Got it the viewer can still take back (or a count made without it, once they're back). */
 export interface UndoableConfirm {
   paymentId: string;
   /** All of the payment: one Undo takes back every pool it covers. */
@@ -146,6 +146,8 @@ export interface UndoableConfirm {
   /** The payer's nickname. */
   payer: string;
   refund: boolean;
+  /** It counted without the viewer's Got it, while they couldn't open the trip. */
+  counted: boolean;
 }
 
 const centsOf = (v: unknown): number | null =>
@@ -157,8 +159,10 @@ const centsOf = (v: unknown): number | null =>
  * same moment, each with its part and the whole payment's amount, so even one pool's history
  * (which has only that part) knows what an Undo takes back. Entries come newest first, as the
  * history loads them (a page never ends inside a moment, so the newest entry for a payment is
- * always loaded). A refund that counted without a Got it (the person can't see the trip anymore)
- * was never the viewer's to take back.
+ * always loaded). Whose Got it it is comes from the person paid (recipientId), or for older
+ * entries from whoever tapped it. A refund that counted without a Got it while the person paid
+ * couldn't open the trip is theirs to undo too, once they can again (anyone reading the history
+ * can).
  */
 export function undoableConfirms(events: MoneyEvent[], myId: string): Map<string, UndoableConfirm> {
   const states = paymentStates(events);
@@ -180,8 +184,11 @@ export function undoableConfirms(events: MoneyEvent[], myId: string): Map<string
       continue;
     }
     newest.set(e.paymentId, { id: e.id, at: e.at });
-    if (e.actor?.id !== myId || e.data.reason === 'no_access') continue;
-    if (states.get(paymentPart(e)) !== 'confirmed') continue;
+    const counted = e.data.reason === 'no_access';
+    const to =
+      typeof e.data.recipientId === 'string' ? e.data.recipientId : counted ? null : e.actor?.id;
+    if (to !== myId) continue;
+    if (states.get(paymentPart(e)) !== confirmedState(e)) continue;
     const total = centsOf(e.data.total);
     out.set(e.id, {
       paymentId: e.paymentId,
@@ -189,6 +196,7 @@ export function undoableConfirms(events: MoneyEvent[], myId: string): Map<string
       severalPools: total !== null && total !== cents,
       payer: typeof e.data.payer === 'string' ? e.data.payer : 'someone',
       refund: e.data.kind === 'refund',
+      counted,
     });
   }
   return out;

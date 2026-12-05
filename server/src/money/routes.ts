@@ -511,6 +511,15 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       );
       return parts;
     });
+    for (const c of cancelled) {
+      // A payment with nothing left is done with: what asked anyone to act on it goes (before
+      // the new alerts saying it was cancelled). One that goes on for other pools keeps them.
+      if (c.cents !== c.story.payment.cents) continue;
+      const { payment } = c.story;
+      s.notifier.markReadAbout(payment.payer_id, ['money_disputed'], payment.id);
+      s.notifier.markReadAbout(payment.recipient_id, ['money_paid'], payment.id);
+      s.notifier.markReadAbout(payment.for_user_id, ['money_paid_for_you'], payment.id);
+    }
     for (const c of cancelled) tellCancelledByDelete(s, c, user);
     changed(trip);
     return { ok: true };

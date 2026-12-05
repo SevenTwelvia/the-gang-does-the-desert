@@ -73,8 +73,8 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
     - Got it nudges and "Didn't get it" follow-ups;
     - organizers hear when a collector can't take payments anymore.
   - Admins export a trip's money as CSV. Trips with confirmed payments can't be deleted, and guests with money on a trip can't be taken off it.
-  - A full review found 40 problems (2 critical, 6 high), all fixed. Three more review rounds checked the fixes and fixed what they found.
-  - Tested: 353 unit and server tests, and 48 end-to-end tests (20 new Money tests in `money.spec.ts`, `money-more.spec.ts` and `money-edges.spec.ts`, plus the Money screens and their sheets in the layout checks). All run on GitHub on every push.
+  - A full review found 40 problems (2 critical, 6 high), all fixed. Three more review rounds checked the fixes and found 22 more, mostly about people who leave a trip while money is open; those are fixed too.
+  - Tested: 372 unit and server tests, and 51 end-to-end tests (23 new Money tests in `money.spec.ts`, `money-more.spec.ts` and `money-edges.spec.ts`, plus the Money screens and their sheets in the layout checks). All run on GitHub on every push.
   - New defaults are listed in requirements §12 ("Set while building Money") for the owner to veto.
 
 ## Next steps

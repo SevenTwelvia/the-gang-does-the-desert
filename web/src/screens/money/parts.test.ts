@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type {
   Debt,
@@ -9,7 +11,7 @@ import type {
   PoolPerson,
   PoolSummary,
 } from '@dg/shared/client';
-import { cantConfirm, didntArrive } from './HomeCard';
+import { cantConfirm, didntArrive, heldWords, oweLineText } from './HomeCard';
 import {
   amountText,
   commentRows,
@@ -18,14 +20,17 @@ import {
   elsewhereText,
   forgivable,
   heldText,
+  lineKind,
   linesText,
   myControls,
   myLine,
   myShareState,
+  PaidForYou,
   paidForMe,
   personState,
   splitDebts,
   splitText,
+  stuckForMe,
   stuckPay,
   toolsNote,
   withTrip,
@@ -140,6 +145,20 @@ describe('money helpers', () => {
     );
     expect(myLine(pool({ mode: 'optin' }), 'dusty')).toBe('You’re in · you owe $25');
     expect(myLine(pool({ toConfirmCount: 2 }), 'mike')).toBe('You collect · 2 to confirm');
+    const waiting = {
+      ...pool().mine,
+      waitingCents: 2000,
+      toPayCents: 0,
+      state: 'waiting' as const,
+    };
+    expect(myLine(pool({ mine: waiting }), 'dusty')).toBe('You paid $20 · waiting for Got it');
+    // Nobody can tap Got it on it (the person paid can't open the trip anymore).
+    expect(myLine(pool({ mine: { ...waiting, stuckCents: 2000 } }), 'dusty')).toBe(
+      'You paid $20 · nobody can tap Got it on it',
+    );
+    expect(myLine(pool({ mine: { ...waiting, stuckCents: 500 } }), 'dusty')).toBe(
+      'You paid $20 · waiting for Got it',
+    );
   });
 
   it('writes amounts the way people type them', () => {
@@ -172,9 +191,69 @@ describe('money helpers', () => {
         confirmedAt: null,
       },
     ];
-    expect(paidForMe([ice, own], sent, 'dusty')).toEqual([{ pool: ice, cents: 2000 }]);
+    expect(paidForMe([ice, own], sent, [], 'dusty')).toEqual([
+      { pool: ice, cents: 2000, to: 'Big Mike' },
+    ]);
     // The collector's own pools never count.
-    expect(paidForMe([ice], [], 'mike')).toEqual([]);
+    expect(paidForMe([ice], [], [], 'mike')).toEqual([]);
+  });
+
+  it('lists a payment made for the viewer that nobody can tap Got it on by itself', () => {
+    const jess: PersonLite = { ...mike, id: 'jess', nickname: 'Jess', firstName: 'Jess' };
+    const theo: PersonLite = { ...mike, id: 'theo', nickname: 'Theo', firstName: 'Theo' };
+    const mine = { ...pool().mine, waitingCents: 2000, toPayCents: 0, state: 'waiting' as const };
+    const fw = pool({ collector: jess, mine });
+    const forMe: PaymentInfo = {
+      id: 'pay2',
+      kind: 'pay',
+      payer: theo,
+      recipient: jess,
+      forPerson: { ...mike, id: 'sandy', nickname: 'Sandy' },
+      cents: 2000,
+      status: 'waiting',
+      app: null,
+      parts: [{ poolId: 'p1', poolName: 'Firewood', cents: 2000 }],
+      createdAt: 1,
+      confirmedAt: null,
+      recipientAway: true,
+    };
+    expect(paidForMe([fw], [], [forMe], 'sandy')).toEqual([]);
+    expect(stuckForMe([forMe])).toEqual([forMe]);
+    const html = renderToStaticMarkup(
+      createElement(PaidForYou, { items: [], stuck: stuckForMe([forMe]) }),
+    );
+    expect(html).toContain('$20.00 paid for you');
+    expect(html).toContain('Jess can’t tap Got it on it');
+    expect(html).toContain('Theo cancels it and pays whoever collects now');
+    expect(html).not.toContain('waiting for Jess’s Got it');
+    // One Jess can still confirm is an ordinary waiting row, named for her even after a hand-off.
+    const ok = { ...forMe, recipientAway: undefined };
+    const items = paidForMe([pool({ mine })], [], [ok], 'sandy');
+    expect(items).toEqual([{ pool: pool({ mine }), cents: 2000, to: 'Jess' }]);
+    expect(stuckForMe([ok])).toEqual([]);
+    expect(renderToStaticMarkup(createElement(PaidForYou, { items }))).toContain(
+      'waiting for Jess’s Got it',
+    );
+  });
+
+  it('says how much of a debt is money the viewer collected for the pool', () => {
+    const line = {
+      poolId: 'p1',
+      poolName: 'Firewood',
+      cents: 6000,
+      payBy: null,
+      kind: 'share' as const,
+      heldCents: 3000,
+    };
+    expect(heldWords(line)).toBe('your share + $30.00 you collected');
+    expect(heldWords({ ...line, heldCents: 6000 })).toBe('$60.00 you collected');
+    expect(heldWords({ ...line, heldCents: undefined })).toBeNull();
+    expect(heldWords({ ...line, kind: 'refund' })).toBeNull();
+    expect(lineKind(line)).toBe('your share + $30.00 you collected');
+    expect(lineKind(line, new Map([['p1', pool()]]))).toBe('your pledge + $30.00 you collected');
+    expect(lineKind({ ...line, heldCents: undefined })).toBe('your share');
+    expect(oweLineText(line)).toBe('Firewood $60.00 (your share + $30.00 you collected)');
+    expect(oweLineText({ ...line, heldCents: undefined })).toBe('Firewood $60.00');
   });
 
   it('carries another trip in Money links', () => {

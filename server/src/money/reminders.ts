@@ -22,11 +22,12 @@ import {
   tellStillDisputed,
   tellStuck,
 } from './alerts';
-import { settleAwayRefunds } from './payments';
+import { cancelAwayDisputes, settleAwayRefunds } from './payments';
 import {
   canTapGotIt,
   lite,
   loadMoney,
+  moneyOwed,
   recipientAway,
   usersById,
   type MoneyState,
@@ -83,7 +84,8 @@ const collecting = (s: Services, state: MoneyState, r: PoolRow, now: number) =>
  *   trip anymore, so nobody can tap Got it on it (they cancel it and pay whoever collects now).
  * Pools whose collector can't open the trip anymore get no reminders to pay them: whoever can
  * hand off collecting hears once instead. Refunds waiting for someone who can't open the trip
- * anymore count from the first run that sees them, as one sent to them now would.
+ * anymore count from the first run that sees them, as one sent to them now would. A "Didn't get
+ * it" whose payer can't open the trip anymore is cancelled, since nobody can answer it.
  * A pool started less than a day ago skips the 2-day reminder, the last call and debt reminders
  * for good: its announcement had the dates (decision D11). Pay-by reminders and last calls are
  * once per date, so a date moved later gets its own (decision D13). Each once-only reminder goes
@@ -98,6 +100,7 @@ export function sendMoneyReminders(s: Services): void {
     // At night nothing is sent or marked sent: it goes out in the morning.
     if (!daytimeAt(trip, now)) continue;
     settleAwayRefunds(s, trip, now);
+    cancelAwayDisputes(s, trip, now);
     const state = loadMoney(s.db, trip, now);
     collectorsAway(s, state, now);
     remindDue(s, state, now);
@@ -385,15 +388,19 @@ function remindStuck(s: Services, now: number): void {
  * Pools whose collector can't open the trip anymore (they left the group, or a guest whose trip
  * is over without them) while money is still owed on them either way: nobody can pay them or be
  * refunded by them. The pool's creator and the trip's organizers (or, with none of them left,
- * the admins) are told once per pool and collector, so they hand off collecting.
+ * the admins) are told once per pool and collector each time they lose access, so they hand off
+ * collecting.
  */
 function collectorsAway(s: Services, state: MoneyState, now: number): void {
   for (const ps of state.pools) {
     const r = ps.row;
     if (collecting(s, state, r, now)) continue;
-    if (!ps.math.people.some((p) => !p.isCollector && p.balanceCents !== 0)) continue;
+    if (!moneyOwed(ps)) continue;
     const collector = state.users.get(r.collector_id);
     if (!collector) continue;
+    // Each time they lose access: removed (or leaving) has its moment; a guest whose trip ended
+    // without them can't get it back.
+    const lost = collector.status === 'active' ? 'trip' : String(collector.status_changed_at ?? '');
     const organizers = (
       s.db.prepare('SELECT user_id FROM trip_organizers WHERE trip_id = ?').all(r.trip_id) as {
         user_id: string;
@@ -408,7 +415,7 @@ function collectorsAway(s: Services, state: MoneyState, now: number): void {
         .map((u) => u.id);
     }
     for (const id of who) {
-      if (once(s, `collector-away:${r.id}:${r.collector_id}`, id)) {
+      if (once(s, `collector-away:${r.id}:${r.collector_id}:${lost}`, id)) {
         tellCollectorAway(s, r, collector, id);
       }
     }

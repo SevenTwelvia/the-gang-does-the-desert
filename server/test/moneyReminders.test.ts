@@ -574,6 +574,24 @@ describe('a collector who can’t take payments anymore', () => {
     expect(told(g.id.mari)).toHaveLength(1);
   });
 
+  it('is told again if they lose access again after being restored', async () => {
+    const kai = await addMember(t, owner, KAI);
+    await going(t, g.trip.id, kai.client);
+    const fw = await newPool(owner, { collectorId: kai.me.id, payBy: '2027-01-20' });
+    t.clock.t = at(2027, 1, 10);
+    expect((await owner.post(`/api/admin/members/${kai.me.id}/remove`)).status).toBe(200);
+    await runAt(at(2027, 1, 10, 11));
+    t.clock.t = at(2027, 1, 11, 10);
+    expect((await owner.post(`/api/admin/members/${kai.me.id}/restore`)).status).toBe(200);
+    await runAt(at(2027, 1, 11, 11));
+    expect(told(g.id.owner)).toHaveLength(1);
+    t.clock.t = at(2027, 1, 12, 10);
+    expect((await owner.post(`/api/admin/members/${kai.me.id}/remove`)).status).toBe(200);
+    await runAt(at(2027, 1, 12, 11));
+    await runAt(at(2027, 1, 12, 12));
+    expect(told(g.id.owner)).toMatchObject([{ poolId: fw.id }, { poolId: fw.id }]);
+  });
+
   it('is told to the admins when nobody else who could hand it off can open the trip', async () => {
     const kai = await addMember(t, owner, KAI);
     // Kai organizes Golden Hour on his own, and started Firewood, which he collects.
@@ -667,7 +685,27 @@ describe('money alerts', () => {
     expect(read.body.notifications).toMatchObject([{ type: 'new_device', readAt: t.clock.now() }]);
     const after = (await owner.get<List>('/api/notifications')).body.notifications;
     expect(after.every((n) => n.readAt === null)).toBe(true);
-    expect((await owner.get('/api/notifications?kind=money')).status).toBe(400);
+    expect((await owner.get('/api/notifications?kind=nope')).status).toBe(400);
+  });
+
+  it('have their own list too (?kind=money), so other alerts can’t push them out', async () => {
+    t.s.notifier.notify(g.id.owner, 'money_due', { title: 'Firewood is due today' }, undefined, {
+      category: 'money',
+    });
+    for (let i = 0; i < 60; i++) {
+      t.clock.advance(MIN);
+      t.s.notifier.notify(g.id.owner, 'trip_changed', { name: 'Golden Hour' });
+    }
+    type List = { notifications: AppNotification[] };
+    const all = (await owner.get<List>('/api/notifications')).body.notifications;
+    expect(all.some((n) => n.type === 'money_due')).toBe(false);
+    const money = (await owner.get<List>('/api/notifications?kind=money')).body.notifications;
+    expect(money).toMatchObject([{ type: 'money_due', readAt: null }]);
+    // Marking them read leaves the rest alone.
+    const read = await owner.post<List>('/api/notifications/read?kind=money', {});
+    expect(read.body.notifications).toMatchObject([{ type: 'money_due', readAt: t.clock.now() }]);
+    const after = (await owner.get<List>('/api/notifications')).body.notifications;
+    expect(after.every((n) => n.readAt === null)).toBe(true);
   });
 
   it('reach phones unless Money is muted', async () => {

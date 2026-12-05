@@ -1,6 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { dayLabel, formatMoney, type Deadline, type Debt, type HomeData } from '@dg/shared/client';
+import {
+  dayLabel,
+  formatMoney,
+  type Deadline,
+  type Debt,
+  type DebtLine,
+  type HomeData,
+} from '@dg/shared/client';
 import { ChevronRight, CircleCheck, HandCoins, TriangleExclamationPoint } from 'lucide-react';
 import { Avatar } from '../../components/art';
 import { Button } from '../../components/ui';
@@ -27,6 +34,28 @@ export function cantConfirm(n: number): string {
   return n === 1 ? 'A payment can’t be confirmed' : `${n} payments can’t be confirmed`;
 }
 
+/**
+ * A share the viewer owes that includes money they took in for the pool as its earlier collector
+ * (after a hand-off): "your share + $30.00 you collected", or "$30.00 you collected" when that's
+ * all of it. Null for an ordinary share or a refund.
+ */
+export function heldWords(
+  line: Pick<DebtLine, 'kind' | 'cents' | 'heldCents'>,
+  share = 'your share',
+): string | null {
+  const held = line.kind === 'share' ? (line.heldCents ?? 0) : 0;
+  if (held <= 0) return null;
+  return held >= line.cents
+    ? `${money(held)} you collected`
+    : `${share} + ${money(held)} you collected`;
+}
+
+/** "Firewood $60.00", or "Firewood $60.00 (your share + $30.00 you collected)". */
+export function oweLineText(line: Pick<DebtLine, 'poolName' | 'kind' | 'cents' | 'heldCents'>) {
+  const held = heldWords(line);
+  return `${line.poolName} ${money(line.cents)}${held ? ` (${held})` : ''}`;
+}
+
 function nextText(d: Deadline, meId: string): string {
   if (d.kind === 'pay') return `${d.poolName} is due ${dayLabel(d.date)}`;
   return d.joined || d.collector.id === meId
@@ -47,7 +76,7 @@ function OweRow({ d, onPay }: { d: Debt; onPay: (d: Debt) => void }) {
         <span className="row-sub">
           {away
             ? `${money(d.cents)} · ${name} can’t take payments anymore · waiting for a new collector`
-            : d.lines.map((l) => `${l.poolName} ${money(l.cents)}`).join(' + ')}
+            : d.lines.map(oweLineText).join(' + ')}
         </span>
       </span>
       {away ? null : (

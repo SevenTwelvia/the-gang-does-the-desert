@@ -43,6 +43,8 @@ export const keys = {
   notifications: ['notifications'] as const,
   /** Only alerts about the viewer's account, kept apart so money alerts can't push them out. */
   accountAlerts: ['notifications', 'account'] as const,
+  /** Only money alerts (Home's cards), kept apart so other alerts can't push them out. */
+  moneyAlerts: ['notifications', 'money'] as const,
   push: ['push'] as const,
   home: ['home'] as const,
   trips: ['trips'] as const,
@@ -168,6 +170,18 @@ export function useNotifications(opts: { enabled?: boolean } = {}) {
     queryFn: () =>
       api
         .get<{ notifications: AppNotification[] }>('/api/notifications')
+        .then((r) => r.notifications),
+  });
+}
+
+/** Money alerts (new pools, payments, reminders): Home shows the newest unread ones. */
+export function useMoneyAlerts(opts: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: keys.moneyAlerts,
+    enabled: opts.enabled ?? true,
+    queryFn: () =>
+      api
+        .get<{ notifications: AppNotification[] }>('/api/notifications?kind=money')
         .then((r) => r.notifications),
   });
 }
@@ -304,4 +318,6 @@ export function useMoneyHistory(tripId: string | undefined, filter: MoneyFilter,
 export function moneyChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: keys.moneyAll });
   void client.invalidateQueries({ queryKey: keys.home });
+  // Dealing with a payment can mark its alerts read (cancelling it, say).
+  void client.invalidateQueries({ queryKey: keys.moneyAlerts });
 }

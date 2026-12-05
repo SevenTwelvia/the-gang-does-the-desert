@@ -44,6 +44,7 @@ import {
   PiggyBank,
   Plus,
   ShoppingCart,
+  TriangleExclamationPoint,
 } from 'lucide-react';
 import { api, errorMessage, isApiError } from '../../api/client';
 import { keys, moneyChanged } from '../../api/queries';
@@ -52,7 +53,7 @@ import { Banner, Button, FormError, Spinner, cx } from '../../components/ui';
 import { plural } from '../../lib/format';
 import { useMe, useNow, useToast } from '../../session';
 import type { UndoableConfirm } from './history';
-import { cantConfirm, didntArrive } from './HomeCard';
+import { cantConfirm, didntArrive, heldWords } from './HomeCard';
 
 // ---- Amounts, trips and links ----
 
@@ -110,13 +111,19 @@ export function linesText(
   return lines.map((l) => `${l.poolName} ${m(l.cents)}`).join(' + ');
 }
 
-/** What one pool's line of a debt is: "your pledge", "your share", "opt-in, you’re in", "refund". */
+/**
+ * What one pool's line of a debt is: "your pledge", "your share", "opt-in, you’re in", "refund",
+ * or, after a hand-off, "your share + $30.00 you collected" when part of it is money the viewer
+ * took in for the pool as its earlier collector.
+ */
 export function lineKind(
-  line: Pick<DebtLine, 'poolId' | 'kind'>,
+  line: Pick<DebtLine, 'poolId' | 'kind' | 'cents' | 'heldCents'>,
   pools?: Map<string, PoolSummary>,
 ) {
   if (line.kind === 'refund') return 'refund';
   const mode = pools?.get(line.poolId)?.mode;
+  const held = heldWords(line, mode === 'pledge' ? 'your pledge' : 'your share');
+  if (held) return held;
   if (mode === 'pledge') return 'your pledge';
   if (mode === 'optin') return 'opt-in, you’re in';
   return 'your share';
@@ -487,6 +494,9 @@ export function commentRows(
  */
 export function useFocusLater(within: RefObject<HTMLElement | null>) {
   const wanted = useRef<{ find: () => HTMLElement | null | undefined; until: number } | null>(null);
+  // Asking renders again, so a request made after the screen caught up (from a part that went
+  // away, say) is still seen.
+  const [, ask] = useState(0);
   // After every render: the thing to focus shows up once the answer and the fresh lists are in.
   useEffect(() => {
     const w = wanted.current;
@@ -504,6 +514,7 @@ export function useFocusLater(within: RefObject<HTMLElement | null>) {
   });
   return useCallback((find: () => HTMLElement | null | undefined) => {
     wanted.current = { find, until: Date.now() + 5000 };
+    ask((n) => n + 1);
   }, []);
 }
 
@@ -1137,27 +1148,41 @@ export function confirmRows(
 export function ConfirmList({
   payments,
   timeZone,
+  onDone,
 }: {
   payments: PaymentInfo[];
   /** The trip's, for the dates. */
   timeZone: string;
+  /**
+   * After an answer that took the row away (a "Didn't get it" cancelled at once), once the lists
+   * are fresh: the button that had focus is gone, so the screen puts focus somewhere that stays.
+   */
+  onDone?: () => void;
 }) {
   const client = useQueryClient();
   const now = useNow();
+  const toast = useToast();
   const list = useRef<HTMLUListElement>(null);
   const focusLater = useFocusLater(list);
   // Confirmed here: the server's list no longer has them, and they keep their Undo.
   const [confirmed, setConfirmed] = useState<Record<string, PaymentInfo>>({});
   const answer = useMutation({
     mutationFn: ({ p, action }: { p: PaymentInfo; action: Answer }) =>
-      api.post(`/api/payments/${encodeURIComponent(p.id)}/${action}`),
+      api.post<{ payment: PaymentInfo }>(`/api/payments/${encodeURIComponent(p.id)}/${action}`),
     // The button stays busy until the lists are fresh, so the row never flicks back.
-    onSuccess: async (_r, { p, action }) => {
+    onSuccess: async (r, { p, action }) => {
       if (action === 'confirm') setConfirmed((c) => ({ ...c, [p.id]: p }));
+      void client.invalidateQueries({ queryKey: keys.moneyAlerts });
       await Promise.all([
         client.invalidateQueries({ queryKey: keys.moneyAll }),
         client.invalidateQueries({ queryKey: keys.home }),
       ]);
+      // Whoever sent it can't open the trip to answer a "Didn't get it", so it was cancelled.
+      if (r.payment.status === 'cancelled') {
+        toast(`Cancelled · ${p.payer.nickname} can’t see this trip anymore`);
+        onDone?.();
+        return;
+      }
       if (action === 'undo') {
         setConfirmed((c) => {
           const next = { ...c };
@@ -1266,7 +1291,9 @@ export function ConfirmList({
 /**
  * Undo for a Got it, from the change history: the person who tapped it can take it back for as
  * long as it stands (To confirm only keeps its Undo until the screen is left). It takes back the
- * whole payment, so it says so wherever only one pool's part is listed.
+ * whole payment, so it says so wherever only one pool's part is listed. A refund that counted
+ * without the viewer's Got it (they couldn't open the trip then) can be taken back the same way,
+ * if it didn't arrive.
  */
 export function UndoGotIt({ undo }: { undo: UndoableConfirm }) {
   const client = useQueryClient();
@@ -1275,11 +1302,12 @@ export function UndoGotIt({ undo }: { undo: UndoableConfirm }) {
     mutationFn: () => api.post(`/api/payments/${encodeURIComponent(undo.paymentId)}/undo`),
     onSuccess: () => {
       moneyChanged(client);
-      toast('Got it undone');
+      toast(undo.counted ? 'Back to waiting for your Got it' : 'Got it undone');
     },
   });
   const amount = money(undo.cents);
   const what = undo.refund ? 'refund' : 'payment';
+  const whose = `${undo.payer}’s ${amount}${undo.refund ? ' refund' : ''}`;
   return (
     <div className="stack-sm">
       <div className="cluster">
@@ -1287,10 +1315,10 @@ export function UndoGotIt({ undo }: { undo: UndoableConfirm }) {
           small
           variant="secondary"
           busy={run.isPending}
-          aria-label={`Undo Got it on ${undo.payer}’s ${amount}${undo.refund ? ' refund' : ''}`}
+          aria-label={undo.counted ? `Undo: ${whose} didn’t arrive` : `Undo Got it on ${whose}`}
           onClick={() => run.mutate()}
         >
-          Undo Got it
+          {undo.counted ? 'Undo: it didn’t arrive' : 'Undo Got it'}
         </Button>
         <span className="footnote">
           {undo.severalPools
@@ -1322,22 +1350,44 @@ function sentText(p: PaymentInfo): string {
 export function SentList({
   payments,
   timeZone,
+  onDone,
 }: {
   payments: PaymentInfo[];
   /** The trip's, for the dates. */
   timeZone: string;
+  /**
+   * After an answer, once the lists are fresh: the row (and the button that had focus) may be
+   * gone, so the screen puts focus somewhere that stays.
+   */
+  onDone?: () => void;
 }) {
   const client = useQueryClient();
   const now = useNow();
+  const toast = useToast();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const act = useMutation({
     mutationFn: ({ p, action }: { p: PaymentInfo; action: 'resend' | 'cancel' }) =>
       action === 'cancel'
         ? api.del(`/api/payments/${encodeURIComponent(p.id)}`)
         : api.post(`/api/payments/${encodeURIComponent(p.id)}/resend`),
-    onSuccess: () => {
+    // The button stays busy until the lists are fresh, so the row never flicks back (a waiting
+    // payment's "Keep it / Cancel payment" stays until its row goes; after an error it stays
+    // for another try).
+    onSuccess: async (_r, { p, action }) => {
+      void client.invalidateQueries({ queryKey: keys.moneyAlerts });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.moneyAll }),
+        client.invalidateQueries({ queryKey: keys.home }),
+      ]);
       setCancelling(null);
-      moneyChanged(client);
+      toast(
+        action === 'cancel'
+          ? 'Payment cancelled'
+          : p.recipientAway
+            ? 'Refund sent · it counts now'
+            : `Sent · waiting for ${p.recipient.nickname}’s Got it`,
+      );
+      onDone?.();
     },
   });
   if (!payments.length) return null;
@@ -1447,28 +1497,79 @@ export function SentList({
   );
 }
 
+/** Shares someone else paid for the viewer, on one pool, still waiting for a Got it. */
+export interface PaidForMe {
+  pool: PoolSummary;
+  cents: number;
+  /** Who it waits for: the person paid (the collector, unless it was sent before a hand-off). */
+  to: string;
+}
+
 /**
- * Shares someone else paid for the viewer, still waiting for the collector's Got it: what's left
- * waiting on each pool once the viewer's own payments are taken out.
+ * Shares someone else paid for the viewer, still waiting for a Got it: what's left waiting on
+ * each pool once the viewer's own payments, and payments nobody can tap Got it on (those are
+ * listed on their own, `stuckForMe`), are taken out.
  */
-export function paidForMe(pools: PoolSummary[], sent: PaymentInfo[], meId: string) {
-  const mine = new Map<string, number>();
-  for (const p of sent) {
-    if (p.kind !== 'pay' || p.forPerson.id !== meId) continue;
-    for (const part of p.parts) mine.set(part.poolId, (mine.get(part.poolId) ?? 0) + part.cents);
+export function paidForMe(
+  pools: PoolSummary[],
+  sent: PaymentInfo[],
+  forMe: PaymentInfo[],
+  meId: string,
+): PaidForMe[] {
+  const notHere = new Map<string, number>();
+  const add = (p: PaymentInfo) => {
+    for (const part of p.parts) {
+      notHere.set(part.poolId, (notHere.get(part.poolId) ?? 0) + part.cents);
+    }
+  };
+  for (const p of sent) if (p.kind === 'pay' && p.forPerson.id === meId) add(p);
+  for (const p of forMe) if (stuckPay(p)) add(p);
+  // Who each pool's payments for the viewer are waiting for.
+  const to = new Map<string, string>();
+  for (const p of forMe) {
+    if (stuckPay(p)) continue;
+    for (const part of p.parts) to.set(part.poolId, p.recipient.nickname);
   }
   return pools
     .filter((p) => p.collector.id !== meId)
-    .map((pool) => ({ pool, cents: pool.mine.waitingCents - (mine.get(pool.id) ?? 0) }))
+    .map((pool) => ({
+      pool,
+      cents: pool.mine.waitingCents - (notHere.get(pool.id) ?? 0),
+      to: to.get(pool.id) ?? pool.collector.nickname,
+    }))
     .filter((x) => x.cents > 0);
 }
 
-/** "$20.00 paid for you · Ice · waiting for Dusty's Got it" rows. */
-export function PaidForYou({ items }: { items: { pool: PoolSummary; cents: number }[] }) {
-  if (!items.length) return null;
+/**
+ * Payments someone else made for the viewer that nobody can tap Got it on (the person paid can't
+ * open the trip anymore): they don't count, and whoever sent them cancels them and pays whoever
+ * collects now.
+ */
+export const stuckForMe = (forMe: PaymentInfo[]) => forMe.filter(stuckPay);
+
+/**
+ * "$20.00 paid for you · Ice · waiting for Dusty's Got it" rows, and "Jess can't tap Got it on
+ * it" for one nobody can confirm.
+ */
+export function PaidForYou({ items, stuck = [] }: { items: PaidForMe[]; stuck?: PaymentInfo[] }) {
+  if (!items.length && !stuck.length) return null;
   return (
     <ul className="sent-list">
-      {items.map(({ pool, cents }) => (
+      {stuck.map((p) => (
+        <li key={p.id} className="sent">
+          <span className="row-icon row-icon-warning">
+            <TriangleExclamationPoint size={16} aria-hidden="true" />
+          </span>
+          <span className="row-main">
+            <span className="row-title">{money(p.cents)} paid for you</span>
+            <span className="row-sub">
+              {partsText(p)} · {p.recipient.nickname} can’t tap Got it on it · {p.payer.nickname}{' '}
+              cancels it and pays whoever collects now
+            </span>
+          </span>
+        </li>
+      ))}
+      {items.map(({ pool, cents, to }) => (
         <li key={pool.id} className="sent">
           <span className="row-icon row-icon-warning">
             <Hourglass size={16} aria-hidden="true" />
@@ -1476,7 +1577,7 @@ export function PaidForYou({ items }: { items: { pool: PoolSummary; cents: numbe
           <span className="row-main">
             <span className="row-title">{money(cents)} paid for you</span>
             <span className="row-sub">
-              {pool.name} · waiting for {pool.collector.nickname}’s Got it
+              {pool.name} · waiting for {to}’s Got it
             </span>
           </span>
         </li>
@@ -1606,6 +1707,9 @@ export function myLine(p: PoolSummary, meId: string): string {
       if (p.mode === 'optin') return `You’re in · you owe ${shortMoney(mine.toPayCents)}`;
       return `You owe ${p.collector.nickname} ${money(mine.toPayCents)}`;
     case 'waiting':
+      // Nobody can tap Got it on any of it: whoever sent it cancels it.
+      if (mine.stuckCents && mine.stuckCents >= mine.waitingCents)
+        return `You paid ${shortMoney(mine.waitingCents)} · nobody can tap Got it on it`;
       return `You paid ${shortMoney(mine.waitingCents)} · waiting for Got it`;
     case 'paid':
       return `You paid ${shortMoney(mine.shareCents)} · confirmed`;

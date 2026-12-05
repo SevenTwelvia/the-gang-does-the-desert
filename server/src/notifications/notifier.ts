@@ -64,6 +64,20 @@ export class Notifier {
     }));
   }
 
+  /**
+   * Marks someone's unread alerts of these types about one payment read: once it's dealt with
+   * (cancelled), its reminders shouldn't keep asking.
+   */
+  markReadAbout(userId: string, types: readonly NotificationType[], paymentId: string): void {
+    if (!types.length) return;
+    this.db
+      .prepare(
+        `UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL
+         AND type IN (${types.map(() => '?').join(', ')}) AND json_extract(data, '$.paymentId') = ?`,
+      )
+      .run(this.now(), userId, ...types, paymentId);
+  }
+
   /** Marks these alerts read, or all of them (of these types, if given). */
   markRead(userId: string, ids?: string[], types: readonly NotificationType[] = []): void {
     const t = this.now();

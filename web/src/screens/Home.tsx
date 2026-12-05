@@ -33,13 +33,13 @@ import {
   keys,
   useAccountAlerts,
   useHome,
-  useNotifications,
+  useMoneyAlerts,
   usePeople,
   useWeather,
 } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
-import { alertLink, alertText, isAccountAlert, isMoneyAlert } from '../lib/alerts';
+import { alertLink, alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
 import { campTime, deg, formatAgo, formatSpan, listNames, plural } from '../lib/format';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { readSaved } from '../lib/saved';
@@ -479,33 +479,35 @@ export function Home() {
   const home = useHome();
   const people = usePeople();
   const accountAlerts = useAccountAlerts();
-  // Money alerts come from the list of every alert; muting Money hides them here too.
-  const notes = useNotifications({ enabled: me.notify.money });
+  // Money alerts have their own list, so other alerts can't push them out; muting Money hides
+  // them here too.
+  const moneyList = useMoneyAlerts({ enabled: me.notify.money });
   const push = usePushControls();
   const [installDismissed, setInstallDismissed] = useState(readDismissed);
   const markRead = useMutation({
-    mutationFn: ({ n }: { n: AppNotification; key: readonly string[] }) =>
-      api.post<{ notifications: AppNotification[] }>(
-        isAccountAlert(n) ? '/api/notifications/read?kind=account' : '/api/notifications/read',
-        { ids: [n.id] },
-      ),
+    mutationFn: ({ ids, kind }: { ids: string[]; kind: 'account' | 'money' }) =>
+      api.post<{ notifications: AppNotification[] }>(`/api/notifications/read?kind=${kind}`, {
+        ids,
+      }),
     // It goes at once; the list is fetched again afterwards, so quick taps can't undo each other.
-    onMutate: async ({ n, key }) => {
+    onMutate: async ({ ids, kind }) => {
+      const key = kind === 'account' ? keys.accountAlerts : keys.moneyAlerts;
       await client.cancelQueries({ queryKey: key, exact: true });
       client.setQueryData<AppNotification[]>(key, (list) =>
-        list?.map((x) => (x.id === n.id ? { ...x, readAt: x.readAt ?? Date.now() } : x)),
+        list?.map((x) => (ids.includes(x.id) ? { ...x, readAt: x.readAt ?? Date.now() } : x)),
       );
     },
-    onSettled: (_r, _e, { key }) => client.invalidateQueries({ queryKey: key, exact: true }),
+    onSettled: (_r, _e, { kind }) =>
+      client.invalidateQueries({
+        queryKey: kind === 'account' ? keys.accountAlerts : keys.moneyAlerts,
+        exact: true,
+      }),
   });
-  const dismiss = (n: AppNotification) =>
-    markRead.mutate({ n, key: isAccountAlert(n) ? keys.accountAlerts : keys.notifications });
 
   const unread = (accountAlerts.data ?? []).filter((n) => !n.readAt && isAccountAlert(n));
-  // The newest three unread (the list is newest first), unless Money is muted.
-  const moneyAlerts = me.notify.money
-    ? (notes.data ?? []).filter((n) => !n.readAt && isMoneyAlert(n)).slice(0, 3)
-    : [];
+  // The newest three unread (the list is newest first), one card for repeats about the same
+  // thing, unless Money is muted.
+  const moneyAlerts = me.notify.money ? moneyAlertCards(moneyList.data ?? []) : [];
   const gang = (people.data ?? []).filter((p) => p.status === 'active');
   const showInstall = isPhoneOrTablet() && !isStandalone() && !installDismissed;
   const showPush = !showInstall && push.state === 'off';
@@ -520,13 +522,23 @@ export function Home() {
       <div className="page page-after-cover">
         <OfflineNote />
         {unread.map((n) => (
-          <AlertCard key={n.id} n={n} now={now} onDone={() => dismiss(n)} />
+          <AlertCard
+            key={n.id}
+            n={n}
+            now={now}
+            onDone={() => markRead.mutate({ ids: [n.id], kind: 'account' })}
+          />
         ))}
         {data ? <AlertBanners home={data} /> : null}
         {moneyAlerts.length ? (
           <section className="stack-sm" aria-label="Money alerts">
-            {moneyAlerts.map((n) => (
-              <MoneyAlertCard key={n.id} n={n} now={now} onDone={() => dismiss(n)} />
+            {moneyAlerts.map(({ n, ids }) => (
+              <MoneyAlertCard
+                key={n.id}
+                n={n}
+                now={now}
+                onDone={() => markRead.mutate({ ids, kind: 'money' })}
+              />
             ))}
           </section>
         ) : null}

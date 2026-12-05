@@ -15,8 +15,10 @@ import {
 
 // The edges of paying and pledging, on one install ten days before the trip: a refund to someone
 // who left the group, a paid pledge withdrawn (its refund kept, or sent and not received), the
-// collector's own pledge, taking a guest off the trip while they collect a deleted pool, and a
-// collector removed from the group with a payment waiting for them.
+// collector's own pledge, taking a guest off the trip while they collect a deleted pool, a
+// collector removed from the group with a payment waiting for them, a refund that counted while
+// someone was away, a hand-off after money came in, and "Didn't get it" on a payment from someone
+// who was removed.
 test.describe.configure({ mode: 'serial' });
 
 let app: TestApp;
@@ -30,6 +32,7 @@ let ray: Person;
 let jess: Person;
 let ownerId: string;
 let mariId: string;
+let rayId: string;
 let jessId: string;
 let tripId: string;
 const today = campToday();
@@ -44,6 +47,7 @@ test.beforeAll(async ({ browser }) => {
   ray = await joinWithInvite(cast, await createInvite(owner), { first: 'Ray', last: 'Ortiz' });
   ownerId = await myId(owner.page);
   mariId = await myId(mari.page);
+  rayId = await myId(ray.page);
   tripId = await makeTrip(owner.page, {
     name: 'Golden Hour',
     startDate: start,
@@ -424,6 +428,9 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
   await expect(m.getByRole('region', { name: 'Your payments' })).toHaveCount(0);
   await m.getByRole('button', { name: 'Cancel your $20.00 payment to Kai' }).click();
   await expect(m.getByText('Kai can’t tap Got it on your $20.00')).toHaveCount(0);
+  // The banner went with its button: she's told, and focus goes to the summary, not the top.
+  await expect(m.getByRole('status').filter({ hasText: 'Payment cancelled' })).toHaveCount(1);
+  await expect(m.getByRole('region', { name: 'Summary' })).toBeFocused();
   // Her $20 is owed again, but nobody can pay Kai: it waits for a new collector, so there's no
   // Pay button and it isn't on her to-do count.
   const owe = m.getByRole('region', { name: 'You owe' });
@@ -442,6 +449,11 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
   await o.getByRole('button', { name: /^Collector tools/ }).click();
   await o.getByRole('button', { name: /^Hand off collecting/ }).click();
   const handOff = o.getByRole('dialog', { name: 'Hand off collecting' });
+  // It says what happens to what's waiting for Kai, who can't tap Got it.
+  await expect(handOff).toContainText(
+    'payments still waiting for Kai can’t be confirmed: whoever sent them cancels and pays the new collector',
+  );
+  await expect(handOff).not.toContainText('stay with Kai to confirm');
   await handOff
     .getByRole('group', { name: 'Hand collecting to' })
     .getByRole('button', { name: /^Dusty/ })
@@ -462,4 +474,193 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
     'waiting for Dusty’s Got it',
   );
   await expect(moneyTab(m)).toHaveAccessibleName('Money');
+});
+
+test('a refund that counted while they were away can be undone once they’re back', async () => {
+  // Ray is back in the group. Dusty's $30 refund counted while he was away; it never arrived.
+  const o = owner.page;
+  await callApi(o, 'POST', `/api/admin/members/${rayId}/restore`);
+  const r = ray.page;
+  await ray.approvePasskeyPrompts(true);
+  await r.goto('/sign-in');
+  await expect(r).toHaveURL(at('/'));
+  await r.goto('/money/history');
+  await r.getByRole('button', { name: 'Undo: Dusty’s $30.00 refund didn’t arrive' }).click();
+  await expect(
+    r.getByRole('status').filter({ hasText: 'Back to waiting for your Got it' }),
+  ).toHaveCount(1);
+  await expect(
+    r.getByText('Ray undid Dusty’s $30 refund that counted without a Got it'),
+  ).toBeVisible();
+  // It waits for his Got it like any refund, and he says it didn't arrive.
+  await r.goto('/money');
+  const confirm = r.getByRole('region', { name: 'To confirm' });
+  await confirm
+    .getByRole('button', { name: 'Didn’t get it: ask Dusty to check the $30.00 payment' })
+    .click();
+  await expect(confirm.getByRole('status')).toContainText('Asked Dusty to check');
+  await ray.approvePasskeyPrompts(false);
+  await ray.close();
+
+  // Ray is removed again. Dusty did send it: nobody can tap Got it now, so it counts at once.
+  await callApi(o, 'POST', `/api/admin/members/${rayId}/remove`);
+  await o.goto('/money');
+  const asked = o.getByText('Ray didn’t get your $30.00', { exact: true });
+  await expect(asked).toBeVisible();
+  await expect(
+    o.getByText(/Ray can’t see this trip anymore, so once you say it’s sent, it counts\./),
+  ).toBeVisible();
+  await o.getByRole('button', { name: 'I did send it' }).click();
+  await expect(
+    o.getByRole('status').filter({ hasText: 'Refund sent · it counts now' }),
+  ).toHaveCount(1);
+  await expect(asked).toHaveCount(0);
+  // The banner went with its button: focus goes to the top of the to-do, not the page's.
+  await expect
+    .poll(() => o.evaluate(() => document.activeElement?.getAttribute('data-focus') ?? null))
+    .toBe('summary');
+});
+
+test('after a hand-off the old collector’s debt says what they collected; a collector who left', async () => {
+  const nico = await joinWithInvite(cast, await createInvite(owner), {
+    first: 'Nico',
+    last: 'Reyes',
+  });
+  const nicoId = await myId(nico.page);
+  await rsvp(nico.page, tripId, 'going');
+  const o = owner.page;
+  const m = mari.page;
+
+  // Nico collects the shade, $20 each, due in 3 days. Dusty pays Nico for Marisol, then Nico is
+  // removed before tapping Got it: her share is paid, but nobody can confirm it.
+  const shadeId = await newPool(o, tripId, {
+    name: 'Shade',
+    mode: 'even',
+    goalCents: 6000,
+    payBy: addDays(today, 3),
+    collectorId: nicoId,
+  });
+  await payApi(o, {
+    tripId,
+    to: nicoId,
+    cents: 2000,
+    forUserId: mariId,
+    parts: [{ poolId: shadeId, cents: 2000 }],
+  });
+  await nico.close();
+  await callApi(o, 'POST', `/api/admin/members/${nicoId}/remove`);
+  await m.goto('/money');
+  const yours = m.getByRole('region', { name: 'Your payments' });
+  await expect(yours).toContainText('$20.00 paid for you');
+  await expect(yours).toContainText(
+    'Shade · Nico can’t tap Got it on it · Dusty cancels it and pays whoever collects now',
+  );
+  await expect(yours).not.toContainText('waiting for Nico’s Got it');
+  // Nobody can pay Nico, so nothing's due to Nico under Coming up or on Home.
+  await expect(m.getByText(/^Shade due/)).toHaveCount(0);
+  await m.goto('/');
+  await expect(m.getByRole('region', { name: 'Money to-do' })).toBeVisible();
+  await expect(m.getByText('Shade is due', { exact: false })).toHaveCount(0);
+
+  // Water: $20 each for Dusty and Marisol. She pays Dusty, then Marisol takes over collecting:
+  // Dusty owes her his share and the $20 he took in.
+  const waterId = await newPool(o, tripId, {
+    name: 'Drinking water',
+    mode: 'even',
+    goalCents: 4000,
+  });
+  await answer(
+    o,
+    await payApi(m, {
+      tripId,
+      to: ownerId,
+      cents: 2000,
+      parts: [{ poolId: waterId, cents: 2000 }],
+    }),
+    'confirm',
+  );
+  await callApi(o, 'POST', `/api/pools/${waterId}/collector`, { userId: mariId });
+  await o.goto('/money');
+  await expect(o.getByRole('region', { name: 'You owe' })).toContainText(
+    'Drinking water · your share + $20.00 you collected',
+  );
+  const laptop = await cast.add('Dusty on a laptop', {
+    viewport: { width: 1280, height: 800 },
+    signedInLike: owner,
+  });
+  await laptop.page.goto('/');
+  await expect(laptop.page.getByRole('region', { name: 'Money to-do' })).toContainText(
+    'Drinking water $40.00 (your share + $20.00 you collected)',
+  );
+  await laptop.close();
+
+  // He passes it on; she says it didn't arrive, and he says it was sent. Her Home shows one
+  // alert for that payment, the newest, and dismissing it clears both.
+  const passed = await payApi(o, {
+    tripId,
+    to: mariId,
+    cents: 4000,
+    parts: [{ poolId: waterId, cents: 4000 }],
+  });
+  await answer(m, passed, 'dispute');
+  await callApi(o, 'POST', `/api/payments/${passed}/resend`);
+  await m.goto('/');
+  const alerts = m.getByRole('region', { name: 'Money alerts' });
+  const dismiss = alerts.getByRole('button', { name: 'Dismiss: Dusty says the $40 was sent' });
+  await expect(dismiss).toBeVisible();
+  await expect(alerts.getByText('Dusty says they paid you $40')).toHaveCount(0);
+  const read = m.waitForResponse((r) => r.url().includes('/api/notifications/read'));
+  await dismiss.click();
+  expect((await read).ok()).toBe(true);
+  await m.reload();
+  await expect(m.getByRole('region', { name: 'Money to-do' })).toBeVisible();
+  await expect(m.getByText('Dusty says the $40 was sent')).toHaveCount(0);
+  await expect(m.getByText('Dusty says they paid you $40')).toHaveCount(0);
+});
+
+test('“Didn’t get it” on a payment from someone who was removed cancels it, and focus stays put', async () => {
+  // Lena pledged $25 toward a tarp and paid Dusty in two goes, then was removed from the group
+  // before he tapped Got it. She can't answer a "Didn't get it", so each is cancelled at once.
+  const lena = await joinWithInvite(cast, await createInvite(owner), {
+    first: 'Lena',
+    last: 'Holt',
+  });
+  await rsvp(lena.page, tripId, 'going');
+  const o = owner.page;
+  const tarpId = await newPool(o, tripId, { name: 'Tarp', mode: 'pledge', goalCents: 5000 });
+  await callApi(lena.page, 'PUT', `/api/pools/${tarpId}/pledge`, { cents: 2500 });
+  for (const cents of [1500, 1000]) {
+    await payApi(lena.page, { tripId, to: ownerId, cents, parts: [{ poolId: tarpId, cents }] });
+  }
+  const lenaId = await myId(lena.page);
+  await lena.close();
+  await callApi(o, 'POST', `/api/admin/members/${lenaId}/remove`);
+
+  // On My to-do: the row goes with the button that had focus, so focus goes to the summary.
+  await o.goto('/money');
+  const confirm = o.getByRole('region', { name: 'To confirm' });
+  await confirm
+    .getByRole('button', { name: 'Didn’t get it: ask Lena to check the $15.00 payment' })
+    .click();
+  await expect(
+    o.getByRole('status').filter({ hasText: 'Cancelled · Lena can’t see this trip anymore' }),
+  ).toHaveCount(1);
+  await expect(confirm.getByText('$15.00')).toHaveCount(0);
+  await expect
+    .poll(() => o.evaluate(() => document.activeElement?.getAttribute('data-focus') ?? null))
+    .toBe('summary');
+
+  // On the pool it's the last one to confirm, so the whole panel goes: focus goes to his part.
+  await o.goto(`/money/pools/${tarpId}`);
+  const onPool = o.getByRole('region', { name: 'To confirm' });
+  await onPool
+    .getByRole('button', { name: 'Didn’t get it: ask Lena to check the $10.00 payment' })
+    .click();
+  await expect(
+    o.getByRole('status').filter({ hasText: 'Cancelled · Lena can’t see this trip anymore' }),
+  ).toHaveCount(1);
+  await expect(onPool).toHaveCount(0);
+  await expect
+    .poll(() => o.evaluate(() => document.activeElement?.getAttribute('data-focus') ?? null))
+    .toBe('head');
 });

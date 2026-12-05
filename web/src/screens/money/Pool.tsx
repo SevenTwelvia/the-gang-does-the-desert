@@ -470,7 +470,9 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
           {mine.shareCents ? ` Your own share (${money(mine.shareCents)}) counts as paid.` : ''}
         </p>
       ) : null}
-      {asked.length ? <SentList payments={asked} timeZone={pool.trip.timeZone} /> : null}
+      {asked.length ? (
+        <SentList payments={asked} timeZone={pool.trip.timeZone} onDone={() => focus('head')} />
+      ) : null}
 
       {/* The note after withdrawing sits above the buttons that still apply (Keep the refund). */}
       {shown === 'withdrawn' ? (
@@ -703,15 +705,26 @@ function HandOff({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
   const save = useAction(pool, (userId: string) =>
     api.post<{ pool: PoolDetail }>(path(pool, '/collector'), { userId }),
   );
+  const n = pool.collector.nickname;
   return (
     <>
-      <p className="callout muted">
-        From now on they collect: people pay them and they tap Got it. Payments already waiting stay
-        with {pool.collector.id === me.id ? 'you' : pool.collector.nickname} to confirm.{' '}
-        {pool.collector.id === me.id
-          ? 'Your own share and the money you collected for this pool are then owed to them.'
-          : `${pool.collector.nickname}’s own share and the money ${pool.collector.nickname} collected for this pool are then owed to them.`}
-      </p>
+      {pool.collectorAway ? (
+        // They can't open the trip (so aren't the viewer): nobody can tap Got it for them.
+        <p className="callout muted">
+          From now on they collect: people pay them and they tap Got it. {n} can’t see this trip
+          anymore, so payments still waiting for {n} can’t be confirmed: whoever sent them cancels
+          and pays the new collector. Money {n} already collected for this pool is then owed to
+          them.
+        </p>
+      ) : (
+        <p className="callout muted">
+          From now on they collect: people pay them and they tap Got it. Payments already waiting
+          stay with {pool.collector.id === me.id ? 'you' : n} to confirm.{' '}
+          {pool.collector.id === me.id
+            ? 'Your own share and the money you collected for this pool are then owed to them.'
+            : `${n}’s own share and the money ${n} collected for this pool are then owed to them.`}
+        </p>
+      )}
       <div className="list" role="group" aria-label="Hand collecting to">
         {people.map((p) => (
           <RowButton
@@ -1415,6 +1428,8 @@ function PoolScreen({ id }: { id: string }) {
   const [pay, setPay] = useState<PayTarget | null>(null);
   // Comments deleted here keep their Undo until the screen is left, whichever tab is showing.
   const [deletedComments, setDeletedComments] = useState<DeletedComments>({});
+  const page = useRef<HTMLDivElement>(null);
+  const focusLater = useFocusLater(page);
   const pool = query.data;
   const current = home.data?.current?.id ?? null;
   const back = {
@@ -1456,7 +1471,7 @@ function PoolScreen({ id }: { id: string }) {
   );
 
   return (
-    <div className="page page-wide">
+    <div className="page page-wide" ref={page}>
       <NavBar back={back} title={pool.name} heading={false} />
       <header className="pool-head">
         <h1 className="h1">{pool.name}</h1>
@@ -1479,7 +1494,13 @@ function PoolScreen({ id }: { id: string }) {
             </Banner>
           ) : null}
           <MyPart pool={pool} onPay={setPay} />
-          <ConfirmList payments={toConfirm} timeZone={pool.trip.timeZone} />
+          {/* A row that went (its payer can't see the trip): focus goes to your part's top,
+              which is always there and reads out where you stand now. */}
+          <ConfirmList
+            payments={toConfirm}
+            timeZone={pool.trip.timeZone}
+            onDone={() => focusLater(marked(page, 'head'))}
+          />
           {pool.can.manage ? <CollectorTools pool={pool} /> : null}
         </div>
 

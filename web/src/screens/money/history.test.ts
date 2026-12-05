@@ -171,7 +171,17 @@ describe('undoing a Got it from the history', () => {
     const got = gotIt(NOW);
     const undo = undoableConfirms([got, ev('paid', NOW - HOUR, { paymentId: 'a' })], MIKE);
     expect([...undo.entries()]).toEqual([
-      [got.id, { paymentId: 'a', cents: 2500, severalPools: false, payer: 'Sandy', refund: false }],
+      [
+        got.id,
+        {
+          paymentId: 'a',
+          cents: 2500,
+          severalPools: false,
+          payer: 'Sandy',
+          refund: false,
+          counted: false,
+        },
+      ],
     ]);
     // Only the person paid can take it back.
     expect(undoableConfirms([got], 'sandy').size).toBe(0);
@@ -207,6 +217,7 @@ describe('undoing a Got it from the history', () => {
       severalPools: true,
       payer: 'Sandy',
       refund: false,
+      counted: false,
     };
     expect([...undoableConfirms([first, second], MIKE).entries()]).toEqual([[first.id, whole]]);
     // One pool's history has only its own part, and still says what the Undo takes back.
@@ -224,7 +235,14 @@ describe('undoing a Got it from the history', () => {
     expect([...undoableConfirms([first, second], MIKE).entries()]).toEqual([
       [
         first.id,
-        { paymentId: 'a', cents: 3831, severalPools: true, payer: 'Sandy', refund: false },
+        {
+          paymentId: 'a',
+          cents: 3831,
+          severalPools: true,
+          payer: 'Sandy',
+          refund: false,
+          counted: false,
+        },
       ],
     ]);
   });
@@ -240,10 +258,47 @@ describe('undoing a Got it from the history', () => {
       severalPools: false,
       payer: 'Big Mike',
       refund: true,
+      counted: false,
     });
   });
 
-  it('isn’t offered on a refund that counted without a Got it', () => {
+  it('is offered to the person paid on a refund that counted without their Got it', () => {
+    // Logged by the collector who sent it while Jess couldn't open the trip; she can again.
+    const JESS = 'jess';
+    const counted = gotIt(NOW, {
+      by: 'Big Mike',
+      data: {
+        cents: 3000,
+        total: 3000,
+        kind: 'refund',
+        payer: 'Big Mike',
+        recipient: 'Jess',
+        recipientId: JESS,
+        reason: 'no_access',
+      },
+    });
+    const events = [counted, ev('paid', NOW, { by: 'Big Mike', paymentId: 'a' })];
+    expect([...undoableConfirms(events, JESS).values()]).toEqual([
+      {
+        paymentId: 'a',
+        cents: 3000,
+        severalPools: false,
+        payer: 'Big Mike',
+        refund: true,
+        counted: true,
+      },
+    ]);
+    // Not to the collector who sent it.
+    expect(undoableConfirms(events, MIKE).size).toBe(0);
+    // An ordinary Got it logged with whose it is works the same as one without.
+    const got = gotIt(NOW, {
+      data: { cents: 500, total: 500, kind: 'pay', payer: 'Sandy', recipientId: MIKE },
+    });
+    expect(undoableConfirms([got], MIKE).get(got.id)).toMatchObject({ counted: false });
+    expect(undoableConfirms([got], 'sandy').size).toBe(0);
+  });
+
+  it('isn’t offered on a refund that counted without a Got it, logged without whose it is', () => {
     // Logged by the collector who sent it: only the person it went to could undo a Got it.
     const counted = gotIt(NOW, {
       by: 'Big Mike',

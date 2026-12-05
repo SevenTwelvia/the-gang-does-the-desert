@@ -152,6 +152,11 @@ export interface MyPoolState {
   /** Left to pay: the balance less what's waiting. 0 if nothing (or a refund is owed). */
   toPayCents: number;
   state: ShareState;
+  /**
+   * Of waitingCents, payments nobody can tap Got it on (the person paid can't open the trip
+   * anymore, see PaymentInfo.recipientAway): their payer cancels them. Only when there are some.
+   */
+  stuckCents?: number;
 }
 
 export interface PoolSummary {
@@ -212,6 +217,7 @@ export interface PoolDetail extends PoolSummary {
   /**
    * The collector can't open the trip anymore (they left the group, or a guest whose trip is
    * over without them): nobody can pay them until whoever manages the pool hands off collecting.
+   * Only while money is still owed on the pool either way.
    */
   collectorAway?: boolean;
 }
@@ -255,6 +261,11 @@ export interface DebtLine {
   payBy: string | null;
   /** A share or pledge owed to the collector, or a refund the collector owes back. */
   kind: 'share' | 'refund';
+  /**
+   * Share lines only: the part of cents that's money the person owing took in for the pool as an
+   * earlier collector (PoolPerson.heldCents) and still has to pass on. The rest is their share.
+   */
+  heldCents?: number;
 }
 
 /** What the viewer owes one person (or one person owes them), net of payments waiting. */
@@ -300,6 +311,11 @@ export interface MyMoney {
   toConfirm: PaymentInfo[];
   /** The viewer's own payments that are waiting or that the recipient didn't get. */
   sent: PaymentInfo[];
+  /**
+   * Payments someone else made toward the viewer's share that haven't counted yet (waiting, or
+   * marked "Didn't get it"), with recipientAway set on those nobody can tap Got it on.
+   */
+  forMe: PaymentInfo[];
   comingUp: Deadline[];
 }
 
@@ -441,7 +457,11 @@ export const MONEY_FILTERS: Record<Exclude<MoneyFilter, 'all'>, readonly MoneyEv
  *   - confirmed: reason ('no_access' when it counted without a Got it: a refund to someone who
  *     can't see the trip anymore, logged by the collector who sent it)
  *   - resent: undo (true when the person paid took back their "Didn't get it")
- *   - cancelled: reason ('pool_deleted' when deleting the pool cancelled it)
+ *   - cancelled: reason ('pool_deleted' when deleting the pool cancelled it; 'no_access' when
+ *     it was marked "Didn't get it" and its payer can't open the trip anymore, so nobody could
+ *     answer it: logged by the person paid)
+ *   - unconfirmed: reason ('no_access' when what was undone had counted without a Got it)
+ *   - recipientId: the person paid's id (whose Got it it is)
  * - forgiven, waived: cents, who (nickname)
  */
 export interface MoneyEvent {
@@ -891,8 +911,15 @@ export function moneyEventText(e: Pick<MoneyEvent, 'type' | 'data' | 'actor'>): 
         ? `${who} took back “Didn’t get it” on ${possessive(str(d.payer, 'someone'))} ${m(cents)}${refund}`
         : `${who} says the ${m(cents)} was sent`;
     case 'unconfirmed':
-      return `${who} undid Got it on ${possessive(str(d.payer, 'a'))} ${m(cents)}`;
+      return d.reason === 'no_access'
+        ? `${who} undid ${possessive(str(d.payer, 'someone'))} ${m(cents)}${refund || ' payment'} that counted without a Got it`
+        : `${who} undid Got it on ${possessive(str(d.payer, 'a'))} ${m(cents)}`;
     case 'cancelled':
+      if (d.reason === 'no_access') {
+        // Marked "Didn't get it", and the payer can't open the trip to answer it.
+        const from = str(d.payer, 'Someone');
+        return `${possessive(from)} ${m(cents)}${refund || ' payment'} was cancelled · ${str(d.payer, 'They')} can’t see this trip anymore`;
+      }
       return d.reason === 'pool_deleted'
         ? `${possessive(str(d.payer, 'Someone'))} ${m(cents)}${refund || ' payment'} was cancelled when ${who} deleted the pool`
         : `${who} cancelled a ${m(cents)} payment`;

@@ -112,6 +112,9 @@ function TripMoneyTab({ trip }: { trip: Trip }) {
   const stuck = m.me.sent.filter(stuckPay).length;
   const owing = m.me.oweCents || m.me.owedCents;
   const mine = owing || toConfirm || toCheck || stuck;
+  // Nobody is reminded to pay a collector who can't open the trip anymore: those debts wait for
+  // a new collector.
+  const remindable = m.me.owe.some((d) => !d.collectorAway) || m.me.owedCents || toConfirm;
   return (
     <div className="stack-sm">
       <div className="section-header">
@@ -151,11 +154,13 @@ function TripMoneyTab({ trip }: { trip: Trip }) {
                         : cantConfirm(stuck)
               }
               sub={
-                owing || toConfirm
+                remindable
                   ? 'Unpaid debts get reminders until paid or forgiven'
                   : toCheck
                     ? 'Check your payment app, then say it’s sent or cancel it'
-                    : 'Cancel it, then pay whoever collects now'
+                    : stuck
+                      ? 'Cancel it, then pay whoever collects now'
+                      : 'Waiting for a new collector'
               }
             />
           ) : (

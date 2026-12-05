@@ -185,6 +185,16 @@ describe('deleting pools', () => {
       ],
     ]);
     expect(told(g.id.owner)).toEqual([]);
+    // What asked anyone to act on the payment that's gone is read; the alerts saying it was
+    // cancelled aren't. The payment that goes on for Ice keeps its alerts.
+    const unread = (userId: string, type: 'money_paid' | 'money_paid_for_you', id: string) =>
+      t.s.notifier
+        .list(userId, { types: [type] })
+        .filter((n) => n.data.paymentId === id && n.readAt === null)
+        .map((n) => (n.data.cancelled === true ? 'cancelled' : 'paid'));
+    expect(unread(g.id.mari, 'money_paid', own.id)).toEqual(['cancelled']);
+    expect(unread(g.id.mari, 'money_paid', forRay.id)).toEqual(['cancelled', 'paid']);
+    expect(unread(ray.me.id, 'money_paid_for_you', forRay.id)).toEqual(['paid']);
     expect(alerts(t, g.id.theo, 'money_paid')[0]!.data).toMatchObject({
       paymentId: own.id,
       poolId: fw.id,
@@ -199,6 +209,20 @@ describe('deleting pools', () => {
     expect(csv).toContain(
       ',Firewood,Change,Dustin,30.00,Theo’s $30 payment was cancelled when Dustin deleted the pool',
     );
+  });
+
+  it('marks the payer’s “didn’t get your $30” read for a payment it cancels', async () => {
+    const fw = await newPool(owner, { collectorId: g.id.mari });
+    const p = await paid(theo, { tripId: g.trip.id, to: g.id.mari, cents: 3000 });
+    await act(mari.post(`/api/payments/${p.id}/dispute`));
+    const asked = () =>
+      t.s.notifier
+        .list(g.id.theo, { types: ['money_disputed'] })
+        .filter((n) => n.data.paymentId === p.id);
+    expect(asked()).toMatchObject([{ readAt: null }]);
+    expect((await owner.del(`/api/pools/${fw.id}`)).status).toBe(200);
+    expect(asked()[0]!.readAt).not.toBeNull();
+    expect((await home(theo)).money).toMatchObject({ asked: 0 });
   });
 
   it('isn’t possible once a payment on it is confirmed', async () => {

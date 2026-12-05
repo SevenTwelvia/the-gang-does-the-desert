@@ -1,4 +1,9 @@
-import { ACCOUNT_ALERT_TYPES, dayLabel, type AppNotification } from '@dg/shared/client';
+import {
+  ACCOUNT_ALERT_TYPES,
+  MONEY_ALERT_TYPES,
+  dayLabel,
+  type AppNotification,
+} from '@dg/shared/client';
 import { formatDateTime } from './format';
 
 const ACCOUNT_TYPES: ReadonlySet<AppNotification['type']> = new Set(ACCOUNT_ALERT_TYPES);
@@ -11,27 +16,48 @@ export function isAccountAlert(n: AppNotification): boolean {
   return ACCOUNT_TYPES.has(n.type);
 }
 
-const MONEY_TYPES: ReadonlySet<AppNotification['type']> = new Set([
-  'pool_created',
-  'money_paid',
-  'money_confirmed',
-  'money_disputed',
-  'money_paid_for_you',
-  'money_collector',
-  'money_bought',
-  'money_forgiven',
-  'money_due',
-  'money_last_call',
-  'money_debt',
-  'money_confirm_nudge',
-]);
+const MONEY_TYPES: ReadonlySet<AppNotification['type']> = new Set(MONEY_ALERT_TYPES);
 
 /**
  * Money alerts (new pools, payments, reminders): Home shows the newest unread ones, unless Money
- * is muted, so people without push see them too.
+ * is muted, so people without push see them too. They come from their own list
+ * (/api/notifications?kind=money), so other alerts can't push them out.
  */
 export function isMoneyAlert(n: AppNotification): boolean {
   return MONEY_TYPES.has(n.type);
+}
+
+/**
+ * What a money alert is about, so repeats show as one card: a payment (its "paid", "didn't
+ * arrive" and weekly "can't tap Got it" alerts), a trip's weekly debt reminder, or one kind of
+ * alert about one pool. Anything else stands alone.
+ */
+export function moneyAlertKey(n: Pick<AppNotification, 'id' | 'type' | 'data'>): string {
+  const d = n.data;
+  if (typeof d.paymentId === 'string') return `payment-${d.paymentId}`;
+  if (n.type === 'money_debt' && typeof d.tripId === 'string') return `debt-${d.tripId}`;
+  if (typeof d.poolId === 'string') return `${n.type}-${d.poolId}`;
+  return n.id;
+}
+
+/**
+ * Unread money alerts as Home shows them: the newest of each group (by `moneyAlertKey`), up to
+ * `max`, each with every unread id in its group, so dismissing the card marks them all read.
+ * The list comes newest first.
+ */
+export function moneyAlertCards(
+  list: AppNotification[],
+  max = 3,
+): { n: AppNotification; ids: string[] }[] {
+  const groups = new Map<string, { n: AppNotification; ids: string[] }>();
+  for (const n of list) {
+    if (n.readAt || !isMoneyAlert(n)) continue;
+    const key = moneyAlertKey(n);
+    const g = groups.get(key);
+    if (g) g.ids.push(n.id);
+    else groups.set(key, { n, ids: [n.id] });
+  }
+  return [...groups.values()].slice(0, max);
 }
 
 /**

@@ -156,6 +156,25 @@ export interface RecoverySheet {
  */
 export const ACCOUNT_ALERT_TYPES = ['new_device', 'recovery_used', 'account_change'] as const;
 
+/**
+ * Money alerts (new pools, payments, reminders): Home shows the newest unread ones.
+ * GET /api/notifications?kind=money lists only these, so other alerts can't push them out.
+ */
+export const MONEY_ALERT_TYPES = [
+  'pool_created',
+  'money_paid',
+  'money_confirmed',
+  'money_disputed',
+  'money_paid_for_you',
+  'money_collector',
+  'money_bought',
+  'money_forgiven',
+  'money_due',
+  'money_last_call',
+  'money_debt',
+  'money_confirm_nudge',
+] as const;
+
 export interface AppNotification {
   id: string;
   type:
