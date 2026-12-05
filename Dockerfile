@@ -69,14 +69,19 @@ RUN curl -fsSL --retry 5 -o /ggml-small.en.bin \
   && echo "${WHISPER_MODEL_SHA1}  /ggml-small.en.bin" | sha1sum -c - \
   && [ "$(stat -c %s /ggml-small.en.bin)" -gt 400000000 ]
 
-# ---- The media user's helper (sandbox/media-sandbox.c), built on the same Debian ----
+# ---- The media users' helpers (sandbox/media-sandbox.c), built on the same Debian ----
+# One copy per heavy job lane, each switching to a user of its own (569–572), so tools running
+# side by side can't look into each other's work (server/src/media/tools.ts, SANDBOX_SLOTS).
 FROM ${NODE_IMAGE} AS sandbox
 RUN apt-get update \
   && apt-get install -y --no-install-recommends build-essential \
   && rm -rf /var/lib/apt/lists/*
 COPY sandbox/media-sandbox.c /src/media-sandbox.c
-RUN cc -Wall -Wextra -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie \
-    -Wl,-z,relro,-z,now -o /media-sandbox /src/media-sandbox.c
+RUN mkdir /out && for n in 0 1 2 3; do \
+    cc -Wall -Wextra -Werror -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie \
+      -Wl,-z,relro,-z,now -DMEDIA_UID=$((569 + n)) -DMEDIA_GID=$((569 + n)) \
+      -o "/out/$n" /src/media-sandbox.c || exit 1; \
+  done
 
 # ---- The app ----
 FROM ${NODE_IMAGE}
@@ -89,21 +94,27 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=whisper /whisper/whisper-cli /opt/whisper/whisper-cli
 COPY --from=whisper-model /ggml-small.en.bin /opt/whisper/ggml-small.en.bin
-# The media user (569): ffmpeg, Whisper and the vips tools run as it, through the setuid helper,
-# so they can't read the app's keys, database or files (requirements §13). The helper is the
-# image's only setuid program: every other setuid or setgid bit is removed. It can only lower
-# privileges. (The root filesystem must stay read-only, read_only: true in the YAML, or the
-# media user could replace its own helper.)
-COPY --from=sandbox /media-sandbox /opt/sandbox/media-sandbox
-RUN groupadd --system --gid 569 media \
-  && useradd --system --uid 569 --gid 569 --no-create-home --home-dir /nonexistent \
-    --shell /usr/sbin/nologin media \
-  && chown root:root /opt/sandbox \
+# The media users (569–572, one per heavy job lane): ffmpeg, Whisper and the vips tools run as
+# them, through the setuid helpers (media-sandbox for 569, media-sandbox-N for 569+N), so they
+# can't read the app's keys, database or files (requirements §13). The helpers are the image's
+# only setuid programs: every other setuid or setgid bit is removed. They can only lower
+# privileges. (The root filesystem must stay read-only, read_only: true in the YAML, or a media
+# user could replace its own helper.)
+COPY --from=sandbox /out /opt/sandbox/build
+RUN chown root:root /opt/sandbox \
   && chmod 755 /opt/sandbox \
-  && chown 569:569 /opt/sandbox/media-sandbox \
-  && chmod 6755 /opt/sandbox/media-sandbox \
-  && find / -xdev -perm /6000 -type f ! -path /opt/sandbox/media-sandbox -exec chmod a-s {} + \
-  && [ "$(find / -xdev -perm /6000 -type f | tr '\n' ' ')" = '/opt/sandbox/media-sandbox ' ]
+  && for n in 0 1 2 3; do \
+    id=$((569 + n)); name=media; helper=/opt/sandbox/media-sandbox; \
+    if [ "$n" != 0 ]; then name="media$((n + 1))"; helper="$helper-$n"; fi; \
+    groupadd --system --gid "$id" "$name" \
+    && useradd --system --uid "$id" --gid "$id" --no-create-home --home-dir /nonexistent \
+      --shell /usr/sbin/nologin "$name" \
+    && install -o "$id" -g "$id" -m 6755 "/opt/sandbox/build/$n" "$helper" || exit 1; \
+  done \
+  && rm -rf /opt/sandbox/build \
+  && find / -xdev -perm /6000 -type f ! -path '/opt/sandbox/media-sandbox*' -exec chmod a-s {} + \
+  && [ "$(find / -xdev -perm /6000 -type f | sort | tr '\n' ' ')" = \
+    '/opt/sandbox/media-sandbox /opt/sandbox/media-sandbox-1 /opt/sandbox/media-sandbox-2 /opt/sandbox/media-sandbox-3 ' ]
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
   APP_VERSION=${APP_VERSION} \

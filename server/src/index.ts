@@ -4,7 +4,7 @@ import { setupBanner } from './auth/setup';
 import { unlock } from './boot';
 import { loadConfig, type Config } from './config';
 import { isKeyProblem, waitForKey } from './locked';
-import { requireSandbox, startMediaWork } from './media/tools';
+import { SANDBOX_SLOTS, helperFor, requireSandbox, startMediaWork } from './media/tools';
 
 /**
  * In the container, the database and the key must live on folders mounted from the NAS. A folder
@@ -63,11 +63,14 @@ async function main(): Promise<void> {
     );
   }
   // Before any media job: clear work folders a stopped run left, and (with the media user's
-  // helper) lock DATA_DIR down to the app's user. Then check the helper really switches users;
-  // if it doesn't, the log says how to fix it and conversions wait.
+  // helper) lock DATA_DIR down to the app's user. Then check each lane's helper really switches
+  // users; if one doesn't, the log says how to fix it and that lane's conversions wait.
   startMediaWork(services);
   if (config.mediaSandbox) {
-    requireSandbox(services).catch(() => undefined);
+    const base = config.mediaSandbox;
+    for (const lane of Object.keys(SANDBOX_SLOTS)) {
+      requireSandbox(services, helperFor(base, lane)).catch(() => undefined);
+    }
   } else if (config.production) {
     app.log.warn(
       'MEDIA_SANDBOX is off: ffmpeg, Whisper and the photo tools run as the app’s own user.',

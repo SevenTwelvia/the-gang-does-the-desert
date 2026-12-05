@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { currentLane } from '../src/jobs/runner';
 import { makeApp, type TestApp } from './helpers';
 
 // The job queue (requirements §13): heavy jobs each run in a lane of their own, so a long video
@@ -57,5 +58,28 @@ describe('job lanes', () => {
     finishVideo();
     await first;
     expect(ran).toContain('video done');
+  });
+
+  it('tells code running in a job which lane it is in (the media tools pick their user by it)', async () => {
+    const seen: Array<string | null> = [];
+    t.s.jobs.register({
+      name: 'test-lane',
+      everyMs: 60_000,
+      lane: 'test-heavy',
+      run: async () => {
+        seen.push(currentLane());
+        await Promise.resolve();
+        seen.push(currentLane());
+      },
+    });
+    t.s.jobs.register({
+      name: 'test-light-lane',
+      everyMs: 60_000,
+      run: () => void seen.push(currentLane()),
+    });
+    await t.s.jobs.runNow('test-lane');
+    await t.s.jobs.runNow('test-light-lane');
+    expect(seen).toEqual(['test-heavy', 'test-heavy', 'light']);
+    expect(currentLane()).toBe(null);
   });
 });

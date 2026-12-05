@@ -6,14 +6,16 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { UPLOAD_CHUNK_BYTES } from '@dg/shared';
+import { currentLane } from '../jobs/runner';
 import type { Services } from '../services';
 
 // Running the media tools (ffmpeg, ffprobe, whisper-cli, vipsthumbnail, vipsheader) for the
 // chat's and Media's jobs: child processes with argument lists (never a shell), only PATH in
 // their environment, under `nice`, each with a time limit, in a private work folder in
 // DATA_DIR/tmp. With MEDIA_SANDBOX set (the image), every tool runs through the setuid helper
-// (sandbox/media-sandbox.c) as the separate `media` user (569), which can't read the keys, the
-// database or the stored files (requirements §13).
+// (sandbox/media-sandbox.c) as a separate media user, which can't read the keys, the database or
+// the stored files (requirements §13). Each heavy job lane has a user of its own (569–572), so
+// tools running side by side can't look into each other's work folders (SANDBOX_SLOTS).
 
 /** A tool isn't installed where the settings say (the work waits until it is). */
 export class ToolMissing extends Error {}
@@ -143,10 +145,10 @@ export async function runTool(
   const exe = findTool(bin);
   if (!exe) throw new ToolMissing(`${bin} isn’t installed`);
   if (niceBin === undefined) niceBin = findTool('nice');
-  const sandbox = s.config.mediaSandbox;
+  const sandbox = s.config.mediaSandbox ? helperFor(s.config.mediaSandbox) : null;
   let argv = [exe, ...args];
   if (sandbox) {
-    await requireSandbox(s);
+    await requireSandbox(s, sandbox);
     openToTool(opts.cwd);
     argv = [sandbox, ...argv];
   }
@@ -159,6 +161,26 @@ export async function runTool(
 }
 
 // ---- The sandbox ----
+
+/**
+ * Which helper (and so which media user) each job lane's tools run through: slot 0 is
+ * MEDIA_SANDBOX itself (user 569: Media's photos, and anything outside these lanes), slot N is
+ * MEDIA_SANDBOX-N (user 569+N), each its own setuid copy in the image. One user per lane,
+ * because a lane runs one tool at a time: a tool that was taken over finds no other tool of its
+ * user to spy on (through /proc) or tamper with.
+ */
+export const SANDBOX_SLOTS: Readonly<Record<string, number>> = {
+  'media-photos': 0,
+  'media-videos': 1,
+  video: 2,
+  voice: 3,
+};
+
+/** The helper for the job lane this runs in (see SANDBOX_SLOTS). */
+export function helperFor(base: string, lane: string | null = currentLane()): string {
+  const slot = (lane !== null && SANDBOX_SLOTS[lane]) || 0;
+  return slot ? `${base}-${slot}` : base;
+}
 
 /**
  * Lets the media user into a work folder: it may create files there and open the ones it's
@@ -199,32 +221,51 @@ function openToTool(dir: string): void {
   open(dir);
 }
 
-const sandboxChecks = new WeakMap<object, { check: Promise<void>; failedAt: number | null }>();
+interface SandboxCheck {
+  check: Promise<void>;
+  failedAt: number | null;
+  /** The user the helper ran its check as (once it passed). */
+  uid: string | null;
+}
+/** Per server (its config), per helper. */
+const sandboxChecks = new WeakMap<object, Map<string, SandboxCheck>>();
 /** A failed check is tried again after this long (the log says how to fix it each time). */
 const RECHECK_MS = 10 * 60_000;
 
 /**
- * Checks (once per server, while it works) that the helper really switches to the media user
- * and can write in a work folder: setuid ignored under no-new-privileges, or on a nosuid mount,
- * would run tools as the app's own user, so the helper refuses and conversions wait. Throws
- * SandboxBroken.
+ * Checks (once per server and helper, while it works) that the helper really switches to its
+ * media user and can write in a work folder: setuid ignored under no-new-privileges, or on a
+ * nosuid mount, would run tools as the app's own user, so the helper refuses and conversions
+ * wait. Two helpers running tools as the same user fail too (the lanes would share it). Throws
+ * SandboxBroken. `helper` defaults to MEDIA_SANDBOX itself (slot 0).
  */
-export function requireSandbox(s: ToolServices): Promise<void> {
-  const known = sandboxChecks.get(s.config);
+export function requireSandbox(s: ToolServices, helper = s.config.mediaSandbox!): Promise<void> {
+  let checks = sandboxChecks.get(s.config);
+  if (!checks) sandboxChecks.set(s.config, (checks = new Map()));
+  const known = checks.get(helper);
   if (known && (known.failedAt === null || Date.now() - known.failedAt < RECHECK_MS)) {
     return known.check;
   }
-  const entry = { check: checkSandbox(s), failedAt: null as number | null };
-  sandboxChecks.set(s.config, entry);
+  const entry: SandboxCheck = { check: Promise.resolve(), failedAt: null, uid: null };
+  const others = checks;
+  entry.check = checkSandbox(s, helper).then((uid) => {
+    for (const [other, e] of others) {
+      if (other !== helper && e.uid === uid) {
+        throw new SandboxBroken(`${helper} and ${other} both run tools as user ${uid}.`);
+      }
+    }
+    entry.uid = uid;
+  });
+  checks.set(helper, entry);
   entry.check.catch((err: unknown) => {
     entry.failedAt = Date.now();
-    s.log.error({ sandbox: s.config.mediaSandbox, err: (err as Error).message }, SANDBOX_HELP);
+    s.log.error({ sandbox: helper, err: (err as Error).message }, SANDBOX_HELP);
   });
   return entry.check;
 }
 
-async function checkSandbox(s: ToolServices): Promise<void> {
-  const helper = s.config.mediaSandbox!;
+/** Runs the helper's --check; answers the user it ran the check as. */
+async function checkSandbox(s: ToolServices, helper: string): Promise<string> {
   if (!findTool(helper)) throw new SandboxBroken(`The media helper ${helper} isn’t there.`);
   startMediaWork(s);
   // The helper belongs to the media user, so on a writable filesystem a tool that was taken
@@ -269,6 +310,7 @@ async function checkSandbox(s: ToolServices): Promise<void> {
       throw new SandboxBroken('The media user couldn’t write in its work folder.');
     }
     if (String(st.uid) !== uid) throw new SandboxBroken('The check file has the wrong owner.');
+    return uid;
   } finally {
     removeDir(s, dir);
   }

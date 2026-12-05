@@ -384,6 +384,28 @@ The app must look modern, be easy to use, and put data security first.
 - **A separate user for media tools:** ffmpeg, ffprobe, Whisper and the photo tools run as their own user (`media`), which can't read the keys, the database or the stored files. This needs the app's YAML without `no-new-privileges` (SETUP). If that line is still there, conversions wait and the app's log says how to fix it.
 - **Not built yet:** "Nominate for Photo of the Trip" and "Use as prize evidence" come with Prizes.
 
+Finer points of Media, set while building it:
+
+- **Limits per person:** 2,000 Media uploads an hour (the chat keeps its own 200), and 40 unfinished uploads at once (shared with the chat). Also 20 comments a minute, 20 take-down requests an hour, 20 reactions on one item, and 40 people tagged on one item. Photos over 250 megapixels are refused.
+- **Capture time details:** the phone's file date counts only if it's between 2000 and now. A photo's camera date counts only up to a day ahead. For videos, the iPhone's own recording time (which keeps its time zone) comes first.
+- **Photo copies:** WebP at quality 82 (2,048 pixels) and 75 (640-pixel thumbnail), converted to standard colours (sRGB).
+- **Video streams:** H.264 at quality level 22 with a keyframe every 2 seconds, 6-second pieces, and 128 kb/s stereo sound. The ceilings are 1 Mb/s (360p), 3 Mb/s (720p) and 6 Mb/s (1080p). The poster and thumbnail come from half a second in. HDR videos are converted to ordinary colours without tone mapping, so they can look a little washed out.
+- **Time limits:** converting one video may take up to 4 hours, and each photo tool run up to 3 minutes. When a tool stops or runs out of time, everything it started is stopped too.
+- **Best of on the timeline and Home** shows the top 4, with "See all".
+- **The daily digest** goes out at 7 PM or later in the current trip's time zone (Pacific when there's no trip), once per person per day. It counts photos and videos that became ready since the latest of: your last digest, the last time you opened Media, and when you joined. It names the trip with the most new ones ("Plus 3 more on another trip"). It lists who added them, most first, three names and then "and N others".
+- **Take-down requests:**
+  - Asking again while your request is open changes nothing.
+  - After "Keep it", you can ask again.
+  - You can't ask about your own photo.
+- **Removing a tag:** the person tagged, the uploader or an admin (not whoever added it). Each person gets one tag alert per photo or video, even if they're untagged and tagged again.
+- **Hiding the trip's cover photo** takes it off the cover: the trip goes back to its most-favorited photo or the sunset art, and Trip setup's history says why. Unsending or removing a chat message whose photo is the cover does the same, and restoring the message doesn't put the cover back.
+- **Hidden photos and videos** can't be shared to the chat.
+- **Chat items for guests:** a chat photo added to Media belongs to the trip, so a guest on the trip sees it in Media even when the message itself is outside the part of the chat they can read. They don't get the "From the chat" link.
+- **Clean-up:** deleted comments are erased after 30 days. Items dropped as duplicates are cleared a day later.
+- **Videos in Recently deleted** can still be played by their uploader and admins.
+- **Zip names:** the trip part has up to 80 characters and the file name up to 150. Repeats get " (2)". Characters Windows can't use are replaced.
+- **Downloads** keep their type only for known photo and video types; anything else downloads as a plain file.
+
 ---
 
 ## 13. Architecture & plan (approved by the owner, Dec 4)

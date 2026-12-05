@@ -29,16 +29,23 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
-      # The media user's helper for real: built, installed setuid to a user 569 like the image's,
-      # and tested from this job's own (non-root) user.
-      - name: Media user's helper (setuid sandbox)
+      # The media users' helpers for real: one per heavy job lane, built and installed setuid to
+      # users 569–572 like the image's (plus two sharing 569, which the app must refuse), and
+      # tested from this job's own (non-root) user.
+      - name: Media users' helpers (setuid sandbox)
         run: |
-          cc -Wall -Wextra -Werror -O2 -o "$RUNNER_TEMP/media-sandbox" sandbox/media-sandbox.c
-          getent group 569 || sudo groupadd --system --gid 569 media
-          getent passwd 569 || sudo useradd --system --uid 569 --gid 569 --no-create-home \
-            --shell /usr/sbin/nologin media
-          sudo install -d -m 755 /opt/sandbox-test
-          sudo install -o 569 -g 569 -m 6755 "$RUNNER_TEMP/media-sandbox" /opt/sandbox-test/media-sandbox
+          sudo install -d -m 755 /opt/sandbox-test /opt/sandbox-test/dup
+          for n in 0 1 2 3; do
+            id=$((569 + n)); helper=/opt/sandbox-test/media-sandbox; [ "$n" = 0 ] || helper="$helper-$n"
+            cc -Wall -Wextra -Werror -O2 -DMEDIA_UID=$id -DMEDIA_GID=$id \
+              -o "$RUNNER_TEMP/media-sandbox-$n" sandbox/media-sandbox.c
+            getent group $id || sudo groupadd --system --gid $id "media$n"
+            getent passwd $id || sudo useradd --system --uid $id --gid $id --no-create-home \
+              --shell /usr/sbin/nologin "media$n"
+            sudo install -o $id -g $id -m 6755 "$RUNNER_TEMP/media-sandbox-$n" "$helper"
+          done
+          sudo install -o 569 -g 569 -m 6755 "$RUNNER_TEMP/media-sandbox-0" /opt/sandbox-test/dup/media-sandbox
+          sudo install -o 569 -g 569 -m 6755 "$RUNNER_TEMP/media-sandbox-0" /opt/sandbox-test/dup/media-sandbox-1
           SANDBOX_TEST_BIN=/opt/sandbox-test/media-sandbox npx vitest run server/test/sandbox.test.ts
       - run: npm run build
 

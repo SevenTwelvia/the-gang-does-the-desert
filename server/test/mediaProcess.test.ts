@@ -802,9 +802,13 @@ describe.skipIf(!HAVE_TOOLS)('waiting for the tools', () => {
         .prepare('SELECT status, tries FROM message_attachments WHERE message_id = ?')
         .get(sent.id),
     ).toEqual({ status: 'processing', tries: 0 });
-    // Said once, with how to fix it.
+    // Said once for each lane's helper (photos, Media's videos, chat videos), with how to fix it.
     const said = error.mock.calls.filter((c) => c[1] === SANDBOX_HELP);
-    expect(said).toHaveLength(1);
+    expect(said.map((c) => (c[0] as { sandbox: string }).sandbox).sort()).toEqual([
+      FAKE_SANDBOX,
+      `${FAKE_SANDBOX}-1`,
+      `${FAKE_SANDBOX}-2`,
+    ]);
     expect(SANDBOX_HELP).toMatch(/no-new-privileges.*MEDIA_SANDBOX=off/);
     expect(tmpEntries()).toEqual([]);
   });

@@ -8,7 +8,9 @@
  *                                                 writes "sandbox-check" in the current folder
  *
  * The image installs it owned by the media user (569) with the setuid and setgid bits (6755),
- * and it's the only setuid program there. It can only *lower* privileges: it switches the tool
+ * plus one copy per heavy job lane built for users 570–572 (media-sandbox-1…3, see the
+ * Dockerfile), so tools running side by side can't spy on each other; they're the only setuid
+ * programs there. It can only *lower* privileges: it switches the tool
  * to the media user for good and never to anyone else, so it needs no list of allowed tools.
  *
  * The app (user 568) starts it with the tool's absolute path, the tool's arguments and a work

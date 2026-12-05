@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MEDIA_PHOTOS_JOB, MEDIA_VIDEOS_JOB } from '../src/media/jobs';
-import { findTool, requireSandbox } from '../src/media/tools';
+import { SANDBOX_SLOTS, findTool, helperFor, requireSandbox } from '../src/media/tools';
 import { newId } from '../src/util/crypto';
 import { MARISOL, addMember, makeApp, setupOwner, type TestApp } from './helpers';
 import { at, createTrip } from './moneyKit';
@@ -20,9 +20,19 @@ import { at, createTrip } from './moneyKit';
 //   sudo install -d -m 755 /opt/sandbox-test
 //   sudo install -o 569 -g 569 -m 6755 /tmp/media-sandbox /opt/sandbox-test/media-sandbox
 //   SANDBOX_TEST_BIN=/opt/sandbox-test/media-sandbox npx vitest run server/test/sandbox.test.ts
+//
+// Each heavy job lane runs its tools as a user of its own (SANDBOX_SLOTS): the image has one
+// copy of the helper per lane, built with -DMEDIA_UID=569+N and installed as media-sandbox-N.
+// Install those next to SANDBOX_TEST_BIN the same way (users 570–572) for the lane tests, and,
+// for the "two helpers, one user" test, a dup/ folder holding media-sandbox and media-sandbox-1
+// both owned by 569 (see checks.yml).
 
 const HELPER = process.env.SANDBOX_TEST_BIN;
 const MEDIA_UID = 569;
+/** Every lane's helper is installed next to HELPER. */
+const LANE_HELPERS = !!HELPER && [1, 2, 3].every((n) => findTool(`${HELPER}-${n}`) !== null);
+const DUP = HELPER ? path.join(path.dirname(HELPER), 'dup', 'media-sandbox') : '';
+const HAS_DUP = !!HELPER && !!findTool(DUP) && !!findTool(`${DUP}-1`);
 
 let work: string;
 let dir: string;
@@ -316,3 +326,37 @@ describe.skipIf(!HELPER || !findTool('vipsthumbnail') || !findTool('vipsheader')
     });
   },
 );
+
+describe('the helper for each job lane', () => {
+  it('maps each heavy lane to a slot of its own, and everything else to the first', () => {
+    expect(helperFor('/h', 'media-photos')).toBe('/h');
+    expect(helperFor('/h', 'media-videos')).toBe('/h-1');
+    expect(helperFor('/h', 'video')).toBe('/h-2');
+    expect(helperFor('/h', 'voice')).toBe('/h-3');
+    expect(helperFor('/h', 'light')).toBe('/h');
+    expect(helperFor('/h', null)).toBe('/h');
+    expect(new Set(Object.values(SANDBOX_SLOTS)).size).toBe(Object.keys(SANDBOX_SLOTS).length);
+  });
+
+  it.skipIf(!LANE_HELPERS)('runs each lane’s tools as a different user', () => {
+    const d = workDir();
+    const uids = Object.keys(SANDBOX_SLOTS).map((lane) => {
+      const r = spawnSync(helperFor(HELPER!, lane), [tool('id'), '-u'], {
+        cwd: d,
+        env: { PATH: '/usr/bin:/bin' },
+      });
+      return r.stdout.toString().trim();
+    });
+    expect(uids).toEqual(['569', '570', '571', '572']);
+  });
+
+  it.skipIf(!HAS_DUP)('refuses two helpers that run tools as the same user', async () => {
+    const t = await makeApp({ MEDIA_SANDBOX: DUP });
+    try {
+      await requireSandbox(t.s, DUP);
+      await expect(requireSandbox(t.s, `${DUP}-1`)).rejects.toThrow(/both run tools as user 569/);
+    } finally {
+      await t.close();
+    }
+  });
+});

@@ -63,14 +63,19 @@ jobs:
           build-args: APP_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # The media user's helper must really switch users with the YAML's settings (read-only,
-      # no capabilities, no no-new-privileges), be the image's only setuid program, and libvips
-      # must read HEIC (requirements §13; docs/SETUP.md).
+      # Each media user's helper (one per heavy job lane, users 569–572) must really switch users
+      # with the YAML's settings (read-only, no capabilities, no no-new-privileges), the helpers
+      # must be the image's only setuid programs, and libvips must read HEIC (requirements §13;
+      # docs/SETUP.md).
       - name: Check the media tools in the image
         run: |
           image="${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}"
-          docker run --rm --user 568:568 --read-only --tmpfs /tmp:mode=1777 --cap-drop ALL -w /tmp \
-            --entrypoint /opt/sandbox/media-sandbox "$image" --check \
-            | grep -qx 'uid=569 euid=569 gid=569 egid=569'
+          for n in 0 1 2 3; do
+            helper=/opt/sandbox/media-sandbox; [ "$n" = 0 ] || helper="$helper-$n"
+            id=$((569 + n))
+            docker run --rm --user 568:568 --read-only --tmpfs /tmp:mode=1777 --cap-drop ALL -w /tmp \
+              --entrypoint "$helper" "$image" --check \
+              | grep -qx "uid=$id euid=$id gid=$id egid=$id"
+          done
           docker run --rm --entrypoint sh "$image" -c \
-            'vips -l | grep -q heifload && test "$(find / -xdev -perm /6000 -type f)" = /opt/sandbox/media-sandbox'
+            'vips -l | grep -q heifload && test "$(find / -xdev -perm /6000 -type f | sort | tr "\n" " ")" = "/opt/sandbox/media-sandbox /opt/sandbox/media-sandbox-1 /opt/sandbox/media-sandbox-2 /opt/sandbox/media-sandbox-3 "'
