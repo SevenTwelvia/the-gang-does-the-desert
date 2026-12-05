@@ -97,11 +97,13 @@ The app's image is private, so TrueNAS needs a read-only key to your GitHub pack
      ```
 
      The `/data` line gets the `desert-gang` dataset and the `/keys` line gets `desert-gang-keys`. Don't swap them, and don't use the same path for both.
+
+     If your pool's name (or any part of the path) has a space in it, put single quotes around the whole line after the dash, like `- '/mnt/Main Pool/desert-gang:/data'`.
    - `TZ` to your time zone, if it isn't `America/Los_Angeles`;
    - if port `30080` is already taken on your NAS (or you'd rather use another), the number before the colon in `'30080:8080'`, for example `'31080:8080'`. Leave `8080` as it is, and use your number as the Forward Port in step 4;
    - while the app is still being built (before the first release), `:latest` at the end of the `image` line to `:edge`. That's the test version, updated with every change.
 2. In TrueNAS: **Apps**, **Discover Apps**, **Custom App**, **Install via YAML**.
-   - Name: `desert-gang`
+   - Name: `desert-gang`. TrueNAS only accepts lower-case letters, numbers and hyphens here, starting with a letter. With capitals, spaces or underscores it refuses with "String should match pattern".
    - Paste your edited text into the YAML box and **Save**.
 3. Wait until the app shows **Running**. The first download takes a minute or two.
 4. Open the app's **Logs**. If they say `/data is inside the container` or `/keys is inside the container`, that line's path is wrong: edit the app, fix it, and save.
@@ -280,6 +282,7 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | The app says the connection isn't secure, or passkeys won't start | Open it at its `https://` address, not the NAS's IP address. Passkeys and notifications need HTTPS and a name. |
 | Someone can't sign in (lost phone, forgotten password) | An admin opens **Members & invites**, taps the person, then **Issue recovery code**, and hands the code over privately. |
 | Someone is told they're blocked | **Members & invites**, **Automatic blocking**, then **Unblock**. Or `desert-gang unblock --all` in the Shell. |
+| Installing says `app_name: String should match pattern` | The **Name** box (not the YAML) has something TrueNAS doesn't allow. Use `desert-gang`: lower-case letters, numbers and hyphens only. |
 | The logs say `/data is inside the container` or `/keys is inside the container` | That line under `volumes` in the YAML doesn't point at a dataset: the path before the colon is mistyped or doesn't exist. Fix it ([step 1](#write-down-their-paths) shows how to find and check the path), then save. |
 | Weather or the map doesn't load | Check the app's **Logs** for the address it couldn't reach, and that the NAS can reach the addresses in [step 9](#9-create-the-first-trip). The app shows the last weather it got in the meantime. |
 | "Route previews aren't set up on this server yet" | Add `ORS_API_KEY` (Optional settings) and restart the app. |
