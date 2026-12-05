@@ -14,6 +14,8 @@ import { registerSearchRoutes } from './chat/search';
 import { HttpError } from './http/errors';
 import { maskUrl, registerSecurity } from './http/security';
 import { registerLiveRoutes } from './live/routes';
+import { registerMediaDownloadRoutes } from './media/download';
+import { registerMediaRoutes } from './media/routes';
 import { registerMoneyRoutes } from './money/routes';
 import type { PushTransport } from './notifications/push';
 import { registerNotificationRoutes } from './notifications/routes';
@@ -146,6 +148,8 @@ export async function buildApp(
     registerAssetRoutes(api, s);
     registerSearchRoutes(api, s);
     registerUploadRoutes(api, s);
+    registerMediaRoutes(api, s);
+    registerMediaDownloadRoutes(api, s);
   });
 
   const webDir = s.config.webDir;

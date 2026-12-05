@@ -1,4 +1,6 @@
 import { mediaJob, voiceJob } from './chat/media';
+import { mediaPhotosJob, mediaVideosJob } from './media/jobs';
+import { mediaDigestJob, runMediaMaintenance } from './media/maintenance';
 import { dropOrphanPreviews, retryPendingPreviews } from './chat/previews';
 import { endExpiredLocations } from './chat/repo';
 import { eraseChatTrash } from './chat/trash';
@@ -39,6 +41,8 @@ export function runMaintenance(s: Services): void {
   // waiting when the server stopped mid-fetch.
   dropOrphanPreviews(s);
   retryPendingPreviews(s);
+  // Media: the 30-day trash, deleted comments and dropped duplicates.
+  runMediaMaintenance(s);
 }
 
 /**
@@ -63,4 +67,9 @@ export function registerJobs(s: Services): void {
   // few minutes in case a kick was missed (a restart mid-way, a failure to try again).
   s.jobs.register(mediaJob(s));
   s.jobs.register(voiceJob(s));
+  // Media: photos (and chat items' thumbnails) and uploaded videos, each in its own lane, and
+  // the daily digest of new photos and videos.
+  s.jobs.register(mediaPhotosJob(s));
+  s.jobs.register(mediaVideosJob(s));
+  s.jobs.register(mediaDigestJob(s));
 }

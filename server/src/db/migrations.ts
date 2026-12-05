@@ -673,4 +673,170 @@ export const migrations: Migration[] = [
       UPDATE messages SET about_trip = trip_id WHERE trip_id IS NOT NULL;
     `,
   },
+  {
+    version: 7,
+    name: 'media',
+    sql: /* sql */ `
+      -- Media (requirements §7; design/briefs/MEDIA-BUILD.md). One row per photo or video in a
+      -- trip's Media: uploaded full quality (source 'upload', the original kept), or a chat
+      -- photo or video sent with "Also add to Media" (source 'chat', showing the message's own
+      -- files). taken_at orders the timeline (capture time, else the file's time, else upload).
+      CREATE TABLE media_items (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        uploader_id TEXT NOT NULL REFERENCES users(id),
+        type TEXT NOT NULL CHECK (type IN ('photo', 'video')),
+        source TEXT NOT NULL CHECK (source IN ('upload', 'chat')),
+        message_id TEXT REFERENCES messages(id),
+        attachment_id TEXT,
+        upload_id TEXT,
+        -- processing until the thumbnails (and a video's streams) are made; duplicate: the same
+        -- bytes were already in this trip (the item and its upload are then dropped).
+        status TEXT NOT NULL CHECK (status IN ('processing', 'ready', 'failed', 'duplicate')),
+        duplicate_of TEXT REFERENCES media_items(id),
+        tries INTEGER NOT NULL DEFAULT 0,
+        original_file_id TEXT REFERENCES files(id),
+        original_name TEXT NOT NULL DEFAULT '',
+        original_mime TEXT NOT NULL DEFAULT '',
+        original_size INTEGER NOT NULL DEFAULT 0,
+        -- SHA-256 of the original (hex), for "already uploaded by …".
+        sha256 TEXT,
+        -- As shown (rotation applied).
+        width INTEGER,
+        height INTEGER,
+        duration_ms INTEGER,
+        -- A photo's average colour (#rrggbb): the trip's accent when it's the cover.
+        accent TEXT,
+        taken_at INTEGER NOT NULL,
+        taken_source TEXT NOT NULL CHECK (taken_source IN ('camera', 'file', 'upload', 'chat')),
+        -- The phone's File.lastModified, a hint when the photo itself has no date.
+        client_modified_at INTEGER,
+        caption TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        -- When it first became ready: the Media badge and the daily digest count from here.
+        ready_at INTEGER,
+        updated_at INTEGER NOT NULL,
+        -- Hidden: only the uploader and admins still see it.
+        hidden_at INTEGER,
+        hidden_by TEXT REFERENCES users(id),
+        -- Deleted: the 30-day trash, then erased (the row and its own files go).
+        deleted_at INTEGER,
+        deleted_by TEXT REFERENCES users(id)
+      ) STRICT;
+      CREATE INDEX media_trip ON media_items(trip_id, taken_at);
+      CREATE INDEX media_ready ON media_items(ready_at);
+      CREATE INDEX media_hash ON media_items(trip_id, sha256);
+      CREATE INDEX media_uploader ON media_items(uploader_id);
+      CREATE UNIQUE INDEX media_upload ON media_items(upload_id) WHERE upload_id IS NOT NULL;
+      CREATE UNIQUE INDEX media_chat ON media_items(attachment_id) WHERE attachment_id IS NOT NULL;
+
+      -- Stored files an item shows, so a file is served to people who can see the item.
+      -- owned = 1: Media's own (erased with the item); 0: a chat message's file (the chat's).
+      CREATE TABLE media_files (
+        file_id TEXT NOT NULL REFERENCES files(id),
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        role TEXT NOT NULL CHECK (role IN ('original', 'thumb', 'display', 'poster', 'video', 'rendition')),
+        owned INTEGER NOT NULL CHECK (owned IN (0, 1)),
+        PRIMARY KEY (file_id, media_id)
+      ) STRICT;
+      CREATE INDEX media_files_media ON media_files(media_id);
+
+      -- A video's HLS streams: one fMP4 file per size (init and segments, by byte range) and
+      -- its playlist, with {{FILE}} where the file's address goes.
+      CREATE TABLE media_renditions (
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        -- The short side: 360, 720 or 1080.
+        label INTEGER NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        bandwidth INTEGER NOT NULL,
+        codecs TEXT NOT NULL,
+        file_id TEXT NOT NULL REFERENCES files(id),
+        playlist TEXT NOT NULL,
+        PRIMARY KEY (media_id, label)
+      ) STRICT;
+
+      -- People in a photo or video.
+      CREATE TABLE media_tags (
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        tagged_by TEXT REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (media_id, user_id)
+      ) STRICT;
+      CREATE INDEX media_tags_user ON media_tags(user_id);
+
+      -- Hashtags, stored without the # and in lower case.
+      CREATE TABLE media_hashtags (
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        tag TEXT NOT NULL,
+        PRIMARY KEY (media_id, tag)
+      ) STRICT;
+      CREATE INDEX media_hashtags_tag ON media_hashtags(tag);
+
+      -- Favorites (a star) build the Best of album.
+      CREATE TABLE media_favorites (
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (media_id, user_id)
+      ) STRICT;
+
+      CREATE TABLE media_reactions (
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        emoji TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (media_id, user_id, emoji)
+      ) STRICT;
+
+      CREATE TABLE media_comments (
+        id TEXT PRIMARY KEY,
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        author_id TEXT NOT NULL REFERENCES users(id),
+        body TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        -- Deleted comments can be restored (Undo) and are erased after 30 days.
+        deleted_at INTEGER,
+        deleted_by TEXT REFERENCES users(id)
+      ) STRICT;
+      CREATE INDEX media_comments_item ON media_comments(media_id, created_at);
+
+      -- Private take-down requests, seen only by the requester, the uploader and admins.
+      CREATE TABLE media_takedowns (
+        id TEXT PRIMARY KEY,
+        media_id TEXT NOT NULL REFERENCES media_items(id),
+        requester_id TEXT NOT NULL REFERENCES users(id),
+        reason TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        resolved_at INTEGER,
+        resolved_by TEXT REFERENCES users(id),
+        outcome TEXT CHECK (outcome IN ('hidden', 'deleted', 'kept'))
+      ) STRICT;
+      CREATE INDEX media_takedowns_item ON media_takedowns(media_id);
+      CREATE UNIQUE INDEX media_takedowns_open ON media_takedowns(media_id, requester_id) WHERE resolved_at IS NULL;
+
+      -- When each person last opened Media (the badge counts what's ready since) and got the
+      -- daily digest. No row: since they joined.
+      CREATE TABLE media_members (
+        user_id TEXT PRIMARY KEY REFERENCES users(id),
+        seen_at INTEGER NOT NULL DEFAULT 0,
+        digest_at INTEGER
+      ) STRICT;
+
+      -- Media uploads name their trip and keep the file's name (for downloads).
+      ALTER TABLE uploads ADD COLUMN trip_id TEXT;
+      ALTER TABLE uploads ADD COLUMN name TEXT;
+
+      -- A cover picked from Media (it can't be deleted while it's the cover).
+      ALTER TABLE trips ADD COLUMN cover_media_id TEXT;
+
+      -- Search (requirements §4): captions, hashtags and the names of people tagged.
+      CREATE VIRTUAL TABLE media_search USING fts5(
+        text,
+        media_id UNINDEXED,
+        tokenize = 'unicode61 remove_diacritics 2'
+      );
+    `,
+  },
 ];

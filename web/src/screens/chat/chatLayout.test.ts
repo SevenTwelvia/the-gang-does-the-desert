@@ -163,6 +163,7 @@ describe('the message list layout', () => {
       durationMs: 42_000,
       caption: 'Dust wall incoming',
       addToMedia: true,
+      mediaId: null,
     };
     expect(messageSummary(msg({ id: 'a', kind: 'media', text: '', attachments: [video] }))).toBe(
       'Video · Dust wall incoming',

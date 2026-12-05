@@ -198,7 +198,12 @@ export interface AppNotification {
     | 'money_due'
     | 'money_last_call'
     | 'money_debt'
-    | 'money_confirm_nudge';
+    | 'money_confirm_nudge'
+    | 'media_digest'
+    | 'media_comment'
+    | 'media_tagged'
+    | 'media_takedown'
+    | 'media_takedown_done';
   createdAt: number;
   readAt: number | null;
   data: Record<string, unknown>;

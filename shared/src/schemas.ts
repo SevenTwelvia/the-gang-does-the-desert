@@ -33,6 +33,15 @@ import {
   checkMessageText,
 } from './chat';
 import { daysBetween, isDate } from './dates';
+import {
+  HASHTAGS_PER_ITEM_MAX,
+  HASHTAG_MAX,
+  MEDIA_ZIP_PICK_MAX,
+  TAGS_PER_ITEM_MAX,
+  checkCaption,
+  checkMediaComment,
+  checkTakedownReason,
+} from './media';
 import { ORGANIZERS_MAX, ORGANIZERS_MIN, TRIP_DAYS_MAX, inUS, round } from './trips';
 import {
   checkDescription,
@@ -542,9 +551,13 @@ export const assetQuerySchema = z.object({
 });
 
 export const createUploadSchema = z.object({
-  purpose: z.enum(['chat', 'voice']),
+  purpose: z.enum(['chat', 'voice', 'media']),
   mime: z.string().max(100),
   size: z.number().int().min(1),
+  /** Media uploads: the trip it goes to (the uploader must be able to upload there). */
+  tripId: id.optional(),
+  /** Media uploads: the file's name, kept for downloads. */
+  name: z.string().max(255).optional(),
   /** Pictures and videos: their size and length, from the phone. */
   width: z.number().int().min(1).max(20_000).optional(),
   height: z.number().int().min(1).max(20_000).optional(),
@@ -559,8 +572,66 @@ export const uploadPieceQuerySchema = z.object({ offset: z.coerce.number().int()
 
 export const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(100),
-  kind: z.enum(['all', 'chat', 'money', 'people']).default('all'),
+  kind: z.enum(['all', 'chat', 'money', 'people', 'media']).default('all'),
 });
 
 /** Admins move the guest chat window's last day (null: back to a week after the trip). */
 export const guestChatEndSchema = z.object({ guestChatEnd: dateSchema.nullable() });
+
+// ---- Media (design/briefs/MEDIA-BUILD.md) ----
+
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+const hashtagList = z
+  .array(z.string().max(HASHTAG_MAX + 2))
+  .max(HASHTAGS_PER_ITEM_MAX)
+  .default([]);
+export const captionSchema = fromCheck(checkCaption);
+
+export const mediaQuerySchema = z.object({ trip: id.optional() });
+export const mediaCheckSchema = z.object({
+  tripId: id,
+  hashes: z.array(sha256).min(1).max(200),
+});
+/** A finished upload becomes a Media item (one per upload; repeating it returns the same). */
+export const createMediaSchema = z.object({
+  tripId: id,
+  uploadId: id,
+  caption: captionSchema.default(''),
+  tags: z.array(id).max(TAGS_PER_ITEM_MAX).default([]),
+  hashtags: hashtagList,
+  /** The phone's File.lastModified: a hint when the file has no capture date. */
+  lastModified: z.number().int().positive().optional(),
+  /** The phone's SHA-256 of the file, when it worked one out. */
+  sha256: sha256.optional(),
+});
+export const editMediaSchema = z.object({
+  caption: captionSchema.optional(),
+  hashtags: hashtagList.optional(),
+});
+export const mediaTagSchema = z.object({ userId: id, on: z.boolean() });
+export const mediaFavoriteSchema = z.object({ on: z.boolean() });
+export const mediaHiddenSchema = z.object({ hidden: z.boolean() });
+export const mediaCommentSchema = z.object({ body: fromCheck(checkMediaComment) });
+export const takedownSchema = z.object({ reason: fromCheck(checkTakedownReason).default('') });
+export const resolveTakedownSchema = z.object({ outcome: z.literal('kept') });
+export const shareMediaSchema = z.object({
+  clientId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+  text: messageText.default(''),
+});
+export const mediaZipQuerySchema = z.object({
+  trip: id,
+  /** Comma-separated ids; none = the whole trip. */
+  ids: z
+    .string()
+    .max(MEDIA_ZIP_PICK_MAX * 65)
+    .optional()
+    .transform((s) => (s ? s.split(',').filter(Boolean) : [])),
+});
+export const coverFromMediaSchema = z.object({
+  mediaId: id,
+  /** The photo's average colour from the phone; the server prefers the one it worked out. */
+  accent: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+});

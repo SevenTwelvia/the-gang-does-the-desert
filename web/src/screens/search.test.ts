@@ -28,6 +28,7 @@ const NOW = at(29, 9);
 function results(over: Partial<SearchResults> = {}): SearchResults {
   return {
     query: 'tumbleweed',
+    media: [],
     chat: [
       {
         message: msg({

@@ -702,6 +702,8 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
           : null,
       preview: !gone && d.link ? previewOf(previews.get(d.link)) : null,
       system: !gone && d.system ? resolveSystemPost(d.system, (id) => lite(id) ?? undefined) : null,
+      // Filled in by the Media build (wave 1): a Media item shared with "Share to chat".
+      media: null,
       pinned: !gone && pin ? { by: lite(pin.pinned_by), at: pin.pinned_at } : null,
       bookmarked: !gone && bookmarks.has(r.id),
       seenCount:
@@ -749,6 +751,8 @@ function attachmentOf(a: AttachmentRow): ChatAttachment {
     durationMs: a.duration_ms,
     caption: a.caption,
     addToMedia: a.add_to_media === 1,
+    // Filled in by the Media build (wave 1).
+    mediaId: null,
   };
 }
 

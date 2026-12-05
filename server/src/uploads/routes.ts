@@ -38,6 +38,8 @@ export function registerUploadRoutes(app: FastifyInstance, s: Services): void {
     requirePost(chatViewer(s, user));
     const input = parse(createUploadSchema, req.body);
     const mime = baseMime(input.mime);
+    // Media uploads arrive with the Media build (wave 1).
+    if (input.purpose === 'media') throw badRequest('Media uploads aren’t ready yet.');
     const limit = uploadLimit(input.purpose, mime);
     if (typeof limit === 'string') throw badRequest(limit, 'mime');
     if (input.size > limit) throw new HttpError(413, 'bad_request', 'That’s too big to send.');

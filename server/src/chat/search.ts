@@ -109,13 +109,15 @@ export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
     const { q, kind } = parse(searchQuerySchema, req.query);
     const words = searchWords(q);
     // Only symbols (`"*"`, `(`): there's nothing to look for.
-    if (!words.length) return { query: q, chat: [], pools: [], people: [] };
+    if (!words.length) return { query: q, chat: [], pools: [], people: [], media: [] };
     const want = (k: 'chat' | 'money' | 'people') => kind === 'all' || kind === k;
     return {
       query: q,
       chat: want('chat') ? searchChat(s, v, words) : [],
       pools: want('money') ? searchPools(s, v, words) : [],
       people: want('people') ? searchPeople(s, words) : [],
+      // Filled in by the Media build (wave 1).
+      media: [],
     };
   });
 }

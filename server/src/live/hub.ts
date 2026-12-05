@@ -24,7 +24,13 @@ export type LiveEvent =
   /** Someone's read point moved ("Seen by"). */
   | { type: 'chat-read'; userId: string; seq: number }
   /** Custom emoji, stickers or house GIFs were added or removed: pickers and messages reload them. */
-  | { type: 'chat-assets' };
+  | { type: 'chat-assets' }
+  /**
+   * A trip's Media changed (an item added, ready, edited, hidden, deleted or restored; a
+   * favorite, comment, tag, reaction or take-down): Media screens, the badge and Home refetch.
+   * Only people who can see that trip get it.
+   */
+  | { type: 'media-changed'; tripId: string };
 
 /** One open app. `viewing` is set while the chat (or a thread) is on its screen. */
 export interface LiveConnection {

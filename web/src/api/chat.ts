@@ -243,6 +243,7 @@ export function pendingMessage(item: OutboxItem, me: PersonLite): ChatMessage {
     reactions: [],
     attachments: [],
     voice: null,
+    media: null,
     gif: null,
     sticker: null,
     poll: null,
