@@ -97,7 +97,8 @@ export function MediaDropZone({
 
   return (
     <div
-      className={cx('drop-zone', overlay === 'box' && 'drop-zone-box', className)}
+      // Not chat.css's .drop-zone (the chat's own overlay, which takes no clicks).
+      className={cx('media-drop', overlay === 'box' && 'media-drop-box', className)}
       onDragEnter={enter}
       onDragOver={(e) => {
         if (!hasFiles(e)) return;

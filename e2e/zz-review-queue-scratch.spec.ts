@@ -202,15 +202,7 @@ test('home, desktop drop, trip setup, profile, search, chat', async () => {
   await p.locator('.drop-note').getByRole('button', { name: 'Change trip' }).click();
   await p.waitForTimeout(12_000);
   await shot(p, 'h8-sheet', false);
-  console.log('DIALOGS', await p.evaluate(() => [...document.querySelectorAll('dialog')].map((d) => `${d.open} ${d.getAttribute('aria-label') ?? d.textContent?.slice(0, 40)} ${JSON.stringify(d.getBoundingClientRect())}`).join('\n')));
   const mb = p.getByRole('dialog', { name: 'Upload these to' }).getByRole('button', { name: /Mirage/ });
-  const box = (await mb.boundingBox())!;
-  console.log('HIT', await p.evaluate(({ x, y }) => {
-    const el = document.querySelector('dialog[open] button.row') ?? document.elementFromPoint(x, y);
-    let chain = '';
-    for (let e: Element | null = el; e; e = e.parentElement) chain += `${e.tagName}.${e.className} ${getComputedStyle(e).pointerEvents} ${e.hasAttribute('inert')}\n`;
-    return chain;
-  }, { x: box.x + box.width / 2, y: box.y + box.height / 2 }));
   await mb.click({ timeout: 5000 });
   await expect(p.getByText(/2 added to the upload queue for .*Mirage/)).toBeVisible();
   await p.waitForTimeout(15_000);
