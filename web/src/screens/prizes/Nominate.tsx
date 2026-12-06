@@ -26,7 +26,7 @@ import { categoryChanged, prizesApi, type NomineeInput } from '../../api/prizes'
 import { Sheet } from '../../components/Sheet';
 import { Button, FormError, cx } from '../../components/ui';
 import { useToast } from '../../session';
-import { MediaPicker, MessagePicker, PeoplePicker } from './pickers';
+import { MediaPicker, MessagePicker, PeoplePicker, radioKeys, radioTabIndex } from './pickers';
 
 const KINDS: ReadonlyArray<{ kind: NomineeKind; label: string; icon: typeof User }> = [
   { kind: 'person', label: 'Person', icon: User },
@@ -185,13 +185,24 @@ function NominateForm({
         <span aria-hidden="true">{category.emoji}</span> {category.name}
       </p>
       {kinds.length > 1 ? (
-        <div role="radiogroup" aria-label="What kind of nominee" id={kindsId} className="pz-kinds">
-          {kinds.map(({ kind: k, label, icon: Icon }) => (
+        <div
+          role="radiogroup"
+          aria-label="What kind of nominee"
+          id={kindsId}
+          className="pz-kinds"
+          onKeyDown={radioKeys}
+        >
+          {kinds.map(({ kind: k, label, icon: Icon }, i) => (
             <button
               key={k}
               type="button"
               role="radio"
               aria-checked={kind === k}
+              tabIndex={radioTabIndex(
+                kind === k,
+                i === 0,
+                kinds.some((x) => x.kind === kind),
+              )}
               className={cx('pz-kind', kind === k && 'is-on')}
               onClick={() => pickKind(k)}
             >

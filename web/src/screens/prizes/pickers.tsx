@@ -1,8 +1,9 @@
 // The pickers the nominate and evidence sheets share (mockup Prizes-Nominate): people going as
 // chips (yourself shown but disabled), this trip's photos and videos as a grid, and chat
-// messages with a search. They pick one (radio) or several (pressed buttons).
+// messages with a search. They pick one (a radio group: one tab stop, arrow keys move) or several
+// (pressed buttons).
 
-import { useId, useState } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import { Check, Search } from 'lucide-react';
 import type { PersonLite, PrizeMediaRef, PrizeMessageRef } from '@dg/shared/client';
@@ -14,6 +15,41 @@ import { useMe } from '../../session';
 import { clipLength, writtenLabel } from './text';
 
 type Purpose = 'nominate' | 'evidence';
+
+const RADIO_KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+
+/**
+ * The radio keys for a single-pick group of `role="radio"` buttons (WAI-ARIA radio group): the
+ * arrows move to the next or previous option (wrapping), Home and End to the first and last,
+ * and moving picks it, as a tap does. Disabled options (the viewer's own chip) are skipped. Put
+ * it on the radiogroup; with `radioTabIndex` the group is one tab stop.
+ */
+export function radioKeys(e: KeyboardEvent<HTMLElement>): void {
+  if (!RADIO_KEYS.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+  const options = [
+    ...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not([aria-disabled="true"])'),
+  ];
+  const at = options.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const n = options.length;
+  const to =
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? n - 1
+        : e.key === 'ArrowRight' || e.key === 'ArrowDown'
+          ? (at + 1) % n
+          : (at - 1 + n) % n;
+  const next = options[to]!;
+  next.focus();
+  if (next.getAttribute('aria-checked') !== 'true') next.click();
+}
+
+/** A radio group's one tab stop: the picked option, or the first when none is picked. */
+export function radioTabIndex(on: boolean, first: boolean, anyOn: boolean): 0 | -1 {
+  return on || (first && !anyOn) ? 0 : -1;
+}
 
 /** People going: one (a person) or several (a team). The viewer shows, disabled. */
 export function PeoplePicker({
@@ -39,15 +75,22 @@ export function PeoplePicker({
     multi
       ? onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
       : onChange([id]);
+  const anyOn = others.some((p) => value.includes(p.id));
   return (
     <div className="stack-sm">
-      <div role={multi ? 'group' : 'radiogroup'} aria-labelledby={labelId} className="pz-chips">
-        {others.map((p) => (
+      <div
+        role={multi ? 'group' : 'radiogroup'}
+        aria-labelledby={labelId}
+        className="pz-chips"
+        onKeyDown={multi ? undefined : radioKeys}
+      >
+        {others.map((p, i) => (
           <PersonChip
             key={p.id}
             p={p}
             on={value.includes(p.id)}
             multi={multi}
+            tabIndex={multi ? undefined : radioTabIndex(value.includes(p.id), i === 0, anyOn)}
             onTap={() => toggle(p.id)}
           />
         ))}
@@ -75,16 +118,19 @@ function PersonChip({
   p,
   on,
   multi,
+  tabIndex,
   onTap,
 }: {
   p: PersonLite;
   on: boolean;
   multi: boolean;
+  tabIndex?: number;
   onTap: () => void;
 }) {
   return (
     <button
       type="button"
+      tabIndex={tabIndex}
       role={multi ? undefined : 'radio'}
       aria-checked={multi ? undefined : on}
       aria-pressed={multi ? on : undefined}
@@ -139,10 +185,16 @@ export function MediaPicker({
     );
   };
   const picked = items.filter((m) => value.includes(m.id));
+  const anyOn = picked.length > 0;
   return (
     <div className="stack-sm">
-      <div role={multi ? 'group' : 'radiogroup'} aria-labelledby={labelId} className="pz-grid">
-        {items.map((m) => {
+      <div
+        role={multi ? 'group' : 'radiogroup'}
+        aria-labelledby={labelId}
+        className="pz-grid"
+        onKeyDown={multi ? undefined : radioKeys}
+      >
+        {items.map((m, i) => {
           const on = value.includes(m.id);
           const what = m.caption || (m.type === 'video' ? 'Video' : 'Photo');
           const len = m.type === 'video' ? `, video ${clipLength(m.durationMs)}` : '';
@@ -150,6 +202,7 @@ export function MediaPicker({
             <button
               key={m.id}
               type="button"
+              tabIndex={multi ? undefined : radioTabIndex(on, i === 0, anyOn)}
               role={multi ? undefined : 'radio'}
               aria-checked={multi ? undefined : on}
               aria-pressed={multi ? on : undefined}
@@ -223,6 +276,7 @@ export function MessagePicker({
     onChange(next, picked);
   };
   const rows = [...kept.filter((k) => !shown.some((s) => s.id === k.id)), ...shown];
+  const anyOn = rows.some((r) => value.includes(r.id));
   return (
     <div className="stack-sm">
       <div className="search-field pz-search">
@@ -250,13 +304,19 @@ export function MessagePicker({
               : 'No messages since voting opened yet.'}
         </p>
       ) : (
-        <div role={multi ? 'group' : 'radiogroup'} aria-labelledby={labelId} className="pz-msgs">
-          {rows.map((m) => {
+        <div
+          role={multi ? 'group' : 'radiogroup'}
+          aria-labelledby={labelId}
+          className="pz-msgs"
+          onKeyDown={multi ? undefined : radioKeys}
+        >
+          {rows.map((m, i) => {
             const on = value.includes(m.id);
             return (
               <button
                 key={m.id}
                 type="button"
+                tabIndex={multi ? undefined : radioTabIndex(on, i === 0, anyOn)}
                 role={multi ? undefined : 'radio'}
                 aria-checked={multi ? undefined : on}
                 aria-pressed={multi ? on : undefined}

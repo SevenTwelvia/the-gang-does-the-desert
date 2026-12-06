@@ -5,18 +5,19 @@ import type { Services } from '../services';
 import { tripAudience } from '../trips/alerts';
 import { dates, tz, type TripRow } from '../trips/repo';
 import { prizeTrip, type PrizeTrip } from './access';
+import { prizesChanged } from './events';
 import { closesLabel, closesShort, markSent, notifyPrize } from './notify';
 import { turnout } from './repo';
 import { purgeTvSessions } from './tv';
 
 // The prize-reminders job (hourly, the light lane, like trip-reminders): the Desert Olympics
 // opening (an alert to everyone going and a chat post, at 9 AM camp time on the trip's first
-// day), the closing-day post (9 AM on the day voting closes, if it closes after 9), and the
-// post once voting has closed (within the hour). Each goes out once: alerts through prize_sent,
-// posts through postSystemOnce keys, and the closing and closed keys carry the close time, so a
-// moved close gets its own. Nothing here names a pick, a count per nominee or a winner. There's
-// no reminder to people who haven't voted (nudging non-voters wasn't chosen): the badge is the
-// nudge.
+// day), the closing-day post (9 AM on the day voting closes, if it closes after 9 on a later
+// day than the first), and the post once voting has closed (within the hour). Each goes out
+// once: alerts through prize_sent, posts through postSystemOnce keys, and the closing and
+// closed keys carry the close time, so a moved close gets its own. Nothing here names a pick, a
+// count per nominee or a winner. There's no reminder to people who haven't voted (nudging
+// non-voters wasn't chosen): the badge is the nudge.
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -43,6 +44,15 @@ function remindTrip(s: Services, trip: TripRow, pt: PrizeTrip): void {
   // Only before a ceremony: once it starts, its own post and alerts say what's happening.
   if (pt.status !== 'none' || pt.categoryCount === 0) return;
   const label = closesLabel(pt.closesAt, zone);
+
+  // Voting opens and closes by the clock: open apps that missed the moment (the badge, Home)
+  // refetch, once per crossing (a moved close is its own).
+  if (now >= pt.opensAt && now < pt.closesAt && markSent(s, `prizes-phase:open:${trip.id}`)) {
+    prizesChanged(s, trip.id);
+  }
+  if (now >= pt.closesAt && markSent(s, `prizes-phase:closed:${trip.id}:${pt.closesAt}`)) {
+    prizesChanged(s, trip.id);
+  }
 
   const opening = zonedTime(dates(trip).startDate, PRIZE_MORNING_MINUTES, zone);
   if (now >= opening && now < pt.closesAt) {
@@ -77,9 +87,11 @@ function remindTrip(s: Services, trip: TripRow, pt: PrizeTrip): void {
   }
 
   // The closing day's morning, only if voting is still open then (a close before 9 AM has no
-  // morning to warn in).
+  // morning to warn in), and not when it closes on the trip's first day (a 1- or 2-day trip):
+  // that morning is the opening post's, which already says when voting closes.
   const closingMorning = zonedTime(zonedParts(pt.closesAt, zone).date, PRIZE_MORNING_MINUTES, zone);
   if (
+    closingMorning > opening &&
     pt.closesAt > closingMorning &&
     now >= closingMorning &&
     now >= pt.opensAt &&
@@ -101,15 +113,24 @@ function remindTrip(s: Services, trip: TripRow, pt: PrizeTrip): void {
     );
   }
 
-  // Closed: within the hour (a server that was down longer than a day lets it go).
-  if (now >= pt.closesAt && now >= pt.opensAt && now < pt.closesAt + DAY) {
-    postSystemSafely(
-      s,
-      { type: 'prizes_closed', tripId: trip.id, year },
-      trip.id,
-      `prizes:closed:${trip.id}:${pt.closesAt}`,
-    );
-  }
+  // Closed: within the hour.
+  postClosed(s, trip, pt);
+}
+
+/**
+ * The "voting closed" post, once per close, within a day of it (a server that was down longer
+ * than a day lets it go). The job sends it within the hour; starting the ceremony or revealing
+ * every result sends it first if the job hasn't yet, so the chat never skips it.
+ */
+export function postClosed(s: Services, trip: TripRow, pt: PrizeTrip): void {
+  const { now } = pt;
+  if (now < pt.opensAt || now < pt.closesAt || now >= pt.closesAt + DAY) return;
+  postSystemSafely(
+    s,
+    { type: 'prizes_closed', tripId: trip.id, year: yearOf(trip) },
+    trip.id,
+    `prizes:closed:${trip.id}:${pt.closesAt}`,
+  );
 }
 
 export function sendPrizeReminders(s: Services): void {

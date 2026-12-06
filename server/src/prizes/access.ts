@@ -9,15 +9,7 @@ import { chatViewer, type Viewer } from '../chat/access';
 import type { DB } from '../db';
 import { forbidden, notFound } from '../http/errors';
 import type { Services } from '../services';
-import {
-  canEditTrip,
-  canSeeTrip,
-  currentTrip,
-  dates,
-  getTrip,
-  visibleTrips,
-  type TripRow,
-} from '../trips/repo';
+import { canEditTrip, canSeeTrip, dates, getTrip, visibleTrips, type TripRow } from '../trips/repo';
 import type { UserRow } from '../users/repo';
 
 /**
@@ -190,14 +182,33 @@ export function requireTrip(s: Services, v: PrizeViewer, tripId: string): TripRo
   return trip;
 }
 
-/** The trip asked for, else the current trip (or the newest the viewer can see). */
+/**
+ * The trip Prizes is about when none is named (the badge, Prizes, the ceremony, nominating a
+ * message): the newest trip the viewer can see, unless the one before it still has voting open,
+ * voting closed with nominees and no ceremony yet, or a live ceremony (the next trip can be
+ * created before the last one's prizes are done). A trip that closed with no nominees has no
+ * ceremony coming, so it doesn't hold the next one back. Undefined: no trip they can see.
+ */
+export function prizesTrip(s: Pick<Services, 'db'>, v: PrizeViewer): TripRow | undefined {
+  const list = visibleTrips(s.db, v.user, v.now);
+  const pending = list.slice(0, 2).find((t) => {
+    const phase = prizeTrip(s, t, v.now).phase;
+    if (phase === 'voting' || phase === 'live') return true;
+    // Closed with no nominee anywhere: nothing to reveal, so no ceremony is coming.
+    return phase === 'closed' && hasNominees(s.db, t.id);
+  });
+  return pending ?? list[0];
+}
+
+/** Some category of the trip has a nominee (its ceremony has something to reveal). */
+function hasNominees(db: DB, tripId: string): boolean {
+  return !!db.prepare('SELECT 1 FROM prize_nominees WHERE trip_id = ? LIMIT 1').get(tripId);
+}
+
+/** The trip asked for, else the one Prizes is about now (prizesTrip). */
 export function tripFor(s: Services, v: PrizeViewer, tripId: string | undefined): TripRow {
   if (tripId) return requireTrip(s, v, tripId);
-  const current = currentTrip(s.db);
-  const trip =
-    current && canSeeTrip(s.db, v.user, current, v.now)
-      ? current
-      : visibleTrips(s.db, v.user, v.now)[0];
+  const trip = prizesTrip(s, v);
   if (!trip) throw notFound('There’s no trip yet.');
   return trip;
 }
@@ -249,3 +260,4 @@ export function messagesInPrizes(db: DB, ids: string[]): Map<string, 'message' |
 }
 
 export const MESSAGE_IN_USE = 'Nominated for a prize: it can’t be edited or unsent';
+export const TRANSCRIPT_IN_USE = 'Nominated for a prize: its transcript can’t be deleted';

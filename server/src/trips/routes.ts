@@ -42,7 +42,7 @@ import { mediaChanged } from '../media/events';
 import { eraseMediaItems } from '../media/repo';
 import { homeMedia } from '../media/routes';
 import { homeMoney, loadMoney, poolFileIds, poolFileTrip } from '../money/repo';
-import { getCeremony, prizeViewer, type PrizeTripRow } from '../prizes/access';
+import { getCeremony, prizesTrip, prizeViewer, type PrizeTripRow } from '../prizes/access';
 import { prizesChanged } from '../prizes/events';
 import { closeText } from '../prizes/notify';
 import { copyCategories, deleteTripPrizes, homePrizes, setupVoting } from '../prizes/repo';
@@ -165,6 +165,22 @@ function votingCloseAfterDates(
   };
 }
 
+/**
+ * Home's Prizes part: the current trip's, except before a trip, when the last trip's prizes may
+ * still be pending (prizesTrip: the next trip can be created before its ceremony). During and
+ * after a trip it's always that trip's.
+ */
+function homePrizesFor(
+  s: Services,
+  user: UserRow,
+  current: TripRow,
+  status: ReturnType<typeof tripStatus>,
+) {
+  const v = prizeViewer(s, user);
+  const trip = status === 'upcoming' ? (prizesTrip(s, v) ?? current) : current;
+  return homePrizes(s, v, trip);
+}
+
 export function registerTripRoutes(app: FastifyInstance, s: Services): void {
   const changed = () => s.hub.broadcast({ type: 'trips-changed' });
 
@@ -198,8 +214,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       // The card is shown before and after the trip; the Money tab's badge always.
       money: homeMoney(s.db, user, trips, now),
       media: homeMedia(s, user, current),
-      // Vote (during), "Ceremony is live", the winners strip (after).
-      prizes: user.status === 'active' ? homePrizes(s, prizeViewer(s, user), current) : null,
+      // Vote (during), "Ceremony is live", the winners strip (after). Before the next trip, the
+      // last trip's while its prizes are still pending (voting, closed, a live ceremony).
+      prizes: user.status === 'active' ? homePrizesFor(s, user, current, status) : null,
     };
   });
 
@@ -340,6 +357,18 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       const end = input.endDate ?? t.end_date;
       if (start !== t.start_date || end !== t.end_date) {
         if (end < start) throw badRequest('The trip ends before it starts.', 'endDate');
+        // Once a trip starts it stays for good (requirements §3): its dates can't move it back
+        // before its start, which would reopen deleting it and Prizes' setup over live data.
+        if (
+          tripStatus(dates(t), now) !== 'upcoming' &&
+          tripStatus(dates({ ...t, start_date: start, end_date: end }), now) === 'upcoming'
+        ) {
+          throw new HttpError(
+            409,
+            'conflict',
+            'Trips that have started can’t be moved into the future.',
+          );
+        }
         checkNoOverlap(s, start, end, t.id);
         changes.push({
           field: 'Dates',
@@ -489,13 +518,14 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       .prepare('SELECT id, message_id FROM media_items WHERE trip_id = ?')
       .all(trip.id) as { id: string; message_id: string | null }[];
     tx(s.db, () => {
+      // Its Desert Olympics go first: they point at the trip, and a photo still used in Prizes
+      // would be kept as a trace instead of erased (and then hold the trip in place).
+      deleteTripPrizes(s.db, trip.id);
       eraseMediaItems(
         s,
         media.map((m) => m.id),
       );
       const left = getTrip(s.db, trip.id)!;
-      // Its Desert Olympics go first (they point at the trip).
-      deleteTripPrizes(s.db, trip.id);
       // Its pools go with it (their rows by cascade); their receipts and photos are files.
       const poolFiles = poolFileIds(s.db, { tripId: trip.id });
       s.db.prepare('DELETE FROM trips WHERE id = ?').run(trip.id);

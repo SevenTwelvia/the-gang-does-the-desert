@@ -372,10 +372,13 @@ export function MessageContent({ m, pending = false }: { m: ChatMessage; pending
 /** The crown after a reigning winner's nickname ("Drunk King 2027"), until the next ceremony. */
 export function ReignCrown({ userId }: { userId: string | undefined }) {
   const ui = useChatUi();
-  const reign = userId ? ui.state?.reigning.find((r) => r.userId === userId) : undefined;
-  if (!reign) return null;
+  const titles = userId
+    ? (ui.state?.reigning ?? []).filter((r) => r.userId === userId).map((r) => r.title)
+    : [];
+  if (!titles.length) return null;
+  const label = titles.join(', ');
   return (
-    <span className="msg-crown" role="img" aria-label={reign.title} title={reign.title}>
+    <span className="msg-crown" role="img" aria-label={label} title={label}>
       <Crown size={14} aria-hidden="true" />
     </span>
   );

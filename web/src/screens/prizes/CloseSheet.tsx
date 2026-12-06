@@ -8,6 +8,7 @@ import { defaultVotingClose, latestVotingClose, type PrizesView } from '@dg/shar
 import { errorMessage } from '../../api/client';
 import { prizesApi, viewChanged } from '../../api/prizes';
 import { serverNow } from '../../api/queries';
+import { useNow } from '../../session';
 import { Sheet } from '../../components/Sheet';
 import { Button, FormError } from '../../components/ui';
 import { useToast } from '../../session';
@@ -55,6 +56,9 @@ function CloseForm({
 
   const latest = latestVotingClose(view.trip);
   const fallback = defaultVotingClose(view.trip);
+  // Once the usual close has passed, "Back to 10 PM" would only close voting: "Close voting now"
+  // says that plainly.
+  const now = useNow();
   const open = view.phase === 'voting';
   const at = (ms: number) => `${campDay(ms, tz)} at ${campClock(ms, tz, true)}`;
 
@@ -147,7 +151,7 @@ function CloseForm({
           Close voting now
         </Button>
       ) : null}
-      {view.closeMoved ? (
+      {view.closeMoved && fallback > now ? (
         <Button
           variant="quiet"
           busy={busy === 'default'}

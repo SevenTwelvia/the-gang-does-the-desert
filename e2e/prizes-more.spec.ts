@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { startApp, type TestApp } from './support/app';
 import { openActions } from './support/chat';
 import { chatLog, chatMessage, openChat, say, toast } from './support/chatExtras';
-import { makeVideo, uploadApi } from './support/mediaExtras';
+import { favorite, makeVideo, uploadApi } from './support/mediaExtras';
 import { apiStatus, rsvp } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import {
@@ -444,9 +444,19 @@ test('after the trip: Home’s winners strip, Past trip’s Winners tab, and tro
     startDate: addDays(today, -5),
     endDate: addDays(today, -2),
   });
+  const tripYear = addDays(today, -5).slice(0, 4);
+  // Marisol's video won Photo of the Trip; two favorites put it in Best of, where it wears it.
+  const winner = (await categoryView(dusty.page, cat.photo)).nominees[0]!.media!.id;
+  for (const p of [dusty, sam]) await favorite(p.page, winner);
   const { page } = mari;
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
+  const homeBest = page.getByRole('region', { name: `Best of ${tripYear}` });
+  const homeWinner = homeBest.getByRole('link', {
+    name: /Dust devil at dusk, by Marisol\. Photo of the Trip, 2 favorites$/,
+  });
+  await expect(homeWinner).toContainText('Photo of the Trip');
+  await expect(homeBest.getByText('Photo of the Trip')).toHaveCount(1);
   const strip = page.getByRole('region', { name: `${year} winners` });
   await expect(strip).toContainText(/Ceremony \w{3}, \w{3} \d+ · ballots revealed/);
   await expect(strip.getByRole('link', { name: /^Funniest: Marisol/ })).toBeVisible();
@@ -459,8 +469,15 @@ test('after the trip: Home’s winners strip, Past trip’s Winners tab, and tro
   await strip.getByRole('link', { name: 'Hall of Fame' }).click();
   await expect(page).toHaveURL(at('/prizes/hall'));
 
-  // Past trip: the Winners tab.
+  // Past trip: Best of marks the winner too, then the Winners tab.
   await page.goto(`/trips/${tripId}`);
+  await expect(
+    page.getByRole('region', { name: `Best of ${tripYear}` }).getByRole('link', {
+      name: new RegExp(
+        `Dust devil at dusk, by Marisol\\. Photo of the Trip ${tripYear}, 2 favorites$`,
+      ),
+    }),
+  ).toContainText('Photo of the Trip');
   await expect(page.getByLabel('Trip in numbers')).toContainText(/awards\s*4/);
   await pick(page, 'Trip details', 'Winners');
   const tab = page.getByRole('region', { name: '4 awards' });

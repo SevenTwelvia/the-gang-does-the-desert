@@ -6,6 +6,8 @@ import {
   normalizeCode,
   tvJoinSchema,
   type CeremonyView,
+  type PrizeMediaRef,
+  type PrizeNominee,
 } from '@dg/shared';
 import { requireAuth } from '../auth/guards';
 import { sendRanged } from '../chat/files';
@@ -33,6 +35,13 @@ const WRONG_WINDOW = 15 * MINUTE;
 const LOCK_MS = 15 * MINUTE;
 /** Codes made per organizer per hour (each is a fresh way in). */
 const CODES_PER_HOUR = 30;
+/**
+ * TV sign-ins made per hour from one address (a few TVs and their reloads), and per code (a
+ * room of TVs on one code). Each join is a new sign-in row, so a code that got around can't
+ * be used to make them without end.
+ */
+export const TV_JOINS_PER_HOUR = 20;
+const TV_JOINS_PER_CODE = 3 * TV_JOINS_PER_HOUR;
 
 interface TvCodeRow {
   code_hash: string;
@@ -100,15 +109,47 @@ function tvSession(s: Services, req: FastifyRequest): TvSessionRow | null {
 
 const SIGNED_OUT = 'This TV isn’t showing a ceremony. Enter a new code.';
 
+const FILES = '/api/files/';
+
+/**
+ * Every photo a ceremony view shows (the nominees' and their evidence's, the winners' and the
+ * result's), walked by structure: only these fields carry file links. Text people wrote (names,
+ * "for" lines, reasons, quotes, captions) is never read for links.
+ */
+function viewMedia(view: CeremonyView): PrizeMediaRef[] {
+  const out: PrizeMediaRef[] = [];
+  const add = (n: PrizeNominee) => {
+    if (n.media) out.push(n.media);
+    for (const e of n.evidence) if (e.media) out.push(e.media);
+  };
+  view.nominees.forEach(add);
+  view.winners?.forEach(add);
+  view.result?.winners.forEach(add);
+  view.result?.rows.forEach((r) => add(r.nominee));
+  return out;
+}
+
+/** The file ids a ceremony view shows (what a TV on it may load). */
+export function tvFileIds(view: CeremonyView): Set<string> {
+  const ids = new Set<string>();
+  for (const m of viewMedia(view)) {
+    if (m.thumb?.startsWith(FILES)) ids.add(m.thumb.slice(FILES.length));
+  }
+  return ids;
+}
+
 /**
  * The TV's view: the ceremony as nobody in particular sees it (only what's revealed, only what
  * the whole group can see), with its photo links pointed at /api/tv/files.
  */
 function tvView(s: Services, tripId: string): CeremonyView {
   const view = ceremonyView(s, null, getTrip(s.db, tripId)!);
-  return JSON.parse(
-    JSON.stringify(view).replaceAll('"/api/files/', '"/api/tv/files/'),
-  ) as CeremonyView;
+  // The same nominee can turn up more than once (the winners and the result's rows share
+  // objects): rewrite each media ref once.
+  for (const m of new Set(viewMedia(view))) {
+    if (m.thumb?.startsWith(FILES)) m.thumb = `/api/tv/files/${m.thumb.slice(FILES.length)}`;
+  }
+  return view;
 }
 
 /** Drops codes and TV sign-ins that can't be used anymore (the hourly tidy-up). */
@@ -205,6 +246,21 @@ export function registerTvRoutes(app: FastifyInstance, s: Services): void {
         },
       );
     }
+    const joins = `tv-joins:${address}`;
+    const codeJoins = `tv-joins-code:${row.code_hash}`;
+    const over =
+      s.limits.hit(joins, HOUR) > TV_JOINS_PER_HOUR
+        ? joins
+        : s.limits.hit(codeJoins, HOUR) > TV_JOINS_PER_CODE
+          ? codeJoins
+          : null;
+    if (over) {
+      const wait = s.limits.retryAfter(over, HOUR);
+      throw tooMany(
+        'That’s a lot of TVs. Use one that’s already showing, or try again later.',
+        Math.max(1, Math.ceil(wait / 1000)),
+      );
+    }
     const token = randomToken();
     s.db
       .prepare(
@@ -233,11 +289,7 @@ export function registerTvRoutes(app: FastifyInstance, s: Services): void {
     const tv = tvSession(s, req);
     if (!tv) throw notFound();
     const { id } = req.params as { id: string };
-    const shown = new Set(
-      [...JSON.stringify(tvView(s, tv.trip_id)).matchAll(/"\/api\/tv\/files\/([\w-]+)"/g)].map(
-        (m) => m[1],
-      ),
-    );
+    const shown = tvFileIds(ceremonyView(s, null, getTrip(s.db, tv.trip_id)!));
     if (!shown.has(id)) throw notFound();
     return sendRanged(s, req, reply, id);
   });

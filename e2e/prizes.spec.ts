@@ -255,6 +255,32 @@ test('nominees of every kind, through the sheet, with the self rules', async () 
   await expect(me).toHaveAttribute('aria-disabled', 'true');
   await expect(me).toHaveAccessibleName('Marisol, that’s you. You can’t nominate yourself.');
   await expect(sheet.getByText('You can’t nominate yourself, or a team you’re on.')).toBeVisible();
+  // Each radio group is one tab stop; the arrow keys, Home and End move and pick (the "you"
+  // chip is skipped).
+  const kinds = sheet.getByRole('radiogroup', { name: 'What kind of nominee' }).getByRole('radio');
+  await expect(kinds.first()).toHaveAttribute('tabindex', '0');
+  await expect(kinds.nth(1)).toHaveAttribute('tabindex', '-1');
+  await kinds.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(kinds.nth(1)).toBeFocused();
+  await expect(kinds.nth(1)).toHaveAttribute('aria-checked', 'true');
+  await expect(kinds.nth(1)).toHaveAttribute('tabindex', '0');
+  await page.keyboard.press('ArrowLeft');
+  await expect(kinds.first()).toBeFocused();
+  await expect(kinds.first()).toHaveAttribute('aria-checked', 'true');
+  const people = sheet.getByRole('radiogroup', { name: /^Who\?/ }).getByRole('radio');
+  const count = await people.count();
+  await expect(people.nth(count - 1)).toHaveAccessibleName(/that’s you/);
+  await expect(people.first()).toHaveAttribute('tabindex', '0');
+  await expect(people.nth(1)).toHaveAttribute('tabindex', '-1');
+  await people.first().focus();
+  await page.keyboard.press('End');
+  await expect(people.nth(count - 2)).toBeFocused();
+  await expect(people.nth(count - 2)).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(people.first()).toBeFocused();
+  await expect(people.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(people.nth(count - 2)).toHaveAttribute('tabindex', '-1');
   // People going only: Ray isn't, Jess (a guest) is.
   await expect(sheet.getByRole('radio', { name: 'Jess' })).toBeVisible();
   await expect(sheet.getByRole('radio', { name: 'Ray' })).toHaveCount(0);
@@ -488,16 +514,23 @@ test('voting: pick, change, clear and skip; progress and the badge; nobody else�
   await page.getByRole('link', { name: 'Next category' }).click();
   await expect(page.getByRole('heading', { name: KING })).toBeVisible();
   await expect(nomineeRadio(page, /That’s you/)).toBeDisabled();
+  // By keyboard: each button that goes away hands focus to the one that undoes it, not the top
+  // of the page.
   await nomineeRadio(page, /^Marisol/).check();
-  await yourVote.getByRole('button', { name: 'Save vote' }).click();
+  await yourVote.getByRole('button', { name: 'Save vote' }).focus();
+  await page.keyboard.press('Enter');
   await expect(yourVote).toContainText('Saved: Marisol');
-  await yourVote.getByRole('button', { name: 'Clear vote' }).click();
+  await expect(yourVote.getByRole('button', { name: 'Clear vote' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(yourVote.getByRole('button', { name: 'Save vote' })).toBeVisible();
   await expect(yourVote.getByRole('button', { name: 'Clear vote' })).toHaveCount(0);
-  await yourVote.getByRole('button', { name: 'Skip this category' }).click();
+  await expect(yourVote.getByRole('button', { name: 'Skip this category' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(yourVote).toContainText('Skipped this category');
-  await yourVote.getByRole('button', { name: 'Undo skip' }).click();
+  await expect(yourVote.getByRole('button', { name: 'Undo skip' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(yourVote.getByRole('button', { name: 'Save vote' })).toBeVisible();
+  await expect(yourVote.getByRole('button', { name: 'Skip this category' })).toBeFocused();
   await nomineeRadio(page, /^Marisol/).check();
   await yourVote.getByRole('button', { name: 'Save vote' }).click();
   await expect(yourVote).toContainText('Saved: Marisol');
@@ -715,7 +748,8 @@ test('Marisol takes over hosting and runs presenter mode at 1920×1080 with the 
   });
   const { page } = presenter;
   await page.goto(`/prizes/present?trip=${tripId}`);
-  await expect(page.getByRole('heading', { name: KING })).toBeVisible();
+  // In a main landmark, like the TV and the follow-along screen.
+  await expect(page.getByRole('main').getByRole('heading', { name: KING })).toBeVisible();
   await expect(page.getByText('Drumroll…', { exact: true })).toBeVisible();
   await expect(
     page.getByText('Everyone’s phones follow along live', { exact: true }),
@@ -764,6 +798,12 @@ test('a TV joins with the host’s code, refuses a wrong one, and follows by its
   const shown = sheet.locator('.pz-tv-code');
   await expect(shown).toHaveText(/^[0-9A-Z]{6}$/);
   const code = (await shown.textContent())!.trim();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toHaveCount(0);
+  // Walking to the TV, Dusty opens the sheet again: the same code, not a new one to ask for.
+  await dusty.page.getByRole('button', { name: /^Present on TV/ }).click();
+  await expect(sheet.locator('.pz-tv-code')).toHaveText(code);
+  await expect(sheet.getByRole('button', { name: 'Get a TV code' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Done' }).click();
 
   // A fresh browser with nobody signed in.

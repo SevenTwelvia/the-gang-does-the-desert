@@ -23,7 +23,7 @@ import {
   type Reign,
   type Trophy,
 } from '@dg/shared';
-import { canSeeMessage } from '../chat/access';
+import { canSeeMessage, viewerFor, type Viewer } from '../chat/access';
 import { parseData, type MessageRow } from '../chat/repo';
 import type { DB } from '../db';
 import { notFound } from '../http/errors';
@@ -38,7 +38,6 @@ import {
   goingCount,
   toLite,
   tz,
-  visibleTrips,
   type TripRow,
 } from '../trips/repo';
 import type { UserRow } from '../users/repo';
@@ -46,6 +45,7 @@ import { newId } from '../util/crypto';
 import {
   prizeCan,
   prizeTrip,
+  prizesTrip,
   requireTrip,
   revealedCategoryIds,
   votingOpen,
@@ -184,14 +184,30 @@ interface RefData {
   users: Map<string, UserRow>;
   media: Map<string, PrizeMediaRef>;
   messages: Map<string, { row: MessageRow; voice: boolean }>;
+  /**
+   * As the whole group sees it (the TV, the ceremony): the chat views of the trip's guests who
+   * are going (the people in the room with a window), each of whom must see a quoted message.
+   * Null: only the viewer's own view counts.
+   */
+  guests: Viewer[] | null;
 }
 
-/** Media refs for these items, as the viewer sees them (thumb null: "Photo unavailable"). */
+/** How nominee photos are shown: `group` shows only what the whole group sees, whoever asks. */
+export interface ShownTo {
+  group?: boolean;
+}
+
+/**
+ * Media refs for these items, as the viewer sees them (thumb null: "Photo unavailable"), or as
+ * the whole group does (no viewer). With `group` (the ceremony, which a room full of people
+ * watches on the host's screen), only what both the viewer and the whole group see.
+ */
 function mediaRefs(
   s: Pick<Services, 'db'>,
   v: PrizeViewer | null,
   ids: string[],
   users: Map<string, UserRow>,
+  shown: ShownTo = {},
 ): Map<string, PrizeMediaRef> {
   const rows = byIds<MediaRow>(s.db, `SELECT * FROM media_items WHERE id ${IN_IDS}`, ids);
   const files = byIds<{ media_id: string; role: string; file_id: string }>(
@@ -202,7 +218,10 @@ function mediaRefs(
   );
   const out = new Map<string, PrizeMediaRef>();
   for (const r of rows) {
-    const sees = v ? canSeeItem(s, v, r) : groupSees(s.db, r);
+    // As the group sees it, and never more than the viewer may.
+    const sees = v
+      ? canSeeItem(s, v, r) && (!shown.group || groupSees(s.db, r))
+      : groupSees(s.db, r);
     const mine = files.filter((f) => f.media_id === r.id);
     const file =
       mine.find((f) => f.role === 'thumb') ??
@@ -220,22 +239,43 @@ function mediaRefs(
   return out;
 }
 
+/** The chat views of a trip's active guests who are going (whose phones follow the ceremony). */
+function goingGuestViewers(db: DB, tripId: string, now: number): Viewer[] {
+  const rows = db
+    .prepare(
+      `SELECT u.* FROM trip_guests g
+       JOIN users u ON u.id = g.user_id
+       JOIN rsvps r ON r.trip_id = g.trip_id AND r.user_id = g.user_id
+       WHERE g.trip_id = ? AND r.status = 'going' AND u.status = 'active'`,
+    )
+    .all(tripId) as UserRow[];
+  return rows.map((u) => viewerFor(db, u, now));
+}
+
 function loadRefs(
   s: Pick<Services, 'db'>,
   v: PrizeViewer | null,
+  pt: PrizeTrip,
   mediaIds: string[],
   messageIds: string[],
+  shown: ShownTo = {},
 ): RefData {
   const users = peopleById(s.db);
   const msgs = byIds<MessageRow>(s.db, `SELECT * FROM messages WHERE id ${IN_IDS}`, messageIds);
+  const group = !v || !!shown.group;
   return {
     users,
-    media: mediaRefs(s, v, mediaIds, users),
+    media: mediaRefs(s, v, mediaIds, users, shown),
     messages: new Map(msgs.map((m) => [m.id, { row: m, voice: m.kind === 'voice' }])),
+    guests: group && msgs.length ? goingGuestViewers(s.db, pt.row.id, pt.now) : null,
   };
 }
 
-/** A message as Prizes shows it: the words kept when it was used, unless the viewer can't see it. */
+/**
+ * A message as Prizes shows it: the words kept when it was used, unless the viewer can't see it
+ * (or, shown to the group, any guest going on the trip can't: a guest in the room never sees a
+ * quote from outside their window on the TV or the host's screen).
+ */
 function messageRef(
   d: RefData,
   v: PrizeViewer | null,
@@ -245,7 +285,10 @@ function messageRef(
   const m = d.messages.get(id);
   if (!m) return null;
   const gone = m.row.deleted !== null || m.row.erased_at !== null;
-  const unavailable = gone || (v ? !canSeeMessage(v, m.row) : false);
+  const unavailable =
+    gone ||
+    (v ? !canSeeMessage(v, m.row) : false) ||
+    (d.guests ? !d.guests.every((g) => canSeeMessage(g, m.row)) : false);
   return {
     id,
     author: liteOf(d.users, m.row.author_id),
@@ -266,6 +309,7 @@ export function loadNominees(
   pt: PrizeTrip,
   categoryIds: string[],
   can: PrizeCan | null,
+  shown: ShownTo = {},
 ): Map<string, PrizeNominee[]> {
   const { db } = s;
   const rows = nomineeRows(db, categoryIds);
@@ -279,8 +323,10 @@ export function loadNominees(
   const d = loadRefs(
     s,
     v,
+    pt,
     [...rows, ...evidence].map((r) => r.media_id).filter((x): x is string => !!x),
     [...rows, ...evidence].map((r) => r.message_id).filter((x): x is string => !!x),
+    shown,
   );
   const me = v?.user.id ?? null;
   const open = votingOpen(pt);
@@ -422,10 +468,16 @@ function noteFor(
   votes: number,
   hasNominees: boolean,
   users: Map<string, UserRow>,
+  sees: (trip: TripRow) => boolean,
 ): string {
   if (!hasNominees) return 'No nominees';
   if (!winners.length) return 'No votes';
-  const prev = previousCategory(db, cat);
+  let prev = previousCategory(db, cat);
+  // Guests don't learn about trips they can't see: no crown or "two years running" from one.
+  if (prev) {
+    const prevTrip = getTrip(db, prev.trip_id);
+    if (!prevTrip || !sees(prevTrip)) prev = null;
+  }
   const now = winnerKey(
     db,
     winners.map((w) => w.id),
@@ -448,7 +500,7 @@ function noteFor(
   if (w.people.some((p) => p.kind === 'guest') && w.kind !== 'media' && w.kind !== 'message')
     return 'Our guest. Guests can win too';
   if (w.forText) return w.forText;
-  if (w.message?.text) return `“${w.message.text}”`;
+  if (w.message && !w.message.unavailable && w.message.text) return `“${w.message.text}”`;
   if (w.media?.caption) return w.media.caption;
   return plural(votes, 'vote');
 }
@@ -468,7 +520,7 @@ export function loadResults(
   s: Pick<Services, 'db' | 'now'>,
   tripId: string,
   viewer: PrizeViewer | null,
-  opts: { categoryIds?: string[]; can?: PrizeCan | null } = {},
+  opts: { categoryIds?: string[]; can?: PrizeCan | null; group?: boolean } = {},
 ): PrizeResult[] {
   const { db } = s;
   const trip = getTrip(db, tripId);
@@ -486,12 +538,28 @@ export function loadResults(
     pt,
     cats.map((c) => c.id),
     opts.can ?? null,
+    { group: opts.group },
   );
   const ballots = ballotsOf(
     db,
     cats.map((c) => c.id),
   );
   const users = peopleById(db);
+  const now = viewer?.now ?? s.now();
+  // Earlier trips are named only to people who can see them. The TV (no viewer) and the host's
+  // screen in presenter mode (group) are watched by the room, so only if every guest of this
+  // trip can see the earlier one too.
+  const guests =
+    viewer && !opts.group
+      ? []
+      : (db
+          .prepare(
+            'SELECT u.* FROM trip_guests g JOIN users u ON u.id = g.user_id WHERE g.trip_id = ?',
+          )
+          .all(tripId) as UserRow[]);
+  const sees = (other: TripRow) =>
+    (!viewer || canSeeTrip(db, viewer.user, other, viewer.now)) &&
+    guests.every((g) => canSeeTrip(db, g, other, now));
   return cats.map((cat) => {
     const list = nominees.get(cat.id) ?? [];
     const mine = ballots.filter((b) => b.category_id === cat.id);
@@ -516,7 +584,7 @@ export function loadResults(
       rows,
       skipped: mine.filter((b) => b.nominee_id === null).map((b) => liteOf(users, b.user_id)),
       ballots: t.ballots,
-      note: noteFor(db, cat, winners, t.rows[0]?.votes ?? 0, list.length > 0, users),
+      note: noteFor(db, cat, winners, t.rows[0]?.votes ?? 0, list.length > 0, users, sees),
     };
   });
 }
@@ -631,13 +699,37 @@ function trophyOf(w: Win, reignTripId: string | null): Trophy {
   };
 }
 
-/** "9 votes cast": votes (not skips) across every trip. */
-export function votesCast(db: DB, userId: string): number {
-  return (
-    db
-      .prepare('SELECT count(*) AS n FROM prize_votes WHERE user_id = ? AND nominee_id IS NOT NULL')
-      .get(userId) as { n: number }
-  ).n;
+/**
+ * "9 votes cast": votes (not skips) in categories whose results are out, on trips the viewer can
+ * see. Ballots are secret until the ceremony reveals their category, so a vote on an open (or
+ * closed, unrevealed) category never moves the count, and removing a nominee before the reveal
+ * can't show who had voted for it.
+ */
+export function votesCast(s: Pick<Services, 'db'>, v: PrizeViewer, userId: string): number {
+  const { db } = s;
+  const trips = db
+    .prepare(
+      `SELECT DISTINCT c.trip_id AS id FROM prize_votes pv
+       JOIN prize_categories c ON c.id = pv.category_id
+       WHERE pv.user_id = ? AND pv.nominee_id IS NOT NULL`,
+    )
+    .all(userId) as { id: string }[];
+  let n = 0;
+  for (const { id } of trips) {
+    const trip = getTrip(db, id);
+    if (!trip || !canSeeTrip(db, v.user, trip, v.now)) continue;
+    const revealed = [...revealedCategoryIds(db, id)];
+    if (!revealed.length) continue;
+    n += (
+      db
+        .prepare(
+          `SELECT count(*) AS n FROM prize_votes WHERE user_id = ? AND nominee_id IS NOT NULL
+             AND category_id IN (SELECT value FROM json_each(?))`,
+        )
+        .get(userId, JSON.stringify(revealed)) as { n: number }
+    ).n;
+  }
+  return n;
 }
 
 /** GET /api/prizes/hall: each revealed year the viewer can see, newest first, and the leaderboard. */
@@ -677,17 +769,41 @@ export function hallOfFame(s: Services, v: PrizeViewer): HallOfFame {
 
 // ---- One trip's views ----
 
-/** Going people who've voted or skipped in at least one category ("6 of 14 have voted"). */
+/**
+ * Going people who've voted or skipped in at least one category ("6 of 14 have voted"). Counted
+ * from prize_turnout, which a nominee's removal leaves alone: clearing its voters' ballots must
+ * not lower the count while ballots are secret (§9).
+ */
 export function turnout(db: DB, tripId: string): { voted: number; going: number } {
   const voted = db
     .prepare(
-      `SELECT count(DISTINCT v.user_id) AS n FROM prize_votes v
-       JOIN prize_categories c ON c.id = v.category_id
-       JOIN rsvps r ON r.trip_id = c.trip_id AND r.user_id = v.user_id AND r.status = 'going'
-       WHERE c.trip_id = ?`,
+      `SELECT count(*) AS n FROM prize_turnout t
+       JOIN rsvps r ON r.trip_id = t.trip_id AND r.user_id = t.user_id AND r.status = 'going'
+       WHERE t.trip_id = ?`,
     )
     .get(tripId) as { n: number };
   return { voted: voted.n, going: goingCount(db, tripId) };
+}
+
+/** Counts this person in the trip's turnout (they voted or skipped). */
+export function markTurnout(db: DB, tripId: string, userId: string): void {
+  db.prepare('INSERT OR IGNORE INTO prize_turnout (trip_id, user_id) VALUES (?, ?)').run(
+    tripId,
+    userId,
+  );
+}
+
+/**
+ * Stops counting these people in the trip's turnout once they've no ballot left on it: for
+ * their own clearing and for deleting a category, never for removing a nominee.
+ */
+export function unmarkTurnout(db: DB, tripId: string, userIds: string[]): void {
+  const drop = db.prepare(
+    `DELETE FROM prize_turnout WHERE trip_id = ? AND user_id = ? AND NOT EXISTS (
+       SELECT 1 FROM prize_votes v JOIN prize_categories c ON c.id = v.category_id
+       WHERE c.trip_id = ? AND v.user_id = ?)`,
+  );
+  for (const id of userIds) drop.run(tripId, id, tripId, id);
 }
 
 function nomineeCounts(db: DB, categoryIds: string[]): Map<string, number> {
@@ -867,6 +983,7 @@ export function prizesView(s: Services, v: PrizeViewer, trip: TripRow): PrizesVi
       nominate: can.nominate,
       suggest: can.suggest,
       editList: can.editList,
+      copyCategories: can.editList && !cats.length && !!copySourceTrip(s.db, trip),
       finalize: can.finalize,
       moveClose: can.moveClose,
       runCeremony: can.runCeremony,
@@ -917,11 +1034,17 @@ export function categoryView(s: Services, v: PrizeViewer, categoryId: string): P
 
 /** The Prizes badge: categories waiting for the viewer's vote or skip, and a live ceremony. */
 export function prizesBadge(s: Services, v: PrizeViewer, trip: TripRow | undefined): PrizesBadge {
-  if (!trip) return { waiting: 0, live: false, tripId: null };
+  if (!trip) return { waiting: 0, live: false, tripId: null, opensAt: null, closesAt: null };
   const pt = prizeTrip(s, trip, v.now);
   const can = prizeCan(s, v, pt);
   const progress = progressOf(summaries(s, v, categoriesOf(s.db, trip.id)), can, pt);
-  return { waiting: progress?.waiting ?? 0, live: pt.status === 'live', tripId: trip.id };
+  return {
+    waiting: progress?.waiting ?? 0,
+    live: pt.status === 'live',
+    tripId: trip.id,
+    opensAt: pt.opensAt,
+    closesAt: pt.closesAt,
+  };
 }
 
 /** Home's Prizes part for the current trip. */
@@ -955,19 +1078,23 @@ export function setupVoting(s: Pick<Services, 'db'>, v: PrizeViewer, trip: TripR
 
 // ---- Copying, deleting ----
 
-/**
- * Copies the latest earlier trip's categories (name, description, emoji, loser, kinds, crown,
- * order; copied_from) onto a trip with none. Returns how many.
- */
-export function copyCategories(db: DB, trip: TripRow, byId: string, now: number): number {
-  if (db.prepare('SELECT 1 FROM prize_categories WHERE trip_id = ? LIMIT 1').get(trip.id)) return 0;
-  const from = db
+/** The latest earlier trip with a category list: the one copyCategories copies from. */
+export function copySourceTrip(db: DB, trip: TripRow): { id: string } | undefined {
+  return db
     .prepare(
       `SELECT t.id FROM trips t WHERE t.id != ? AND t.start_date < ?
          AND EXISTS (SELECT 1 FROM prize_categories c WHERE c.trip_id = t.id)
        ORDER BY t.start_date DESC, t.created_at DESC LIMIT 1`,
     )
     .get(trip.id, trip.start_date) as { id: string } | undefined;
+}
+/**
+ * Copies the latest earlier trip's categories (name, description, emoji, loser, kinds, crown,
+ * order; copied_from) onto a trip with none. Returns how many.
+ */
+export function copyCategories(db: DB, trip: TripRow, byId: string, now: number): number {
+  if (db.prepare('SELECT 1 FROM prize_categories WHERE trip_id = ? LIMIT 1').get(trip.id)) return 0;
+  const from = copySourceTrip(db, trip);
   if (!from) return 0;
   const cats = categoriesOf(db, from.id);
   const add = db.prepare(
@@ -1001,6 +1128,7 @@ export function copyCategories(db: DB, trip: TripRow, byId: string, now: number)
 export function deleteTripPrizes(db: DB, tripId: string): void {
   const cats = `(SELECT id FROM prize_categories WHERE trip_id = ?)`;
   db.prepare(`DELETE FROM prize_votes WHERE category_id IN ${cats}`).run(tripId);
+  db.prepare('DELETE FROM prize_turnout WHERE trip_id = ?').run(tripId);
   db.prepare(
     'DELETE FROM prize_evidence WHERE nominee_id IN (SELECT id FROM prize_nominees WHERE trip_id = ?)',
   ).run(tripId);
@@ -1012,6 +1140,13 @@ export function deleteTripPrizes(db: DB, tripId: string): void {
     'DELETE FROM prize_suggestion_plus WHERE suggestion_id IN (SELECT id FROM prize_suggestions WHERE trip_id = ?)',
   ).run(tripId);
   db.prepare('DELETE FROM prize_suggestions WHERE trip_id = ?').run(tripId);
+  // Later trips' categories copied from these now point at what these were copied from, so the
+  // next ceremony still finds the crown and "two years running" across the deleted trip.
+  db.prepare(
+    `UPDATE prize_categories SET copied_from = (SELECT d.copied_from FROM prize_categories d
+       WHERE d.id = prize_categories.copied_from)
+     WHERE trip_id != ? AND copied_from IN ${cats}`,
+  ).run(tripId, tripId);
   db.prepare('DELETE FROM prize_categories WHERE trip_id = ?').run(tripId);
   db.prepare('DELETE FROM prize_ceremonies WHERE trip_id = ?').run(tripId);
   db.prepare('DELETE FROM prize_tv_codes WHERE trip_id = ?').run(tripId);
@@ -1019,9 +1154,9 @@ export function deleteTripPrizes(db: DB, tripId: string): void {
   db.prepare("DELETE FROM prize_sent WHERE key LIKE '%' || ? || '%'").run(tripId);
 }
 
-/** The current trip as Home and the badge see it, for this viewer (undefined: none they see). */
+/** The trip the badge and Prizes are about for this viewer (undefined: none they see). */
 export function currentFor(s: Services, v: PrizeViewer): TripRow | undefined {
-  return visibleTrips(s.db, v.user, v.now)[0];
+  return prizesTrip(s, v);
 }
 
 /** Message data for a quote: its text, or a voice note's transcript ('' if neither). */

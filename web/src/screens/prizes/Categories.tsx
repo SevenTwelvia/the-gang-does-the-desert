@@ -85,7 +85,10 @@ export function Categories({
   const toast = useToast();
   const tz = view.trip.timeZone;
   const opens = campDay(view.opensAt, tz);
-  const before = view.phase === 'none' || view.phase === 'setup';
+  // No categories and voting would have opened by now: nothing happens this trip (set up too
+  // late, or an older trip that never had a list), so no countdown and no organizer tools.
+  const missed = view.phase === 'none' && now >= view.opensAt;
+  const before = view.phase === 'setup' || (view.phase === 'none' && !missed);
   const [editing, setEditing] = useState<
     | { kind: 'new'; from?: PrizeSuggestion }
     | { kind: 'edit'; category: PrizeCategorySummary }
@@ -125,13 +128,25 @@ export function Categories({
               </Link>
             }
           >
-            <p className="pz-hero-line">
-              <Clock size={16} aria-hidden="true" />
-              <span>
-                Voting opens {opens} · {inDays(view.opensAt, tz, now)}
-              </span>
-            </p>
-            <p className="pz-hero-tag">Plenty of time to start a rivalry.</p>
+            {missed ? (
+              <>
+                <p className="pz-hero-line">
+                  <Trophy size={16} aria-hidden="true" />
+                  <span>No Desert Olympics this trip</span>
+                </p>
+                <p className="pz-hero-tag">The rivalries will have to wait for next year.</p>
+              </>
+            ) : (
+              <>
+                <p className="pz-hero-line">
+                  <Clock size={16} aria-hidden="true" />
+                  <span>
+                    Voting opens {opens} · {inDays(view.opensAt, tz, now)}
+                  </span>
+                </p>
+                <p className="pz-hero-tag">Plenty of time to start a rivalry.</p>
+              </>
+            )}
           </PrizesHero>
         )}
         <div className="pz-stack">
@@ -144,11 +159,13 @@ export function Categories({
               <p className="pz-card-sub">
                 {count ? `${count} ${count === 1 ? 'category' : 'categories'}` : 'None yet'}
               </p>
-              <p className="pz-card-sub">
-                {before
-                  ? `The list locks when voting opens ${opens}`
-                  : `Locked ${opens}, when voting opened`}
-              </p>
+              {missed ? null : (
+                <p className="pz-card-sub">
+                  {before
+                    ? `The list locks when voting opens ${opens}`
+                    : `Locked ${opens}, when voting opened`}
+                </p>
+              )}
             </div>
             {count ? (
               <ul className="pz-rows">
@@ -219,21 +236,27 @@ export function Categories({
                   >
                     Add a category
                   </Button>
-                  <Button
-                    small
-                    variant="secondary"
-                    icon={<Copy size={18} aria-hidden="true" />}
-                    busy={change.isPending}
-                    onClick={() =>
-                      run(() => prizesApi.copyCategories(view.trip.id), 'Copied last trip’s list')
-                    }
-                  >
-                    Copy last trip’s categories
-                  </Button>
+                  {view.can.copyCategories ? (
+                    <Button
+                      small
+                      variant="secondary"
+                      icon={<Copy size={18} aria-hidden="true" />}
+                      busy={change.isPending}
+                      onClick={() =>
+                        run(() => prizesApi.copyCategories(view.trip.id), 'Copied last trip’s list')
+                      }
+                    >
+                      Copy last trip’s categories
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             ) : (
-              <p className="pz-none">No categories yet. Organizers set them up.</p>
+              <p className="pz-none">
+                {missed
+                  ? 'No prizes were set up for this trip.'
+                  : 'No categories yet. Organizers set them up.'}
+              </p>
             )}
           </section>
 
@@ -266,7 +289,7 @@ export function Categories({
                     />
                   </li>
                 ) : null}
-                {view.can.editList && !count ? (
+                {view.can.copyCategories ? (
                   <li>
                     <RowButton
                       icon={<Copy size={18} aria-hidden="true" />}

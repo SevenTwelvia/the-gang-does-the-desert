@@ -45,7 +45,7 @@ import {
 } from './access';
 import { registerLocationRoutes, liveShares } from './locations';
 import { isMuted } from './notify';
-import { MESSAGE_IN_USE, messagesInPrizes } from '../prizes/access';
+import { MESSAGE_IN_USE, TRANSCRIPT_IN_USE, messagesInPrizes } from '../prizes/access';
 import { reigning } from '../prizes/repo';
 import {
   announce,
@@ -532,6 +532,10 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     const data = parseData(m.data);
     if (m.kind !== 'voice' || !data.voice) throw badRequest('That isn’t a voice note.');
     if (m.author_id !== v.user.id) throw forbidden('Only the sender can delete the transcript.');
+    // A voice note's quote in Prizes is its transcript: it stays what was voted on.
+    if (messagesInPrizes(s.db, [m.id]).get(m.id) === 'message') {
+      throw conflict(TRANSCRIPT_IN_USE);
+    }
     if (data.voice.transcript.status === 'deleted') return message(v, m.id);
     data.voice.transcript = { status: 'deleted' };
     change(s, m, () => {

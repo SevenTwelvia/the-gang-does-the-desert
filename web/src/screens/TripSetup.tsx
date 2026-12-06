@@ -7,6 +7,7 @@ import {
   TRIP_DESCRIPTION_MAX,
   accentFrom,
   addDays,
+  defaultVotingClose,
   formatCoordinates,
   parseCoordinates,
   tripDates,
@@ -54,7 +55,7 @@ import {
 } from './guestWindow';
 import { tileLabel } from './media/Tile';
 import { closesText, stepClose } from './prizes/elsewhere';
-import { campDay } from './prizes/text';
+import { campClock, campDay } from './prizes/text';
 import { RsvpListSheet, rsvpLine, tripYear } from './trip/parts';
 
 const MapView = lazy(() => import('./trip/MapView'));
@@ -754,13 +755,17 @@ function GuestChatSection({ trip, onSaved }: { trip: Trip; onSaved: (t: Trip) =>
 /**
  * Desert Olympics voting (Trip-Setup mockup): opens on the start date (fixed); organizers and
  * admins move the close time half an hour at a time, or back to the default (10 PM the night
- * before the end). Each move goes in the change log ("Voting closes").
+ * before the end; on a one-day trip, 10 PM that day). Each move goes in the change log
+ * ("Voting closes").
  */
 function VotingSection({ data }: { data: TripSetupData }) {
   const client = useQueryClient();
   const now = useNow();
   const v = data.voting;
   const tz = data.trip.timeZone;
+  // Like Prizes' Move close time: a one-day trip's vote closes that evening (requirements §12).
+  const multiDay = data.trip.endDate > data.trip.startDate;
+  const fallback = defaultVotingClose(data.trip);
   const save = useMutation({
     mutationFn: (closesAt: number | null) => prizesApi.moveClose(data.trip.id, closesAt),
     onSuccess: (view) => {
@@ -777,7 +782,7 @@ function VotingSection({ data }: { data: TripSetupData }) {
     <Section title="Desert Olympics voting">
       <div className="list guest-window">
         <p className="guest-window-intro">
-          Opens on the start date; closes the night before the end.
+          Opens on the start date; closes {multiDay ? 'the night before the end' : 'that evening'}.
         </p>
         <div className="row">
           <span className="row-main">
@@ -820,7 +825,7 @@ function VotingSection({ data }: { data: TripSetupData }) {
             </span>
           ) : null}
         </div>
-        {v.canMove && v.moved ? (
+        {v.canMove && v.moved && fallback > now ? (
           <div className="row guest-window-reset">
             <Button
               small
@@ -828,7 +833,7 @@ function VotingSection({ data }: { data: TripSetupData }) {
               disabled={save.isPending}
               onClick={() => save.mutate(null)}
             >
-              Back to 10 PM the night before
+              Back to {campClock(fallback, tz)} {multiDay ? 'the night before' : 'that day'}
             </Button>
           </div>
         ) : null}

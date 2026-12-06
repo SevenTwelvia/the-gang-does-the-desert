@@ -4,14 +4,20 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Eye, ListOrdered, PartyPopper, Tv, Wrench } from 'lucide-react';
 import { TV_CODE_HOURS, type PrizesView } from '@dg/shared/client';
 import { errorMessage } from '../../api/client';
-import { prizesApi, prizesChanged, viewChanged } from '../../api/prizes';
+import {
+  prizeKeys,
+  prizesApi,
+  prizesChanged,
+  viewChanged,
+  type TvJoinCode,
+} from '../../api/prizes';
 import { Sheet } from '../../components/Sheet';
 import { Button, FormError, RowButton, RowLink } from '../../components/ui';
-import { useToast } from '../../session';
+import { useNow, useToast } from '../../session';
 import { CloseSheet } from './CloseSheet';
 import { ConfirmSheet, Fold, withTrip } from './parts';
 import { campDay, closeLabel } from './text';
@@ -180,11 +186,27 @@ export function TvSheet({
 
 function TvCode({ tripId }: { tripId: string }) {
   const toast = useToast();
-  const code = useMutation({ mutationFn: () => prizesApi.tvCode(tripId) });
+  const now = useNow();
+  const client = useQueryClient();
+  // The sheet forgets everything when it closes: the code lives in the cache, so the host can
+  // close it, walk to the TV and open it again (each new code counts toward the hourly limit).
+  const saved = useQuery({
+    queryKey: prizeKeys.tvCode(tripId),
+    queryFn: (): TvJoinCode | null => null,
+    enabled: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  }).data;
+  const shown = saved && saved.expiresAt > now ? saved : null;
+  const code = useMutation({
+    mutationFn: () => prizesApi.tvCode(tripId),
+    onSuccess: (r) => client.setQueryData(prizeKeys.tvCode(tripId), r),
+  });
   const stop = useMutation({
     mutationFn: () => prizesApi.stopTv(tripId),
     onSuccess: () => {
       code.reset();
+      client.setQueryData(prizeKeys.tvCode(tripId), null);
       toast('TVs stopped showing the ceremony');
     },
   });
@@ -195,9 +217,9 @@ function TvCode({ tripId }: { tripId: string }) {
         On the TV (or anything with a browser), open <strong>{origin}/tv</strong> and type the code.
         It shows the ceremony full screen, without your controls, for {TV_CODE_HOURS} hours.
       </p>
-      {code.data ? (
-        <p className="pz-tv-code" aria-label={`Code: ${code.data.code.split('').join(' ')}`}>
-          {code.data.code}
+      {shown ? (
+        <p className="pz-tv-code" aria-label={`Code: ${shown.code.split('').join(' ')}`}>
+          {shown.code}
         </p>
       ) : (
         <Button busy={code.isPending} onClick={() => code.mutate()}>

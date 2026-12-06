@@ -5,6 +5,7 @@
 
 import {
   nomineeTitle,
+  type CategoryKinds,
   type HomePrizes,
   type PrizeResult,
   type PrizeTargets,
@@ -80,6 +81,28 @@ export function resultNote(r: Pick<PrizeResult, 'note' | 'winners' | 'rows'>): s
   return r.winners.length && top ? `${top} ${top === 1 ? 'vote' : 'votes'}` : '';
 }
 
+// ---- Best of strips ----
+
+/**
+ * The photo awards a trip's revealed results gave, by media id ("Photo of the Trip"), for the
+ * winning tiles in Home's and Past trip's Best of. Only categories for photos and videos when
+ * their kinds are known (Past trip has the list; Home's results don't say), and never a loser
+ * award. A photo that won two keeps the first, in ceremony order.
+ */
+export function photoAwards(
+  results: readonly PrizeResult[] | null | undefined,
+  kinds?: ReadonlyMap<string, CategoryKinds>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of results ?? []) {
+    if (r.loser || (kinds && kinds.get(r.categoryId) !== 'media')) continue;
+    for (const w of r.winners) {
+      if (w.kind === 'media' && w.media && !out.has(w.media.id)) out.set(w.media.id, r.name);
+    }
+  }
+  return out;
+}
+
 // ---- Trip setup ----
 
 /** The ± buttons move the close time by half an hour. */
@@ -88,13 +111,16 @@ export const CLOSE_STEP_MS = 30 * 60_000;
 /**
  * The close time one step earlier (-1) or later (+1), or null when it can't go there: not before
  * voting opens or into the past (that's "Close voting now" in Prizes), and not past the latest.
+ * Once voting has closed, later steps from now, so one tap opens voting again for half an hour
+ * (requirements §9: moving it later after it closed opens voting again).
  */
 export function stepClose(
   v: { opensAt: number; closesAt: number; latest: number },
   by: -1 | 1,
   now: number,
 ): number | null {
-  const next = v.closesAt + by * CLOSE_STEP_MS;
+  const base = by > 0 ? Math.max(v.closesAt, now) : v.closesAt;
+  const next = base + by * CLOSE_STEP_MS;
   if (by < 0) return next > v.opensAt && next > now ? next : null;
   return next <= v.latest ? next : null;
 }

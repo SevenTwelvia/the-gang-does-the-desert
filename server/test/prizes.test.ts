@@ -1,19 +1,22 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { PrizesView, TripSetupData } from '@dg/shared';
+import type { CeremonyView, HomeData, PrizesBadge, PrizesView, TripSetupData } from '@dg/shared';
 import { createTrip } from './moneyKit';
 import {
   CLOSES,
   OPENS,
   addCategory,
   goLive,
+  nominate,
   ok,
   openVoting,
   otherGuest,
+  photo,
   prizeGang,
   pt,
   reveal,
   setClock,
   view,
+  vote,
   type PrizeGang,
 } from './prizesKit';
 
@@ -348,8 +351,11 @@ describe('categories carry over', () => {
     expect(row.copied_from).toBe(king);
 
     // An empty list can copy on request (once).
+    expect(v.can.copyCategories).toBe(false);
     expect((await g.owner.post(`/api/prizes/trips/${next.id}/copy-categories`)).status).toBe(409);
     for (const c of v.categories) await ok(g.owner.del(`/api/prizes/categories/${c.id}`));
+    expect((await view(g.owner, next.id)).can.copyCategories).toBe(true);
+    expect((await view(g.mari, next.id)).can.copyCategories).toBe(false);
     expect((await g.mari.post(`/api/prizes/trips/${next.id}/copy-categories`)).status).toBe(403);
     const copied = await ok(
       g.owner.post<PrizesView>(`/api/prizes/trips/${next.id}/copy-categories`),
@@ -360,6 +366,8 @@ describe('categories carry over', () => {
   it('has nothing to copy for the first trip', async () => {
     g = await prizeGang();
     expect((await view(g.mari)).categories).toEqual([]);
+    // Nothing to offer, so no "Copy last trip's categories".
+    expect((await view(g.owner)).can).toMatchObject({ editList: true, copyCategories: false });
     expect((await g.owner.post(`/api/prizes/trips/${g.trip.id}/copy-categories`)).status).toBe(409);
   });
 
@@ -384,5 +392,102 @@ describe('categories carry over', () => {
       .get(next.id) as { n: number };
     expect(left.n).toBe(0);
     expect((await view(g.mari)).trip.id).toBe(g.trip.id);
+  });
+
+  it('keeps a started trip from moving into the future, and deletes prizes before photos', async () => {
+    g = await prizeGang();
+    const pic = await addCategory(g.owner, g.trip.id, {
+      name: 'Photo of the Trip',
+      emoji: '📸',
+      kinds: 'media',
+    });
+    openVoting(g);
+    const item = await photo(g.t, g.mari, g.trip.id);
+    const n = await nominate(g.owner, pic, { kind: 'media', mediaId: item.id });
+    await ok(vote(g.owner, pic, { nomineeId: n.id }));
+    const moved = await g.owner.patch(`/api/trips/${g.trip.id}`, {
+      startDate: '2027-03-10',
+      endDate: '2027-03-13',
+    });
+    expect(moved.status).toBe(409);
+    expect((await view(g.mari)).phase).toBe('voting');
+    // Later is fine while it still has started (the end moves out a day).
+    await ok(g.owner.patch(`/api/trips/${g.trip.id}`, { endDate: '2027-01-31' }));
+    expect((await g.owner.del(`/api/trips/${g.trip.id}`)).status).toBe(409);
+
+    // A trip that somehow has prize photos before it starts still deletes cleanly: Prizes go
+    // first, so its photos aren't kept as Prizes traces holding the trip in place.
+    g.t.db
+      .prepare("UPDATE trips SET start_date = '2027-03-10', end_date = '2027-03-13' WHERE id = ?")
+      .run(g.trip.id);
+    expect((await g.owner.del(`/api/trips/${g.trip.id}`)).status).toBe(200);
+    for (const table of ['trips', 'media_items', 'prize_nominees', 'prize_votes']) {
+      const col = table === 'trips' ? 'id' : table === 'prize_votes' ? 'nominee_id' : 'id';
+      const id = table === 'trips' ? g.trip.id : table === 'media_items' ? item.id : n.id;
+      expect(g.t.db.prepare(`SELECT 1 FROM ${table} WHERE ${col} = ?`).get(id)).toBeUndefined();
+    }
+  });
+});
+
+describe('which trip Prizes is about', () => {
+  it('stays on a trip whose voting or ceremony is pending when the next trip is created', async () => {
+    g = await prizeGang();
+    const funny = await addCategory(g.owner, g.trip.id);
+    await addCategory(g.owner, g.trip.id, { name: 'Camp Chef', emoji: '🌮' });
+    openVoting(g);
+    await ok(g.owner.put(`/api/prizes/trips/${g.trip.id}/close`, { closesAt: pt(2, 5, 22) }));
+    const wind = await nominate(g.owner, funny, { kind: 'writein', name: 'Tumbleweed' });
+    setClock(g.t, pt(2, 1, 10));
+    const next = await createTrip(g.owner, [g.id.owner], {
+      name: 'Starfall',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    const badge = () => ok(g.mari.get<PrizesBadge>('/api/prizes/badge'));
+    const home = () => ok(g.mari.get<HomeData>('/api/home'));
+    // Voting is still open on Golden Hour: the badge, Prizes and the ceremony stay on it, and
+    // so does Home's Prizes part (Home itself is about Starfall now).
+    expect(await badge()).toMatchObject({ tripId: g.trip.id, waiting: 1, live: false });
+    expect(await home()).toMatchObject({
+      current: { id: next.id },
+      mode: 'before',
+      prizes: { tripId: g.trip.id, phase: 'voting' },
+    });
+    expect((await view(g.mari)).trip.id).toBe(g.trip.id);
+    expect((await ok(g.mari.get<CeremonyView>('/api/prizes/ceremony'))).trip.id).toBe(g.trip.id);
+    await ok(vote(g.mari, funny, { nomineeId: wind.id }));
+    expect((await badge()).waiting).toBe(0);
+    // Closed with no ceremony yet, then live: still Golden Hour.
+    setClock(g.t, pt(2, 6, 10));
+    expect((await badge()).tripId).toBe(g.trip.id);
+    expect((await home()).prizes).toMatchObject({ tripId: g.trip.id, phase: 'closed' });
+    goLive(g.t, g.trip.id, g.id.owner);
+    expect(await badge()).toMatchObject({ tripId: g.trip.id, live: true });
+    expect((await home()).prizes).toMatchObject({ tripId: g.trip.id, phase: 'live' });
+    // Once the results are out, Prizes moves on to the next trip.
+    reveal(g.t, g.trip.id, g.id.owner);
+    expect((await badge()).tripId).toBe(next.id);
+    expect((await view(g.mari)).trip.id).toBe(next.id);
+    expect((await home()).prizes!.tripId).toBe(next.id);
+  });
+
+  it('moves on from a trip that closed with no nominees', async () => {
+    g = await prizeGang();
+    await addCategory(g.owner, g.trip.id);
+    // Golden Hour closes with nobody nominated: there's no ceremony to wait for.
+    setClock(g.t, pt(2, 1, 10));
+    const next = await createTrip(g.owner, [g.id.owner], {
+      name: 'Starfall',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    expect((await view(g.mari, g.trip.id)).phase).toBe('closed');
+    expect((await ok(g.mari.get<PrizesBadge>('/api/prizes/badge'))).tripId).toBe(next.id);
+    expect(await view(g.mari)).toMatchObject({ trip: { id: next.id }, phase: 'setup' });
+    expect((await ok(g.mari.get<HomeData>('/api/home'))).prizes).toMatchObject({
+      tripId: next.id,
+      phase: 'setup',
+    });
+    expect((await ok(g.mari.get<CeremonyView>('/api/prizes/ceremony'))).trip.id).toBe(next.id);
   });
 });

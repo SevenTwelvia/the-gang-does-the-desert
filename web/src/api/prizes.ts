@@ -29,7 +29,19 @@ export const prizeKeys = {
     ['prizes', 'pick', tripId, kind, purpose, q] as const,
   /** Prize alerts: with the other notifications, so they refresh with them. */
   alerts: ['notifications', 'prizes'] as const,
+  /**
+   * The last TV code this phone got for a trip, kept so the Present on TV sheet shows it again
+   * after closing (the server says to reuse it). Only ever set, never fetched: outside 'prizes'
+   * so a refresh of Prizes leaves it alone.
+   */
+  tvCode: (tripId: string) => ['tv-code', tripId] as const,
 };
+
+/** A TV code from Present on TV. */
+export interface TvJoinCode {
+  code: string;
+  expiresAt: number;
+}
 
 const enc = encodeURIComponent;
 
@@ -104,6 +116,12 @@ export function prizesChanged(client: QueryClient): void {
   // Home's vote line and winners strip, and Trip setup's close time.
   void client.invalidateQueries({ queryKey: keys.home });
   void client.invalidateQueries({ queryKey: prizeKeys.alerts });
+  // A ceremony starting (or results out) locks the close time, and only 'prizes-changed' says so.
+  // Any trip's setup ['trips', id, 'setup'], not its weather or page.
+  void client.invalidateQueries({
+    queryKey: keys.trips,
+    predicate: (q) => q.queryKey[2] === 'setup',
+  });
 }
 
 /** The viewer changed the list or the close time: store the trip's view, refresh the rest. */
@@ -190,7 +208,6 @@ export const prizesApi = {
   // The ceremony (organizers and admins, once voting has closed).
   startCeremony: (tripId: string) => api.post<CeremonyView>(`${trip(tripId)}/ceremony/start`),
   revealAll: (tripId: string) => api.post<PrizesView>(`${trip(tripId)}/reveal`),
-  tvCode: (tripId: string) =>
-    api.post<{ code: string; expiresAt: number }>(`${trip(tripId)}/tv-code`),
+  tvCode: (tripId: string) => api.post<TvJoinCode>(`${trip(tripId)}/tv-code`),
   stopTv: (tripId: string) => api.del<void>(`${trip(tripId)}/tv`),
 };

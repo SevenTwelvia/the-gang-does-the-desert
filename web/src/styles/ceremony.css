@@ -1287,9 +1287,9 @@
     font-size: calc(var(--u) * 28);
   }
 
+  /* The award takes the room the band leaves, and never shrinks under its own height. */
   .cer-tv-main {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
   }
 
   .cer-tv-drum,
@@ -1358,11 +1358,12 @@
     font-size: calc(var(--u) * 64);
   }
 
+  /* At least the mockup's 300; taller when many nominees or voters wrap onto more rows, and
+     past what's left of the screen its rows scroll (never cut off without a sign). */
   .cer-tv-band {
-    height: calc(var(--u) * 300);
-    flex-shrink: 0;
+    flex: 0 1 auto;
+    min-height: calc(var(--u) * 300);
     gap: calc(var(--u) * 16);
-    overflow: hidden;
   }
 
   .cer-tv-band-head {
@@ -1386,15 +1387,19 @@
     font-size: calc(var(--u) * 26);
   }
 
+  /* One row like the mockup when they fit; more rows when there are many. */
   .cer-tv-noms {
     flex: 1;
     min-height: 0;
+    overflow-y: auto;
     display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
     gap: calc(var(--u) * 16);
   }
 
   .cer-tv-noms > .cer-tv-nom {
-    flex: 1 1 0;
+    flex: 1 1 calc(var(--u) * 260);
     max-width: calc(var(--u) * 420);
   }
 
@@ -1435,22 +1440,35 @@
   .cer-tv .cer-ballots-big {
     flex: 1;
     min-height: 0;
+    overflow-y: auto;
     display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
     gap: calc(var(--u) * 16);
   }
 
   .cer-tv .cer-ballots-big .cer-ballot {
-    flex: 1 1 auto;
+    flex: 1 1 calc(var(--u) * 280);
     min-width: 0;
     gap: calc(var(--u) * 14);
     padding: calc(var(--u) * 18) calc(var(--u) * 20);
     border-radius: calc(var(--u) * 22);
-    overflow: hidden;
   }
 
-  /* The winner's voters in two columns, like the mockup; the rest one under the other. */
+  /* The winner's card is wide enough for its voters in two columns (more when it grows), like
+     the mockup; a nominee nobody voted for takes only the room its name needs. */
   .cer-tv .cer-ballots-big .cer-ballot.is-win {
-    flex-grow: 2;
+    flex: 2 1 calc(var(--u) * 460);
+  }
+
+  .cer-tv .cer-ballots-big .cer-ballot:has(> .cer-none) {
+    flex: 1 1 auto;
+  }
+
+  /* Its 0 says it: no "No votes" line under it, so a long list of nominees fits the band. */
+  .cer-tv .cer-ballots-big .cer-voters.cer-none {
+    display: none;
   }
 
   .cer-tv .cer-ballots-big .cer-ballot.is-skip {
@@ -1474,18 +1492,13 @@
     font-size: calc(var(--u) * 30);
   }
 
+  /* One under the other in a narrow card; a wider one (the winner's) flows into columns. */
   .cer-tv .cer-voters-big {
     margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: calc(var(--u) * 6);
-    font-size: calc(var(--u) * 22);
-  }
-
-  .cer-tv .cer-ballot.is-win .cer-voters-big {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 200), 1fr));
     gap: calc(var(--u) * 6) calc(var(--u) * 18);
+    font-size: calc(var(--u) * 22);
   }
 
   .cer-tv .cer-voter {

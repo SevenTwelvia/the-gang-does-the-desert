@@ -2,7 +2,7 @@
 // a nominee's face (avatars, a write-in's mark, a photo), the ballot's category rows, the alerts
 // at the top, and what shows while a trip's Desert Olympics load or can't be found.
 
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -22,8 +22,7 @@ import type {
   PrizesView,
 } from '@dg/shared/client';
 import { api, isApiError } from '../../api/client';
-import { prizeKeys, prizesChanged, usePrizeAlerts } from '../../api/prizes';
-import { serverNow } from '../../api/queries';
+import { prizeKeys, usePrizeAlerts } from '../../api/prizes';
 import { Avatar } from '../../components/art';
 import { LinkAlertCard } from '../../components/AlertCard';
 import { Sheet } from '../../components/Sheet';
@@ -303,25 +302,7 @@ export function PrizeAlerts() {
   );
 }
 
-/**
- * Refetches Prizes when voting opens or closes while the screen is open (the phase changes with
- * the clock, not with a live event).
- */
-export function useRefetchAt(times: Array<number | null | undefined>): void {
-  const client = useQueryClient();
-  const now = useNow(15_000);
-  const next = times
-    .filter((t): t is number => typeof t === 'number' && t > now)
-    .sort((a, b) => a - b)[0];
-  useEffect(() => {
-    if (next === undefined) return;
-    const wait = next - serverNow() + 1500;
-    // Timers can't wait longer than about 24 days; the clock check above catches up later.
-    if (wait > 2 ** 31 - 1) return;
-    const t = window.setTimeout(() => prizesChanged(client), Math.max(1000, wait));
-    return () => window.clearTimeout(t);
-  }, [next, client]);
-}
+export { useRefetchAt } from '../../lib/refetchAt';
 
 /** Asks before something that can't be undone ("Skip the ceremony and show every winner now?"). */
 export function ConfirmSheet({

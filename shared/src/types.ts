@@ -41,10 +41,13 @@ export interface PersonProfile extends Person {
   joinedAt: number;
   /** Ready photos and videos they uploaded that the viewer can see ("48 uploads"). */
   uploads: number;
-  /** Desert Olympics: votes cast across trips (not skips), trophies (newest first), crown. */
+  /**
+   * Desert Olympics: votes cast across trips (not skips), trophies (newest first), and a crown
+   * per crown category they reign in (empty: none).
+   */
   votesCast: number;
   trophies: Trophy[];
-  reigning: Reign | null;
+  reigning: Reign[];
 }
 
 export interface PasskeyInfo {

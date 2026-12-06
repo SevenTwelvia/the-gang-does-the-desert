@@ -146,13 +146,16 @@ export function PersonScreen() {
       <div className="person-head">
         <Avatar person={p} size={96} />
         <h1 className="large-title">{p.nickname}</h1>
-        {p.reigning ? (
+        {p.reigning.length ? (
           <div className="pzx-flair-wrap">
-            <span className="pzx-flair">
-              <Crown size={14} aria-hidden="true" />
-              {p.reigning.title}
-            </span>
-            <span className="footnote muted">{p.reigning.until}</span>
+            {p.reigning.map((r) => (
+              <span key={r.title} className="pzx-flair">
+                <Crown size={14} aria-hidden="true" />
+                {r.title}
+              </span>
+            ))}
+            {/* Every crown is from the latest ceremony, so they all reign until the same one. */}
+            <span className="footnote muted">{p.reigning[0]?.until}</span>
           </div>
         ) : null}
         <p className="muted">
@@ -197,7 +200,7 @@ export function PersonScreen() {
         {p.trophies.length ? (
           <div role="group" aria-label="Trophy case" className="pzx-trophies">
             {p.trophies.map((t) => {
-              const text = trophyText(t, p.reigning);
+              const text = trophyText(t, p.reigning[0] ?? null);
               return (
                 <Link
                   key={`${t.tripId}:${t.categoryId}`}

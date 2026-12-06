@@ -14,6 +14,7 @@ import {
   type AppNotification,
   type HomeData,
   type HomeMedia,
+  type HomePrizes,
   type RoutePreview,
   type Trip,
   type WeatherReport,
@@ -53,6 +54,7 @@ import { useWide } from './chat/ui';
 import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
 import { CeremonyLive, HomeWinners, VoteTile, votingTile } from './HomePrizes';
 import { MediaTileLink, tileLabel } from './media/Tile';
+import { photoAwards } from './prizes/elsewhere';
 import { bestOfList } from './media/timeline';
 import { UploadDropCard } from './media/uploadCard';
 import { MoneyCard } from './money/HomeCard';
@@ -388,8 +390,16 @@ function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
         <span className="footnote muted">Desert Wrapped arrives with that part of the app.</span>
       </Link>
       <CeremonyLive prizes={home.prizes} />
+      {/* Voting can stay open after the trip (the close moved up to a week later). */}
+      {votingTile(home.prizes) ? (
+        <section className="home-tiles" aria-label="Quick actions">
+          <VoteTile prizes={home.prizes} timeZone={trip.timeZone} />
+        </section>
+      ) : null}
       <HomeWinners prizes={home.prizes} year={tripYear(trip)} timeZone={trip.timeZone} />
-      {home.media ? <HomeBestOf media={home.media} year={tripYear(trip)} /> : null}
+      {home.media ? (
+        <HomeBestOf media={home.media} prizes={home.prizes} year={tripYear(trip)} />
+      ) : null}
       <MoneyCard home={home} />
       <NextTrip home={home} />
     </>
@@ -457,9 +467,19 @@ function UploadTile({ media }: { media: HomeMedia }) {
 }
 
 /** After the trip: the top of Best of (Home-After mockup), "See all" opening Best of. */
-function HomeBestOf({ media, year }: { media: HomeMedia; year: string }) {
+function HomeBestOf({
+  media,
+  prizes,
+  year,
+}: {
+  media: HomeMedia;
+  prizes: HomePrizes | null;
+  year: string;
+}) {
   const location = useLocation();
   if (!media.bestOf.length) return null;
+  // The photo that won Photo of the Trip wears it (Home-After mockup).
+  const awards = photoAwards(prizes?.tripId === media.tripId ? prizes.results : null);
   // The viewer steps through Best of, and Close comes back here (requirements §12).
   const list = bestOfList(media.bestOf, location.pathname + location.search);
   return (
@@ -478,15 +498,19 @@ function HomeBestOf({ media, year }: { media: HomeMedia; year: string }) {
         </Link>
       </div>
       <div className="best-strip-row">
-        {media.bestOf.slice(0, 4).map((t, i) => (
-          <MediaTileLink
-            key={t.id}
-            tile={t}
-            state={list}
-            className={i === 0 ? 'best-tile-wide' : 'best-tile'}
-            label={tileLabel(t, { favoritesCount: true })}
-          />
-        ))}
+        {media.bestOf.slice(0, 4).map((t, i) => {
+          const award = awards.get(t.id);
+          return (
+            <MediaTileLink
+              key={t.id}
+              tile={t}
+              state={list}
+              className={i === 0 ? 'best-tile-wide' : 'best-tile'}
+              award={award}
+              label={tileLabel(t, { favoritesCount: true, award })}
+            />
+          );
+        })}
       </div>
     </section>
   );
@@ -503,6 +527,31 @@ function HomeUploadCard({ home }: { home: HomeData }) {
       trip={{ id: home.media.tripId, name: trip.name, startDate: trip.startDate }}
       onChosen={(t) => void navigate(`/media/upload?trip=${encodeURIComponent(t.id)}`)}
     />
+  );
+}
+
+/**
+ * Counting down to the next trip while the last one's Desert Olympics haven't finished (the close
+ * was moved later, or the ceremony hasn't happened): its Vote tile, "Winners revealed at the
+ * ceremony" and "The ceremony is live", in that trip's time zone and year.
+ */
+function EarlierPrizes({ home, trip }: { home: HomeData; trip: Trip }) {
+  const prizes = home.prizes;
+  if (!prizes) return null;
+  const earlier = prizes.tripId !== trip.id ? home.past.find((t) => t.id === prizes.tripId) : null;
+  const pending = earlier && (prizes.phase === 'voting' || prizes.phase === 'closed');
+  return (
+    <>
+      <CeremonyLive prizes={prizes} />
+      {pending && votingTile(prizes) ? (
+        <section className="home-tiles" aria-label="Quick actions">
+          <VoteTile prizes={prizes} timeZone={earlier.timeZone} />
+        </section>
+      ) : null}
+      {pending ? (
+        <HomeWinners prizes={prizes} year={tripYear(earlier)} timeZone={earlier.timeZone} />
+      ) : null}
+    </>
   );
 }
 
@@ -550,6 +599,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
   if (home.mode === 'after') return <Recap home={home} trip={trip} />;
   return (
     <>
+      <EarlierPrizes home={home} trip={trip} />
       <RsvpCard trip={trip} />
       <TripForecast trip={trip} />
       <GettingThere trip={trip} />

@@ -58,7 +58,7 @@ export function Present() {
 
   if (!view) {
     return (
-      <div className="cer-dark cer-tv cer-tv-center">
+      <main className="cer-dark cer-tv cer-tv-center">
         {query.error ? (
           <>
             <h1 className="cer-tv-rest-title">
@@ -80,44 +80,46 @@ export function Present() {
             Loading the ceremony
           </p>
         )}
-      </div>
+      </main>
     );
   }
 
   return (
-    <Stage
-      view={view}
-      controls={
-        isHost
-          ? {
-              next: { label: moves.label, onClick: moves.next },
-              back: { onClick: moves.back, disabled: !canGoBack(view) },
-              busy: moves.busy,
-              error: moves.error,
-            }
-          : null
-      }
-      waiting={
-        view.status === 'none' && view.canHost ? (
-          <>
-            <button
-              type="button"
-              className="cer-tv-start"
-              onClick={moves.start}
-              disabled={moves.busy}
-            >
-              Start ceremony
-            </button>
-            {moves.error ? (
-              <p className="cer-tv-error" role="alert">
-                {moves.error}
-              </p>
-            ) : null}
-          </>
-        ) : null
-      }
-      exit={exit}
-    />
+    <main className="cer-main">
+      <Stage
+        view={view}
+        controls={
+          isHost
+            ? {
+                next: { label: moves.label, onClick: moves.next },
+                back: { onClick: moves.back, disabled: !canGoBack(view) },
+                busy: moves.busy,
+                error: moves.error,
+              }
+            : null
+        }
+        waiting={
+          view.status === 'none' && view.canHost ? (
+            <>
+              <button
+                type="button"
+                className="cer-tv-start"
+                onClick={moves.start}
+                disabled={moves.busy}
+              >
+                Start ceremony
+              </button>
+              {moves.error ? (
+                <p className="cer-tv-error" role="alert">
+                  {moves.error}
+                </p>
+              ) : null}
+            </>
+          ) : null
+        }
+        exit={exit}
+      />
+    </main>
   );
 }
 

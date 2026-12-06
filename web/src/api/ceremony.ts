@@ -36,14 +36,18 @@ export function useHallOfFame() {
 }
 
 /**
- * The TV's ceremony, asked for every TV_POLL_MS. null: this browser has no TV sign-in (never
- * had one, or it ended): the code form shows. A 401 here is the TV's own, so it's answered
+ * The TV's ceremony, asked for every TV_POLL_MS, failed loads included. null: this browser has
+ * no TV sign-in (never had one, or it ended): the code form shows. A 401 here is the TV's own, so it's answered
  * inside the query and never reaches the app's "signed out" handling.
  */
 export function useTvCeremony() {
   return useQuery({
     queryKey: ceremonyKeys.tv,
-    refetchInterval: (q) => (q.state.data ? TV_POLL_MS : false),
+    // Keeps asking while it has no answer yet (a first load that failed: the app restarting, a
+    // proxy hiccup) as well as during a ceremony; stops only at "no TV sign-in", where the code
+    // form waits for a person.
+    refetchInterval: (q) => (q.state.data === null ? false : TV_POLL_MS),
+    refetchOnReconnect: 'always',
     refetchIntervalInBackground: true,
     staleTime: 0,
     retry: (count, err) => isApiError(err, 'network') && count < 2,

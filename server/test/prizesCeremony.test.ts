@@ -10,9 +10,11 @@ import {
   ok,
   openVoting,
   otherGuest,
+  photo,
   prizeAlerts,
   prizeGang,
   pt,
+  quoteBeforeGuest,
   setClock,
   view,
   vote,
@@ -160,6 +162,25 @@ describe('starting and hosting', () => {
     expect((await ok(step(g.owner))).stage).toBe('ballots');
   });
 
+  it('stops a host who’s no longer an organizer; another takes over', async () => {
+    await voted();
+    makeTheoOrganizer();
+    await ok(start(g.theo));
+    expect((await ok(follow(g.theo))).isHost).toBe(true);
+    g.t.db
+      .prepare('DELETE FROM trip_organizers WHERE trip_id = ? AND user_id = ?')
+      .run(g.trip.id, g.id.theo);
+    const v = await ok(follow(g.theo));
+    expect(v).toMatchObject({ isHost: false, canHost: false, host: { nickname: 'Theo' } });
+    for (const action of ['next', 'back', 'finish'] as const) {
+      expect((await step(g.theo, action)).status).toBe(403);
+    }
+    expect((await ok(follow(g.mari))).stage).toBe('drum');
+    expect(revealed()).toEqual([]);
+    await ok(takeOver(g.owner));
+    expect((await ok(step(g.owner))).stage).toBe('winner');
+  });
+
   it('steps through drum, winner and ballots; back keeps what was revealed', async () => {
     const c = await voted();
     await ok(start(g.owner));
@@ -290,6 +311,79 @@ describe('secrecy', () => {
     expect(next).toContain('"winners":null');
   });
 
+  it('shows a hidden photo as unavailable, even when an admin or its uploader hosts', async () => {
+    g = await prizeGang();
+    const pic = await addCategory(g.owner, g.trip.id, {
+      name: 'Photo of the Trip',
+      emoji: '📸',
+      kinds: 'media',
+    });
+    openVoting(g);
+    // Dustin's photo, nominated by Marisol, then hidden by Dustin (an admin, hosting).
+    const item = await photo(g.t, g.owner, g.trip.id, 'Not my best angle');
+    const n = await nominate(g.mari, pic, { kind: 'media', mediaId: item.id });
+    const more = await photo(g.t, g.owner, g.trip.id, 'Another one');
+    await ok(g.mari.post(`/api/prizes/nominees/${n.id}/evidence`, { mediaIds: [more.id] }), 201);
+    await ok(vote(g.mari, pic, { nomineeId: n.id }));
+    for (const id of [item.id, more.id]) {
+      await ok(g.owner.put(`/api/media/items/${id}/hidden`, { hidden: true }));
+    }
+    setClock(g.t, CLOSES + 60_000);
+    await ok(start(g.owner));
+    const unavailable = (x: { media: { thumb: string | null; caption: string } | null }) => {
+      expect(x.media).toMatchObject({ thumb: null, caption: '' });
+    };
+    for (let i = 0; i < 3; i++) {
+      const v = await ok(follow(g.owner));
+      expect(JSON.stringify(v)).not.toContain('/api/files/');
+      unavailable(v.nominees[0]!);
+      expect(v.nominees[0]!.evidence).toHaveLength(1);
+      unavailable(v.nominees[0]!.evidence[0]!);
+      for (const e of v.nominees[0]!.evidence) if (e.media) unavailable(e);
+      for (const w of v.winners ?? []) unavailable(w);
+      for (const r of v.result?.rows ?? []) unavailable(r.nominee);
+      if (i < 2) await ok(step(g.owner));
+    }
+    // Prizes itself, outside the ceremony, still shows it to the admin who can see it.
+    expect((await category(g.owner, pic)).nominees[0]!.media!.thumb).toMatch(/^\/api\/files\//);
+  });
+
+  it('hides a quote a guest going can’t see from the host’s screen, but not from a member', async () => {
+    g = await prizeGang();
+    const q = await quoteBeforeGuest(g);
+    await ok(start(g.owner));
+    const unavailable = { unavailable: true, text: '' };
+    for (let i = 0; i < 3; i++) {
+      // The host's (presenter) view and Jess's phone alike.
+      for (const who of [g.owner, g.jess]) {
+        const res = await follow(who);
+        expect(res.status).toBe(200);
+        expect(res.text).not.toContain(q.text);
+        const v = res.body;
+        const quoted = v.nominees.find((n) => n.id === q.n.id)!;
+        expect(quoted.message).toMatchObject(unavailable);
+        const wind = v.nominees.find((n) => n.id === q.wind.id)!;
+        expect(wind.evidence[0]!.message).toMatchObject(unavailable);
+        for (const w of v.winners ?? []) expect(w.message).toMatchObject(unavailable);
+        for (const r of v.result?.rows ?? []) {
+          if (r.nominee.message) expect(r.nominee.message).toMatchObject(unavailable);
+        }
+        if (v.result) expect(v.result.note).toBe('1 vote');
+      }
+      if (i < 2) await ok(step(g.owner));
+    }
+    // A member's own view, outside the ceremony, still shows it.
+    const own = await category(g.mari, q.quote);
+    expect(own.nominees.find((n) => n.id === q.n.id)!.message).toMatchObject({
+      unavailable: false,
+      text: q.text,
+    });
+    await ok(step(g.owner, 'finish'));
+    const done = (await view(g.owner)).results!.find((r) => r.categoryId === q.quote)!;
+    expect(done.winners[0]!.message).toMatchObject({ unavailable: false, text: q.text });
+    expect(done.note).toBe(`“${q.text}”`);
+  });
+
   it('answers 404 to someone who can’t see the trip', async () => {
     await voted();
     await ok(start(g.owner));
@@ -340,7 +434,7 @@ describe('after the ceremony', () => {
     ]);
     const p = (await ok(g.mari.get<{ person: PersonProfile }>(`/api/people/${g.id.owner}`))).person;
     expect(p.trophies.map((t) => t.categoryName)).toEqual(['Drunk King']);
-    expect(p.reigning?.title).toBe('Drunk King 2027');
+    expect(p.reigning.map((r) => r.title)).toEqual(['Drunk King 2027']);
     expect((await ok(g.jess.get<ChatState>('/api/chat'))).reigning).toEqual([
       expect.objectContaining({ userId: g.id.owner, emoji: '👑' }),
     ]);
@@ -382,7 +476,9 @@ describe('after the ceremony', () => {
   it('posts and alerts once each: the start, then the winners and everyone else', async () => {
     await voted();
     await ok(start(g.owner));
+    // "Voting closed" first: the hourly job hadn't run since the close.
     expect(prizePosts()).toEqual([
+      { type: 'prizes_closed', tripId: g.trip.id, year: 2027 },
       { type: 'prizes_ceremony', tripId: g.trip.id, year: 2027, hostId: g.id.owner },
     ]);
     const chat = await ok(
@@ -410,8 +506,12 @@ describe('after the ceremony', () => {
     await ok(step(g.theo, 'finish'));
     await g.owner.post(`${base()}/reveal`);
 
-    expect(prizePosts().map((p) => p.type)).toEqual(['prizes_ceremony', 'prizes_done']);
-    expect(prizePosts()[1]).toMatchObject({ year: 2027, awards: 3 });
+    expect(prizePosts().map((p) => p.type)).toEqual([
+      'prizes_closed',
+      'prizes_ceremony',
+      'prizes_done',
+    ]);
+    expect(prizePosts()[2]).toMatchObject({ year: 2027, awards: 3 });
     expect(
       prizeAlerts(g.t, g.id.owner)
         .filter((a) => a.type !== 'prize_nominated')

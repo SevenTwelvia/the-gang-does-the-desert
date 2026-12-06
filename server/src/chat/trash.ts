@@ -3,6 +3,7 @@ import type { Services } from '../services';
 import { dropOrphanPreviews } from './previews';
 import { eraseMessageMedia } from '../media/chatLink';
 import { mediaChanged } from '../media/events';
+import { prizesChanged } from '../prizes/events';
 import { announce, getMessage, parseData, touch, type MessageRow } from './repo';
 
 /**
@@ -28,6 +29,7 @@ function eraseMessage(s: Services, m: MessageRow): void {
   const { db } = s;
   const data = parseData(m.data);
   let mediaTrips = new Set<string>();
+  let prizeTrips = new Set<string>();
   const rev = db.transaction(() => {
     // Its photos and videos in Media go too (first: they point at the chat's files).
     mediaTrips = eraseMessageMedia(s, m.id);
@@ -79,9 +81,27 @@ function eraseMessage(s: Services, m: MessageRow): void {
       s.now(),
       m.id,
     );
+    // Prizes keeps a copy of a nominated or quoted message's words (its quote); an admin
+    // removed it, so those go too. The nominee or evidence stays, shown as unavailable.
+    prizeTrips = new Set(
+      (
+        db
+          .prepare(
+            `SELECT trip_id FROM prize_nominees WHERE message_id = ?
+             UNION SELECT n.trip_id FROM prize_evidence e
+               JOIN prize_nominees n ON n.id = e.nominee_id WHERE e.message_id = ?`,
+          )
+          .all(m.id, m.id) as { trip_id: string }[]
+      ).map((r) => r.trip_id),
+    );
+    db.prepare("UPDATE prize_nominees SET quote = '' WHERE message_id = ?").run(m.id);
+    db.prepare("UPDATE prize_evidence SET body = '' WHERE message_id = ? AND kind = 'message'").run(
+      m.id,
+    );
     for (const id of fileIds) if (!previews.has(id)) s.files.remove(id);
     return touch(db, m.id);
   })();
   announce(s, getMessage(db, m.id)!, rev);
   for (const tripId of mediaTrips) mediaChanged(s, tripId);
+  for (const tripId of prizeTrips) prizesChanged(s, tripId);
 }

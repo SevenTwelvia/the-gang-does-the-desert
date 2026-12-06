@@ -147,6 +147,9 @@ export function checkCategoryEmoji(input: string): CheckedPrizeText {
     return { ok: false, error: 'Pick one emoji.' };
   if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(value))
     return { ok: false, error: 'Pick one emoji.' };
+  // Exactly one: a ZWJ family, a skin tone or a flag is one grapheme; '🔥😂' is two.
+  const graphemes = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)];
+  if (graphemes.length !== 1) return { ok: false, error: 'Pick one emoji.' };
   return { ok: true, value };
 }
 
@@ -342,6 +345,11 @@ export interface PrizesView {
     suggest: boolean;
     /** Organizers and admins: add, edit, remove and reorder categories, before voting opens. */
     editList: boolean;
+    /**
+     * Organizers and admins, while the list is empty and an earlier trip has one: copy it
+     * ("Copy last trip's categories").
+     */
+    copyCategories: boolean;
     /** Organizers and admins: finalize (or reopen) suggestions, before voting opens. */
     finalize: boolean;
     /** Organizers and admins: move the close time, until the ceremony starts. */
@@ -485,6 +493,12 @@ export interface PrizesBadge {
   /** The ceremony is live now (Prizes shows "Follow along"). */
   live: boolean;
   tripId: string | null;
+  /**
+   * When voting opens and closes on that trip (null: no trip). Open apps refetch at these
+   * times: opening at midnight and closing at 10 PM happen by the clock, with no event.
+   */
+  opensAt: number | null;
+  closesAt: number | null;
 }
 
 /** Home's Prizes part for the current trip. */

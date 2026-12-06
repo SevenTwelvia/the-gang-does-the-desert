@@ -5,11 +5,12 @@
 // banner; once it's done, the winners. On wide screens the ballot sits left and one category
 // right (Vote.tsx's panel), like the brief's desktop layout.
 
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
 import { Clock, Medal, PartyPopper, Trophy } from 'lucide-react';
 import { nomineeTitle, timeLeft, type PrizeResult, type PrizesView } from '@dg/shared/client';
 import { usePrizes } from '../../api/prizes';
-import { RowLink, cx } from '../../components/ui';
+import { RowLink, Spinner, cx } from '../../components/ui';
 import { useNow } from '../../session';
 import { useWide } from '../chat/ui';
 import { Categories } from './Categories';
@@ -29,21 +30,59 @@ import {
 import { campDay, closeLabel, progressSegments, progressText } from './text';
 import { CategoryPanel } from './Vote';
 
+/**
+ * /prizes and /prizes/c/:id. One element serves both, so on wide screens stepping from the tab to
+ * a category (or between categories) keeps the ballot mounted and only swaps the side panel:
+ * keyboard focus and the ballot's place stay put. On phones a category is its own screen.
+ */
 export function Prizes() {
+  const { id } = useParams();
   const tripParam = useTripParam();
+  const wide = useWide();
+  if (id && !wide) return <CategoryScreen id={id} tripParam={tripParam} />;
   // Another trip's Prizes (same screen, other address) starts afresh.
-  return <PrizesScreen key={tripParam ?? ''} tripParam={tripParam} />;
+  return <PrizesScreen key={tripParam ?? ''} tripParam={tripParam} currentId={id} />;
 }
 
-function PrizesScreen({ tripParam }: { tripParam: string | undefined }) {
+/** A category on its own (phones, or one that isn't on this trip's ballot). */
+function CategoryScreen({ id, tripParam }: { id: string; tripParam: string | undefined }) {
+  return (
+    <div className="page pz-vote-page">
+      <CategoryPanel id={id} tripParam={tripParam} />
+    </div>
+  );
+}
+
+function PrizesScreen({
+  tripParam,
+  currentId,
+}: {
+  tripParam: string | undefined;
+  currentId: string | undefined;
+}) {
   const query = usePrizes(tripParam);
   const view = query.data;
   useRefetchAt([view?.opensAt, view?.closesAt]);
-  if (!view) return <PrizesFallback error={query.error} tripParam={tripParam} />;
-  if (view.phase === 'none' || view.phase === 'setup') {
-    return <Categories view={view} asked={tripParam} />;
+  if (!view) {
+    if (currentId && query.isPending) {
+      return (
+        <div className="page page-top">
+          <Spinner label="Loading Prizes" />
+        </div>
+      );
+    }
+    return currentId ? (
+      <CategoryScreen id={currentId} tripParam={tripParam} />
+    ) : (
+      <PrizesFallback error={query.error} tripParam={tripParam} />
+    );
   }
-  return <Ballot view={view} asked={tripParam} />;
+  const before = view.phase === 'none' || view.phase === 'setup';
+  if (currentId && (before || !view.categories.some((c) => c.id === currentId))) {
+    return <CategoryScreen id={currentId} tripParam={tripParam} />;
+  }
+  if (before) return <Categories view={view} asked={tripParam} />;
+  return <Ballot view={view} asked={tripParam} currentId={currentId} />;
 }
 
 /** The category that opens beside the ballot on wide screens: the first still waiting. */
@@ -53,7 +92,7 @@ export function firstOpenCategory(view: Pick<PrizesView, 'categories'>): string 
 
 /**
  * The ballot from voting on. `currentId`: the category shown beside it on wide screens (the
- * Vote route passes its own; the tab picks the first one still waiting).
+ * /prizes/c/:id address's; the bare tab picks the first one still waiting).
  */
 export function Ballot({
   view,
@@ -65,7 +104,12 @@ export function Ballot({
   currentId?: string;
 }) {
   const wide = useWide();
-  const side = wide ? (currentId ?? firstOpenCategory(view)) : null;
+  // The tab's side panel picks the first waiting category once and stays on it: worked out
+  // again on every render, saving or skipping a vote would swap the panel to the next category,
+  // dropping the "Saved" line and keyboard focus. The panel's "Next" link moves on.
+  const [initial] = useState(() => firstOpenCategory(view));
+  const held = initial && view.categories.some((c) => c.id === initial) ? initial : null;
+  const side = wide ? (currentId ?? held ?? firstOpenCategory(view)) : null;
   return (
     <div className={cx('pz-page', side && 'pz-split')}>
       <div className="pz-col">

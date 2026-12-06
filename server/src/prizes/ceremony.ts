@@ -25,6 +25,7 @@ import {
   type PrizeViewer,
 } from './access';
 import { prizesChanged } from './events';
+import { postClosed } from './jobs';
 import { markSent, notifyPrize } from './notify';
 import { ballotCount, categoriesOf, loadNominees, loadResults, prizesView } from './repo';
 
@@ -87,7 +88,7 @@ export function ceremonyView(
     trip: { id: trip.id, name: trip.name, year: yearOf(trip) },
     status: pt.status,
     host: host ? toLite(host) : null,
-    isHost: live && !!v && c?.host_id === v.user.id,
+    isHost: live && !!v && !!can?.organizer && c?.host_id === v.user.id,
     canHost: !!can?.runCeremony,
     award: pt.status === 'done' ? awards.length : 0,
     awards: awards.length,
@@ -115,12 +116,15 @@ export function ceremonyView(
     emoji: cat.emoji,
     loser: cat.loser === 1,
   };
-  // can is left out: nothing can be done to a nominee once voting has closed.
-  view.nominees = loadNominees(s, v, pt, [cat.id], null).get(cat.id) ?? [];
+  // can is left out: nothing can be done to a nominee once voting has closed. Photos are shown
+  // as the whole group sees them, whoever asks: presenter mode puts the host's screen in front
+  // of the room, so a hidden photo stays "Photo unavailable" even when an admin or its uploader
+  // hosts.
+  view.nominees = loadNominees(s, v, pt, [cat.id], null, { group: true }).get(cat.id) ?? [];
   view.ballots = ballotCount(s.db, cat.id);
   view.last = position === awards.length - 1 && c.stage === 'ballots';
   if (c.stage === 'drum') return view;
-  const result = loadResults(s, trip.id, v, { categoryIds: [cat.id] })[0];
+  const result = loadResults(s, trip.id, v, { categoryIds: [cat.id], group: true })[0];
   if (!result) return view;
   view.winners = result.winners;
   view.winnerVotes = result.winners.length ? (result.rows[0]?.votes ?? 0) : 0;
@@ -362,6 +366,8 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
     });
     prizesChanged(s, trip.id);
     try {
+      // "Voting closed" first, if the hourly job hasn't sent it yet, so the chat keeps its order.
+      postClosed(s, trip, pt);
       announceStart(s, trip, v.user);
     } catch (err) {
       s.log.error({ err, tripId: trip.id }, 'Couldn’t announce the ceremony');
@@ -371,7 +377,8 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
 
   app.post('/api/prizes/trips/:id/ceremony/step', async (req): Promise<CeremonyView> => {
     const v = viewer(req);
-    const trip = tripFor(s, v, idParam(req));
+    // Organizers and admins only: a host who stops being one can't keep revealing.
+    const { trip } = organizer(v, req);
     const { action } = parse(ceremonyStepSchema, req.body);
     const c = getCeremony(s.db, trip.id);
     if (!c || c.status !== 'live') throw conflict('The ceremony isn’t running.');
@@ -414,7 +421,7 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
     }
     limit(v);
     const now = s.now();
-    tx(s.db, () => {
+    const before = tx(s.db, () => {
       const c = getCeremony(s.db, trip.id);
       if (c?.status === 'done') throw conflict('Everything is already revealed.');
       if (!c) {
@@ -426,7 +433,10 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
           .run(trip.id, v.user.id, now);
       }
       finishRow(s, trip.id, now, true);
+      return c;
     });
+    // Revealed before any ceremony: "voting closed" first, if the hourly job hasn't sent it yet.
+    if (!before) postClosed(s, trip, pt);
     afterDone(s, trip.id);
     return prizesView(s, { ...v, now: s.now() }, getTrip(s.db, trip.id)!);
   });

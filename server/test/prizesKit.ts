@@ -128,3 +128,27 @@ export function prizeAlerts(t: TestApp, userId: string, type?: string) {
       .all(userId, ...(type ? [type] : [])) as { type: string; data: string }[]
   ).map((r) => ({ type: r.type, ...(JSON.parse(r.data) as Record<string, unknown>) }));
 }
+
+/**
+ * Best Quote, voted and closed: Marisol's line (written Thu, Jan 28, 10 AM) nominated by Dustin
+ * and voted for, and Tumbleweed with that line as message evidence. Jess RSVP'd going an hour
+ * after the line, so it's outside her window: she can't see it, and neither can a room she's in.
+ */
+export async function quoteBeforeGuest(g: PrizeGang) {
+  const quote = await addCategory(g.owner, g.trip.id, { name: 'Best Quote', emoji: '💬' });
+  openVoting(g);
+  const text = 'Nobody touches the hot sauce';
+  const line = await say(g.mari, text);
+  g.t.db
+    .prepare('UPDATE rsvps SET going_at = ? WHERE trip_id = ? AND user_id = ?')
+    .run(g.t.clock.now() + 60 * 60 * 1000, g.trip.id, g.jessId);
+  const n = await nominate(g.owner, quote, { kind: 'message', messageId: line.id });
+  const wind = await nominate(g.owner, quote, { kind: 'writein', name: 'Tumbleweed' });
+  await ok(
+    g.owner.post(`/api/prizes/nominees/${wind.id}/evidence`, { messageIds: [line.id] }),
+    201,
+  );
+  await ok(vote(g.owner, quote, { nomineeId: n.id }));
+  setClock(g.t, CLOSES + 60_000);
+  return { quote, line, text, n, wind };
+}

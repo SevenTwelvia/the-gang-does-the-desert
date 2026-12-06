@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { shortRange, tripDates, weekdayShort, type Trip } from '@dg/shared/client';
+import { shortRange, tripDates, weekdayShort, type PrizesView, type Trip } from '@dg/shared/client';
 import { CircleCheck, Download, History, Images, Pencil } from 'lucide-react';
 import { errorMessage } from '../api/client';
 import { useBestOf } from '../api/media';
@@ -12,6 +12,7 @@ import { deg, listNames, plural } from '../lib/format';
 import { MediaTileLink, tileLabel } from './media/Tile';
 import { TripWinners, awardsCount } from './PastTripWinners';
 import { bestOfList } from './media/timeline';
+import { photoAwards } from './prizes/elsewhere';
 import { cantConfirm, didntArrive } from './money/HomeCard';
 import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/parts';
 import {
@@ -217,11 +218,16 @@ function TripMoneyTab({ trip }: { trip: Trip }) {
 const STRIP_MAX = 6;
 
 /** The trip's Best of (Past-Trip mockup), and the way into its Media. */
-function TripBestOf({ trip }: { trip: Trip }) {
+function TripBestOf({ trip, prizes }: { trip: Trip; prizes: PrizesView | undefined }) {
   const best = useBestOf(trip.id);
   const location = useLocation();
   const items = best.data ?? [];
   const year = tripYear(trip);
+  // The photo that won Photo of the Trip wears it (Past-Trip mockup).
+  const awards = photoAwards(
+    prizes?.results,
+    new Map(prizes?.categories.map((c) => [c.id, c.kinds])),
+  );
   const mediaLink = `/media?trip=${encodeURIComponent(trip.id)}`;
   if (!items.length) {
     if (best.isPending) return null;
@@ -250,15 +256,22 @@ function TripBestOf({ trip }: { trip: Trip }) {
         </Link>
       </div>
       <div className="past-best-row">
-        {items.slice(0, STRIP_MAX).map((t, i) => (
-          <MediaTileLink
-            key={t.id}
-            tile={t}
-            state={list}
-            className={i === 0 ? 'best-tile-wide' : 'best-tile'}
-            label={tileLabel(t, { favoritesCount: true })}
-          />
-        ))}
+        {items.slice(0, STRIP_MAX).map((t, i) => {
+          const award = awards.get(t.id);
+          return (
+            <MediaTileLink
+              key={t.id}
+              tile={t}
+              state={list}
+              className={i === 0 ? 'best-tile-wide' : 'best-tile'}
+              award={award}
+              label={tileLabel(t, {
+                favoritesCount: true,
+                award: award ? `${award} ${year}` : undefined,
+              })}
+            />
+          );
+        })}
       </div>
       {items.length > STRIP_MAX ? (
         <Link
@@ -368,7 +381,7 @@ function TripPage({ trip }: { trip: Trip }) {
         />
         {tab === 'people' ? (
           <>
-            <TripBestOf trip={trip} />
+            <TripBestOf trip={trip} prizes={prizes} />
             <WhoWent trip={trip} />
           </>
         ) : null}

@@ -86,6 +86,7 @@
   bottom: 6px;
   display: flex;
   gap: 4px;
+  max-width: calc(100% - 12px);
 }
 
 .mtile-dot,
@@ -120,6 +121,28 @@
   right: 6px;
   bottom: 6px;
   padding: 2px 6px;
+}
+
+/* Best of strips: the prize the photo won (Home-After, Past-Trip mockups). */
+.mtile-award {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1c1917;
+  font-size: var(--t-caption);
+  font-weight: 700;
+  line-height: 1.33;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mtile-award svg {
+  flex-shrink: 0;
 }
 
 .mtile-corner {

@@ -8,9 +8,10 @@ import type {
   PrizesBadge,
   PrizeTargets,
 } from '@dg/shared';
-import { messages } from './chatKit';
+import { connect, messages } from './chatKit';
 import {
   CLOSES,
+  OPENS,
   addCategory,
   category,
   nominate,
@@ -195,6 +196,63 @@ describe('nominees', () => {
     expect(theo).toMatchObject({ nominate: [], evidence: [] });
   });
 
+  it('searches the whole trip in the pickers, not only the newest', async () => {
+    await setup();
+    openVoting(g);
+    const old = await say(g.owner, 'Day one: the van smells like sunscreen forever');
+    const item = await photo(g.t, g.owner, g.trip.id, 'Day one sunscreen sunrise');
+    // Then a busy chat and a full camera roll, all newer.
+    const { n: seq } = g.t.db.prepare('SELECT max(seq) AS n FROM messages').get() as { n: number };
+    const said = g.t.db.prepare(
+      `INSERT INTO messages (id, seq, rev, author_id, kind, body, written_at, created_at)
+       VALUES (?, ?, ?, ?, 'text', ?, ?, ?)`,
+    );
+    const row = g.t.db.prepare('SELECT * FROM media_items WHERE id = ?').get(item.id) as Record<
+      string,
+      unknown
+    >;
+    const cols = Object.keys(row);
+    const shot = g.t.db.prepare(
+      `INSERT INTO media_items (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+    );
+    const later = (i: number) => old.writtenAt + 1000 + i;
+    g.t.db.transaction(() => {
+      for (let i = 0; i < 2100; i++) {
+        said.run(
+          `busy-${i}`,
+          seq + 1 + i,
+          seq + 1 + i,
+          g.id.owner,
+          `Chatter ${i}`,
+          later(i),
+          later(i),
+        );
+      }
+      for (let i = 0; i < 600; i++) {
+        const copy: Record<string, unknown> = {
+          ...row,
+          id: `shot-${i}`,
+          caption: `Shot ${i}`,
+          upload_id: null,
+          taken_at: Number(row.taken_at) + 1000 + i,
+        };
+        shot.run(...cols.map((c) => copy[c]));
+      }
+    })();
+    setClock(g.t, pt(1, 28, 12));
+    const pick = (kind: string, q: string) =>
+      ok(g.mari.get<PrizePickList>(`/api/prizes/pick?trip=${g.trip.id}&kind=${kind}&q=${q}`));
+    expect((await pick('message', 'sunscreen')).messages.map((m) => m.id)).toEqual([old.id]);
+    expect((await pick('media', 'sunscreen')).media.map((m) => m.id)).toEqual([item.id]);
+    // With no search, the newest; with a broad one, still capped.
+    const all = await ok(
+      g.mari.get<PrizePickList>(`/api/prizes/pick?trip=${g.trip.id}&kind=message`),
+    );
+    expect(all.messages).toHaveLength(100);
+    expect(all.messages[0]!.text).toBe('Chatter 2099');
+    expect((await pick('media', 'shot')).media).toHaveLength(200);
+  });
+
   it('tells the people nominated once, not whoever added it', async () => {
     const { funny } = await setup();
     openVoting(g);
@@ -297,8 +355,11 @@ describe('votes', () => {
     expect(v.category.myVote).toBe('skipped');
     let all = await view(g.mari);
     expect(all.progress).toEqual({ voted: 0, skipped: 1, waiting: 1 });
+    expect(all.turnout).toEqual({ voted: 1, going: 3 });
     v = await ok(vote(g.mari, funny, { clear: true }));
     expect(v.category.myVote).toBeNull();
+    // Clearing her only ballot takes her out of the turnout again.
+    expect((await view(g.owner)).turnout).toEqual({ voted: 0, going: 3 });
 
     // The guest going votes too; turnout counts people going who voted or skipped.
     await ok(vote(g.jess, funny, { nomineeId: dusty.id }));
@@ -312,6 +373,8 @@ describe('votes', () => {
       waiting: 2,
       live: false,
       tripId: g.trip.id,
+      opensAt: OPENS,
+      closesAt: CLOSES,
     });
     expect((await ok(g.theo.get<PrizesBadge>('/api/prizes/badge'))).waiting).toBe(0);
     const home = await ok(g.mari.get<HomeData>('/api/home'));
@@ -371,11 +434,15 @@ describe('votes', () => {
     const wind = await nominate(g.jess, funny, { kind: 'writein', name: 'Tumbleweed' });
     await ok(vote(g.mari, funny, { nomineeId: wind.id }));
     await ok(vote(g.owner, funny, { nomineeId: wind.id }));
+    expect((await view(g.jess)).turnout).toEqual({ voted: 2, going: 3 });
     // Only whoever added it, organizers and admins.
     expect((await g.mari.del(`/api/prizes/nominees/${wind.id}`)).status).toBe(403);
     const v = await ok(g.jess.del<PrizeCategoryView>(`/api/prizes/nominees/${wind.id}`));
     expect(v.nominees).toEqual([]);
     expect((await category(g.mari, funny)).category.myVote).toBeNull();
+    // They still count as having voted: a lower turnout would tell whoever removed it that
+    // people had voted for it, while ballots are secret.
+    expect((await view(g.jess)).turnout).toEqual({ voted: 2, going: 3 });
     expect(prizeAlerts(g.t, g.id.mari, 'prize_vote_removed')).toEqual([
       expect.objectContaining({
         title: 'Your vote in Funniest was for a nominee that was removed',
@@ -446,6 +513,67 @@ describe('in use', () => {
     expect(removed.deleted).toBe('removed');
     const n = (await category(g.mari, quote)).nominees[0]!;
     expect(n.message).toMatchObject({ id: line.id, unavailable: true, text: '' });
+  });
+});
+
+describe('in use, live', () => {
+  it('tells open Media screens when a photo starts or stops being used in Prizes', async () => {
+    const { funny, photoCat } = await setup();
+    const item = await photo(g.t, g.owner, g.trip.id);
+    const other = await photo(g.t, g.owner, g.trip.id);
+    openVoting(g);
+    // Dustin has Media open on his phone while Marisol nominates from the ballot.
+    const dustin = await connect(g.t, g.owner);
+    const media = () => dustin.next('media-changed');
+    const n = await nominate(g.mari, photoCat, { kind: 'media', mediaId: item.id });
+    expect(await media()).toEqual({ type: 'media-changed', tripId: g.trip.id });
+    const wind = await nominate(g.mari, funny, { kind: 'writein', name: 'Tumbleweed' });
+    const ev = await ok(
+      g.jess.post<PrizeCategoryView>(`/api/prizes/nominees/${wind.id}/evidence`, {
+        mediaIds: [other.id],
+      }),
+      201,
+    );
+    expect(await media()).toEqual({ type: 'media-changed', tripId: g.trip.id });
+    const evidence = ev.nominees.find((x) => x.id === wind.id)!.evidence[0]!;
+    await ok(g.jess.del(`/api/prizes/evidence/${evidence.id}`));
+    expect(await media()).toEqual({ type: 'media-changed', tripId: g.trip.id });
+    await ok(g.mari.del(`/api/prizes/nominees/${n.id}`));
+    expect(await media()).toEqual({ type: 'media-changed', tripId: g.trip.id });
+    dustin.close();
+    expect((await ok(g.owner.get<MediaItem>(`/api/media/items/${item.id}`))).inUse).toEqual([]);
+  });
+
+  it('keeps a nominated voice note’s transcript from being deleted', async () => {
+    const { quote } = await setup();
+    openVoting(g);
+    const note = await say(g.mari, 'placeholder');
+    // Stand in for the transcript the chat-media job writes.
+    g.t.db
+      .prepare(`UPDATE messages SET kind = 'voice', body = '', data = json(?) WHERE id = ?`)
+      .run(
+        JSON.stringify({
+          voice: {
+            durationMs: 5000,
+            peaks: [],
+            status: 'ready',
+            fileId: null,
+            sourceFileId: null,
+            transcript: { status: 'done', text: 'The coyotes took the tortillas' },
+          },
+        }),
+        note.id,
+      );
+    await nominate(g.owner, quote, { kind: 'message', messageId: note.id });
+    const res = await g.mari.del(`/api/chat/messages/${note.id}/transcript`);
+    expect(res.status).toBe(409);
+    expect(res.text).toContain('Nominated for a prize: its transcript can’t be deleted');
+    const mine = (await messages(g.mari)).messages.find((m) => m.id === note.id)!;
+    expect(mine.voice!.transcript).toEqual({
+      status: 'done',
+      text: 'The coyotes took the tortillas',
+    });
+    expect(mine.canUnsend).toBe(false);
   });
 });
 

@@ -12,6 +12,7 @@ import {
   Play,
   Star,
   TriangleAlert,
+  Trophy,
 } from 'lucide-react';
 import type { MediaTile as Tile } from '@dg/shared/client';
 import { cx } from '../../components/ui';
@@ -34,10 +35,12 @@ const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2
  */
 export function tileLabel(
   tile: Tile,
-  opts: { favoritesCount?: boolean; comments?: boolean } = {},
+  opts: { favoritesCount?: boolean; comments?: boolean; award?: string } = {},
 ): string {
   const what = tile.caption.trim() || (tile.type === 'video' ? 'Video' : 'Photo');
-  const parts = [`${what}, by ${tile.uploader.nickname}`];
+  // A Best of strip's winning photo: "Star trails, by Mojave Mo. Photo of the Trip, 12 favorites".
+  const by = `${what}, by ${tile.uploader.nickname}`;
+  const parts = [opts.award ? `${by}. ${opts.award}` : by];
   if (opts.favoritesCount) {
     parts.push(tile.favorites === 1 ? '1 favorite' : `${tile.favorites} favorites`);
   } else {
@@ -63,6 +66,7 @@ function TileFace({
   showComments,
   check,
   corner,
+  award,
 }: {
   tile: Tile;
   /** Best of: the favorites count instead of the viewer's own star. */
@@ -72,6 +76,8 @@ function TileFace({
   check?: boolean;
   /** A note at the bottom left ("29 days left" in the trash). */
   corner?: string;
+  /** Best of strips: the prize it won ("Photo of the Trip"), in a white chip at the bottom left. */
+  award?: string;
 }) {
   return (
     <>
@@ -90,6 +96,12 @@ function TileFace({
         </span>
       ) : null}
       <span className="mtile-marks" aria-hidden="true">
+        {award ? (
+          <span className="mtile-award">
+            <Trophy size={12} />
+            {award}
+          </span>
+        ) : null}
         {showFavorites ? (
           <span className="mtile-pill">
             <Star size={10} fill="currentColor" />
@@ -135,6 +147,7 @@ export function MediaTileLink({
   showFavorites,
   label,
   corner,
+  award,
 }: {
   tile: Tile;
   className?: string;
@@ -146,6 +159,8 @@ export function MediaTileLink({
   label?: string;
   /** A note at the bottom left ("29 days left"); say it in `label` too. */
   corner?: string;
+  /** The prize it won ("Photo of the Trip"); say it in `label` too. */
+  award?: string;
 }) {
   return (
     <Link
@@ -154,7 +169,7 @@ export function MediaTileLink({
       className={cx('mtile', tile.status !== 'ready' && 'is-pending', className)}
       aria-label={label ?? tileLabel(tile, { favoritesCount: showFavorites })}
     >
-      <TileFace tile={tile} showFavorites={showFavorites} corner={corner} />
+      <TileFace tile={tile} showFavorites={showFavorites} corner={corner} award={award} />
     </Link>
   );
 }

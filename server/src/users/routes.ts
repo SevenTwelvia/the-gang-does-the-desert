@@ -53,7 +53,7 @@ function credentialAdded(s: Services, sessionId: string): void {
 }
 
 /**
- * Desert Olympics on a profile: votes cast (not skips, across trips), trophies (newest first) and
+ * Desert Olympics on a profile: votes cast (not skips, in revealed categories), trophies (newest first) and
  * the crown, from trips the viewer can see.
  */
 function prizeStats(
@@ -63,9 +63,9 @@ function prizeStats(
 ): Pick<PersonProfile, 'votesCast' | 'trophies' | 'reigning'> {
   const v = viewerFor(s.db, viewer, s.now());
   return {
-    votesCast: votesCast(s.db, id),
+    votesCast: votesCast(s, v, id),
     trophies: trophies(s, v, id),
-    reigning: reigning(s, v).find((r) => r.userId === id) ?? null,
+    reigning: reigning(s, v).filter((r) => r.userId === id),
   };
 }
 

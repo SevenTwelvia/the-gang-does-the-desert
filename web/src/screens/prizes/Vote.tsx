@@ -3,8 +3,8 @@
 // category before or after. People not going see it read-only; once the ceremony has revealed
 // it, the result and its ballots show on top. On wide screens it sits beside the ballot.
 
-import { useId, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -32,11 +32,10 @@ import {
   type PrizeResult,
 } from '@dg/shared/client';
 import { errorMessage } from '../../api/client';
-import { categoryChanged, prizesApi, usePrizeCategory, usePrizes } from '../../api/prizes';
-import { Button, FormError, NavBar, Spinner, cx } from '../../components/ui';
+import { categoryChanged, prizesApi, usePrizeCategory } from '../../api/prizes';
+import { Button, FormError, NavBar, cx } from '../../components/ui';
 import { plural } from '../../lib/format';
 import { useNow, useToast } from '../../session';
-import { useWide } from '../chat/ui';
 import { EvidenceSheet } from './EvidenceSheet';
 import { NominateSheet } from './Nominate';
 import {
@@ -47,41 +46,9 @@ import {
   PrizesFallback,
   Reigns,
   useRefetchAt,
-  useTripParam,
   withTrip,
 } from './parts';
-import { Ballot } from './Prizes';
 import { clipLength, closeLabel, mineText, myPickText, nomineeSub, writtenLabel } from './text';
-
-/** /prizes/c/:id: the category alone on phones, beside the ballot on wide screens. */
-export function Vote() {
-  const { id = '' } = useParams();
-  const tripParam = useTripParam();
-  const wide = useWide();
-  const prizes = usePrizes(tripParam, { enabled: wide });
-  const view = prizes.data;
-  if (wide && prizes.isPending) {
-    return (
-      <div className="page page-top">
-        <Spinner label="Loading Prizes" />
-      </div>
-    );
-  }
-  if (
-    wide &&
-    view &&
-    view.phase !== 'none' &&
-    view.phase !== 'setup' &&
-    view.categories.some((c) => c.id === id)
-  ) {
-    return <Ballot view={view} asked={tripParam} currentId={id} />;
-  }
-  return (
-    <div className="page pz-vote-page">
-      <CategoryPanel id={id} tripParam={tripParam} />
-    </div>
-  );
-}
 
 /**
  * One category. `embedded`: beside the ballot (no bar of its own, and its title is a level-2
@@ -99,6 +66,14 @@ export function CategoryPanel({
   const query = usePrizeCategory(id);
   const cat = query.data;
   useRefetchAt([cat?.closesAt]);
+  // Beside the ballot, stepping to another category (a ballot row, Previous or Next) moves focus
+  // to its title, so screen readers say where they are; the first one shown leaves focus be.
+  const [shownId, setShownId] = useState(id);
+  const [moved, setMoved] = useState(false);
+  if (id !== shownId) {
+    setShownId(id);
+    setMoved(true);
+  }
   const back = { to: withTrip('/prizes', tripParam), label: 'Prizes' };
   if (!cat)
     return (
@@ -120,6 +95,7 @@ export function CategoryPanel({
         trip={trip}
         tripParam={tripParam}
         embedded={embedded}
+        focusTitle={embedded && moved}
       />
     </>
   );
@@ -132,11 +108,13 @@ function CategoryBody({
   trip,
   tripParam,
   embedded,
+  focusTitle,
 }: {
   cat: PrizeCategoryView;
   trip: TripInfo | null;
   tripParam?: string;
   embedded?: boolean;
+  focusTitle?: boolean;
 }) {
   const now = useNow(30_000);
   const c = cat.category;
@@ -148,6 +126,10 @@ function CategoryBody({
   const client = useQueryClient();
   const toast = useToast();
   const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusTitle) titleRef.current?.focus({ preventScroll: true });
+  }, [focusTitle]);
   const stepLink = (to: string) => withTrip(`/prizes/c/${to}`, tripParam);
 
   const remove = useMutation({
@@ -170,7 +152,7 @@ function CategoryBody({
             <span className="pz-eyebrow">
               Category {cat.index} of {cat.count}
             </span>
-            <H id={titleId} className="pz-cat-title">
+            <H id={titleId} ref={titleRef} tabIndex={-1} className="pz-cat-title">
               {c.name}
             </H>
           </div>
@@ -293,11 +275,26 @@ function NomineeGroup({
     setPicked(savedId);
   }
   const [said, setSaid] = useState<string>('');
+  // Saving, skipping or clearing swaps the button that was pressed for another control; focus
+  // goes to the one that undoes it (Clear vote / Undo skip, or Skip this category after a clear)
+  // instead of dropping to the top of the page.
+  const stateRef = useRef<HTMLDivElement>(null);
+  const clearRef = useRef<HTMLButtonElement>(null);
+  const skipRef = useRef<HTMLButtonElement>(null);
+  const focusAfter = useRef(false);
+  useEffect(() => {
+    if (!focusAfter.current) return;
+    focusAfter.current = false;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    (clearRef.current ?? skipRef.current ?? stateRef.current)?.focus();
+  }, [saved]);
 
   const vote = useMutation({
     mutationFn: (body: { nomineeId: string } | { skip: true } | { clear: true }) =>
       prizesApi.vote(c.id, body),
     onSuccess: (next, body) => {
+      focusAfter.current = true;
       categoryChanged(client, next);
       // "Saved: …" and "Skipped" show in the live region themselves; clearing only brings the
       // button back, so it's said.
@@ -367,7 +364,7 @@ function NomineeGroup({
 
       {canVote ? (
         <section aria-label="Your vote" className="pz-vote">
-          <div aria-live="polite" className="pz-vote-state">
+          <div aria-live="polite" className="pz-vote-state" ref={stateRef} tabIndex={-1}>
             {picked && picked === savedId ? (
               <p className="pz-vote-box pz-vote-saved">
                 <CircleCheck size={20} aria-hidden="true" />
@@ -396,6 +393,7 @@ function NomineeGroup({
             <span className="pz-vote-actions">
               {saved !== null ? (
                 <button
+                  ref={clearRef}
                   type="button"
                   className="link-button"
                   disabled={vote.isPending}
@@ -406,6 +404,7 @@ function NomineeGroup({
               ) : null}
               {saved !== 'skipped' ? (
                 <button
+                  ref={skipRef}
                   type="button"
                   className="link-button"
                   disabled={vote.isPending}

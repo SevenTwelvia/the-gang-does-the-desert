@@ -1014,4 +1014,21 @@ export const migrations: Migration[] = [
       ) STRICT, WITHOUT ROWID;
     `,
   },
+  {
+    version: 11,
+    name: 'prize-turnout',
+    sql: /* sql */ `
+      -- Who has voted or skipped on a trip ("6 of 14 have voted"). Kept apart from the ballots
+      -- so removing a nominee (which clears its voters' ballots) never lowers the count: that
+      -- would tell the remover someone had voted for it while ballots are secret (§9).
+      CREATE TABLE prize_turnout (
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        PRIMARY KEY (trip_id, user_id)
+      ) STRICT, WITHOUT ROWID;
+      INSERT OR IGNORE INTO prize_turnout (trip_id, user_id)
+        SELECT c.trip_id, v.user_id FROM prize_votes v
+        JOIN prize_categories c ON c.id = v.category_id;
+    `,
+  },
 ];

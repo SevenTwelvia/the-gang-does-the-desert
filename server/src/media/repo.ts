@@ -570,9 +570,11 @@ export function eraseMediaItems(s: Services, ids: string[]): Set<string> {
       }
       if (mediaPrizeUses(db, id).length) {
         // A nominee or evidence in Prizes points at it (only a chat item whose message an admin
-        // removed gets here): the row stays as a trace ("Photo unavailable"), its files go.
+        // removed gets here): the row stays as a trace ("Photo unavailable"), its files and
+        // what described it (caption, file name, hash, colour) go.
         db.prepare(
-          'UPDATE media_items SET original_file_id = NULL, deleted_at = coalesce(deleted_at, ?) WHERE id = ?',
+          `UPDATE media_items SET original_file_id = NULL, caption = '', original_name = '',
+             sha256 = NULL, accent = NULL, deleted_at = coalesce(deleted_at, ?) WHERE id = ?`,
         ).run(s.now(), id);
       } else {
         db.prepare('DELETE FROM media_items WHERE id = ?').run(id);

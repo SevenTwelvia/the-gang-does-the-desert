@@ -54,7 +54,8 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
     fn();
   };
   const canThread = ui.canPost && live && !ui.inThread && !m.threadId && m.kind !== 'system';
-  const transcript = mine && m.voice?.transcript.status === 'done';
+  // A voice note used in Prizes keeps its transcript (canUnsend is false while it's used).
+  const transcript = mine && m.canUnsend && m.voice?.transcript.status === 'done';
   // The writer's photos and videos that aren't in Media yet.
   const toMedia =
     mine && live && m.kind === 'media' && m.attachments.some((a) => a.mediaId === null);

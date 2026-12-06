@@ -105,7 +105,18 @@ export function searchPrizes(s: Services, v: PrizeViewer, words: string[]): Priz
     return null;
   };
 
-  const hits: Array<PrizeSearchHit & { at: number }> = [];
+  // Each writer's photos on each nominee, grouped once ("2 photos by Sparky").
+  const mediaBy = new Map<string, typeof evidence>();
+  for (const e of evidence) {
+    if (e.kind !== 'media') continue;
+    const key = `${e.nominee_id}\u0000${e.created_by}`;
+    const list = mediaBy.get(key);
+    if (list) list.push(e);
+    else mediaBy.set(key, [e]);
+  }
+
+  // Hits keep their candidate photos; only the newest MAX get a picture looked up.
+  const hits: Array<Omit<PrizeSearchHit, 'thumb'> & { at: number; media: (string | null)[] }> = [];
   const base = (n: Row) => ({
     tripId: n.trip_id,
     tripName: n.trip_name,
@@ -122,7 +133,7 @@ export function searchPrizes(s: Services, v: PrizeViewer, words: string[]): Priz
       title: `Nominee: ${title(n)}`,
       text,
       detail: `Added by ${nick(n.created_by)}`,
-      thumb: thumbOf([n.media_id]),
+      media: [n.media_id],
       matchedIn: 'nominee',
       at: n.created_at,
     });
@@ -132,9 +143,7 @@ export function searchPrizes(s: Services, v: PrizeViewer, words: string[]): Priz
     const n = byId.get(e.nominee_id);
     if (!n) continue;
     // "2 photos by Sparky": what else the reason's writer added to this nominee.
-    const theirs = evidence.filter(
-      (x) => x.nominee_id === e.nominee_id && x.created_by === e.created_by && x.kind === 'media',
-    );
+    const theirs = mediaBy.get(`${e.nominee_id}\u0000${e.created_by}`) ?? [];
     const photos = theirs.length;
     hits.push({
       ...base(n),
@@ -143,7 +152,7 @@ export function searchPrizes(s: Services, v: PrizeViewer, words: string[]): Priz
       detail: photos
         ? `${photos} ${photos === 1 ? 'photo' : 'photos'} by ${nick(e.created_by)}`
         : `By ${nick(e.created_by)}`,
-      thumb: thumbOf(theirs.map((x) => x.media_id)),
+      media: theirs.map((x) => x.media_id),
       matchedIn: 'reason',
       at: e.created_at,
     });
@@ -151,5 +160,5 @@ export function searchPrizes(s: Services, v: PrizeViewer, words: string[]): Priz
   return hits
     .sort((a, b) => b.at - a.at)
     .slice(0, MAX)
-    .map(({ at: _at, ...hit }) => hit);
+    .map(({ at: _at, media, ...hit }) => ({ ...hit, thumb: thumbOf(media) }));
 }

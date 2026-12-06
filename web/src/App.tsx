@@ -25,6 +25,7 @@ import {
 import { useChatBadge, useOutboxRunner } from './api/chat';
 import { useMediaBadge } from './api/media';
 import { usePrizesBadge } from './api/prizes';
+import { useRefetchAt } from './lib/refetchAt';
 import { installDropGuard } from './lib/dropGuard';
 import { useMediaQueueRunner } from './lib/mediaQueue';
 import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
@@ -88,7 +89,6 @@ const Chat = lazy(() => import('./screens/chat/Chat').then((m) => ({ default: m.
 const ChatThread = lazy(() => import('./screens/chat/Thread').then((m) => ({ default: m.Thread })));
 const ChatPins = lazy(() => import('./screens/chat/Pins').then((m) => ({ default: m.Pins })));
 const Prizes = lazy(() => import('./screens/prizes/Prizes').then((m) => ({ default: m.Prizes })));
-const PrizesVote = lazy(() => import('./screens/prizes/Vote').then((m) => ({ default: m.Vote })));
 const PrizeCategories = lazy(() =>
   import('./screens/prizes/Categories').then((m) => ({ default: m.CategoryList })),
 );
@@ -199,6 +199,18 @@ function UpdateBanner() {
   );
 }
 
+const PRIZES_PAGE = /^\/prizes(\/c\/[^/]+)?$/;
+
+/** Moving between /prizes and /prizes/c/:id on a wide screen: the same two-column page. */
+function samePrizesPage(from: string, to: string): boolean {
+  return (
+    from !== to &&
+    PRIZES_PAGE.test(from) &&
+    PRIZES_PAGE.test(to) &&
+    window.matchMedia('(min-width: 1024px)').matches
+  );
+}
+
 /** Decides what each person may see: setup, sign-in, onboarding or the app. */
 function Root() {
   const { data, error, refetch, isFetching } = useBootstrap();
@@ -209,12 +221,30 @@ function Root() {
     if (appearance) applyAppearance(appearance);
   }, [appearance]);
 
-  // Each screen starts at the top and tells screen readers it changed.
+  // Each screen starts at the top and tells screen readers it changed. On wide screens the
+  // Prizes tab and its categories are one two-column page: stepping between them only swaps the
+  // side panel, so the ballot keeps its place.
+  const lastPath = useRef(location.pathname);
   useEffect(() => {
+    const from = lastPath.current;
+    lastPath.current = location.pathname;
+    if (samePrizesPage(from, location.pathname)) return;
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
   if (!data) {
+    // The ceremony's TV needs no account and keeps trying by itself, so it doesn't wait for
+    // the app's start-up details (a projector left on "Can't reach the app" stays there). The
+    // same tree as signed out below, so the TV isn't remounted when they arrive.
+    if (location.pathname === '/tv') {
+      return (
+        <>
+          <NotificationLinks />
+          <UpdateBanner />
+          <Outlet />
+        </>
+      );
+    }
     return error ? <Offline onRetry={() => void refetch()} busy={isFetching} /> : <Splash />;
   }
   const target = redirectFor(data, location.pathname);
@@ -260,6 +290,7 @@ function useTabBadges(): Record<string, TabBadge> {
   const chat = useChatBadge();
   const media = useMediaBadge();
   const prizes = usePrizesBadge();
+  useRefetchAt([prizes.data?.opensAt, prizes.data?.closesAt]);
   const badges: Record<string, TabBadge> = {};
   const money = home.data?.money?.badge ?? 0;
   if (money) badges['/money'] = { count: money, label: `Money, ${money} to do` };
@@ -440,7 +471,8 @@ const routes: RouteObject[] = [
           { path: 'chat/pins', element: <ChatPins /> },
           { path: 'search', element: <Search /> },
           { path: 'prizes', element: <Prizes /> },
-          { path: 'prizes/c/:id', element: <PrizesVote /> },
+          // The same element as the tab, so wide screens keep the ballot mounted (Prizes.tsx).
+          { path: 'prizes/c/:id', element: <Prizes /> },
           { path: 'prizes/categories', element: <PrizeCategories /> },
           { path: 'prizes/hall', element: <HallOfFame /> },
           { path: 'settings', element: <Settings /> },

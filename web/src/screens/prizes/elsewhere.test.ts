@@ -15,6 +15,7 @@ import {
   evidenceOptions,
   nominateLabel,
   nominateOptions,
+  photoAwards,
   resultNote,
   stepClose,
   stripResults,
@@ -146,6 +147,49 @@ describe('winners', () => {
   });
 });
 
+describe('Best of’s award chips', () => {
+  const photo = (id: string) =>
+    nominee([MIKE], {
+      id: `n-${id}`,
+      kind: 'media',
+      media: {
+        id,
+        type: 'photo',
+        thumb: null,
+        caption: '',
+        uploader: MIKE,
+        durationMs: null,
+      },
+    });
+  const results = [
+    result('Camp Chef', [nominee([MIKE])]),
+    result('Best Moment', [photo('m-moment')]),
+    result('Photo of the Trip', [photo('m-stars'), photo('m-moment')]),
+    result('Worst Photo', [photo('m-blur')], { loser: true }),
+  ];
+
+  it('marks photos that won a photo category, by media id', () => {
+    const kinds = new Map([
+      ['Camp Chef', 'people' as const],
+      ['Best Moment', 'any' as const],
+      ['Photo of the Trip', 'media' as const],
+      ['Worst Photo', 'media' as const],
+    ]);
+    expect([...photoAwards(results, kinds)]).toEqual([
+      ['m-stars', 'Photo of the Trip'],
+      ['m-moment', 'Photo of the Trip'],
+    ]);
+  });
+
+  it('takes any photo winner when the kinds aren’t known (Home), never a loser award', () => {
+    expect([...photoAwards(results)]).toEqual([
+      ['m-moment', 'Best Moment'],
+      ['m-stars', 'Photo of the Trip'],
+    ]);
+    expect(photoAwards(null).size).toBe(0);
+  });
+});
+
 describe('Trip setup’s close-time stepper', () => {
   const v = { opensAt: zonedTime('2028-01-27', 0, TZ), closesAt: close, latest: close + 3_600_000 };
   const before = zonedTime('2028-01-17', 9 * 60, TZ);
@@ -159,6 +203,14 @@ describe('Trip setup’s close-time stepper', () => {
 
   it('never steps into the past (closing now is Prizes’ “Close voting now”)', () => {
     expect(stepClose(v, -1, close - 10 * 60_000)).toBeNull();
+  });
+
+  it('steps later from now once voting has closed, opening it again for half an hour', () => {
+    const sunday = close + 2 * 86_400_000;
+    const wide = { ...v, latest: close + 7 * 86_400_000 };
+    expect(stepClose(wide, 1, sunday)).toBe(sunday + CLOSE_STEP_MS);
+    expect(stepClose(v, 1, sunday)).toBeNull(); // past the latest
+    expect(stepClose(wide, -1, sunday)).toBeNull();
   });
 
   it('words the close time at camp', () => {

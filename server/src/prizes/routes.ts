@@ -70,6 +70,7 @@ import {
   currentFor,
   getNominee,
   hallOfFame,
+  markTurnout,
   prizesBadge,
   prizesView,
   quoteOf,
@@ -78,6 +79,7 @@ import {
   type EvidenceRow,
   type NomineeRow,
   type SuggestionRow,
+  unmarkTurnout,
 } from './repo';
 
 const MINUTE = 60_000;
@@ -305,7 +307,13 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     const { cat, trip } = editableCategory(v, idParam(req));
     tx(s.db, () => {
       // Nothing can be nominated or voted on before voting opens, but leave nothing behind.
+      const voters = (
+        s.db.prepare('SELECT user_id FROM prize_votes WHERE category_id = ?').all(cat.id) as {
+          user_id: string;
+        }[]
+      ).map((r) => r.user_id);
       s.db.prepare('DELETE FROM prize_votes WHERE category_id = ?').run(cat.id);
+      unmarkTurnout(s.db, trip.id, voters);
       s.db
         .prepare(
           `DELETE FROM prize_evidence WHERE nominee_id IN
@@ -470,8 +478,13 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       if (closesAt > pt.latest) {
         throw badRequest('Voting has to close within a week after the trip.', 'closesAt');
       }
-      // Into the past: voting closes now.
-      next = Math.max(closesAt, Math.min(s.now(), pt.latest));
+    }
+    // A time in the past, picked or the default ("Back to 10 PM the night before" once that's
+    // gone by): once voting has closed it changes nothing (no change log, no second "Voting
+    // closed" post); while voting is open, voting closes now.
+    if (next <= s.now()) {
+      if (pt.now >= pt.closesAt) return view(v, trip);
+      next = Math.min(s.now(), pt.latest);
     }
     const stored = next === pt.defaultClose ? null : next;
     const now = s.now();
@@ -508,9 +521,12 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     limit(v);
     const now = s.now();
     if ('clear' in input) {
-      s.db
-        .prepare('DELETE FROM prize_votes WHERE category_id = ? AND user_id = ?')
-        .run(cat.id, v.user.id);
+      tx(s.db, () => {
+        s.db
+          .prepare('DELETE FROM prize_votes WHERE category_id = ? AND user_id = ?')
+          .run(cat.id, v.user.id);
+        unmarkTurnout(s.db, trip.id, [v.user.id]);
+      });
     } else {
       let nomineeId: string | null = null;
       if ('nomineeId' in input) {
@@ -522,13 +538,16 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
         }
         nomineeId = n.id;
       }
-      s.db
-        .prepare(
-          `INSERT INTO prize_votes (category_id, user_id, nominee_id, updated_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT (category_id, user_id) DO UPDATE SET nominee_id = excluded.nominee_id,
-             updated_at = excluded.updated_at`,
-        )
-        .run(cat.id, v.user.id, nomineeId, now);
+      tx(s.db, () => {
+        s.db
+          .prepare(
+            `INSERT INTO prize_votes (category_id, user_id, nominee_id, updated_at) VALUES (?, ?, ?, ?)
+             ON CONFLICT (category_id, user_id) DO UPDATE SET nominee_id = excluded.nominee_id,
+               updated_at = excluded.updated_at`,
+          )
+          .run(cat.id, v.user.id, nomineeId, now);
+        markTurnout(s.db, trip.id, v.user.id);
+      });
     }
     // Turnout and the viewer's own ballot changed (nothing about the pick itself is sent).
     prizesChanged(s, trip.id);
@@ -716,6 +735,8 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
           user_id: string;
         }[]
       ).map((r) => r.user_id);
+      // Their ballots in this category are cleared, but they stay counted in the turnout: a
+      // lower count would tell the remover someone had voted for it (ballots are secret, §9).
       s.db.prepare('DELETE FROM prize_votes WHERE nominee_id = ?').run(n.id);
       s.db.prepare('DELETE FROM prize_evidence WHERE nominee_id = ?').run(n.id);
       s.db.prepare('DELETE FROM prize_nominee_people WHERE nominee_id = ?').run(n.id);
@@ -786,6 +807,10 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     const own = input.purpose === 'evidence';
     const q = (input.q ?? '').toLocaleLowerCase('en');
     const has = (text: string) => !q || text.toLocaleLowerCase('en').includes(q);
+    // Without a search, the newest few (a cap on the work); with one, the whole trip is searched
+    // newest first until enough match, so an old quote or caption is still found. The match is
+    // done here, not with SQL's LIKE (ASCII-only case folding; voice notes match on transcripts).
+    const cap = (n: number) => (q ? '' : `LIMIT ${n}`);
     const users = peopleById(s.db);
     const lite = (id: string | null) => {
       const u = id ? users.get(id) : undefined;
@@ -800,10 +825,15 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       const rows = s.db
         .prepare(
           `SELECT m.* FROM media_items m WHERE m.trip_id = ? AND ${vis.sql} AND m.hidden_at IS NULL
-           ${own ? '' : 'AND m.uploader_id != ?'} ORDER BY m.taken_at DESC, m.id DESC LIMIT 500`,
+           ${own ? '' : 'AND m.uploader_id != ?'} ORDER BY m.taken_at DESC, m.id DESC ${cap(500)}`,
         )
-        .all(trip.id, ...vis.params, ...(own ? [] : [v.user.id])) as MediaRow[];
-      const picked = rows.filter((r) => has(r.caption)).slice(0, 200);
+        .iterate(trip.id, ...vis.params, ...(own ? [] : [v.user.id])) as IterableIterator<MediaRow>;
+      const picked: MediaRow[] = [];
+      for (const r of rows) {
+        if (!has(r.caption)) continue;
+        picked.push(r);
+        if (picked.length >= 200) break;
+      }
       const files = byIds<{ media_id: string; role: string; file_id: string }>(
         s.db,
         `SELECT media_id, role, file_id FROM media_files WHERE media_id ${IN_IDS}
@@ -831,9 +861,14 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
           `SELECT m.* FROM messages m WHERE ${vis.sql} AND m.kind != 'system' AND m.author_id IS NOT NULL
              AND m.deleted IS NULL AND m.erased_at IS NULL AND m.written_at >= ? AND m.written_at < ?
              ${own ? '' : 'AND m.author_id != ?'}
-           ORDER BY m.written_at DESC, m.seq DESC LIMIT 2000`,
+           ORDER BY m.written_at DESC, m.seq DESC ${cap(2000)}`,
         )
-        .all(...vis.params, pt.opensAt, until, ...(own ? [] : [v.user.id])) as MessageRow[];
+        .iterate(
+          ...vis.params,
+          pt.opensAt,
+          until,
+          ...(own ? [] : [v.user.id]),
+        ) as IterableIterator<MessageRow>;
       for (const m of rows) {
         const quote = quoteOf(m);
         if (!quote || !has(quote)) continue;

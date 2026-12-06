@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CODE_ALPHABET, type CeremonyView } from '@dg/shared';
 import { sendPrizeReminders } from '../src/prizes/jobs';
+import { TV_JOINS_PER_HOUR } from '../src/prizes/tv';
 import { Client, HOUR, MIN, makeApp, type TestApp } from './helpers';
 import {
   CLOSES,
@@ -10,6 +11,7 @@ import {
   openVoting,
   photo,
   prizeGang,
+  quoteBeforeGuest,
   setClock,
   vote,
   type PrizeGang,
@@ -166,6 +168,66 @@ describe('watching', () => {
     expect((await tv.get(thumb)).status).toBe(404);
   });
 
+  it('hides a quote any guest going can’t see', async () => {
+    g = await prizeGang();
+    const q = await quoteBeforeGuest(g);
+    const { code } = await ok(newCode(g.owner));
+    const tv = tvAt();
+    await ok(g.owner.post(`${base()}/ceremony/start`));
+    const joined = await join(tv, code);
+    expect(joined.status).toBe(200);
+    expect(joined.text).not.toContain(q.text);
+    const unavailable = { unavailable: true, text: '' };
+    for (let i = 0; i < 3; i++) {
+      const res = await watch(tv);
+      expect(res.status).toBe(200);
+      expect(res.text).not.toContain(q.text);
+      const v = res.body;
+      expect(v.nominees.find((n) => n.id === q.n.id)!.message).toMatchObject(unavailable);
+      expect(v.nominees.find((n) => n.id === q.wind.id)!.evidence[0]!.message).toMatchObject(
+        unavailable,
+      );
+      for (const w of v.winners ?? []) expect(w.message).toMatchObject(unavailable);
+      if (v.result) expect(v.result.note).toBe('1 vote');
+      if (i < 2) await step(g.owner);
+    }
+    // Once Jess isn't going, the room has no one who can't see it.
+    g.t.db
+      .prepare("UPDATE rsvps SET status = 'not_going' WHERE trip_id = ? AND user_id = ?")
+      .run(g.trip.id, g.jessId);
+    const v = await ok(watch(tv));
+    expect(v.winners![0]!.message).toMatchObject({ unavailable: false, text: q.text });
+  });
+
+  it('serves only the photos on screen, whatever people wrote', async () => {
+    g = await prizeGang();
+    const funny = await addCategory(g.owner, g.trip.id);
+    openVoting(g);
+    // A file nobody put in Prizes (it could be a receipt or a hidden original)…
+    const other = await photo(g.t, g.mari, g.trip.id);
+    const file = (
+      g.t.db
+        .prepare("SELECT file_id FROM media_files WHERE media_id = ? AND role = 'thumb'")
+        .get(other.id) as { file_id: string }
+    ).file_id;
+    // …named by a write-in and a "for" line.
+    const name = `/api/files/${file}`;
+    const n = await nominate(g.owner, funny, { kind: 'writein', name, forText: name });
+    await ok(vote(g.mari, funny, { nomineeId: n.id }));
+    setClock(g.t, CLOSES + MIN);
+    const { code } = await ok(newCode(g.owner));
+    const tv = tvAt();
+    await ok(join(tv, code));
+    await ok(g.owner.post(`${base()}/ceremony/start`));
+    for (let i = 0; i < 3; i++) {
+      const v = await ok(watch(tv));
+      // What people wrote is shown as written, never as a link.
+      expect(v.nominees[0]).toMatchObject({ name, forText: name });
+      expect((await tv.get(`/api/tv/files/${file}`)).status).toBe(404);
+      if (i < 2) await step(g.owner);
+    }
+  });
+
   it('ends with the code: 12 hours, or an hour after the ceremony', async () => {
     await closed();
     const first = await ok(newCode(g.owner));
@@ -231,6 +293,33 @@ describe('guessing', () => {
     // Another address isn't affected.
     expect((await join(tvAt('198.51.100.7'), code)).status).toBe(200);
     g.t.clock.advance(15 * MIN + 1000);
+    expect((await join(tv, code)).status).toBe(200);
+  });
+
+  it('limits TV sign-ins made with a right code, per address and per code', async () => {
+    await closed();
+    const { code } = await ok(newCode(g.owner));
+    const sessions = () =>
+      (g.t.db.prepare('SELECT count(*) AS n FROM prize_tv_sessions').get() as { n: number }).n;
+    const tv = tvAt();
+    for (let i = 0; i < TV_JOINS_PER_HOUR; i++) await ok(join(tv, code));
+    expect(sessions()).toBe(TV_JOINS_PER_HOUR);
+    const over = await join(tv, code);
+    expect(over.status).toBe(429);
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(50 * 60);
+    expect(sessions()).toBe(TV_JOINS_PER_HOUR);
+
+    // The code itself: three times that across addresses, then no more from anywhere.
+    for (const ip of ['198.51.100.1', '198.51.100.2']) {
+      for (let i = 0; i < TV_JOINS_PER_HOUR; i++) await ok(join(tvAt(ip), code));
+    }
+    expect(sessions()).toBe(3 * TV_JOINS_PER_HOUR);
+    expect((await join(tvAt('198.51.100.3'), code)).status).toBe(429);
+    expect(sessions()).toBe(3 * TV_JOINS_PER_HOUR);
+    // A fresh code works from a new address, and the hour passing lets the first one in again.
+    const fresh = await ok(newCode(g.owner));
+    expect((await join(tvAt('198.51.100.4'), fresh.code)).status).toBe(200);
+    g.t.clock.advance(HOUR + 1000);
     expect((await join(tv, code)).status).toBe(200);
   });
 
