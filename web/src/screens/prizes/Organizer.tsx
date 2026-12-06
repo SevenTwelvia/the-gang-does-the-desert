@@ -60,6 +60,7 @@ export function OrganizerTools({ view, asked }: { view: PrizesView; asked?: stri
       title="Organizer tools"
       label="Organizer tools"
       icon={<Wrench size={18} aria-hidden="true" />}
+      startOpen
       sub={`Organizers and admins · ${view.turnout.voted} of ${view.turnout.going} have voted`}
     >
       <ul className="pz-tools">

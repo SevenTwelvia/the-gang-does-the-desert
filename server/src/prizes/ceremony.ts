@@ -41,6 +41,8 @@ import { ballotCount, categoriesOf, loadNominees, loadResults, prizesView } from
 const MINUTE = 60_000;
 /** Steps and take-overs: a host leaning on the button shouldn't flood every phone. */
 const STEPS_PER_MINUTE = 120;
+/** A trip that closed with no nominee anywhere: no ceremony, no results, no crowns. */
+const NOTHING_TO_REVEAL = 'Nobody was nominated, so there’s nothing to reveal.';
 
 const yearOf = (t: Pick<TripRow, 'start_date'>) => Number(t.start_date.slice(0, 4));
 
@@ -87,6 +89,7 @@ export function ceremonyView(
   const view: CeremonyView = {
     trip: { id: trip.id, name: trip.name, year: yearOf(trip) },
     status: pt.status,
+    closesAt: pt.closesAt,
     host: host ? toLite(host) : null,
     isHost: live && !!v && !!can?.organizer && c?.host_id === v.user.id,
     canHost: !!can?.runCeremony,
@@ -156,8 +159,9 @@ function step(s: Services, tripId: string, action: Action): boolean {
     const c = getCeremony(s.db, tripId);
     if (!c || c.status !== 'live') throw conflict('The ceremony isn’t running.');
     const awards = awardIds(s, tripId);
-    if (action === 'finish' || !awards.length) {
-      if (action === 'back') return false;
+    // Start refuses a trip with no nominees, and none can be added once voting has closed.
+    if (!awards.length) throw conflict(NOTHING_TO_REVEAL);
+    if (action === 'finish') {
       finishRow(s, tripId, s.now(), false);
       return true;
     }
@@ -316,12 +320,14 @@ function afterDone(s: Services, tripId: string): void {
 
 const idParam = (req: FastifyRequest) => (req.params as { id: string }).id;
 
-/** Why the ceremony can't start now. */
-function startRefusal(pt: PrizeTrip): string {
+/** Why the ceremony can't start now (null: it can). */
+function startRefusal(s: Pick<Services, 'db'>, pt: PrizeTrip): string | null {
   if (pt.status === 'live') return 'The ceremony has already started.';
   if (pt.status === 'done') return 'The ceremony is over. The winners are in.';
   if (pt.phase === 'none') return 'There are no categories to award.';
-  return 'Voting hasn’t closed yet.';
+  if (pt.phase !== 'closed') return 'Voting hasn’t closed yet.';
+  if (!awardIds(s, pt.row.id).length) return NOTHING_TO_REVEAL;
+  return null;
 }
 
 export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void {
@@ -353,7 +359,8 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
   app.post('/api/prizes/trips/:id/ceremony/start', async (req): Promise<CeremonyView> => {
     const v = viewer(req);
     const { trip, pt } = organizer(v, req);
-    if (pt.phase !== 'closed') throw conflict(startRefusal(pt));
+    const refusal = startRefusal(s, pt);
+    if (refusal) throw conflict(refusal);
     limit(v);
     tx(s.db, () => {
       if (getCeremony(s.db, trip.id)) throw conflict('The ceremony has already started.');
@@ -419,6 +426,8 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
         pt.status === 'done' ? 'Everything is already revealed.' : 'Voting hasn’t closed yet.',
       );
     }
+    // Nothing to reveal: no winners, no "the winners are in", and last year's crown stays.
+    if (pt.phase === 'closed' && !awardIds(s, trip.id).length) throw conflict(NOTHING_TO_REVEAL);
     limit(v);
     const now = s.now();
     const before = tx(s.db, () => {

@@ -399,6 +399,8 @@ export interface PrizeResult {
 export interface CeremonyView {
   trip: { id: string; name: string; year: number };
   status: 'none' | 'live' | 'done';
+  /** When voting closes: a screen open before then refetches, so organizers get Start ceremony. */
+  closesAt: number;
   host: PersonLite | null;
   /** The viewer is the host (drives it), or could take over (organizers and admins). */
   isHost: boolean;

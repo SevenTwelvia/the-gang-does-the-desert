@@ -152,6 +152,7 @@ export function MediaPicker({
   multi,
   max,
   labelId,
+  taken = [],
 }: {
   tripId: string;
   purpose: Purpose;
@@ -160,6 +161,8 @@ export function MediaPicker({
   multi: boolean;
   max?: number;
   labelId: string;
+  /** Already evidence here (or the nominee itself): shown, marked, not pickable. */
+  taken?: string[];
 }) {
   const list = usePrizePick(tripId, 'media', { purpose });
   if (!list.data) return <Spinner label="Loading Media" />;
@@ -174,6 +177,7 @@ export function MediaPicker({
     );
   }
   const tap = (id: string) => {
+    if (taken.includes(id)) return;
     let next: string[];
     if (!multi) next = [id];
     else if (value.includes(id)) next = value.filter((x) => x !== id);
@@ -196,6 +200,7 @@ export function MediaPicker({
       >
         {items.map((m, i) => {
           const on = value.includes(m.id);
+          const already = taken.includes(m.id);
           const what = m.caption || (m.type === 'video' ? 'Video' : 'Photo');
           const len = m.type === 'video' ? `, video ${clipLength(m.durationMs)}` : '';
           return (
@@ -206,8 +211,10 @@ export function MediaPicker({
               role={multi ? undefined : 'radio'}
               aria-checked={multi ? undefined : on}
               aria-pressed={multi ? on : undefined}
-              aria-label={`${what}${len}, by ${m.uploader.nickname}`}
-              className={cx('pz-tile', on && 'is-on')}
+              aria-label={`${what}${len}, by ${m.uploader.nickname}${already ? '. Already evidence here' : ''}`}
+              aria-disabled={already || undefined}
+              title={already ? 'Already evidence here' : undefined}
+              className={cx('pz-tile', on && 'is-on', already && 'is-taken')}
               onClick={() => tap(m.id)}
             >
               {m.thumb ? <img src={m.thumb} alt="" loading="lazy" /> : null}
@@ -217,6 +224,10 @@ export function MediaPicker({
               {on ? (
                 <span className="pz-tile-check" aria-hidden="true">
                   <Check size={16} />
+                </span>
+              ) : already ? (
+                <span className="pz-tile-taken" aria-hidden="true">
+                  Already here
                 </span>
               ) : null}
             </button>
@@ -247,6 +258,7 @@ export function MessagePicker({
   multi,
   max,
   labelId,
+  taken = [],
 }: {
   tripId: string;
   purpose: Purpose;
@@ -256,6 +268,8 @@ export function MessagePicker({
   multi: boolean;
   max?: number;
   labelId: string;
+  /** Already evidence here (or the nominee itself): shown, marked, not pickable. */
+  taken?: string[];
 }) {
   const [q, setQ] = useState('');
   const search = useDebounced(q, 250);
@@ -265,6 +279,7 @@ export function MessagePicker({
   const [kept, setKept] = useState<PrizeMessageRef[]>([]);
   const shown = list.data?.messages ?? [];
   const tap = (m: PrizeMessageRef) => {
+    if (taken.includes(m.id)) return;
     let next: string[];
     if (!multi) next = [m.id];
     else if (value.includes(m.id)) next = value.filter((x) => x !== m.id);
@@ -312,6 +327,7 @@ export function MessagePicker({
         >
           {rows.map((m, i) => {
             const on = value.includes(m.id);
+            const already = taken.includes(m.id);
             return (
               <button
                 key={m.id}
@@ -320,7 +336,8 @@ export function MessagePicker({
                 role={multi ? undefined : 'radio'}
                 aria-checked={multi ? undefined : on}
                 aria-pressed={multi ? on : undefined}
-                className={cx('pz-msg', on && 'is-on')}
+                aria-disabled={already || undefined}
+                className={cx('pz-msg', on && 'is-on', already && 'is-taken')}
                 onClick={() => tap(m)}
               >
                 <Avatar person={m.author} size={32} />
@@ -328,6 +345,7 @@ export function MessagePicker({
                   <span className="pz-msg-by">
                     {m.author.nickname} · {writtenLabel(m.writtenAt, timeZone)}
                     {m.note ? ` · ${m.note}` : ''}
+                    {already ? ' · Already evidence here' : ''}
                   </span>
                   <span className="pz-msg-text">{m.note ? `“${m.text}”` : m.text}</span>
                 </span>

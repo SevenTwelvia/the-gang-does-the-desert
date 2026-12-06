@@ -3,7 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { LiveClientMessage } from '@dg/shared/client';
 import { catchUp, chatChanged, chatKeys, chatRead, typingStarted } from '../api/chat';
 import { mediaChanged } from '../api/media';
-import { prizesChanged } from '../api/prizes';
+import { prizeKeys, prizesChanged } from '../api/prizes';
 import { keys, moneyChanged, signedOut, tripsChanged } from '../api/queries';
 
 type LiveEvent =
@@ -45,7 +45,7 @@ export function setViewing(on: boolean): void {
   sendLive({ type: 'viewing', chat: on });
 }
 
-function handle(client: QueryClient, event: LiveEvent, meId: string): void {
+export function handle(client: QueryClient, event: LiveEvent, meId: string): void {
   switch (event.type) {
     case 'notification':
       void client.invalidateQueries({ queryKey: keys.notifications });
@@ -58,6 +58,8 @@ function handle(client: QueryClient, event: LiveEvent, meId: string): void {
       void client.invalidateQueries({ queryKey: keys.people });
       void client.invalidateQueries({ queryKey: keys.admin });
       void client.invalidateQueries({ queryKey: keys.bootstrap });
+      // An admin runs every trip's Prizes like an organizer, so a role change changes those tools.
+      void client.invalidateQueries({ queryKey: prizeKeys.all });
       break;
     case 'trips-changed':
       tripsChanged(client);

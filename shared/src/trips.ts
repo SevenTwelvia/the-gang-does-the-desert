@@ -50,6 +50,8 @@ export interface TripSummary {
   status: TripStatus;
   cover: TripCover | null;
   goingCount: number;
+  /** Desert Olympics categories the ceremony has revealed that have a winner (0 before). */
+  awardsCount: number;
 }
 
 export interface TripRsvps {

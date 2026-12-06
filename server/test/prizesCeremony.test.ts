@@ -140,6 +140,22 @@ describe('starting and hosting', () => {
     expect((await view(g.mari)).phase).toBe('live');
   });
 
+  it('says when voting closes, so a screen open before then knows when to look again', async () => {
+    await voted();
+    openVoting(g);
+    let v = await ok(follow(g.owner));
+    // No Start ceremony yet: the screen refetches at closesAt.
+    expect(v).toMatchObject({ status: 'none', closesAt: CLOSES, canHost: false });
+    // An organizer moves the close: the ceremony screen follows it.
+    await ok(g.owner.put(`${base()}/close`, { closesAt: CLOSES + 30 * 60_000 }));
+    v = await ok(follow(g.mari));
+    expect(v).toMatchObject({ status: 'none', closesAt: CLOSES + 30 * 60_000 });
+    await ok(g.owner.put(`${base()}/close`, { closesAt: null }));
+    expect((await ok(follow(g.owner))).closesAt).toBe(CLOSES);
+    setClock(g.t, CLOSES);
+    expect(await ok(follow(g.owner))).toMatchObject({ status: 'none', canHost: true });
+  });
+
   it('lets only the host step, and another organizer take over', async () => {
     await voted();
     makeTheoOrganizer();
@@ -529,5 +545,68 @@ describe('after the ceremony', () => {
     ]);
     // Nothing in an alert named a winner before the end.
     expect(JSON.stringify(prizeAlerts(g.t, g.id.theo, 'prize_ceremony'))).not.toContain('Jess');
+  });
+});
+
+describe('a trip that closed with no nominees', () => {
+  it('has no ceremony and no results, and last year’s crown stays', async () => {
+    await voted();
+    await ok(g.owner.post<PrizesView>(`${base()}/reveal`));
+    // 2028 copies the list, and closes with nobody nominated.
+    const next = await createTrip(g.owner, [g.id.owner], {
+      name: 'Starfall',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    await going(g.t, next.id, g.owner, g.mari);
+    setClock(g.t, pt(1, 28, 22, 1, 2028));
+    const v = await view(g.owner, next.id);
+    expect(v.phase).toBe('closed');
+    expect(v.categories.length).toBeGreaterThan(0);
+    expect(v.can.runCeremony).toBe(false);
+    expect(
+      (await ok(g.owner.get<CeremonyView>(`/api/prizes/ceremony?trip=${next.id}`))).canHost,
+    ).toBe(false);
+
+    const url = `/api/prizes/trips/${next.id}`;
+    const posts = prizePosts().length;
+    for (const path of ['ceremony/start', 'reveal']) {
+      const res = await g.owner.post(`${url}/${path}`);
+      expect(res.status).toBe(409);
+      expect(res.text).toContain('Nobody was nominated, so there’s nothing to reveal.');
+    }
+    expect(
+      g.t.db.prepare('SELECT 1 FROM prize_ceremonies WHERE trip_id = ?').get(next.id),
+    ).toBeUndefined();
+    expect(prizePosts().slice(posts)).toEqual([]);
+    for (const id of [g.id.mari, g.jessId, g.id.theo]) {
+      expect(prizeAlerts(g.t, id).filter((a) => (a as { year?: number }).year === 2028)).toEqual(
+        [],
+      );
+    }
+    // Dustin still wears the 2027 crown, until a ceremony that awards something.
+    const reign = async () => (await ok(g.mari.get<ChatState>('/api/chat'))).reigning;
+    expect(await reign()).toEqual([
+      expect.objectContaining({ userId: g.id.owner, title: 'Drunk King 2027' }),
+    ]);
+
+    // Older data may hold one marked done anyway: it isn't a Hall of Fame year, and the crown
+    // stays where it was.
+    g.t.db
+      .prepare(
+        `INSERT INTO prize_ceremonies (trip_id, status, host_id, started_at, finished_at)
+         VALUES (?, 'done', ?, ?, ?)`,
+      )
+      .run(next.id, g.id.owner, g.t.clock.now(), g.t.clock.now());
+    expect(await reign()).toEqual([
+      expect.objectContaining({ userId: g.id.owner, title: 'Drunk King 2027' }),
+    ]);
+    const hall = await ok(g.mari.get<HallOfFame>('/api/prizes/hall'));
+    expect(hall.years.map((y) => y.trip.year)).toEqual([2027]);
+    const p = (await ok(g.mari.get<{ person: PersonProfile }>(`/api/people/${g.id.owner}`))).person;
+    expect(p.trophies.find((t) => t.categoryName === 'Drunk King')).toMatchObject({
+      year: 2027,
+      reigning: true,
+    });
   });
 });

@@ -771,7 +771,9 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       throw conflict(partOfRefusal(n.kind, 'evidence'));
     }
     limit(v);
-    tx(s.db, () => addEvidence(v, pt, n, input));
+    const added = tx(s.db, () => addEvidence(v, pt, n, input));
+    // Every pick was already there (or is the nominee itself): say so rather than "Added".
+    if (!added) throw conflict('That’s already evidence for this nominee.');
     prizesChanged(s, trip.id);
     prizeUseChanged(s, { messageIds: input.messageIds, mediaIds: input.mediaIds });
     reply.code(201);
@@ -889,17 +891,30 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
   app.get('/api/prizes/targets', async (req): Promise<PrizeTargets> => {
     const v = viewer(req);
     const input = parse(prizeTargetsQuerySchema, req.query);
-    if (!input.mediaId === !input.messageId) {
-      throw badRequest('Ask about one photo, video or message.');
+    const mediaIds = input.mediaId ? [input.mediaId] : input.mediaIds;
+    if ((input.mediaId && input.mediaIds.length) || !mediaIds.length === !input.messageId) {
+      throw badRequest('Ask about one photo, video or message, or a few photos and videos.');
     }
     let trip: TripRow | undefined;
-    let item: { kind: 'media' | 'message'; id: string; owner: string | null } | null = null;
-    if (input.mediaId) {
-      const row = getMediaItem(s, input.mediaId);
-      if (!row || !canSeeItem(s, v, row)) throw notFound('We couldn’t find that photo or video.');
-      trip = tripFor(s, v, row.trip_id);
-      if (row.status === 'ready' && row.hidden_at === null) {
-        item = { kind: 'media', id: row.id, owner: row.uploader_id };
+    // What's asked about: one message, or one or more photos and videos (all usable, or none).
+    let item: { kind: 'media' | 'message'; ids: string[]; owner: string | null } | null = null;
+    if (mediaIds.length) {
+      const rows = mediaIds.map((id) => {
+        const row = getMediaItem(s, id);
+        if (!row || !canSeeItem(s, v, row)) throw notFound('We couldn’t find that photo or video.');
+        return row;
+      });
+      trip = tripFor(s, v, rows[0]!.trip_id);
+      // Evidence takes the whole batch or none of it, so one that isn't usable (another trip's,
+      // processing or hidden) leaves nothing to add to.
+      if (
+        rows.every((r) => r.trip_id === trip!.id && r.status === 'ready' && r.hidden_at === null)
+      ) {
+        item = {
+          kind: 'media',
+          ids: rows.map((r) => r.id),
+          owner: rows.length === 1 ? rows[0]!.uploader_id : null,
+        };
       }
     } else {
       const row = getMessage(s.db, input.messageId!);
@@ -909,7 +924,7 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
         const pt = prizeTrip(s, trip, v.now);
         try {
           usableMessage(s, v, pt, row.id);
-          item = { kind: 'message', id: row.id, owner: row.author_id };
+          item = { kind: 'message', ids: [row.id], owner: row.author_id };
         } catch {
           item = null;
         }
@@ -926,13 +941,19 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       `SELECT * FROM prize_nominees WHERE category_id ${IN_IDS} ORDER BY created_at, rowid`,
       cats.map((c) => c.id),
     );
-    const used = new Set(
-      (
-        s.db.prepare(`SELECT nominee_id FROM prize_evidence WHERE ${col} = ?`).all(item.id) as {
-          nominee_id: string;
-        }[]
-      ).map((r) => r.nominee_id),
-    );
+    // Which of the asked-about items each nominee already has as evidence.
+    const used = new Map<string, Set<string>>();
+    for (const r of byIds<{ nominee_id: string; item: string }>(
+      s.db,
+      `SELECT nominee_id, ${col} AS item FROM prize_evidence WHERE ${col} ${IN_IDS}`,
+      item.ids,
+    )) {
+      used.set(r.nominee_id, (used.get(r.nominee_id) ?? new Set()).add(r.item));
+    }
+    const itemOf = (n: NomineeRow) => (item!.kind === 'media' ? n.media_id : n.message_id);
+    // Already there when every asked-about item is the nominee itself or already its evidence.
+    const already = (n: NomineeRow) =>
+      item!.ids.every((id) => itemOf(n) === id || !!used.get(n.id)?.has(id));
     const peopleOf = new Map<string, string[]>();
     for (const r of byIds<{ nominee_id: string; user_id: string }>(
       s.db,
@@ -944,17 +965,16 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     const users = peopleById(s.db);
     const out: PrizeTargets = { tripId: trip.id, nominate: [], evidence: [] };
     const kind = item.kind;
+    // Nominating is one item at a time, never the viewer's own.
+    const single = item.ids.length === 1 ? item.ids[0]! : null;
     const mineItem = item.owner === v.user.id;
     for (const c of cats as CategoryRow[]) {
-      if (!mineItem && kindAllowed(c.kinds, kind)) {
+      if (single && !mineItem && kindAllowed(c.kinds, kind)) {
         out.nominate.push({
           categoryId: c.id,
           name: c.name,
           emoji: c.emoji,
-          already: nominees.some(
-            (n) =>
-              n.category_id === c.id && (kind === 'media' ? n.media_id : n.message_id) === item.id,
-          ),
+          already: nominees.some((n) => n.category_id === c.id && itemOf(n) === single),
         });
       }
       const list = nominees
@@ -973,7 +993,7 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
             })),
           }),
           forText: n.for_text,
-          already: used.has(n.id) || (kind === 'media' ? n.media_id : n.message_id) === item.id,
+          already: already(n),
         }));
       if (list.length)
         out.evidence.push({ categoryId: c.id, name: c.name, emoji: c.emoji, nominees: list });

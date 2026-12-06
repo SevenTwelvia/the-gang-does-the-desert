@@ -6,14 +6,19 @@ import { prizesChanged } from '../api/prizes';
 import { serverNow } from '../api/queries';
 import { useNow } from '../session';
 
+/** How long a time that just passed stays the target: past the refetch's 1.5 s delay. */
+const KEEP_PASSED_MS = 5_000;
+
 /**
- * Refetches Prizes at the next of these times that is still ahead.
+ * Refetches Prizes at the next of these times that is still ahead (or only just passed).
  */
 export function useRefetchAt(times: Array<number | null | undefined>): void {
   const client = useQueryClient();
   const now = useNow(15_000);
   const next = times
-    .filter((t): t is number => typeof t === 'number' && t > now)
+    // A time stays the target for a few seconds after it passes: the refetch fires 1.5 s after
+    // it, and a clock tick in that gap must not drop the target (and cancel the timer).
+    .filter((t): t is number => typeof t === 'number' && t + KEEP_PASSED_MS > now)
     .sort((a, b) => a - b)[0];
   useEffect(() => {
     if (next === undefined) return;

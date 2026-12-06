@@ -11,7 +11,10 @@ import {
   categoryView,
   closeVoting,
   nominate,
+  openCategory,
   openOrganizerTools,
+  openPrizes,
+  prizesTab,
   prizesView,
   vote,
 } from './support/prizes';
@@ -166,7 +169,16 @@ test('during the trip, Home’s Vote quick action counts what’s left', async (
   await sam.page.goto('/');
   await expect(sam.page.getByRole('heading', { name: 'Day 1 of 4' })).toBeVisible();
   await expect(sam.page.getByRole('link', { name: /^Vote · / })).toHaveCount(0);
-  await rsvp(sam.page, tripId, 'going');
+
+  // With Prizes open, Sam is put back down as going: he can vote right away, no reload.
+  await openPrizes(sam.page);
+  const cheer = sam.page.getByText('Only people going vote. You can still cheer.');
+  await expect(cheer).toBeVisible();
+  await expect(prizesTab(sam.page)).toHaveAccessibleName('Prizes');
+  await rsvp(dusty.page, tripId, 'going', ids.sam);
+  await expect(cheer).toHaveCount(0);
+  await expect(prizesTab(sam.page)).toHaveAccessibleName('Prizes, vote waiting');
+  await expect(sam.page.locator('.pz-progress')).toBeVisible();
 });
 
 test('Trip setup moves the close time half an hour at a time, and back to the default', async () => {
@@ -255,6 +267,14 @@ test('a chat message nominated for Quote of the Trip can’t be edited or unsent
   await expect(chatMessage(mari.page, text)).toBeVisible();
 });
 
+test('a nominated quote keeps its spoiler hidden and drops the chat’s formatting marks', async () => {
+  const spoiler = await say(mari.page, 'Who ate the cake? ||it was Sam|| *obviously*');
+  await nominate(dusty.page, cat.quote, { kind: 'message', messageId: spoiler });
+  await openCategory(sam.page, cat.quote, 'Quote of the Trip');
+  await expect(sam.page.getByText('“Who ate the cake? ▒▒▒ obviously”')).toBeVisible();
+  await expect(sam.page.getByText(/it was Sam|\|\||\*obviously/)).toHaveCount(0);
+});
+
 test('Media: nominate someone else’s video, use it as evidence, and it can’t be deleted', async () => {
   test.setTimeout(120_000);
   const theirs = await uploadApi(mari.page, tripId, makeVideo('dust-devil.mp4', { seconds: 1 }), {
@@ -317,13 +337,18 @@ test('select mode uses several videos as evidence at once', async () => {
   test.setTimeout(120_000);
   const { page } = dusty;
   const mine: string[] = [];
+  // The campfire goes up between the other two, so wherever the grid starts, the first one
+  // picked later is already evidence.
+  let campfire = '';
   for (const [name, caption, color] of [
     ['ridge.mp4', 'Ridge walk', 'navy'],
+    ['campfire.mp4', 'Campfire', 'maroon'],
     ['stars.mp4', 'Night sky', 'black'],
   ] as const) {
-    mine.push(
-      (await uploadApi(page, tripId, makeVideo(name, { seconds: 1, color }), { caption })).id,
-    );
+    const id = (await uploadApi(page, tripId, makeVideo(name, { seconds: 1, color }), { caption }))
+      .id;
+    if (name === 'campfire.mp4') campfire = id;
+    else mine.push(id);
   }
   await page.goto(`/media?trip=${tripId}`);
   await page.getByRole('button', { name: 'Select', exact: true }).click();
@@ -353,6 +378,35 @@ test('select mode uses several videos as evidence at once', async () => {
       'Prize evidence',
     ]);
   }
+
+  // Both again: every one is already Marisol's evidence, so she's greyed out.
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByRole('button', { name: /^Video\b.*: Ridge walk.*, not selected$/ }).click();
+  await page.getByRole('button', { name: /^Video\b.*: Night sky.*, not selected$/ }).click();
+  await bar.getByRole('button', { name: 'Use as prize evidence' }).click();
+  await sheet.getByRole('button', { name: /^Funniest/ }).click();
+  const marisol = sheet
+    .getByRole('group', { name: 'Nominees in Funniest' })
+    .getByRole('button', { name: /^Marisol/ });
+  await expect(marisol).toBeDisabled();
+  await expect(marisol).toContainText('Already evidence here');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // With the campfire too, she takes the new one (the other two are skipped).
+  await page.getByRole('button', { name: /^Video\b.*: Campfire.*, not selected$/ }).click();
+  await expect(bar).toContainText('3 selected');
+  await bar.getByRole('button', { name: 'Use as prize evidence' }).click();
+  await expect(sheet).toContainText('3 photos and videos, as evidence for one nominee.');
+  await sheet.getByRole('button', { name: /^Funniest/ }).click();
+  await expect(marisol).toBeEnabled();
+  await expect(marisol).not.toContainText('Already evidence here');
+  await marisol.click();
+  await expect(toast(page, 'Added as evidence for Marisol')).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  const after = (await categoryView(page, cat.funniest)).nominees.find(
+    (n) => n.id === nom.mariFunniest,
+  )!;
+  expect(after.evidence.map((e) => e.media?.id).sort()).toEqual([...mine, campfire].sort());
 });
 
 test('Search finds a prize reason and opens its category', async () => {
@@ -370,6 +424,7 @@ test('Search finds a prize reason and opens its category', async () => {
 });
 
 test('an organizer reveals every winner without a ceremony', async () => {
+  test.setTimeout(120_000);
   // The rest of the ballots.
   const photo = (await categoryView(dusty.page, cat.photo)).nominees[0]!.id;
   const quote = (await categoryView(dusty.page, cat.quote)).nominees;
@@ -382,9 +437,30 @@ test('an organizer reveals every winner without a ceremony', async () => {
   await vote(mari.page, cat.quote, samQuote);
   await vote(mari.page, cat.king, nom.dustyKing);
   await vote(sam.page, cat.king, nom.dustyKing);
-  await closeVoting(dusty.page, tripId);
 
+  // Dusty waits on the follow-along screen, and presenter mode is up on the projector, as voting
+  // closes on the clock: Start ceremony turns up on both by itself, with no reload or focus
+  // change (both screens sit outside the tab bar). Both open while voting is still open; the
+  // close is set only once they show it.
   const { page } = dusty;
+  const present = await page.context().newPage();
+  await page.goto(`/prizes/live?trip=${tripId}`);
+  await present.goto(`/prizes/present?trip=${tripId}`);
+  await expect(
+    page.getByText(
+      'An organizer starts it once voting closes. You’ll get an alert, then follow along here.',
+    ),
+  ).toBeVisible();
+  await expect(present.getByRole('heading', { name: 'The ceremony starts soon' })).toBeVisible();
+  await expect(present.getByRole('button', { name: 'Start ceremony' })).toHaveCount(0);
+  await closeVoting(page, tripId, Date.now() + 8_000);
+  for (const p of [page, present]) {
+    await expect(p.getByRole('button', { name: 'Start ceremony' })).toBeVisible({
+      timeout: 30_000,
+    });
+  }
+  await present.close();
+
   await page.goto('/prizes');
   await expect(page.getByText(/^Voting closed /)).toBeVisible();
   // Secret until revealed.

@@ -484,8 +484,11 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       changed();
       // A cover picked from Media was taken off: that item isn't in use anymore.
       if (before.cover_media_id && !trip.cover_media_id) mediaChanged(s, trip.id);
-      // New dates move the voting window.
-      if (announce.includes('dates')) prizesChanged(s, trip.id);
+      // New dates move the voting window; organizers run the list, the close time and the
+      // ceremony.
+      if (announce.includes('dates') || changes.some((c) => c.field === 'Organizers')) {
+        prizesChanged(s, trip.id);
+      }
     }
     return { trip: toTrip(s.db, trip, user, now) };
   });
@@ -587,6 +590,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     changed();
     // Even splits follow who's going, and only people going pledge or opt in.
     moneyChanged(s, trip);
+    // Only people going vote and nominate, and they're who turnout counts ("6 of 14").
+    prizesChanged(s, trip.id);
     return { trip: toTrip(s.db, trip, user, now) };
   });
 

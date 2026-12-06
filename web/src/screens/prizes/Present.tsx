@@ -8,6 +8,7 @@ import { Link } from 'react-router';
 import { Maximize, Minimize } from 'lucide-react';
 import { isApiError } from '../../api/client';
 import { useCeremony } from '../../api/ceremony';
+import { useRefetchAt } from '../../lib/refetchAt';
 import { canGoBack } from './ceremonyText';
 import { useTripParam, withTrip } from './parts';
 import { Stage, useCeremonyMoves } from './Stage';
@@ -15,12 +16,16 @@ import { Stage, useCeremonyMoves } from './Stage';
 const NEXT_KEYS = new Set(['ArrowRight', ' ', 'PageDown']);
 const BACK_KEYS = new Set(['ArrowLeft', 'PageUp']);
 
-/** Whether a key press belongs to whatever has focus (a button's Space, a field's arrows). */
+/**
+ * Whether a key press belongs to whatever has focus (a field's keys, a button's or link's Enter).
+ * Space always steps, even on the Full screen or Back button a mouse click left focused: the
+ * handler's preventDefault stops that button's own Space click.
+ */
 function ownedByFocus(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
   if (!t || t === document.body) return false;
   if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return true;
-  return (e.key === ' ' || e.key === 'Enter') && (t.tagName === 'BUTTON' || t.tagName === 'A');
+  return e.key === 'Enter' && (t.tagName === 'BUTTON' || t.tagName === 'A');
 }
 
 export function Present() {
@@ -30,6 +35,8 @@ export function Present() {
   const moves = useCeremonyMoves(view, tripParam);
   const exitTo = withTrip('/prizes', tripParam);
   const isHost = !!view?.isHost && view.status === 'live';
+  // Outside the tab bar, so this watches the close itself: that's when organizers can start it.
+  useRefetchAt([view?.status === 'none' ? view.closesAt : null]);
 
   useEffect(() => {
     if (!isHost) return;

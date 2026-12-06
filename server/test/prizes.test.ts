@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CeremonyView, HomeData, PrizesBadge, PrizesView, TripSetupData } from '@dg/shared';
+import { connect } from './chatKit';
 import { createTrip } from './moneyKit';
 import {
   CLOSES,
@@ -39,7 +40,7 @@ describe('phases and the voting window', () => {
     expect(v.closesAt).toBe(CLOSES);
     expect(v.closeMoved).toBe(false);
 
-    await addCategory(g.owner, g.trip.id);
+    const funny = await addCategory(g.owner, g.trip.id);
     expect((await view(g.mari)).phase).toBe('setup');
     setClock(g.t, OPENS - 1);
     expect((await view(g.mari)).phase).toBe('setup');
@@ -47,6 +48,7 @@ describe('phases and the voting window', () => {
     v = await view(g.mari);
     expect(v.phase).toBe('voting');
     expect(v.can).toMatchObject({ vote: true, nominate: true, suggest: false, editList: false });
+    await nominate(g.mari, funny, { kind: 'writein', name: 'Tumbleweed' });
     setClock(g.t, CLOSES);
     v = await view(g.owner);
     expect(v.phase).toBe('closed');
@@ -60,7 +62,7 @@ describe('phases and the voting window', () => {
     reveal(g.t, g.trip.id, g.id.owner);
     v = await view(g.mari);
     expect(v.phase).toBe('done');
-    expect(v.results).toEqual([expect.objectContaining({ name: 'Funniest', note: 'No nominees' })]);
+    expect(v.results).toEqual([expect.objectContaining({ name: 'Funniest', note: 'No votes' })]);
   });
 
   it('closes a one-day trip at 10 PM on its only day', async () => {
@@ -195,6 +197,37 @@ describe('who sees and edits the list', () => {
     expect((await add(g.owner)).status).toBe(409);
     expect((await g.owner.patch(`/api/prizes/categories/${a}`, { name: 'x' })).status).toBe(409);
     expect((await g.owner.del(`/api/prizes/categories/${a}`)).status).toBe(409);
+  });
+
+  it('tells open apps when an RSVP or the organizers change', async () => {
+    g = await prizeGang();
+    await addCategory(g.owner, g.trip.id);
+    openVoting(g);
+    const theo = await connect(g.t, g.theo);
+    const mari = await connect(g.t, g.mari);
+    const changed = (c: typeof mari) => c.events.filter((e) => e.type === 'prizes-changed');
+    // Theo says he's going: now he votes, and turnout counts him.
+    expect((await view(g.theo, g.trip.id)).can.vote).toBe(false);
+    await ok(g.theo.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
+    expect(await theo.next('prizes-changed')).toEqual({
+      type: 'prizes-changed',
+      tripId: g.trip.id,
+    });
+    expect((await view(g.theo, g.trip.id)).can.vote).toBe(true);
+    await mari.next('prizes-changed');
+
+    // Marisol becomes an organizer: she gets the organizer tools.
+    expect((await view(g.mari, g.trip.id)).can.moveClose).toBe(false);
+    const before = changed(mari).length;
+    await ok(g.owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [g.id.owner, g.id.mari] }));
+    await mari.next('prizes-changed');
+    expect(changed(mari).length).toBe(before + 1);
+    expect((await view(g.mari, g.trip.id)).can.moveClose).toBe(true);
+    // The same list again changes nothing, and says nothing.
+    await ok(g.owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [g.id.owner, g.id.mari] }));
+    expect(changed(mari).length).toBe(before + 1);
+    theo.close();
+    mari.close();
   });
 
   it('caps the list at 30 categories', async () => {

@@ -720,6 +720,13 @@ export const evidenceSchema = evidenceInput;
 /** "Use as prize evidence": one or more photos/videos (or a message) to several nominees at once is not allowed; one nominee per call. */
 export const prizeTargetsQuerySchema = z.object({
   mediaId: id.optional(),
+  /** Several photos and videos at once (Media's select mode), comma-separated: evidence only. */
+  mediaIds: z
+    .string()
+    .max(EVIDENCE_BATCH_MAX * 65)
+    .optional()
+    .transform((s) => (s ? [...new Set(s.split(',').filter(Boolean))] : []))
+    .pipe(z.array(id).max(EVIDENCE_BATCH_MAX)),
   messageId: id.optional(),
 });
 export const prizePickQuerySchema = z.object({

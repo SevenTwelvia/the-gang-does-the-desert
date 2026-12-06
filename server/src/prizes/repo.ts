@@ -3,6 +3,8 @@ import {
   leaderboard,
   nomineePeopleIds,
   nomineeTitle,
+  parseMessage,
+  plainText,
   tally,
   type CategoryKinds,
   type HallOfFame,
@@ -443,16 +445,33 @@ const sameKey = (a: ReturnType<typeof winnerKey>, b: ReturnType<typeof winnerKey
   [...a.people].every((x) => b.people.has(x)) &&
   [...a.names].every((x) => b.names.has(x));
 
-/** The earlier trip's same category (copied_from), if its results are out. */
-function previousCategory(db: DB, cat: CategoryRow): CategoryRow | null {
-  if (!cat.copied_from) return null;
-  const prev = getCategory(db, cat.copied_from);
-  if (!prev) return null;
-  const done = db
-    .prepare("SELECT 1 FROM prize_ceremonies WHERE trip_id = ? AND status = 'done'")
-    .get(prev.trip_id);
-  return done ? prev : null;
+/**
+ * The earlier trip's same category, if its results are out: the one it was copied from, else
+ * (added again, from a suggestion, or copied from a trip whose results never came out) the one
+ * with the same name at the latest revealed ceremony before this trip, as the ballot's "reigns"
+ * line finds it. adjacent: that trip is the one right before this trip (no trip in between, done
+ * or not), so the same winner is "two years running".
+ */
+function previousCategory(
+  db: DB,
+  cat: CategoryRow,
+): { cat: CategoryRow; adjacent: boolean } | null {
+  const trip = getTrip(db, cat.trip_id);
+  if (!trip) return null;
+  // allTrips is newest first (start date, then created): the first earlier one is right before.
+  const before = allTrips(db).find((t) => t.id !== trip.id && t.start_date < trip.start_date);
+  const found = (prev: CategoryRow) => ({ cat: prev, adjacent: prev.trip_id === before?.id });
+  const copied = cat.copied_from ? getCategory(db, cat.copied_from) : undefined;
+  if (copied && isDone(db, copied.trip_id)) return found(copied);
+  const earlier = doneTrips(db).find((t) => t.id !== trip.id && t.start_date < trip.start_date);
+  if (!earlier) return null;
+  const name = cat.name.toLocaleLowerCase('en');
+  const same = categoriesOf(db, earlier.id).find((c) => c.name.toLocaleLowerCase('en') === name);
+  return same ? found(same) : null;
 }
+
+const isDone = (db: DB, tripId: string) =>
+  !!db.prepare("SELECT 1 FROM prize_ceremonies WHERE trip_id = ? AND status = 'done'").get(tripId);
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -472,7 +491,8 @@ function noteFor(
 ): string {
   if (!hasNominees) return 'No nominees';
   if (!winners.length) return 'No votes';
-  let prev = previousCategory(db, cat);
+  const found = previousCategory(db, cat);
+  let prev = found?.cat ?? null;
   // Guests don't learn about trips they can't see: no crown or "two years running" from one.
   if (prev) {
     const prevTrip = getTrip(db, prev.trip_id);
@@ -487,13 +507,21 @@ function noteFor(
     const was = winnerKey(db, before);
     if (cat.crown === 1 && prev.crown === 1 && before.length) {
       if (sameKey(now, was)) return 'Keeps the crown';
-      const names = [
-        ...[...was.people].map((id) => liteOf(users, id).nickname),
-        ...titlesOfWriteins(db, before),
+      // Only earlier winners with no share of this win lost the crown: someone who won again
+      // (in a tie, or on a bigger team) still wears it.
+      const dropped = [
+        ...[...was.people]
+          .filter((id) => !now.people.has(id))
+          .map((id) => liteOf(users, id).nickname),
+        ...titlesOfWriteins(db, before).filter((n) => !now.names.has(n.toLocaleLowerCase('en'))),
       ];
-      if (names.length) return `Takes the crown from ${names.join(' + ')}`;
+      if (dropped.length) return `Takes the crown from ${dropped.join(' + ')}`;
+      // Everyone who had it still does, with someone new beside them: one team grown is the
+      // crown kept; a tie says it's a tie.
+      if (winners.length === 1) return 'Keeps the crown';
     }
-    if (before.length && sameKey(now, was)) return 'Again. Two years running';
+    // Only about the trip right before: a win from two trips back isn't "two years running".
+    if (found?.adjacent && before.length && sameKey(now, was)) return 'Again. Two years running';
   }
   if (winners.length > 1) return 'Co-winners · a tie';
   const w = winners[0]!;
@@ -598,12 +626,18 @@ interface Win {
   people: string[];
 }
 
-/** Trips whose results are out (the ceremony finished or everything was revealed), newest first. */
+/**
+ * Trips whose results are out (the ceremony finished or everything was revealed), newest first.
+ * A trip with no nominee anywhere awarded nothing (the ceremony refuses it; older data may hold
+ * one): it isn't a Hall of Fame year and doesn't end anyone's crown.
+ */
 function doneTrips(db: DB): TripRow[] {
   return db
     .prepare(
       `SELECT t.* FROM trips t JOIN prize_ceremonies c ON c.trip_id = t.id
-       WHERE c.status = 'done' ORDER BY t.start_date DESC, t.created_at DESC`,
+       WHERE c.status = 'done'
+         AND EXISTS (SELECT 1 FROM prize_nominees n WHERE n.trip_id = t.id)
+       ORDER BY t.start_date DESC, t.created_at DESC`,
     )
     .all() as TripRow[];
 }
@@ -658,9 +692,12 @@ function reignTrips(db: DB): { reign: TripRow; next: TripRow | null } | null {
 export function reigning(s: Pick<Services, 'db'>, v: PrizeViewer): Reign[] {
   const r = reignTrips(s.db);
   if (!r || !canSeeTrip(s.db, v.user, r.reign, v.now)) return [];
-  const until = r.next
-    ? `Reigning until the ${yearOf(r.next)} ceremony`
-    : 'Reigning until the next ceremony';
+  // The next trip's year only for someone who can see that trip: to anyone else it would tell
+  // them a trip they're not on exists.
+  const until =
+    r.next && canSeeTrip(s.db, v.user, r.next, v.now)
+      ? `Reigning until the ${yearOf(r.next)} ceremony`
+      : 'Reigning until the next ceremony';
   const out: Reign[] = [];
   for (const w of winsOf(s.db, [r.reign])) {
     if (w.cat.crown !== 1) continue;
@@ -1159,12 +1196,16 @@ export function currentFor(s: Services, v: PrizeViewer): TripRow | undefined {
   return prizesTrip(s, v);
 }
 
-/** Message data for a quote: its text, or a voice note's transcript ('' if neither). */
+/**
+ * Message data for a quote: its text, or a voice note's transcript ('' if neither), on one line
+ * and without formatting marks. A ||spoiler|| stays hidden as ▒▒▒ (§8): Prizes, the presenter's
+ * screen and the TV show quotes to the whole room, with nobody to tap it open.
+ */
 export function quoteOf(m: MessageRow): string {
   if (m.kind === 'voice') {
     const t = parseData(m.data).voice?.transcript;
     return t?.status === 'done' && t.text ? t.text.trim() : '';
   }
   if (m.kind === 'system') return '';
-  return m.body.trim();
+  return plainText(parseMessage(m.body)).replace(/\s+/g, ' ').trim();
 }

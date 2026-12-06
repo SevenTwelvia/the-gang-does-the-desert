@@ -261,6 +261,9 @@ export function tripsChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: keys.trips });
   // Even splits follow who's going, so an RSVP can change everyone's share.
   void client.invalidateQueries({ queryKey: keys.moneyAll });
+  // An RSVP decides who votes (and the turnout count), and the organizer list who runs the
+  // ceremony: Prizes reloads too. The literal key is prizeKeys.all (api/prizes imports this file).
+  void client.invalidateQueries({ queryKey: ['prizes'] });
 }
 
 // ---- Money ----

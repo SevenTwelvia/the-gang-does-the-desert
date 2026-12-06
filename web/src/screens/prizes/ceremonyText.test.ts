@@ -68,6 +68,7 @@ function view(over: Partial<CeremonyView> = {}): CeremonyView {
     host: mike,
     isHost: true,
     canHost: true,
+    closesAt: 0,
     award: 1,
     awards: 10,
     stage: 'drum',

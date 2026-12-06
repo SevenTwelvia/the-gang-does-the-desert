@@ -275,7 +275,7 @@ export function Categories({
               title="Organizer tools"
               sub="Only organizers and admins see this"
               icon={<Wrench size={18} aria-hidden="true" />}
-              startOpen={view.phase === 'none'}
+              startOpen
             >
               <ul className="pz-tools">
                 {view.can.editList ? (

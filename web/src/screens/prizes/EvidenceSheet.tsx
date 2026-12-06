@@ -61,6 +61,22 @@ export function evidenceInput(
     : { ok: false, error: 'Pick a message.' };
 }
 
+/**
+ * The photos, videos and messages that are this nominee's already: its own, and its evidence.
+ * The pickers show them, marked and not pickable (pure; tested in forms.test.ts).
+ */
+export function evidenceTaken(nominee: PrizeNominee): { mediaIds: string[]; messageIds: string[] } {
+  const mediaIds = new Set<string>();
+  const messageIds = new Set<string>();
+  if (nominee.media) mediaIds.add(nominee.media.id);
+  if (nominee.message) messageIds.add(nominee.message.id);
+  for (const e of nominee.evidence) {
+    if (e.media) mediaIds.add(e.media.id);
+    if (e.message) messageIds.add(e.message.id);
+  }
+  return { mediaIds: [...mediaIds], messageIds: [...messageIds] };
+}
+
 function EvidenceForm({
   nominee,
   tripId,
@@ -83,6 +99,7 @@ function EvidenceForm({
   const reasonId = useId();
   const pickId = useId();
   const title = nomineeTitle(nominee);
+  const taken = evidenceTaken(nominee);
 
   const submit = async () => {
     const checked = evidenceInput(source, { reason, mediaIds, messageIds });
@@ -156,6 +173,7 @@ function EvidenceForm({
               max={EVIDENCE_BATCH_MAX}
               value={mediaIds}
               onChange={setMediaIds}
+              taken={taken.mediaIds}
               labelId={pickId}
             />
           ) : (
@@ -167,6 +185,7 @@ function EvidenceForm({
               max={EVIDENCE_BATCH_MAX}
               value={messageIds}
               onChange={setMessageIds}
+              taken={taken.messageIds}
               labelId={pickId}
             />
           )}

@@ -3,7 +3,7 @@ import { postSystemSafely } from '../chat/posts';
 import type { JobDef } from '../jobs/runner';
 import type { Services } from '../services';
 import { tripAudience } from '../trips/alerts';
-import { dates, tz, type TripRow } from '../trips/repo';
+import { dates, daytimeAt, tz, type TripRow } from '../trips/repo';
 import { prizeTrip, type PrizeTrip } from './access';
 import { prizesChanged } from './events';
 import { closesLabel, closesShort, markSent, notifyPrize } from './notify';
@@ -12,8 +12,9 @@ import { purgeTvSessions } from './tv';
 
 // The prize-reminders job (hourly, the light lane, like trip-reminders): the Desert Olympics
 // opening (an alert to everyone going and a chat post, at 9 AM camp time on the trip's first
-// day), the closing-day post (9 AM on the day voting closes, if it closes after 9 on a later
-// day than the first), and the post once voting has closed (within the hour). Each goes out
+// day; someone going later gets the alert at the next run between 9 AM and 9 PM), the
+// closing-day post (9 AM on the day voting closes, if it closes after 9 on a later day than the
+// first), and the post once voting has closed (within the hour). Each goes out
 // once: alerts through prize_sent, posts through postSystemOnce keys, and the closing and
 // closed keys carry the close time, so a moved close gets its own. Nothing here names a pick, a
 // count per nominee or a winner. There's no reminder to people who haven't voted (nudging
@@ -69,7 +70,10 @@ function remindTrip(s: Services, trip: TripRow, pt: PrizeTrip): void {
       `prizes:open:${trip.id}`,
     );
     const what = `${pt.categoryCount} ${pt.categoryCount === 1 ? 'category' : 'categories'}`;
-    for (const u of tripAudience(s, trip, 'going')) {
+    // Someone going who missed the 9 AM alert (an RSVP later on, a server that was down) gets it
+    // at the next daytime run, not in the middle of the night: unsent, their key stays free.
+    const audience = daytimeAt(trip, now) ? tripAudience(s, trip, 'going') : [];
+    for (const u of audience) {
       if (!markSent(s, `voting-open:${trip.id}:${u.id}`)) continue;
       notifyPrize(
         s,

@@ -29,7 +29,7 @@ import { Sheet } from '../../components/Sheet';
 import { Banner, Button, FormError, NavBar, Spinner, cx } from '../../components/ui';
 import { prizeAlertCards } from '../../lib/alerts';
 import { useMe, useNow } from '../../session';
-import { myVoteText } from './text';
+import { myPickText, myVoteText } from './text';
 
 /** ?trip= on a Prizes screen (none: the current trip). */
 export function useTripParam(): string | undefined {
@@ -139,11 +139,13 @@ export function BallotRow({
           <span className="pz-row-sub">
             {voted ? <Check size={12} className="pz-check" aria-hidden="true" /> : null}
             <span>
-              {readOnly && !c.myVote
-                ? c.nomineeCount
-                  ? `${c.nomineeCount} ${c.nomineeCount === 1 ? 'nominee' : 'nominees'}`
-                  : 'No nominees'
-                : line.text}
+              {readOnly && c.myVote === 'skipped'
+                ? myPickText(c)
+                : readOnly && !c.myVote
+                  ? c.nomineeCount
+                    ? `${c.nomineeCount} ${c.nomineeCount === 1 ? 'nominee' : 'nominees'}`
+                    : 'No nominees'
+                  : line.text}
               {line.pick ? <strong>{line.pick}</strong> : null}
             </span>
           </span>

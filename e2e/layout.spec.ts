@@ -20,6 +20,7 @@ import {
   ceremonyView,
   closeVoting,
   nominate,
+  openOrganizerTools,
   prizesView,
   startCeremony,
   tvCode,
@@ -787,7 +788,7 @@ test('Prizes before voting: the category list, suggestions and organizer tools f
     await open(v.page, `/prizes?trip=${tripId}`);
     await expect(v.page.getByText('Supercalifragilistic sunset photographer')).toBeVisible();
     problems.push(...(await prizeProblems(v, 'the category list')));
-    await v.page.getByRole('button', { name: /^Organizer tools/ }).click();
+    await openOrganizerTools(v.page);
     await expect(v.page.getByRole('button', { name: /^Add a category/ })).toBeVisible();
     problems.push(...(await prizeProblems(v, 'the category list with organizer tools')));
     problems.push(
@@ -893,7 +894,7 @@ test('Prizes during voting: the ballot, each category and every sheet fit', asyn
     await open(p, `/prizes?trip=${tripId}`);
     await expect(p.getByRole('link', { name: /^Best Camp Addition/ }).first()).toBeVisible();
     problems.push(...(await prizeProblems(v, 'the ballot')));
-    await p.getByRole('button', { name: /^Organizer tools/ }).click();
+    await openOrganizerTools(p);
     problems.push(...(await prizeProblems(v, 'the ballot with organizer tools')));
     problems.push(
       ...(await prizeSheet(v, 'the close-time sheet', () =>
@@ -955,7 +956,7 @@ test('the ceremony, presenter mode, the TV and the Hall of Fame fit', async () =
   const problems: string[] = [];
   for (const v of await viewers()) {
     await open(v.page, `/prizes?trip=${tripId}`);
-    await v.page.getByRole('button', { name: /^Organizer tools/ }).click();
+    await openOrganizerTools(v.page);
     problems.push(
       ...(await prizeSheet(
         v,

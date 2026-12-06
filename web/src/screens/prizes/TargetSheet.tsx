@@ -31,6 +31,21 @@ function targetKey(t: PrizeTarget | null) {
 }
 
 /**
+ * Select mode asks about every picked photo at once (`mediaIds`): a nominee is "already" only
+ * when all of them are its evidence, and one hidden or processing pick offers nothing (the
+ * server would refuse the whole batch).
+ */
+function targetsQuery(target: PrizeTarget, mediaIds: string[] | undefined) {
+  if ('mediaId' in target && mediaIds && mediaIds.length > 1) {
+    return {
+      key: ['prizes', 'targets', 'media-batch', ...mediaIds] as const,
+      params: new URLSearchParams({ mediaIds: mediaIds.join(',') }),
+    };
+  }
+  return { key: targetKey(target), params: new URLSearchParams(target) };
+}
+
+/**
  * What Prizes offers for a photo, video or message. Asks the server only while the trip's voting
  * is open and the viewer is going (`tripId`: the item's trip; none: the current trip).
  */
@@ -73,7 +88,7 @@ export function TargetSheet({
   /** null: closed. */
   mode: TargetMode | null;
   target: PrizeTarget | null;
-  /** Select mode: every picked photo and video (the targets are asked for the first). */
+  /** Select mode: every picked photo and video (the targets are asked for all of them). */
   mediaIds?: string[];
   onClose: () => void;
   onDone?: () => void;
@@ -113,9 +128,10 @@ function TargetBody({
 }) {
   const client = useQueryClient();
   const toast = useToast();
+  const asked = targetsQuery(target, mediaIds);
   const targets = useQuery({
-    queryKey: targetKey(target),
-    queryFn: () => api.get<PrizeTargets>(`/api/prizes/targets?${new URLSearchParams(target)}`),
+    queryKey: asked.key,
+    queryFn: () => api.get<PrizeTargets>(`/api/prizes/targets?${asked.params}`),
   });
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

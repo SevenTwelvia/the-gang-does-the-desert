@@ -169,7 +169,9 @@ export function prizeCan(s: Pick<Services, 'db'>, v: PrizeViewer, pt: PrizeTrip)
     editList: organizer && before,
     finalize: organizer && before,
     moveClose: organizer && pt.status === 'none',
-    runCeremony: organizer && (pt.phase === 'closed' || pt.phase === 'live'),
+    // A trip that closed with nobody nominated has nothing to reveal: no ceremony to run.
+    runCeremony:
+      organizer && (pt.phase === 'live' || (pt.phase === 'closed' && hasNominees(s.db, pt.row.id))),
   };
 }
 
@@ -201,7 +203,7 @@ export function prizesTrip(s: Pick<Services, 'db'>, v: PrizeViewer): TripRow | u
 }
 
 /** Some category of the trip has a nominee (its ceremony has something to reveal). */
-function hasNominees(db: DB, tripId: string): boolean {
+export function hasNominees(db: DB, tripId: string): boolean {
   return !!db.prepare('SELECT 1 FROM prize_nominees WHERE trip_id = ? LIMIT 1').get(tripId);
 }
 

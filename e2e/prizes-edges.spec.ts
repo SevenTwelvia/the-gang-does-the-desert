@@ -219,6 +219,7 @@ function bigView(stage: CeremonyView['stage']): CeremonyView {
     host: person(4),
     isHost: false,
     canHost: false,
+    closesAt: 0,
     award: 1,
     awards: 3,
     stage,

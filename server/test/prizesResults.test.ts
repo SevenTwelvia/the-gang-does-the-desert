@@ -6,8 +6,10 @@ import type {
   HomeData,
   PersonProfile,
   SearchResults,
+  Trip,
 } from '@dg/shared';
 import { connect } from './chatKit';
+import type { Client } from './helpers';
 import { createTrip, going } from './moneyKit';
 import {
   CLOSES,
@@ -228,6 +230,172 @@ describe('results', () => {
     expect(c.king).toBeTruthy();
   });
 
+  it('says “two years running” only about the trip right before', async () => {
+    await voted();
+    reveal(g.t, g.trip.id, g.id.owner);
+    // 2028 copies the list, and its results never come out; 2029 copies from 2028.
+    const skipped = await createTrip(g.owner, [g.id.owner], {
+      name: 'Starfall',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    const next = await createTrip(g.owner, [g.id.owner], {
+      name: 'Moonrise',
+      startDate: '2029-01-24',
+      endDate: '2029-01-27',
+    });
+    const copiedFrom = (tripId: string) =>
+      g.t.db
+        .prepare(
+          "SELECT copied_from AS id FROM prize_categories WHERE trip_id = ? AND name = 'Funniest'",
+        )
+        .get(tripId) as { id: string };
+    const skippedFunny = g.t.db
+      .prepare("SELECT id FROM prize_categories WHERE trip_id = ? AND name = 'Funniest'")
+      .get(skipped.id) as { id: string };
+    expect(copiedFrom(next.id).id).toBe(skippedFunny.id);
+    await going(g.t, next.id, g.owner, g.mari);
+    // Everyone opens the app now and then, so nobody's session runs out between trips.
+    for (const at of [pt(7, 1), pt(1, 10, 10, 0, 2028), pt(7, 1, 10, 0, 2028)]) {
+      setClock(g.t, at);
+      for (const c of [g.owner, g.mari]) await ok(c.get('/api/me'));
+    }
+    setClock(g.t, pt(1, 25, 10, 0, 2029));
+    const cats = (await view(g.mari, next.id)).categories;
+    const king = cats.find((x) => x.name === 'Drunk King')!;
+    const funny = cats.find((x) => x.name === 'Funniest')!;
+    const dusty = await nominate(g.mari, king.id, { kind: 'person', userIds: [g.id.owner] });
+    const wind = await nominate(g.owner, funny.id, { kind: 'writein', name: 'Tumbleweed' });
+    await ok(vote(g.mari, king.id, { nomineeId: dusty.id }));
+    await ok(vote(g.mari, funny.id, { nomineeId: wind.id }));
+    setClock(g.t, pt(1, 27, 10, 0, 2029));
+    reveal(g.t, next.id, g.id.owner);
+    // The crown still comes from 2027 (the latest results), but Tumbleweed's 2027 win was two
+    // trips back.
+    const v = await view(g.mari, next.id);
+    expect(v.results!.slice(0, 2).map((r) => [r.name, r.note])).toEqual([
+      ['Drunk King', 'Keeps the crown'],
+      ['Funniest', '1 vote'],
+    ]);
+  });
+
+  it('notes a guest who wins, before any “for” line, but not on a guest’s photo or quote', async () => {
+    g = await prizeGang();
+    const funny = await addCategory(g.owner, g.trip.id);
+    const duo = await addCategory(g.owner, g.trip.id, { name: 'Best Duo', emoji: '👯' });
+    const shot = await addCategory(g.owner, g.trip.id, {
+      name: 'Photo of the Trip',
+      emoji: '📸',
+      kinds: 'media',
+    });
+    const quote = await addCategory(g.owner, g.trip.id, {
+      name: 'Quote of the Trip',
+      emoji: '💬',
+      kinds: 'message',
+    });
+    const chef = await addCategory(g.owner, g.trip.id, { name: 'Camp Chef', emoji: '🌮' });
+    const dawn = await photo(g.t, g.jess, g.trip.id, 'Sunrise over the playa');
+    openVoting(g);
+    const line = await say(g.jess, 'Who packed the hot sauce');
+    // Jess is a guest going: she wins Funniest alone (with a "for" line), Best Duo with Marisol,
+    // her photo and her quote, and ties Marisol for Camp Chef.
+    const ballots: Array<[string, Record<string, unknown>]> = [
+      [funny, { kind: 'person', userIds: [g.jessId], forText: 'the tent escape' }],
+      [duo, { kind: 'team', userIds: [g.id.mari, g.jessId] }],
+      [shot, { kind: 'media', mediaId: dawn.id }],
+      [quote, { kind: 'message', messageId: line.id }],
+    ];
+    for (const [cat, body] of ballots) {
+      const n = await nominate(g.owner, cat, body);
+      await ok(vote(g.owner, cat, { nomineeId: n.id }));
+    }
+    const mari = await nominate(g.owner, chef, { kind: 'person', userIds: [g.id.mari] });
+    const jess = await nominate(g.owner, chef, { kind: 'person', userIds: [g.jessId] });
+    await ok(vote(g.owner, chef, { nomineeId: mari.id }));
+    await ok(vote(g.mari, chef, { nomineeId: jess.id }));
+    setClock(g.t, CLOSES + 60_000);
+    reveal(g.t, g.trip.id, g.id.owner);
+    expect((await view(g.mari)).results!.map((r) => [r.name, r.note])).toEqual([
+      ['Funniest', 'Our guest. Guests can win too'],
+      ['Best Duo', 'Our guest. Guests can win too'],
+      ['Photo of the Trip', 'Sunrise over the playa'],
+      ['Quote of the Trip', '“Who packed the hot sauce”'],
+      ['Camp Chef', 'Co-winners · a tie'],
+    ]);
+  });
+
+  it('counts and marks a loser award a person won on the leaderboard', async () => {
+    const c = await voted();
+    // Camp Chef is a loser award: Marisol and Jess each won one.
+    g.t.db.prepare('UPDATE prize_categories SET loser = 1 WHERE id = ?').run(c.chef);
+    reveal(g.t, g.trip.id, g.id.owner);
+    const hall = await ok(g.mari.get<HallOfFame>('/api/prizes/hall'));
+    expect(hall.leaderboard.map((row) => [row.person.nickname, row.wins, row.losers])).toEqual([
+      ['Dustin', 2, 0],
+      ['Jess', 1, 1],
+      ['Marisol', 1, 1],
+    ]);
+    const mari = hall.leaderboard.find((row) => row.person.id === g.id.mari)!;
+    expect(mari.trophies).toEqual([
+      expect.objectContaining({ categoryId: c.chef, categoryName: 'Camp Chef', loser: true }),
+    ]);
+    const dustin = hall.leaderboard.find((row) => row.person.id === g.id.owner)!;
+    expect(dustin.trophies.every((t) => !t.loser)).toBe(true);
+  });
+
+  it('counts a past trip’s awards (revealed categories with a winner) on its summary', async () => {
+    const c = await voted();
+    const awards = async () =>
+      (await ok(g.mari.get<{ trip: Trip }>(`/api/trips/${g.trip.id}`))).trip.awardsCount;
+    expect(await awards()).toBe(0);
+    // Mid-ceremony: only what's been revealed.
+    goLive(g.t, g.trip.id, g.id.owner);
+    g.t.db
+      .prepare('UPDATE prize_ceremonies SET revealed = ? WHERE trip_id = ?')
+      .run(JSON.stringify([c.king, c.funny]), g.trip.id);
+    expect(await awards()).toBe(2);
+    // Done: four categories, every one with a winner.
+    reveal(g.t, g.trip.id, g.id.owner);
+    expect(await awards()).toBe(4);
+    // A category with nominees but no votes isn't an award.
+    g.t.db.prepare('DELETE FROM prize_votes WHERE category_id = ?').run(c.quote);
+    expect(await awards()).toBe(3);
+    const next = await createTrip(g.owner, [g.id.owner], {
+      name: 'Starfall',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    // Home's past-trip cards ("13 went · 10 awards").
+    const home = await ok(g.mari.get<HomeData>('/api/home'));
+    expect(home.current?.id).toBe(next.id);
+    expect(home.current?.awardsCount).toBe(0);
+    expect(home.past.find((x) => x.id === g.trip.id)?.awardsCount).toBe(3);
+  });
+
+  it('names the next ceremony’s year only to people who can see that trip', async () => {
+    await voted();
+    reveal(g.t, g.trip.id, g.id.owner);
+    // Jess (a guest) went to Golden Hour, but isn't on the 2028 trip.
+    await createTrip(g.owner, [g.id.owner], {
+      name: 'Starfall',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    const until = async (c: typeof g.mari) => [
+      (await ok(c.get<{ person: PersonProfile }>(`/api/people/${g.id.owner}`))).person.reigning[0]
+        ?.until,
+      (await ok(c.get<ChatState>('/api/chat'))).reigning[0]?.until,
+    ];
+    expect(await until(g.mari)).toEqual([
+      'Reigning until the 2028 ceremony',
+      'Reigning until the 2028 ceremony',
+    ]);
+    expect(await until(g.jess)).toEqual([
+      'Reigning until the next ceremony',
+      'Reigning until the next ceremony',
+    ]);
+  });
+
   it('takes the crown from last year’s winner', async () => {
     await voted();
     reveal(g.t, g.trip.id, g.id.owner);
@@ -245,6 +413,97 @@ describe('results', () => {
     reveal(g.t, next.id, g.id.owner);
     const r = (await view(g.mari, next.id)).results![0]!;
     expect(r.note).toBe('Takes the crown from Dustin');
+  });
+
+  it('passes the crown on in a crown category added again (no copied_from)', async () => {
+    await voted();
+    reveal(g.t, g.trip.id, g.id.owner);
+    const next = await createTrip(g.owner, [g.id.owner], {
+      name: 'Starfall',
+      startDate: '2028-01-26',
+      endDate: '2028-01-29',
+    });
+    await going(g.t, next.id, g.owner, g.mari);
+    // The organizer deletes the copied Drunk King and adds it again: same name, crown on.
+    const copied = (await view(g.mari, next.id)).categories.find((x) => x.name === 'Drunk King')!;
+    await ok(g.owner.del(`/api/prizes/categories/${copied.id}`));
+    const king = await addCategory(g.owner, next.id, {
+      name: 'drunk king',
+      emoji: '👑',
+      crown: true,
+    });
+    expect(
+      g.t.db.prepare('SELECT copied_from FROM prize_categories WHERE id = ?').get(king),
+    ).toEqual({ copied_from: null });
+    // The ballot already says who reigns (by name)…
+    let v = await view(g.mari, next.id);
+    expect(v.categories.find((x) => x.id === king)!.reigning.map((p) => p.nickname)).toEqual([
+      'Dustin',
+    ]);
+    setClock(g.t, pt(1, 27, 10, 0, 2028));
+    const mari = await nominate(g.owner, king, { kind: 'person', userIds: [g.id.mari] });
+    await ok(vote(g.owner, king, { nomineeId: mari.id }));
+    setClock(g.t, pt(1, 29, 10, 0, 2028));
+    reveal(g.t, next.id, g.id.owner);
+    // …and the winner note agrees.
+    v = await view(g.mari, next.id);
+    expect(v.results!.find((r) => r.categoryId === king)!.note).toBe('Takes the crown from Dustin');
+    const hall = await ok(g.mari.get<HallOfFame>('/api/prizes/hall'));
+    expect(JSON.stringify(hall.years[0])).toContain('Takes the crown from Dustin');
+  });
+
+  it('takes the crown only from earlier winners with no share of a tie', async () => {
+    await voted();
+    reveal(g.t, g.trip.id, g.id.owner);
+    /** The Drunk King of a new year: each [voter, nominee] pair a ballot; returns the note. */
+    // Everyone opens the app twice a year, so nobody's session runs out between trips.
+    const seen = async () => {
+      for (const c of [g.owner, g.mari, g.theo]) await ok(c.get('/api/me'));
+    };
+    const year = async (y: number, ballots: [Client, string][]) => {
+      setClock(g.t, pt(7, 1, 10, 0, y - 1));
+      await seen();
+      const trip = await createTrip(g.owner, [g.id.owner], {
+        name: `Year ${y}`,
+        startDate: `${y}-01-26`,
+        endDate: `${y}-01-29`,
+      });
+      await going(g.t, trip.id, g.owner, g.mari, g.theo);
+      setClock(g.t, pt(1, 27, 10, 0, y));
+      await seen();
+      const king = (await view(g.mari, trip.id)).categories[0]!;
+      const ids = new Map<string, string>();
+      for (const [voter, who] of ballots) {
+        if (!ids.has(who)) {
+          const by = who === g.id.owner ? g.mari : g.owner;
+          ids.set(who, (await nominate(by, king.id, { kind: 'person', userIds: [who] })).id);
+        }
+        await ok(vote(voter, king.id, { nomineeId: ids.get(who)! }));
+      }
+      setClock(g.t, pt(1, 29, 23, 0, y));
+      reveal(g.t, trip.id, g.id.owner);
+      return (await view(g.mari, trip.id)).results![0]!;
+    };
+    // 2027: Dustin. 2028: Dustin ties with Marisol, so he hasn't lost it: a tie.
+    const tie = await year(2028, [
+      [g.owner, g.id.mari],
+      [g.mari, g.id.owner],
+    ]);
+    expect(tie.winners.map((w) => w.name).sort()).toEqual(['Dustin', 'Marisol']);
+    expect(tie.note).toBe('Co-winners · a tie');
+    // 2029: Dustin alone. Only Marisol lost it.
+    const alone = await year(2029, [
+      [g.owner, g.id.mari],
+      [g.mari, g.id.owner],
+      [g.theo, g.id.owner],
+    ]);
+    expect(alone.note).toBe('Takes the crown from Marisol');
+    // 2030: Marisol and Theo tie; Dustin had no share of it.
+    const theirs = await year(2030, [
+      [g.owner, g.id.mari],
+      [g.mari, g.id.theo],
+    ]);
+    expect(theirs.note).toBe('Takes the crown from Dustin');
   });
 
   it('counts votes cast only once their category is revealed, on trips the viewer sees', async () => {

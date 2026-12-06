@@ -46,6 +46,7 @@ import {
 import { registerLocationRoutes, liveShares } from './locations';
 import { isMuted } from './notify';
 import { MESSAGE_IN_USE, TRANSCRIPT_IN_USE, messagesInPrizes } from '../prizes/access';
+import { prizeItemsChanged } from '../prizes/events';
 import { reigning } from '../prizes/repo';
 import {
   announce,
@@ -338,6 +339,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     if (m.kind === 'location') endLocation(s, m.id, now);
     // Its photos and videos in Media leave with it (until it's restored).
     messageMediaChanged(s, m.id, covers);
+    // Prizes shows it (or one of its photos or videos) as unavailable now.
+    prizeItemsChanged(s, { messageIds: [m.id] });
     return message(v, m.id);
   });
 
@@ -368,6 +371,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     // Videos and voice notes wait in the trash; converting carries on now.
     if (m.kind === 'voice' || m.kind === 'media') kickMedia(s);
     messageMediaChanged(s, m.id, covers);
+    // Back in Prizes too, where it's used there.
+    prizeItemsChanged(s, { messageIds: [m.id] });
     return message(v, m.id);
   });
 

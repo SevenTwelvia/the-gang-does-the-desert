@@ -140,6 +140,30 @@ describe('prize reminders', () => {
     );
   });
 
+  it('alerts someone who says they’re going overnight at the next daytime run', async () => {
+    await withCategories();
+    runAt(1, 27, 9);
+    expect(prizeAlerts(g.t, g.id.mari, 'prize_voting_open')).toHaveLength(1);
+    // Theo says he's going at 1:10 AM on day 2: no alert in the night.
+    setClock(g.t, pt(1, 28, 1, 10));
+    await ok(g.theo.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
+    runAt(1, 28, 1, 30);
+    runAt(1, 28, 2, 30);
+    runAt(1, 28, 8, 30);
+    expect(prizeAlerts(g.t, g.id.theo, 'prize_voting_open')).toEqual([]);
+    // 9 AM: now it goes, once, and nobody else gets theirs again.
+    runAt(1, 28, 9);
+    runAt(1, 28, 10);
+    expect(prizeAlerts(g.t, g.id.theo, 'prize_voting_open')).toEqual([
+      expect.objectContaining({
+        title: 'The Desert Olympics are open',
+        body: '2 categories · vote by Fri 10 PM',
+      }),
+    ]);
+    expect(prizeAlerts(g.t, g.id.mari, 'prize_voting_open')).toHaveLength(1);
+    expect(posts().map((p) => p.type)).toEqual(['prizes_open']);
+  });
+
   it('gives a moved close time its own closing and closed posts', async () => {
     await withCategories();
     // Missed: the server was down through the closing morning.

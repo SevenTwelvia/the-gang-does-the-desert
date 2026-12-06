@@ -1193,6 +1193,23 @@ a.pz-row:focus-visible {
   justify-content: center;
 }
 
+.pz-tile.is-taken img {
+  opacity: 0.45;
+}
+
+.pz-tile-taken {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--t-caption);
+  text-align: center;
+}
+
 .pz-search {
   border-width: 1px;
   border-color: var(--input-border);
@@ -1225,6 +1242,10 @@ a.pz-row:focus-visible {
 
 .pz-msg.is-on {
   background: var(--accent-soft);
+}
+
+.pz-msg.is-taken {
+  color: var(--text-2);
 }
 
 .pz-msg-main {

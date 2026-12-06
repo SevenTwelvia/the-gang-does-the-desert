@@ -9,6 +9,8 @@ import type {
   PrizeTargets,
 } from '@dg/shared';
 import { connect, messages } from './chatKit';
+import { addMember, type Client } from './helpers';
+import { going } from './moneyKit';
 import {
   CLOSES,
   OPENS,
@@ -119,6 +121,42 @@ describe('nominees', () => {
     expect((await add(g.jess, funny, { kind: 'writein', name: 'Sunburn' })).status).toBe(409);
   });
 
+  it('caps a category at 40 nominees, each category on its own', async () => {
+    const { funny, people } = await setup();
+    openVoting(g);
+    for (let i = 1; i <= 40; i++)
+      await nominate(g.owner, funny, { kind: 'writein', name: `Thing ${i}` });
+    const res = await add(g.mari, funny, { kind: 'writein', name: 'Thing 41' });
+    expect(res.status).toBe(409);
+    expect(res.text).toContain('That’s 40 nominees, the most a category can have.');
+    expect((await category(g.mari, funny)).nominees).toHaveLength(40);
+    // Another category of the trip still takes them.
+    await nominate(g.owner, people, { kind: 'person', userIds: [g.id.mari] });
+  });
+
+  it('takes teams of up to 10 people going', async () => {
+    const { funny } = await setup();
+    const more: Client[] = [];
+    for (let i = 1; i <= 9; i++) {
+      const who = { firstName: `Camper${i}`, lastName: 'Test', username: `camper${i}` };
+      more.push((await addMember(g.t, g.owner, who)).client);
+    }
+    await going(g.t, g.trip.id, ...more);
+    const ids = [g.id.owner, g.id.mari];
+    for (const c of more) ids.push((await ok(c.get<{ me: { id: string } }>('/api/me'))).me.id);
+    openVoting(g);
+    // Jess nominates: 11 people is too many, 10 is a team, and a repeat isn't another person.
+    expect((await add(g.jess, funny, { kind: 'team', userIds: ids })).status).toBe(400);
+    const ten = ids.slice(0, 10);
+    const nine = await ok(
+      add(g.jess, funny, { kind: 'team', userIds: [...ten.slice(0, 9), ten[0]] }),
+      201,
+    );
+    expect(nine.nominees.map((n) => n.people.length)).toEqual([9]);
+    const all = await ok(add(g.jess, funny, { kind: 'team', userIds: ten }), 201);
+    expect(all.nominees.map((n) => n.people.length).sort((a, b) => a - b)).toEqual([9, 10]);
+  });
+
   it('keeps each category to its kinds', async () => {
     const { photoCat, quote, people } = await setup();
     openVoting(g);
@@ -194,6 +232,36 @@ describe('nominees', () => {
     // Theo isn't going: nothing to offer.
     const theo = await ok(g.theo.get<PrizeTargets>(`/api/prizes/targets?messageId=${line.id}`));
     expect(theo).toMatchObject({ nominate: [], evidence: [] });
+  });
+
+  it('quotes a message without its formatting marks, keeping a spoiler hidden', async () => {
+    const { quote, funny } = await setup();
+    openVoting(g);
+    const line = await say(g.owner, 'Who ate the cake? ||it was Chef||\n*obviously*');
+    const plain = 'Who ate the cake? ▒▒▒ obviously';
+    const n = await nominate(g.mari, quote, { kind: 'message', messageId: line.id });
+    expect(n.message!.text).toBe(plain);
+    // As evidence too.
+    const wind = await nominate(g.mari, funny, { kind: 'writein', name: 'Tumbleweed' });
+    const v = await ok(
+      g.mari.post<PrizeCategoryView>(`/api/prizes/nominees/${wind.id}/evidence`, {
+        messageIds: [line.id],
+      }),
+      201,
+    );
+    expect(v.nominees.find((x) => x.id === wind.id)!.evidence[0]!.message!.text).toBe(plain);
+    const pick = await ok(
+      g.mari.get<PrizePickList>(`/api/prizes/pick?trip=${g.trip.id}&kind=message`),
+    );
+    expect(pick.messages.find((m) => m.id === line.id)!.text).toBe(plain);
+    // The hidden words don't match a search, and nowhere in Prizes gives them away.
+    const found = await ok(
+      g.mari.get<PrizePickList>(`/api/prizes/pick?trip=${g.trip.id}&kind=message&q=chef`),
+    );
+    expect(found.messages).toEqual([]);
+    const ballot = await category(g.jess, quote);
+    expect(JSON.stringify(ballot)).not.toContain('it was Chef');
+    expect(ballot.nominees[0]!.message!.text).toBe(plain);
   });
 
   it('searches the whole trip in the pickers, not only the newest', async () => {
@@ -301,9 +369,15 @@ describe('evidence', () => {
       canRemove: true,
     });
     expect(evidence[2]!.message).toMatchObject({ text: 'Did you see that tent fly away' });
-    // The same photo again adds nothing.
-    const again = await ok(ev(g.jess, wind.id, { mediaIds: [mine.id] }), 201);
-    expect(again.nominees.find((n) => n.id === wind.id)!.evidence).toHaveLength(3);
+    // The same photo (or message) again adds nothing, and says so rather than "Added".
+    for (const body of [{ mediaIds: [mine.id] }, { messageIds: [msg.id] }]) {
+      const again = await ev(g.jess, wind.id, body);
+      expect(again.status).toBe(409);
+      expect(again.text).toContain('That’s already evidence for this nominee.');
+    }
+    // With something new beside it, only the new piece is added.
+    const more = await ok(ev(g.jess, wind.id, { reason: 'it rolled', mediaIds: [mine.id] }), 201);
+    expect(more.nominees.find((n) => n.id === wind.id)!.evidence).toHaveLength(4);
 
     // Dustin is the nominee: no evidence from him. Theo isn't going.
     expect((await ev(g.owner, dusty.id, { reason: 'trust me' })).status).toBe(409);
@@ -315,6 +389,55 @@ describe('evidence', () => {
     await ok(g.owner.del(`/api/prizes/evidence/${reasonId}`));
     setClock(g.t, CLOSES);
     expect((await g.mari.del(`/api/prizes/evidence/${evidence[1]!.id}`)).status).toBe(409);
+  });
+
+  it('offers several photos at once as evidence (Media’s select mode)', async () => {
+    const { funny, photoCat } = await setup();
+    const a = await photo(g.t, g.owner, g.trip.id);
+    const b = await photo(g.t, g.owner, g.trip.id);
+    const c = await photo(g.t, g.owner, g.trip.id);
+    const hidden = await photo(g.t, g.owner, g.trip.id);
+    openVoting(g);
+    await ok(g.owner.put(`/api/media/items/${hidden.id}/hidden`, { hidden: true }));
+    const wind = await nominate(g.mari, funny, { kind: 'writein', name: 'Tumbleweed' });
+    const shot = await nominate(g.mari, photoCat, { kind: 'media', mediaId: a.id });
+    await ok(g.mari.post(`/api/prizes/nominees/${wind.id}/evidence`, { mediaIds: [a.id] }), 201);
+    // A photo nominee isn't its own evidence: nothing to add.
+    expect(
+      (await g.jess.post(`/api/prizes/nominees/${shot.id}/evidence`, { mediaIds: [a.id] })).status,
+    ).toBe(409);
+    const targets = (ids: string[]) =>
+      g.jess.get<PrizeTargets>(`/api/prizes/targets?mediaIds=${ids.join(',')}`);
+    const already = (t: PrizeTargets) =>
+      Object.fromEntries(t.evidence.flatMap((x) => x.nominees.map((n) => [n.id, n.already])));
+
+    // A is already Tumbleweed's evidence and is the photo nominee, but B and C aren't: both
+    // stay open, and a batch nominates nothing.
+    const batch = await ok(targets([a.id, b.id, c.id]));
+    expect(batch.nominate).toEqual([]);
+    expect(already(batch)).toEqual({ [wind.id]: false, [shot.id]: false });
+    // A alone is already there on both.
+    const one = await ok(targets([a.id]));
+    expect(already(one)).toEqual({ [wind.id]: true, [shot.id]: true });
+    await ok(
+      g.jess.post(`/api/prizes/nominees/${wind.id}/evidence`, { mediaIds: [a.id, b.id, c.id] }),
+      201,
+    );
+    expect(already(await ok(targets([a.id, b.id, c.id])))[wind.id]).toBe(true);
+    expect(already(await ok(targets([c.id, a.id])))[wind.id]).toBe(true);
+
+    // One the batch can't use (hidden, so only its uploader sees it): nothing to add to, as
+    // adding would refuse them all. To anyone else it isn't there.
+    expect(
+      await ok(g.owner.get<PrizeTargets>(`/api/prizes/targets?mediaIds=${b.id},${hidden.id}`)),
+    ).toMatchObject({ nominate: [], evidence: [] });
+    expect((await targets([b.id, hidden.id])).status).toBe(404);
+    // Either one item or a batch, and never too many.
+    expect((await g.jess.get(`/api/prizes/targets?mediaId=${a.id}&mediaIds=${b.id}`)).status).toBe(
+      400,
+    );
+    const many = Array.from({ length: 21 }, (_, i) => `x${i}`).join(',');
+    expect((await g.jess.get(`/api/prizes/targets?mediaIds=${many}`)).status).toBe(400);
   });
 
   it('caps evidence at 30 pieces per nominee', async () => {
@@ -542,6 +665,56 @@ describe('in use, live', () => {
     expect(await media()).toEqual({ type: 'media-changed', tripId: g.trip.id });
     dustin.close();
     expect((await ok(g.owner.get<MediaItem>(`/api/media/items/${item.id}`))).inUse).toEqual([]);
+  });
+
+  it('tells open Prizes screens when a photo or message used there is hidden or removed', async () => {
+    const { funny, photoCat, quote } = await setup();
+    const item = await photo(g.t, g.owner, g.trip.id, 'the hammock tower');
+    const other = await photo(g.t, g.owner, g.trip.id);
+    const unused = await photo(g.t, g.owner, g.trip.id);
+    openVoting(g);
+    const line = await say(g.mari, 'I am one with the dust');
+    const chatter = await say(g.mari, 'Who took my hat');
+    await nominate(g.jess, photoCat, { kind: 'media', mediaId: item.id });
+    await nominate(g.jess, quote, { kind: 'message', messageId: line.id });
+    const wind = await nominate(g.mari, funny, { kind: 'writein', name: 'Tumbleweed' });
+    await ok(
+      g.jess.post(`/api/prizes/nominees/${wind.id}/evidence`, { mediaIds: [other.id] }),
+      201,
+    );
+    // Marisol follows along on her phone (the ballot now, the ceremony later).
+    const mari = await connect(g.t, g.mari);
+    const changed = () => mari.events.filter((e) => e.type === 'prizes-changed').length;
+    const prizes = async () =>
+      expect(await mari.next('prizes-changed')).toEqual({
+        type: 'prizes-changed',
+        tripId: g.trip.id,
+      });
+
+    // A nominee hidden and shown again, evidence hidden, a new caption.
+    await ok(g.owner.put(`/api/media/items/${item.id}/hidden`, { hidden: true }));
+    await prizes();
+    await ok(g.owner.put(`/api/media/items/${item.id}/hidden`, { hidden: false }));
+    await prizes();
+    await ok(g.owner.put(`/api/media/items/${other.id}/hidden`, { hidden: true }));
+    await prizes();
+    await ok(g.owner.patch(`/api/media/items/${item.id}`, { caption: 'the tower, at dawn' }));
+    await prizes();
+    // An admin removes the nominated quote, then restores it.
+    await ok(g.owner.del(`/api/chat/messages/${line.id}`));
+    await prizes();
+    await ok(g.owner.post(`/api/chat/messages/${line.id}/restore`));
+    await prizes();
+
+    // Nothing used in Prizes: nothing said.
+    const before = changed();
+    await ok(g.owner.put(`/api/media/items/${unused.id}/hidden`, { hidden: true }));
+    await ok(g.owner.patch(`/api/media/items/${item.id}`, { hashtags: ['camp'] }));
+    await ok(g.owner.del(`/api/chat/messages/${chatter.id}`));
+    await mari.next('chat');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(changed()).toBe(before);
+    mari.close();
   });
 
   it('keeps a nominated voice note’s transcript from being deleted', async () => {

@@ -768,9 +768,11 @@ function VotingSection({ data }: { data: TripSetupData }) {
   const fallback = defaultVotingClose(data.trip);
   const save = useMutation({
     mutationFn: (closesAt: number | null) => prizesApi.moveClose(data.trip.id, closesAt),
+    // Stays pending until Trip setup has the new time, so the next step starts from it (not
+    // from the time before, while the refetch is still on its way).
     onSuccess: (view) => {
       viewChanged(client, view, data.trip.id);
-      void client.invalidateQueries({ queryKey: keys.tripSetup(data.trip.id) });
+      return client.invalidateQueries({ queryKey: keys.tripSetup(data.trip.id) });
     },
   });
   // Shows the new time while it saves, like the guest chat window.

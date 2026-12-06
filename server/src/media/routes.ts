@@ -39,6 +39,7 @@ import {
   parse,
   tooMany,
 } from '../http/errors';
+import { prizeItemsChanged } from '../prizes/events';
 import type { Services } from '../services';
 import {
   canSeeTrip,
@@ -274,7 +275,11 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
   /** Something about an item changed: open apps refetch, and chat messages showing it update. */
   const changed = (row: MediaRow, opts: { refs?: boolean; cover?: string | null } = {}) => {
     mediaChanged(s, row.trip_id);
-    if (opts.refs) mediaRefsChanged(s, row.id, row.message_id);
+    if (opts.refs) {
+      mediaRefsChanged(s, row.id, row.message_id);
+      // Prizes shows it too (as a nominee or evidence): open Prizes screens catch up.
+      prizeItemsChanged(s, { mediaIds: [row.id] });
+    }
     if (opts.cover !== undefined) coverMaybeChanged(s, row.trip_id, opts.cover);
   };
   /** Items the viewer can act on: ready, visible, not in the trash. */

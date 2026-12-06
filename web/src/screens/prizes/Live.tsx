@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, Drum, PartyPopper, Trophy, Tv, X } from 'lucide-
 import { isApiError } from '../../api/client';
 import { useCeremony } from '../../api/ceremony';
 import { Button, cx } from '../../components/ui';
+import { useRefetchAt } from '../../lib/refetchAt';
 import type { CeremonyView } from '@dg/shared/client';
 import {
   STAGES,
@@ -28,6 +29,9 @@ export function Live() {
   const tripParam = useTripParam();
   const query = useCeremony(tripParam);
   const view = query.data;
+  // This screen sits outside the tab bar, so it watches the close itself: that's when organizers
+  // get Start ceremony.
+  useRefetchAt([view?.status === 'none' ? view.closesAt : null]);
   const leaveTo = withTrip('/prizes', tripParam);
   const live = view?.status === 'live';
   return (

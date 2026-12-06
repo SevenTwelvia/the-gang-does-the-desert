@@ -57,3 +57,31 @@ export function prizeUseChanged(
   // screens catch up on every device.
   for (const tripId of mediaTrips) mediaChanged(s, tripId);
 }
+
+/**
+ * A photo, video or chat message changed in a way Prizes shows (hidden or shown again, removed or
+ * restored by an admin, a new caption): what the group sees of it there changes too, so open
+ * Prizes screens (the ballot, a category, the ceremony on phones and in presenter mode) catch
+ * up. Only the trips that use it hear of it: as a nominee or evidence, itself or, for a message,
+ * through one of its chat photos or videos. Call it after the change commits.
+ */
+export function prizeItemsChanged(
+  s: Services,
+  refs: { mediaIds?: string[]; messageIds?: string[] },
+): void {
+  const media = JSON.stringify(refs.mediaIds ?? []);
+  const messages = JSON.stringify(refs.messageIds ?? []);
+  if (media === '[]' && messages === '[]') return;
+  const IN = 'IN (SELECT value FROM json_each(?))';
+  const used = (col: string) =>
+    `(${col}.media_id ${IN} OR ${col}.message_id ${IN}
+      OR ${col}.media_id IN (SELECT id FROM media_items WHERE message_id ${IN}))`;
+  const trips = s.db
+    .prepare(
+      `SELECT n.trip_id FROM prize_nominees n WHERE ${used('n')}
+       UNION SELECT n.trip_id FROM prize_evidence e
+         JOIN prize_nominees n ON n.id = e.nominee_id WHERE ${used('e')}`,
+    )
+    .all(media, messages, messages, media, messages, messages) as { trip_id: string }[];
+  for (const t of trips) prizesChanged(s, t.trip_id);
+}

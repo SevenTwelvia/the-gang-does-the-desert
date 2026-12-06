@@ -195,8 +195,8 @@ test('before voting: organizers make the list, members suggest and +1, then it�
   await expect(page.getByText('Loser award', { exact: true })).toHaveCount(1);
   await expect(page.getByText('No suggestions yet. Got a category in mind?')).toBeVisible();
 
-  // Finalized: suggestions close.
-  const fold = await openOrganizerTools(page);
+  // Finalized: suggestions close. The organizer tools are open with a list in place.
+  const fold = page.getByRole('region', { name: 'Organizer tools' });
   await fold.getByRole('button', { name: /^Finalize list/ }).click();
   await expect(toast(page, 'List finalized')).toBeAttached();
   await expect(fold.getByRole('button', { name: /^Reopen suggestions/ })).toBeVisible();
@@ -440,6 +440,25 @@ test('evidence: a reason, a photo from Media and a message from the chat', async
   const windEvidence = sandy.page.getByRole('list', { name: 'Evidence for The wind' });
   await expect(windEvidence).toContainText(CAPTION);
   await expect(windEvidence).toContainText('Media · Sandy · added by Sandy');
+  // That photo is marked in the picker now, and can't be added twice.
+  await sandy.page.getByRole('button', { name: 'Add evidence for The wind' }).click();
+  sheet = sandy.page.getByRole('dialog', { name: 'Add evidence' });
+  await pick(sandy.page, 'Kind of evidence', 'From Media');
+  const taken = sheet.getByRole('button', { name: `${CAPTION}, by Sandy. Already evidence here` });
+  await expect(taken).toHaveAttribute('aria-disabled', 'true');
+  await taken.click({ force: true });
+  await expect(taken).toHaveAttribute('aria-pressed', 'false');
+  await sheet.getByRole('button', { name: 'Add evidence' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Pick a photo or video.');
+  await sandy.page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  const wind = (await categoryView(sandy.page, cats[TENT]!)).nominees[0]!;
+  const photoId = wind.evidence.find((e) => e.kind === 'media')!.media!.id;
+  expect(
+    await apiStatus(sandy.page, 'POST', `/api/prizes/nominees/${wind.id}/evidence`, {
+      mediaIds: [photoId],
+    }),
+  ).toBe(409);
   // Sandy can remove her own evidence; Dusty's isn't hers.
   await expect(
     sandy.page.getByRole('button', { name: 'Remove this evidence for The wind' }),
@@ -615,7 +634,8 @@ test('the guest votes; a member who isn’t going sees it read-only', async () =
 test('an organizer closes voting; picks are final and still secret', async () => {
   const { page } = dusty;
   await openPrizes(page, tripId);
-  const fold = await openOrganizerTools(page);
+  // The organizer tools start open.
+  const fold = page.getByRole('region', { name: 'Organizer tools' });
   await expect(fold).toContainText('4 of 4 have voted');
   await fold.getByRole('button', { name: /^Move close time/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Move close time' });
@@ -625,6 +645,9 @@ test('an organizer closes voting; picks are final and still secret', async () =>
 
   await openPrizes(sandy.page);
   await expect(sandy.page.getByText('Voting has closed. Results at the ceremony.')).toBeVisible();
+  // Her skipped quote can't be voted in any more.
+  await expect(ballotRow(sandy.page, QUOTE)).toContainText('You skipped it');
+  await expect(ballotRow(sandy.page, QUOTE)).not.toContainText('you can still vote');
   await ballotRow(sandy.page, KING).click();
   await expect(sandy.page.getByText('Voting has closed. Your pick: Marisol.')).toBeVisible();
   await expect(sandy.page.getByRole('region', { name: 'Your vote' })).toHaveCount(0);
@@ -656,7 +679,12 @@ async function shows(
 test('the ceremony: the host reveals Camp Chef’s tie while two phones follow along', async () => {
   const { page } = dusty;
   await openPrizes(page, tripId);
-  const fold = await openOrganizerTools(page);
+  // Voting is closed: the organizer tools are open, Start ceremony is right there.
+  const fold = page.getByRole('region', { name: 'Organizer tools' });
+  await expect(fold.getByRole('button', { name: /^Organizer tools/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await fold.getByRole('button', { name: /^Start ceremony/ }).click();
   const confirm = page.getByRole('dialog', { name: 'Start the ceremony?' });
   await confirm.getByRole('button', { name: 'Start ceremony' }).click();
@@ -772,8 +800,16 @@ test('Marisol takes over hosting and runs presenter mode at 1920×1080 with the 
   await shows(sandy.page, 2, KING, 'drum');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByText('And the winner is…', { exact: true })).toBeVisible();
+  // Space steps even with the clicked Full screen button still focused: it doesn't press it again.
+  const full = page.getByRole('button', { name: /full screen$/i });
+  await full.click();
+  await expect(full).toBeFocused();
+  await expect(full).toHaveAccessibleName('Leave full screen');
   await page.keyboard.press('Space');
   await expect(page.getByRole('heading', { name: 'Ballots revealed' })).toBeVisible();
+  await expect(full).toHaveAccessibleName('Leave full screen');
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(full).toHaveAccessibleName('Full screen');
   await expect(
     page.getByText('Who voted for whom · 4 ballots · no self-votes', { exact: true }),
   ).toBeVisible();
@@ -943,6 +979,12 @@ test('next trip: the crown in the chat and on the profile, then a second year in
   for (const p of [dusty, mari, sandy]) {
     await callApi(p.page, 'PUT', `/api/trips/${nextId}/rsvp`, { status: 'going' });
   }
+
+  // Home's Past trips card counts last year's awards.
+  await dusty.page.goto('/');
+  await expect(
+    dusty.page.getByRole('link', { name: new RegExp(`^${lastYear} · Golden Hour`) }),
+  ).toContainText(/ · \d+ went · 5 awards$/);
 
   // Sandy reigns: a crown after her name in the chat…
   await postApi(sandy.page, 'Long live the king');

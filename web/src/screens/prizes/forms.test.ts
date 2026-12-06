@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { categoryInput } from './Categories';
-import { evidenceInput } from './EvidenceSheet';
+import type { PrizeEvidence, PrizeNominee } from '@dg/shared/client';
+import { evidenceInput, evidenceTaken } from './EvidenceSheet';
 import { nomineeInput } from './Nominate';
 
 const blank = {
@@ -86,6 +87,48 @@ describe('add evidence', () => {
       ok: false,
       error: 'Pick a message.',
     });
+  });
+
+  it('marks what is already this nominee’s: its own photo or quote, and its evidence', () => {
+    const person = { id: 'u', nickname: 'Sandy', avatarUrl: null } as never;
+    const media = (id: string) =>
+      ({
+        id,
+        type: 'photo',
+        thumb: null,
+        caption: '',
+        uploader: person,
+        durationMs: null,
+      }) as const;
+    const message = (id: string) =>
+      ({ id, author: person, text: 'x', note: null, writtenAt: 0 }) as never;
+    const ev = (e: Partial<PrizeEvidence>): PrizeEvidence => ({
+      id: 'e',
+      kind: 'reason',
+      body: '',
+      media: null,
+      message: null,
+      by: person,
+      createdAt: 0,
+      canRemove: false,
+      ...e,
+    });
+    const nominee = {
+      media: media('m1'),
+      message: null,
+      evidence: [
+        ev({ kind: 'media', media: media('m2') }),
+        ev({ kind: 'media', media: media('m1') }),
+        ev({ kind: 'message', message: message('c1') }),
+        ev({ body: 'A reason' }),
+        // One the viewer can't see any more: nothing to mark.
+        ev({ kind: 'media' }),
+      ],
+    } as unknown as PrizeNominee;
+    expect(evidenceTaken(nominee)).toEqual({ mediaIds: ['m1', 'm2'], messageIds: ['c1'] });
+    expect(
+      evidenceTaken({ ...nominee, media: null, message: message('c2'), evidence: [] }),
+    ).toEqual({ mediaIds: [], messageIds: ['c2'] });
   });
 });
 
