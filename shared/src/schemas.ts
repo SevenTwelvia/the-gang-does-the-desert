@@ -42,6 +42,17 @@ import {
   checkMediaComment,
   checkTakedownReason,
 } from './media';
+import {
+  CATEGORIES_MAX,
+  EVIDENCE_BATCH_MAX,
+  TEAM_MAX,
+  checkCategoryDescription,
+  checkCategoryEmoji,
+  checkCategoryName,
+  checkNomineeFor,
+  checkReason,
+  checkWriteIn,
+} from './prizes';
 import { ORGANIZERS_MAX, ORGANIZERS_MIN, TRIP_DAYS_MAX, inUS, round } from './trips';
 import {
   checkDescription,
@@ -207,7 +218,7 @@ export const markReadSchema = z.object({
  * (MEDIA_ALERT_TYPES) with kind=media.
  */
 export const notificationsQuerySchema = z.object({
-  kind: z.enum(['account', 'money', 'media']).optional(),
+  kind: z.enum(['account', 'money', 'media', 'prizes']).optional(),
 });
 
 const base64url = z.string().regex(/^[A-Za-z0-9_-]+={0,2}$/);
@@ -581,7 +592,7 @@ export const uploadPieceQuerySchema = z.object({ offset: z.coerce.number().int()
 
 export const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(100),
-  kind: z.enum(['all', 'chat', 'money', 'people', 'media']).default('all'),
+  kind: z.enum(['all', 'chat', 'money', 'people', 'media', 'prizes']).default('all'),
 });
 
 /** Admins move the guest chat window's last day (null: back to a week after the trip). */
@@ -644,3 +655,78 @@ export const coverFromMediaSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
 });
+
+// ---- Prizes (design/briefs/PRIZES-BUILD.md) ----
+
+const categoryKinds = z.enum(['any', 'people', 'media', 'message']);
+export const prizesQuerySchema = z.object({ trip: id.optional() });
+export const categorySchema = z.object({
+  tripId: id,
+  name: fromCheck(checkCategoryName),
+  description: fromCheck(checkCategoryDescription).default(''),
+  emoji: fromCheck(checkCategoryEmoji),
+  loser: z.boolean().default(false),
+  kinds: categoryKinds.default('any'),
+  crown: z.boolean().default(false),
+  /** Added from a member's suggestion (it leaves the suggestions). */
+  suggestionId: id.optional(),
+});
+export const editCategorySchema = z.object({
+  name: fromCheck(checkCategoryName).optional(),
+  description: fromCheck(checkCategoryDescription).optional(),
+  emoji: fromCheck(checkCategoryEmoji).optional(),
+  loser: z.boolean().optional(),
+  kinds: categoryKinds.optional(),
+  crown: z.boolean().optional(),
+});
+export const categoryOrderSchema = z.object({
+  tripId: id,
+  ids: z.array(id).min(1).max(CATEGORIES_MAX),
+});
+export const suggestionSchema = z.object({
+  tripId: id,
+  name: fromCheck(checkCategoryName),
+  description: fromCheck(checkCategoryDescription).default(''),
+  emoji: fromCheck(checkCategoryEmoji),
+});
+export const plusOneSchema = z.object({ on: z.boolean() });
+export const finalizeSchema = z.object({ finalized: z.boolean() });
+/** Organizers and admins move the close time (null: back to the default, 10 PM the night before the end). */
+export const votingCloseSchema = z.object({ closesAt: z.number().int().positive().nullable() });
+/** A vote: a nominee, or skip the category, or clear (back to not voted). */
+export const prizeVoteSchema = z.union([
+  z.object({ nomineeId: id }),
+  z.object({ skip: z.literal(true) }),
+  z.object({ clear: z.literal(true) }),
+]);
+const evidenceInput = z.object({
+  reason: fromCheck(checkReason).optional(),
+  mediaIds: z.array(id).max(EVIDENCE_BATCH_MAX).default([]),
+  messageIds: z.array(id).max(EVIDENCE_BATCH_MAX).default([]),
+});
+export const nomineeSchema = z.object({
+  kind: z.enum(['person', 'team', 'writein', 'media', 'message']),
+  /** person: one id; team: TEAM_MIN to TEAM_MAX ids. */
+  userIds: z.array(id).max(TEAM_MAX).default([]),
+  /** A write-in's "who or what". */
+  name: fromCheck(checkWriteIn).optional(),
+  forText: fromCheck(checkNomineeFor).default(''),
+  mediaId: id.optional(),
+  messageId: id.optional(),
+  /** Optional evidence added with it. */
+  evidence: evidenceInput.optional(),
+});
+export const evidenceSchema = evidenceInput;
+/** "Use as prize evidence": one or more photos/videos (or a message) to several nominees at once is not allowed; one nominee per call. */
+export const prizeTargetsQuerySchema = z.object({
+  mediaId: id.optional(),
+  messageId: id.optional(),
+});
+export const prizePickQuerySchema = z.object({
+  trip: id,
+  kind: z.enum(['media', 'message', 'people']),
+  q: z.string().trim().max(100).optional(),
+});
+export const ceremonyQuerySchema = z.object({ trip: id.optional() });
+export const ceremonyStepSchema = z.object({ action: z.enum(['next', 'back', 'finish']) });
+export const tvJoinSchema = z.object({ code: z.string().trim().min(1).max(20) });

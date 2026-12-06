@@ -5,6 +5,7 @@ import type { Person } from './types';
 import type { WeatherAlert } from './weather';
 import type { HomeMoney } from './money';
 import type { HomeMedia } from './media';
+import type { HomePrizes } from './prizes';
 
 export type RsvpStatus = 'going' | 'not_going';
 /** Where a trip is, by camp's calendar. */
@@ -110,6 +111,11 @@ export interface TripSetupData {
   otherGuests: PersonLite[];
   /** Photos and videos in the trip's Media (deleting the trip erases them; the confirmation says how many). */
   mediaCount: number;
+  /**
+   * Desert Olympics voting (requirements §9): opens on the start date; closes at closesAt
+   * (moved: an organizer or admin changed it). canMove until the ceremony starts.
+   */
+  voting: { opensAt: number; closesAt: number; moved: boolean; latest: number; canMove: boolean };
 }
 
 export type HomeMode = 'none' | 'before' | 'during' | 'after';
@@ -130,6 +136,8 @@ export interface HomeData {
   money: HomeMoney | null;
   /** The current trip's Media (count and the top of Best of); null with no trip. */
   media: HomeMedia | null;
+  /** The current trip's Desert Olympics (Vote on Home, the winners strip); null with no trip. */
+  prizes: HomePrizes | null;
 }
 
 export interface RoutePreview {

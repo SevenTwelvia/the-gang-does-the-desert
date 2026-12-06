@@ -1,3 +1,4 @@
+import type { Reign, Trophy } from './prizes';
 import type { NotifyCategory, OnboardingStep, PayApp } from './constants';
 
 /** What lets someone make an account: an invite link, or the first-run setup code. */
@@ -40,6 +41,10 @@ export interface PersonProfile extends Person {
   joinedAt: number;
   /** Ready photos and videos they uploaded that the viewer can see ("48 uploads"). */
   uploads: number;
+  /** Desert Olympics: votes cast across trips (not skips), trophies (newest first), crown. */
+  votesCast: number;
+  trophies: Trophy[];
+  reigning: Reign | null;
 }
 
 export interface PasskeyInfo {
@@ -189,6 +194,19 @@ export const MEDIA_ALERT_TYPES = [
   'media_takedown_done',
 ] as const;
 
+/**
+ * Prize alerts (category 'prizes': voting and results). The Prizes screen shows the newest
+ * unread ones. GET /api/notifications?kind=prizes lists only these.
+ */
+export const PRIZE_ALERT_TYPES = [
+  'prize_voting_open',
+  'prize_nominated',
+  'prize_vote_removed',
+  'prize_ceremony',
+  'prize_results',
+  'prize_won',
+] as const;
+
 export interface AppNotification {
   id: string;
   type:
@@ -217,7 +235,13 @@ export interface AppNotification {
     | 'media_comment'
     | 'media_tagged'
     | 'media_takedown'
-    | 'media_takedown_done';
+    | 'media_takedown_done'
+    | 'prize_voting_open'
+    | 'prize_nominated'
+    | 'prize_vote_removed'
+    | 'prize_ceremony'
+    | 'prize_results'
+    | 'prize_won';
   createdAt: number;
   readAt: number | null;
   data: Record<string, unknown>;

@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 
-/** Events the server pushes over the live channel. The ceremony etc. arrive later. */
+/** Events the server pushes over the live channel. */
 export type LiveEvent =
   | { type: 'hello'; userId: string; serverTime: number }
   | { type: 'notification'; id: string }
@@ -30,7 +30,14 @@ export type LiveEvent =
    * favorite, comment, tag, reaction or take-down): Media screens, the badge and Home refetch.
    * Only people who can see that trip get it.
    */
-  | { type: 'media-changed'; tripId: string };
+  | { type: 'media-changed'; tripId: string }
+  /**
+   * A trip's Desert Olympics changed (categories, suggestions, nominees, evidence, the close
+   * time, turnout, the viewer's own votes) or the ceremony moved a step: Prizes screens, the
+   * badge, Home and the ceremony refetch. Only people who can see that trip get it. Never
+   * carries results: what a viewer may see comes from the API.
+   */
+  | { type: 'prizes-changed'; tripId: string };
 
 /** One open app. `viewing` is set while the chat (or a thread) is on its screen. */
 export interface LiveConnection {
