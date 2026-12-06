@@ -725,6 +725,13 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
         'Used as the trip cover · change the cover before deleting',
       );
     }
+    if (inUse.includes('Prize nominee') || inUse.includes('Prize evidence')) {
+      throw new HttpError(
+        409,
+        'conflict',
+        'Used as prize evidence · remove it there before deleting',
+      );
+    }
     const now = s.now();
     const before = fallbackId(s, row.trip_id);
     let tell = () => undefined as void;

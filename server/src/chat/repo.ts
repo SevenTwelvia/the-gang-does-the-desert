@@ -34,6 +34,7 @@ import {
 } from './access';
 import { resolveSystemPost, type StoredSystemPost } from './system';
 import { attachmentMediaIds, chatMediaRefs } from '../media/repo';
+import { messagesInPrizes } from '../prizes/access';
 
 // The one place message rows become ChatMessage, plus the change numbers (rev), live events,
 // the search index and the page queries.
@@ -637,6 +638,11 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
   };
 
   const viewerCanPost = canPost(v);
+  // Used in Prizes: the writer can't edit (a quote) or unsend it (requirements §4).
+  const inPrizes = messagesInPrizes(
+    db,
+    rows.filter((r) => r.author_id === me && r.deleted === null).map((r) => r.id),
+  );
   return rows.map((r): ChatMessage => {
     const d = data.get(r.id)!;
     const gone = r.deleted !== null || r.erased_at !== null;
@@ -728,8 +734,13 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
         isAuthor && r.kind !== 'system'
           ? readers.filter((x) => x.seq >= r.seq && canSeeMessage(x.viewer, r)).length
           : null,
-      canEdit: isAuthor && !gone && (r.kind === 'text' || r.kind === 'media') && viewerCanPost,
-      canUnsend: isAuthor && !gone,
+      canEdit:
+        isAuthor &&
+        !gone &&
+        (r.kind === 'text' || r.kind === 'media') &&
+        viewerCanPost &&
+        inPrizes.get(r.id) !== 'message',
+      canUnsend: isAuthor && !gone && !inPrizes.has(r.id),
       canRemove: v.admin && !gone && !isAuthor,
       canRestore: restorable && (v.admin || (r.deleted === 'unsent' && isAuthor && viewerCanPost)),
     };

@@ -45,6 +45,8 @@ import {
 } from './access';
 import { registerLocationRoutes, liveShares } from './locations';
 import { isMuted } from './notify';
+import { MESSAGE_IN_USE, messagesInPrizes } from '../prizes/access';
+import { reigning } from '../prizes/repo';
 import {
   announce,
   changedSince,
@@ -229,6 +231,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       transcripts: whisperReady(s.config),
       addToMediaDefault: !!trip && tripStatus(dates(trip), now) === 'during',
       rev: currentRev(s.db),
+      // Crown wearers from the latest revealed ceremony (on a trip this person can see).
+      reigning: reigning(s, v),
     };
   });
 
@@ -290,6 +294,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     if (m.kind !== 'text' && m.kind !== 'media') {
       throw badRequest('Only text and captions can be edited.');
     }
+    // A quote in Prizes keeps the words people voted on.
+    if (messagesInPrizes(s.db, [m.id]).get(m.id) === 'message') throw conflict(MESSAGE_IN_USE);
     requirePost(v);
     const input = parse(editMessageSchema, req.body);
     const data = parseData(m.data);
@@ -317,6 +323,9 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     if (m.deleted || m.erased_at) return message(v, m.id);
     const mine = m.author_id === v.user.id;
     if (!mine && !v.admin) throw forbidden('Only the writer or an admin can delete a message.');
+    // Used in Prizes (the message, or one of its photos or videos): its writer can't unsend
+    // it; an admin can still remove someone else's.
+    if (mine && messagesInPrizes(s.db, [m.id]).has(m.id)) throw conflict(MESSAGE_IN_USE);
     const now = s.now();
     const covers = messageCovers(s, m.id);
     change(s, m, () => {

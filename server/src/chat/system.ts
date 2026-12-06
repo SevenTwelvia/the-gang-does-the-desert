@@ -51,6 +51,11 @@ export type StoredSystemPost =
       cents: number;
     }
   | Extract<SystemPost, { type: 'countdown' | 'trip_created' | 'trip_starts_soon' }>
+  | Extract<
+      SystemPost,
+      { type: 'prizes_open' | 'prizes_closing' | 'prizes_closed' | 'prizes_done' }
+    >
+  | { type: 'prizes_ceremony'; tripId: string; year: number; hostId: string }
   | {
       type: 'trip_changed';
       tripId: string;
@@ -105,6 +110,10 @@ export function resolveSystemPost(
     case 'trip_changed': {
       const { byId, ...rest } = p;
       return { ...rest, by: byId ? who(byId) : null };
+    }
+    case 'prizes_ceremony': {
+      const { hostId, ...rest } = p;
+      return { ...rest, host: who(hostId) };
     }
     default:
       return p;

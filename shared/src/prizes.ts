@@ -353,6 +353,8 @@ export interface PrizesView {
 
 /** GET /api/prizes/categories/:id: one category to vote in. */
 export interface PrizeCategoryView {
+  /** The category's trip (pickers need it; times show in camp time). */
+  trip: { id: string; name: string; timeZone: string };
   category: PrizeCategorySummary;
   /** 1-based place on the list, and the list's length ("Category 1 of 10"). */
   index: number;

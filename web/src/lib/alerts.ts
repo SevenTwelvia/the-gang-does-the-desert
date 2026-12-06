@@ -2,6 +2,7 @@ import {
   ACCOUNT_ALERT_TYPES,
   MEDIA_ALERT_TYPES,
   MONEY_ALERT_TYPES,
+  PRIZE_ALERT_TYPES,
   dayLabel,
   type AppNotification,
 } from '@dg/shared/client';
@@ -91,6 +92,37 @@ export function mediaAlertCards(
   return [...groups.values()].slice(0, max);
 }
 
+const PRIZE_TYPES: ReadonlySet<AppNotification['type']> = new Set(PRIZE_ALERT_TYPES);
+
+/**
+ * Prize alerts (voting open, nominated, a vote removed, the ceremony, results): the Prizes screen
+ * shows the newest unread ones, unless Prizes is muted (/api/notifications?kind=prizes).
+ */
+export function isPrizeAlert(n: AppNotification): boolean {
+  return PRIZE_TYPES.has(n.type);
+}
+
+/**
+ * Unread prize alerts as Prizes shows them: one card per kind of alert about one nominee or
+ * category (two nominations for the same thing are one card), up to `max`, each with every unread
+ * id in its group so dismissing it marks them all read. The list comes newest first.
+ */
+export function prizeAlertCards(
+  list: AppNotification[],
+  max = 3,
+): { n: AppNotification; ids: string[] }[] {
+  const groups = new Map<string, { n: AppNotification; ids: string[] }>();
+  for (const n of list) {
+    if (n.readAt || !isPrizeAlert(n)) continue;
+    const about = n.data.nomineeId ?? n.data.categoryId ?? n.data.tripId;
+    const key = typeof about === 'string' ? `${n.type}-${about}` : n.id;
+    const g = groups.get(key);
+    if (g) g.ids.push(n.id);
+    else groups.set(key, { n, ids: [n.id] });
+  }
+  return [...groups.values()].slice(0, max);
+}
+
 /**
  * Where an alert leads in the app: its address, if it's a path on this site ("/money?trip=…").
  * Anything else (another site, "//host", a backslash browsers would read as one) isn't followed.
@@ -170,6 +202,16 @@ export function alertText(n: AppNotification, now: number): { title: string; bod
       return {
         title: str(n.data.title, 'Media'),
         body: str(n.data.body, 'Open Media for the details.'),
+      };
+    case 'prize_voting_open':
+    case 'prize_nominated':
+    case 'prize_vote_removed':
+    case 'prize_ceremony':
+    case 'prize_results':
+    case 'prize_won':
+      return {
+        title: str(n.data.title, 'Prizes'),
+        body: str(n.data.body, 'Open Prizes for the details.'),
       };
     default:
       return {

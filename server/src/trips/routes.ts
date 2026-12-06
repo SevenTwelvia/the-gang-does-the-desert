@@ -7,6 +7,9 @@ import {
   coverQuerySchema,
   createTripSchema,
   dayLabel,
+  defaultVotingClose,
+  latestVotingClose,
+  votingOpensAt,
   guestChatEndSchema,
   formatCoordinates,
   rsvpSchema,
@@ -39,6 +42,10 @@ import { mediaChanged } from '../media/events';
 import { eraseMediaItems } from '../media/repo';
 import { homeMedia } from '../media/routes';
 import { homeMoney, loadMoney, poolFileIds, poolFileTrip } from '../money/repo';
+import { getCeremony, prizeViewer, type PrizeTripRow } from '../prizes/access';
+import { prizesChanged } from '../prizes/events';
+import { closeText } from '../prizes/notify';
+import { copyCategories, deleteTripPrizes, homePrizes, setupVoting } from '../prizes/repo';
 import { announceChange, announceOrganizer, announceTrip } from './alerts';
 import {
   canCreateTrip,
@@ -140,6 +147,24 @@ function nicknames(people: { nickname: string }[]): string {
   return people.map((p) => p.nickname).join(', ');
 }
 
+/** The change "Voting closes" when new dates leave a moved close time outside its range. */
+function votingCloseAfterDates(
+  s: Services,
+  t: TripRow,
+  start: string,
+  end: string,
+): TripChange | null {
+  const moved = (t as PrizeTripRow).voting_closes_at;
+  if (moved === null || moved === undefined || getCeremony(s.db, t.id)) return null;
+  const d = { startDate: start, endDate: end, timeZone: tz(t) };
+  if (moved > votingOpensAt(d) && moved <= latestVotingClose(d)) return null;
+  return {
+    field: 'Voting closes',
+    from: closeText(moved, tz(t)),
+    to: closeText(defaultVotingClose(d), tz(t)),
+  };
+}
+
 export function registerTripRoutes(app: FastifyInstance, s: Services): void {
   const changed = () => s.hub.broadcast({ type: 'trips-changed' });
 
@@ -158,6 +183,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         hiddenAlerts: [],
         money: null,
         media: null,
+        prizes: null,
       };
     }
     const status = tripStatus(dates(current), now);
@@ -172,6 +198,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       // The card is shown before and after the trip; the Money tab's badge always.
       money: homeMoney(s.db, user, trips, now),
       media: homeMedia(s, user, current),
+      // Vote (during), "Ceremony is live", the winners strip (after).
+      prizes: user.status === 'active' ? homePrizes(s, prizeViewer(s, user), current) : null,
     };
   });
 
@@ -212,6 +240,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
           now,
         );
       setOrganizers(s, id, orgs, user.id, now);
+      // The Desert Olympics' list carries over from the latest earlier trip.
+      copyCategories(s.db, getTrip(s.db, id)!, user.id, now);
       logEdit(
         s,
         id,
@@ -285,6 +315,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
           )
           .get(trip.id) as { n: number }
       ).n,
+      voting: setupVoting(s, prizeViewer(s, user), trip),
     };
   });
 
@@ -329,6 +360,10 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
             to: dayLabel(guestChatLastDay(t)),
           });
         }
+        // A moved close time that no longer fits the new dates (before voting opens, or later
+        // than a week after the trip) goes back to 10 PM the night before the end.
+        const close = votingCloseAfterDates(s, t, start, end);
+        if (close) changes.push(close);
       }
       if (input.description !== undefined && input.description !== t.description) {
         changes.push({ field: 'Description', from: t.description, to: input.description });
@@ -372,6 +407,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         }
       }
       if (!changes.length) return;
+      if (changes.some((c) => c.field === 'Voting closes')) {
+        s.db.prepare('UPDATE trips SET voting_closes_at = NULL WHERE id = ?').run(t.id);
+      }
       s.db
         .prepare(
           `UPDATE trips SET name = ?, start_date = ?, end_date = ?, guest_chat_end = ?,
@@ -417,6 +455,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       changed();
       // A cover picked from Media was taken off: that item isn't in use anymore.
       if (before.cover_media_id && !trip.cover_media_id) mediaChanged(s, trip.id);
+      // New dates move the voting window.
+      if (announce.includes('dates')) prizesChanged(s, trip.id);
     }
     return { trip: toTrip(s.db, trip, user, now) };
   });
@@ -454,6 +494,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         media.map((m) => m.id),
       );
       const left = getTrip(s.db, trip.id)!;
+      // Its Desert Olympics go first (they point at the trip).
+      deleteTripPrizes(s.db, trip.id);
       // Its pools go with it (their rows by cascade); their receipts and photos are files.
       const poolFiles = poolFileIds(s.db, { tripId: trip.id });
       s.db.prepare('DELETE FROM trips WHERE id = ?').run(trip.id);

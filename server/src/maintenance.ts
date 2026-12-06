@@ -5,6 +5,7 @@ import { dropOrphanPreviews, retryPendingPreviews } from './chat/previews';
 import { endExpiredLocations } from './chat/repo';
 import { eraseChatTrash } from './chat/trash';
 import { sendMoneyReminders } from './money/reminders';
+import { prizeRemindersJob } from './prizes/jobs';
 import { purgeDeletedComments, purgeDeletedPools } from './money/repo';
 import type { Services } from './services';
 import { sendTripReminders } from './trips/reminders';
@@ -63,6 +64,9 @@ export function registerJobs(s: Services): void {
   s.jobs.register({ name: 'trip-reminders', everyMs: HOUR, run: () => sendTripReminders(s) });
   // Pay-by dates, last calls, unpaid debts and payments waiting for Got it.
   s.jobs.register({ name: 'money-reminders', everyMs: HOUR, run: () => sendMoneyReminders(s) });
+  // Prizes: voting opens (alert and post), the closing-day post, the closed post; and TV
+  // sign-ins that ran out.
+  s.jobs.register(prizeRemindersJob(s));
   // Converting chat videos and voice notes, and transcripts: kicked when one is sent, and every
   // few minutes in case a kick was missed (a restart mid-way, a failure to try again).
   s.jobs.register(mediaJob(s));

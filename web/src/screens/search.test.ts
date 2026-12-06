@@ -32,6 +32,7 @@ function results(over: Partial<SearchResults> = {}): SearchResults {
   return {
     query: 'tumbleweed',
     media: [],
+    prizes: [],
     chat: [
       {
         message: msg({

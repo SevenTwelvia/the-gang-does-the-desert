@@ -29,6 +29,12 @@ export function systemLink(post: SystemPost, currentTripId: string | null): stri
     case 'trip_changed':
     case 'trip_starts_soon':
       return trip(post.tripId);
+    case 'prizes_open':
+    case 'prizes_closing':
+    case 'prizes_closed':
+    case 'prizes_ceremony':
+    case 'prizes_done':
+      return `/prizes?trip=${encodeURIComponent(post.tripId)}`;
     default:
       return '/';
   }

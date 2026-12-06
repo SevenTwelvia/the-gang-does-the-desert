@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { LiveClientMessage } from '@dg/shared/client';
 import { catchUp, chatChanged, chatKeys, chatRead, typingStarted } from '../api/chat';
 import { mediaChanged } from '../api/media';
+import { prizesChanged } from '../api/prizes';
 import { keys, moneyChanged, signedOut, tripsChanged } from '../api/queries';
 
 type LiveEvent =
@@ -17,7 +18,8 @@ type LiveEvent =
   | { type: 'typing'; userId: string; nickname: string; threadId: string | null }
   | { type: 'chat-read'; userId: string; seq: number }
   | { type: 'chat-assets' }
-  | { type: 'media-changed'; tripId: string };
+  | { type: 'media-changed'; tripId: string }
+  | { type: 'prizes-changed'; tripId: string };
 
 // ---- Sending over the open connection ----
 
@@ -79,6 +81,10 @@ function handle(client: QueryClient, event: LiveEvent, meId: string): void {
       // Someone added, changed or removed a photo or video on a trip this person can see.
       mediaChanged(client);
       break;
+    case 'prizes-changed':
+      // The list, a nominee, someone's vote (turnout), the close time or a ceremony step.
+      prizesChanged(client);
+      break;
     case 'typing':
       typingStarted(event);
       break;
@@ -97,6 +103,8 @@ export function refreshAfterReconnect(client: QueryClient): void {
   tripsChanged(client);
   // Photos that finished processing, items others added, the Media badge.
   mediaChanged(client);
+  // A ceremony may have moved on meanwhile.
+  prizesChanged(client);
   void client.invalidateQueries({ queryKey: chatKeys.badge });
   void catchUp(client);
 }

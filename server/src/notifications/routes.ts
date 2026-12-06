@@ -3,6 +3,7 @@ import {
   ACCOUNT_ALERT_TYPES,
   MEDIA_ALERT_TYPES,
   MONEY_ALERT_TYPES,
+  PRIZE_ALERT_TYPES,
   markReadSchema,
   notificationsQuerySchema,
   pushSubscriptionSchema,
@@ -20,7 +21,8 @@ const TEST_LIMIT = { tries: 10, windowMs: 10 * 60_000 };
 export function registerNotificationRoutes(app: FastifyInstance, s: Services): void {
   /**
    * Which alerts a request is about: all of them, or with ?kind=account only account alerts,
-   * with ?kind=money only money alerts and with ?kind=media only Media alerts (so lots of other
+   * with ?kind=money only money alerts, with ?kind=media only Media alerts and with ?kind=prizes
+   * only prize alerts (so lots of other
    * alerts can't push an unread one out of the newest 50).
    */
   const typesOf = (req: FastifyRequest) => {
@@ -28,6 +30,7 @@ export function registerNotificationRoutes(app: FastifyInstance, s: Services): v
     if (kind === 'account') return ACCOUNT_ALERT_TYPES;
     if (kind === 'money') return MONEY_ALERT_TYPES;
     if (kind === 'media') return MEDIA_ALERT_TYPES;
+    if (kind === 'prizes') return PRIZE_ALERT_TYPES;
     return [];
   };
 

@@ -22,7 +22,9 @@ import {
   toPasskeyInfo,
   userPasskeys,
 } from '../auth/webauthn';
+import { viewerFor } from '../chat/access';
 import { postSystemSafely } from '../chat/posts';
+import { reigning, trophies, votesCast } from '../prizes/repo';
 import { endUserLocations } from '../chat/repo';
 import { uploadsBy } from '../media/routes';
 import { reindexPerson } from '../media/search';
@@ -48,6 +50,23 @@ const challengeBody = z.object({ challengeId: z.string().min(1).max(64), respons
 /** Clears the "add a way to sign in" prompt once a recovered account has a new passkey or password. */
 function credentialAdded(s: Services, sessionId: string): void {
   s.db.prepare('UPDATE sessions SET needs_credential = 0 WHERE id = ?').run(sessionId);
+}
+
+/**
+ * Desert Olympics on a profile: votes cast (not skips, across trips), trophies (newest first) and
+ * the crown, from trips the viewer can see.
+ */
+function prizeStats(
+  s: Services,
+  viewer: UserRow,
+  id: string,
+): Pick<PersonProfile, 'votesCast' | 'trophies' | 'reigning'> {
+  const v = viewerFor(s.db, viewer, s.now());
+  return {
+    votesCast: votesCast(s.db, id),
+    trophies: trophies(s, v, id),
+    reigning: reigning(s, v).find((r) => r.userId === id) ?? null,
+  };
 }
 
 function reload(s: Services, id: string): UserRow {
@@ -299,6 +318,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
         nicknameHistory: nicknameHistory(s.db, row.id),
         joinedAt: row.created_at,
         uploads: uploadsBy(s, auth.user, row.id),
+        ...prizeStats(s, auth.user, row.id),
       },
     };
   });
@@ -354,6 +374,7 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
         nicknameHistory: nicknameHistory(s.db, row.id),
         joinedAt: row.created_at,
         uploads: uploadsBy(s, auth.user, row.id),
+        ...prizeStats(s, auth.user, row.id),
       } satisfies PersonProfile,
     };
   });

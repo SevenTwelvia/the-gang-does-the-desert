@@ -726,6 +726,8 @@ export const prizePickQuerySchema = z.object({
   trip: id,
   kind: z.enum(['media', 'message', 'people']),
   q: z.string().trim().max(100).optional(),
+  /** Nominating lists only others' photos and messages; evidence may use the viewer's own. */
+  purpose: z.enum(['nominate', 'evidence']).default('nominate'),
 });
 export const ceremonyQuerySchema = z.object({ trip: id.optional() });
 export const ceremonyStepSchema = z.object({ action: z.enum(['next', 'back', 'finish']) });

@@ -23,8 +23,11 @@ export function runMediaMaintenance(s: Services): void {
   const { db } = s;
   const due = db
     .prepare(
-      `SELECT id FROM media_items WHERE (deleted_at IS NOT NULL AND deleted_at <= ?)
-         OR (status = 'duplicate' AND updated_at <= ?)`,
+      `SELECT id FROM media_items WHERE ((deleted_at IS NOT NULL AND deleted_at <= ?)
+         OR (status = 'duplicate' AND updated_at <= ?))
+         -- Traces kept for Prizes (eraseMediaItems) were already erased.
+         AND id NOT IN (SELECT media_id FROM prize_nominees WHERE media_id IS NOT NULL)
+         AND id NOT IN (SELECT media_id FROM prize_evidence WHERE media_id IS NOT NULL)`,
     )
     .all(now - MEDIA_TRASH_DAYS * DAY, now - DAY) as { id: string }[];
   const trips = eraseMediaItems(

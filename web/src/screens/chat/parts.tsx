@@ -20,6 +20,7 @@ import {
   PiggyBank,
   Play,
   ShoppingCart,
+  Trophy,
   UserPen,
   Check,
 } from 'lucide-react';
@@ -531,6 +532,11 @@ const SYSTEM_ICONS = {
   trip_created: Calendar,
   trip_changed: Calendar,
   trip_starts_soon: Calendar,
+  prizes_open: Trophy,
+  prizes_closing: Trophy,
+  prizes_closed: Trophy,
+  prizes_ceremony: Trophy,
+  prizes_done: Trophy,
 } as const;
 
 export function SystemPostRow({ m }: { m: ChatMessage }) {
