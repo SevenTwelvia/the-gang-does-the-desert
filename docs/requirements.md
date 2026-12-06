@@ -382,7 +382,6 @@ The app must look modern, be easy to use, and put data security first.
 - **Trip covers from Media:** organizers and admins pick one of the trip's photos. A photo used as the cover can't be deleted until the cover changes. A trip without a cover shows its most-favorited photo (at least one favorite).
 - **Deleting a trip** (only before it starts) also erases its photos and videos; the confirmation says how many.
 - **Separate users for media tools:** ffmpeg, ffprobe, Whisper and the photo tools run as their own users (`media` and three more, one for each kind of conversion), which can't read the keys, the database or the stored files. Each conversion works in its own folder with a random name; the media users can write there but can't list folders, so another conversion would have to guess the name (the folders aren't closed per user). This needs the app's YAML without `no-new-privileges` and without `group_add` (SETUP): a tool would inherit the app's groups. If either is there, conversions wait and the app's log says how to fix it.
-- **Not built yet:** "Nominate for Photo of the Trip" and "Use as prize evidence" come with Prizes.
 
 Finer points of Media, set while building it:
 
@@ -437,6 +436,33 @@ Finer points of Media, set while building it:
 - **Upload with no signal:** you can still queue files for the current trip, from what Home last knew. You can only tag yourself then, and there are no hashtag suggestions.
 - **Trip setup:** with no cover picked, it says "Most-favorited photo · Shown until you pick a cover", with nothing to remove.
 - **Chat:** "Also in Media" is a small pill on a message's photos that opens the first one in Media.
+
+**Set while building Prizes (Dec 6, milestone 6):**
+
+The owner's answers (Dec 6): the TV joins with a short code; crowns are a per-category switch; results stay secret until the ceremony or "Reveal all results"; a chat message used in Prizes is locked.
+
+- **The Desert Olympics' stages:** before voting opens, the list can change (suggestions until it's finalized); it locks when voting opens, at midnight camp time on the trip's first day. Voting closes at 10 PM camp time the night before the trip ends (a one-day trip: 10 PM that day). Then results are secret until the ceremony.
+- **Moving the close time:** organizers and admins, until the ceremony starts, from Trip setup (30 minutes at a time) or Prizes' organizer tools. It can't be before voting opens or later than a week after the trip. Moving it into the past closes voting now; moving it later after it closed opens voting again. Each move goes in the trip's change log.
+- **Categories carry over:** a new trip starts with a copy of the latest trip's list (name, one-liner, emoji, loser award, what nominees it takes, crown, order). An empty list offers "Copy last trip's categories". Up to 30 categories; names up to 40 characters, one-liners up to 100, one emoji each.
+- **What a category takes:** anything; people, teams and write-ins; only photos and videos ("Photo of the Trip"); or only chat messages ("Quote of the Trip").
+- **Suggestions:** members and people going suggest and +1 (not their own) until the list is finalized; up to 10 open suggestions each. Organizers and admins add one to the list (it leaves the suggestions) or remove it; writers remove their own. Finalizing can be undone until voting opens.
+- **Nominees and evidence** are added while voting is open (the list is locked then, so nothing loses its category), by people going, guests included. Members who aren't going see the ballot but don't vote, nominate or add evidence.
+- **Nominee details:** a person or a team (2 to 10 people going) with an optional "for" line ("the taco bar"); a write-in with "who or what" up to 60 characters; a photo or video from this trip's Media (ready, not hidden); a chat message written from the trip's first day until voting closes (text or a voice note's transcript; not an automatic post). The same nominee can't be added twice to a category ("add evidence instead"). Up to 40 nominees in a category.
+- **Removing a nominee:** whoever added it, organizers and admins, until voting closes. Votes for it are cleared and those voters are told once, so they can vote again.
+- **Evidence:** a written reason (up to 280 characters), photos and videos from the trip's Media, or chat messages (from the same days as nominees). Up to 30 pieces per nominee, 20 at a time from Media's select mode. Removed by whoever added it, organizers and admins, until voting closes. The mockup's "Photo/video" button isn't built: upload to Media first, then pick it.
+- **Quotes keep their words:** a nominated (or evidence) chat message keeps its text as it was, so the Hall of Fame stays intact. While it's used, its writer can't edit or unsend it (an admin can still remove it). A photo or video used in Prizes can't be deleted, but can be hidden (others then see "Photo unavailable"). Once voting closes, nominees and evidence stay for good.
+- **Votes:** one pick or a skip per category, changeable until close. "Ballots" counts votes and skips; the reveal lists who voted for each nominee and who skipped, but not people who never answered. A category with no votes has no winner. Someone who stops going or leaves keeps their ballot.
+- **Turnout** ("6 of 14 have voted") isn't secret: organizer tools and the closing-day chat post show it.
+- **The ceremony:** any organizer or admin starts it once voting has closed and hosts; another can take over. Awards are the categories with nominees, in list order, each in three steps: drumroll (the nominees and how many ballots), the winner (with votes), then the ballots. The host can step back; what's been revealed stays revealed. Finishing reveals anything left. "Reveal all results" skips the ceremony (it asks first).
+- **Presenter mode** (a laptop or TV signed in): full screen and dark; the host steps with → or Space and ← and on-screen buttons.
+- **The TV code:** "Present on TV" gives a 6-character code, valid 12 hours (or until an hour after the ceremony ends). Typing it at /tv shows that trip's ceremony read-only on that screen, which asks for updates every 1.5 seconds. Five wrong codes from one address in 15 minutes wait 15 minutes, and repeated guessing blocks the address like guessing invite links. The host can end TV sign-ins.
+- **Crowns:** a category's Crown switch (off for new categories; the owner turns it on for Drunk King). Winners of crown categories at the latest ceremony wear a crown after their name in the chat and "Drunk King 2027 · Reigning until the 2028 ceremony" on their profile, until the next trip's results are revealed.
+- **The Hall of Fame:** each revealed year with its winners and every category's ballots, and an all-time leaderboard: wins per person (a team or tied win counts one each), loser awards counted and marked, the top 5 then "Show all". Write-ins aren't on it; a winning photo counts for its uploader and a quote for its writer.
+- **Winners' second line** is worked out by the app: "Takes the crown from Smokey", "Keeps the crown", "Again. Two years running" (same category, same winner as last trip), "Co-winners · a tie", "Our guest. Guests can win too", else the "for" line, quote or caption.
+- **Prize alerts** (all under Prizes in Settings): voting is open (9 AM camp time on the first day, to people going), you've been nominated, a nominee you voted for was removed, the ceremony is starting, the winners are in (winners hear "You won …" instead). Nobody is reminded to vote (nudging non-voters wasn't chosen); the Prizes badge shows a dot while a category waits for your vote or skip, and while the ceremony is live. Unread prize alerts show at the top of Prizes.
+- **Automatic chat posts** (spoiler-free): voting is open (9 AM on the first day), the closing-day reminder with turnout (9 AM on the close day), voting closed, the ceremony is starting, and the winners are in. Each once.
+- **Search** covers write-in names, "for" lines and written reasons, on trips the searcher can see.
+- **Look:** Prizes uses heavier headings for its playful parts but the system font (no outside fonts, so not the mockups' Nunito). The ceremony screens are dark whatever the theme. On a computer the ballot and one category sit side by side.
 
 ---
 
