@@ -74,7 +74,6 @@ describe('even splits', () => {
       peopleCount: 3,
       paidCount: 0,
       payerCount: 2,
-      shortCents: 0,
     });
     expect((await pool(mari, fw.id)).mine).toEqual({
       inPool: true,
@@ -221,22 +220,24 @@ describe('opt-in splits', () => {
 });
 
 describe('pledge pools', () => {
-  it('owe what each pledged; once bought for less, shares shrink in proportion', async () => {
+  it('owe what each pledged, with no goal: the total is what everyone pledged', async () => {
     await going(t, g.trip.id, owner, mari, theo);
-    const flag = await newPool(owner, { name: 'Camp flag', mode: 'pledge', goalCents: 20_000 });
+    const flag = await newPool(owner, { name: 'Camp flag', mode: 'pledge', goalCents: undefined });
+    expect(flag.goalCents).toBe(0);
     await act(mari.put(`/api/pools/${flag.id}/pledge`, { cents: 5000 }));
     let p = await act(theo.put(`/api/pools/${flag.id}/pledge`, { cents: 10_000 }));
     expect(p.people.map((x) => [x.person.nickname, x.pledgeCents, x.shareCents])).toEqual([
       ['Marisol', 5000, 5000],
       ['Theo', 10_000, 10_000],
     ]);
-    expect(p.totals).toMatchObject({ targetCents: 20_000, pledgedCents: 15_000, shortCents: 0 });
+    expect(p.totals).toMatchObject({ targetCents: 15_000, pledgedCents: 15_000 });
     expect(p.mine).toMatchObject({ pledgeCents: 10_000, toPayCents: 10_000 });
 
     // Pledges change and are withdrawn until it's bought.
     await act(mari.put(`/api/pools/${flag.id}/pledge`, { cents: 8000 }));
     p = await act(theo.del(`/api/pools/${flag.id}/pledge`));
     expect(shares(p)).toEqual({ Marisol: 8000 });
+    expect(p.totals.targetCents).toBe(8000);
     expect(p.mine).toMatchObject({ inPool: false, pledgeCents: null });
     await act(theo.put(`/api/pools/${flag.id}/pledge`, { cents: 12_000 }));
     // The same pledge again changes nothing.
@@ -249,17 +250,18 @@ describe('pledge pools', () => {
       { type: 'pledged', data: { cents: 5000 } },
     ]);
 
-    // $200 pledged, bought for $150.
+    // There's no goal to set.
+    const goal = await owner.patch(`/api/pools/${flag.id}`, { goalCents: 30_000 });
+    expect(goal.status).toBe(400);
+
+    // Bought: the total is the $200 pledged, whatever cost is sent; everyone owes their pledge.
     p = await act(owner.post(`/api/pools/${flag.id}/bought`, { finalCents: 15_000 }));
-    expect(p).toMatchObject({ status: 'bought', finalCents: 15_000, goalCents: 20_000 });
-    expect(shares(p)).toEqual({ Marisol: 6000, Theo: 9000 });
-    expect(p.history[0]).toMatchObject({ type: 'pool_bought', data: { cents: 15_000 } });
-    expect(alerts(t, g.id.mari, 'money_bought').map((a) => a.data)).toMatchObject([
-      { title: 'Camp flag was bought for $150', body: 'Your share is now $60.' },
-    ]);
-    expect(alerts(t, g.id.theo, 'money_bought').map((a) => a.data.body)).toEqual([
-      'Your share is now $90.',
-    ]);
+    expect(p).toMatchObject({ status: 'bought', finalCents: 20_000 });
+    expect(p.totals).toMatchObject({ targetCents: 20_000, pledgedCents: 20_000 });
+    expect(shares(p)).toEqual({ Marisol: 8000, Theo: 12_000 });
+    expect(p.history[0]).toMatchObject({ type: 'pool_bought', data: { cents: 20_000 } });
+    // Nobody's share changed, so there's nothing to tell.
+    expect(alerts(t, g.id.mari, 'money_bought')).toEqual([]);
 
     // Pledges lock.
     const locked = await mari.put(`/api/pools/${flag.id}/pledge`, { cents: 1000 });
@@ -268,28 +270,18 @@ describe('pledge pools', () => {
     expect((await mari.del(`/api/pools/${flag.id}/pledge`)).status).toBe(409);
     expect((await pool(mari, flag.id)).can.join).toBe(false);
 
-    // A new final cost: shares follow, and the change is on the record.
+    // Marking it bought again changes nothing.
     p = await act(owner.post(`/api/pools/${flag.id}/bought`, { finalCents: 10_000 }));
-    expect(shares(p)).toEqual({ Marisol: 4000, Theo: 6000 });
-    expect(p.history[0]).toMatchObject({
-      type: 'final_changed',
-      data: { from: 15_000, to: 10_000 },
-    });
-    expect(alerts(t, g.id.theo, 'money_bought').map((a) => a.data)).toMatchObject([
-      {},
-      { title: 'Camp flag now costs $100', body: 'Your share is now $60.' },
-    ]);
+    expect(p.finalCents).toBe(20_000);
+    expect(shares(p)).toEqual({ Marisol: 8000, Theo: 12_000 });
   });
 
-  it('that fall short: each pays their pledge and the collector covers the rest', async () => {
+  it('can’t be bought before anyone pledges', async () => {
     await going(t, g.trip.id, owner, mari);
-    const tarp = await newPool(owner, { name: 'Tarp', mode: 'pledge', goalCents: 10_000 });
-    await act(mari.put(`/api/pools/${tarp.id}/pledge`, { cents: 3000 }));
-    const p = await act(owner.post(`/api/pools/${tarp.id}/bought`, { finalCents: 5000 }));
-    expect(shares(p)).toEqual({ Marisol: 3000 });
-    expect(p.totals).toMatchObject({ targetCents: 5000, pledgedCents: 3000, shortCents: 2000 });
-    // Mari's share didn't change, so there's nothing to tell.
-    expect(alerts(t, g.id.mari, 'money_bought')).toEqual([]);
+    const tarp = await newPool(owner, { name: 'Tarp', mode: 'pledge', goalCents: undefined });
+    const res = await owner.post(`/api/pools/${tarp.id}/bought`, {});
+    expect(res.status).toBe(409);
+    expect(res.text).toContain('Nobody has pledged yet.');
   });
 
   it('are for people going', async () => {
@@ -475,12 +467,12 @@ describe('starting pools', () => {
     expect(alerts(t, g.id.theo, 'pool_created').map((a) => a.data)).toMatchObject([
       {
         title: 'New pool: Snacks',
-        body: 'Pledge any amount toward the $40 goal. Jess collects. Pay by Mon, Jan 25.',
+        body: 'Pledge any amount you like. Jess collects. Pay by Mon, Jan 25.',
       },
     ]);
     // Jess isn't going (yet), but collects, so hears about it too; Kai isn't going.
     expect(alerts(t, jess.id, 'pool_created').map((a) => a.data.body)).toEqual([
-      'Pledge any amount toward the $40 goal. You collect. Pay by Mon, Jan 25.',
+      'Pledge any amount you like. You collect. Pay by Mon, Jan 25.',
     ]);
     expect(alerts(t, kai.id, 'pool_created')).toEqual([]);
     const kr = await newPool(owner, {

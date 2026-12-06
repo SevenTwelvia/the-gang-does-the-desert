@@ -132,7 +132,7 @@ The app must look modern, be easy to use, and put data security first.
   - The app never moves money.
 - **Summary:** **per-person totals**, e.g. "You owe Mike $40 (firewood $25 + ice $15)". There is no cross-person netting.
 - **Visibility:** **everyone sees everything**, and a **change history is visible to everyone**.
-- **When the final cost differs from the goal:** shares are **recalculated**. Overpayers see a refund owed to them. Pledge pools refund any extra in proportion to what people pledged.
+- **When the final cost differs from the goal:** shares are **recalculated**. Overpayers see a refund owed to them. (Pledge pools have no goal: see below.)
 - **Debts after a trip** stay on that trip, with reminders, until they're paid or the collector forgives them.
 - **Receipt extras** (required receipts, auto-reading totals, payment screenshots, item photos in Media): **skipped**, so receipts stay optional.
 
@@ -295,7 +295,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Covers:** resized on the phone to 2,000 pixels on the long side (which also removes the photo's location), up to 4 MB, stored encrypted. The app's accent colour comes from the cover, adjusted where needed so text on it is easy to read (WCAG AA). Until Media exists, a trip without a cover uses the sunset art.
 - **Offline:** only trip info, the last-loaded weather and the last route are kept on the phone, and they're cleared on sign-out. The map itself needs signal.
 - **Weather date picker:** up to 14 days at a time.
-- **Trip limits:** names up to 60 characters, descriptions up to 500, trips up to 21 days, 1–3 organizers.
+- **Trip limits:** names up to 60 characters, descriptions up to 5,000, trips up to 21 days, 1–3 organizers.
 - **Updates:** TrueNAS installs follow the newest release. The private test install can follow `edge` instead, to get each change as it's merged.
 - **The container** runs as TrueNAS's `apps` user (568), read-only and with no extra privileges.
 
@@ -308,7 +308,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Pledging and opting in** are for people going (guests included), until the pool is marked bought. Then pledges and opt-ins lock, except on an "Already bought" opt-in split, which stays open so people can still opt in. A pledge or opt-in counts only while the person is going: it drops out if they stop going and comes back if they go again.
 - **Even splits** follow the RSVP list as it changes: someone who stops going drops out of the split, and is owed back anything they'd paid. Someone who leaves the group (or is removed) before a trip's first day stays out of its splits; anyone who leaves on or after the first day keeps their share. When a final cost changes, the people whose share changed are told.
 - **The collector's own share counts as paid** (they hold the money). After a hand-off, the old collector owes the new one their own share plus any money they already took in for the pool (shown as "your share + $X you collected"), and payments already sent to the old collector stay theirs to confirm.
-- **Pledges short of the final cost:** each person pays what they pledged and the collector covers the rest. Pledges above it shrink in proportion, so anyone who already paid more is owed a refund.
+- **Pledge pools have no goal:** everyone pledges what they can, and the pool's total is the sum of the pledges. Marking it bought locks the pledges at that total (there's no final cost to enter), and each person pays what they pledged. Anyone who paid more than their pledge (say they lowered it after paying) is owed a refund.
 - **Refunds:** the collector taps "I sent the refund" and the person taps "Got it", like any payment. The person can also tap "Keep it" to let the collector keep the whole refund (it asks first, since it can't be undone, and it's logged).
 - **"I paid"** can be any amount up to what's owed ("Pay in parts"). It's spread over that collector's pools by the earliest pay-by date. The payer can cancel it while it's waiting; once confirmed, only the collector can undo Got it, which puts the whole payment back to waiting on every pool it covers.
 - **When the person to be paid can't open the trip anymore** (they left the group or were removed, or they're a guest and the trip ended without them), nobody can tap Got it for them:
@@ -544,7 +544,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | A part-payment to someone who collects two pools goes where first? | The pool with the earliest pay-by date; the payer can change it. |
 | Can organizers or admins tap "Got it" for a collector? | No; collecting can be handed off instead. |
 | Paying for someone else: are they told, and must they approve? | They're told; no approval needed. |
-| Can pledges exceed the goal? | Yes; the extra is refunded in proportion after buying. |
+| Do pledge pools have a goal? | No. The pool's total is whatever people pledge. |
 | Who pays the extra cent in uneven splits? | The people who RSVP'd first. |
 | Is a pay-by date required? | No, optional. |
 | Show pay buttons only for apps the collector has set up? | Yes. |

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,7 +28,13 @@ export const tripYear = (t: Pick<TripSummary, 'startDate'>) => t.startDate.slice
 export const WEATHER_CREDIT =
   'Weather: Open-Meteo (CC BY 4.0) · Warnings: National Weather Service';
 
-/** The photo (or the app's sunset art) at the top of Home and a past trip. */
+/** Each cover photo's width over height, once loaded, so a revisit doesn't jump. */
+const coverRatios = new Map<string, number>();
+
+/**
+ * The photo (or the app's sunset art) at the top of Home and a past trip. The cover takes the
+ * photo's own shape (up to a height limit), so the photo isn't cropped on wide screens.
+ */
 export function TripCover({
   trip,
   back,
@@ -39,24 +45,48 @@ export function TripCover({
   children: ReactNode;
 }) {
   const me = useMe();
+  const url = trip?.cover?.url ?? null;
+  const [loaded, setLoaded] = useState<{ url: string; ratio: number } | null>(null);
+  const ratio = url ? (coverRatios.get(url) ?? (loaded?.url === url ? loaded.ratio : null)) : null;
+  const style = ratio ? ({ '--cover-ratio': ratio } as CSSProperties) : undefined;
   return (
-    <header className="cover">
-      {trip?.cover ? <img className="cover-photo" src={trip.cover.url} alt="" /> : <CoverArt />}
-      <div className="cover-bar">
-        {back ? (
-          <Link className="cover-back" to={back.to} aria-label={`Back to ${back.label}`}>
-            <ChevronLeft size={24} aria-hidden="true" />
-            {back.label}
-          </Link>
+    <div className="cover-frame" style={style}>
+      <header className={ratio ? 'cover has-ratio' : 'cover'}>
+        {url ? (
+          <>
+            {/* The whole photo shows; a blurred copy fills any space the photo's shape leaves. */}
+            <img className="cover-photo-fill" src={url} alt="" aria-hidden="true" />
+            <img
+              className="cover-photo"
+              src={url}
+              alt=""
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                if (!w || !h) return;
+                coverRatios.set(url, w / h);
+                setLoaded({ url, ratio: w / h });
+              }}
+            />
+          </>
         ) : (
-          <span className="cover-name">{APP_NAME}</span>
+          <CoverArt />
         )}
-        <Link to="/settings" className="cover-me" aria-label="You and settings">
-          <Avatar person={me} size={40} />
-        </Link>
-      </div>
-      <div className="cover-text">{children}</div>
-    </header>
+        <div className="cover-bar">
+          {back ? (
+            <Link className="cover-back" to={back.to} aria-label={`Back to ${back.label}`}>
+              <ChevronLeft size={24} aria-hidden="true" />
+              {back.label}
+            </Link>
+          ) : (
+            <span className="cover-name">{APP_NAME}</span>
+          )}
+          <Link to="/settings" className="cover-me" aria-label="You and settings">
+            <Avatar person={me} size={40} />
+          </Link>
+        </div>
+        <div className="cover-text">{children}</div>
+      </header>
+    </div>
   );
 }
 

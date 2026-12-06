@@ -85,13 +85,13 @@ describe('poolMath', () => {
     });
   });
 
-  it('pledges above the final cost shrink in proportion; overpayers are owed refunds', () => {
+  it('pledge pools have no goal: each owes their pledge, and the total is what was pledged', () => {
     const m = poolMath({
       ...base,
       mode: 'pledge',
       status: 'bought',
-      goalCents: 24000,
-      finalCents: 20000,
+      goalCents: 0,
+      finalCents: 25000,
       participants: [
         { userId: 'a', pledgeCents: 15000 },
         { userId: 'b', pledgeCents: 10000 },
@@ -99,13 +99,13 @@ describe('poolMath', () => {
       paid: { a: 15000 },
     });
     expect(m.people.map((p) => [p.userId, p.shareCents, p.balanceCents, p.state])).toEqual([
-      ['a', 12000, -3000, 'refund'],
-      ['b', 8000, 8000, 'owes'],
+      ['a', 15000, 0, 'paid'],
+      ['b', 10000, 10000, 'owes'],
     ]);
-    expect(m.totals.pledgedCents).toBe(25000);
+    expect(m.totals).toMatchObject({ targetCents: 25000, pledgedCents: 25000 });
   });
 
-  it('pledges short of the final cost stay as pledged; the collector covers the gap', () => {
+  it('an old goal or final cost on a pledge pool is ignored: the pledges are the total', () => {
     const m = poolMath({
       ...base,
       mode: 'pledge',
@@ -115,7 +115,7 @@ describe('poolMath', () => {
       participants: [{ userId: 'a', pledgeCents: 5000 }],
     });
     expect(m.people[0]!.shareCents).toBe(5000);
-    expect(m.totals.shortCents).toBe(19000);
+    expect(m.totals.targetCents).toBe(5000);
   });
 
   it('someone who paid but left the split is owed it back; forgiven debts settle', () => {

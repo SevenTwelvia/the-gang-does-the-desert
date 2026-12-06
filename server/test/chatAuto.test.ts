@@ -152,17 +152,18 @@ describe('money posts', () => {
     await act(owner.patch(`/api/pools/${pledge.id}`, { name: 'Big tarp' }));
     expect((await posts()).length).toBe(count);
 
-    await act(owner.post(`/api/pools/${pledge.id}/bought`, { finalCents: 4500 }));
+    // A pledge pool is bought for what was pledged.
+    await act(owner.post(`/api/pools/${pledge.id}/bought`, {}));
     expect((await posts()).at(-1)!.system).toMatchObject({
       type: 'pool_bought',
       poolId: pledge.id,
       poolName: 'Big tarp',
       by: { id: g.id.owner },
-      finalCents: 4500,
+      finalCents: 2000,
     });
-    expect(await lastSentence()).toBe('Dustin bought Big tarp for $45');
-    // Changing the final cost later isn't news.
-    await act(owner.post(`/api/pools/${pledge.id}/bought`, { finalCents: 4400 }));
+    expect(await lastSentence()).toBe('Dustin bought Big tarp for $20');
+    // Marking it bought again changes nothing, so it isn't news.
+    await act(owner.post(`/api/pools/${pledge.id}/bought`, {}));
 
     await act(owner.post(`/api/pools/${optin.id}/collector`, { userId: g.id.mari }));
     expect((await posts()).at(-1)!.system).toMatchObject({

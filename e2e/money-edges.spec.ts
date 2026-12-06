@@ -224,7 +224,7 @@ test('a paid pledge withdrawn: its refund can be kept from the card; the collect
   await expect(keep).toHaveCount(0);
   await expect(note).toBeVisible();
   await expect(mine).not.toContainText('owes you');
-  await expect(m.getByRole('region', { name: 'Pool summary' })).toContainText('$0 pledged of $240');
+  await expect(m.getByRole('region', { name: 'Pool summary' })).toContainText('$0 pledged so far');
 
   // Dusty owes her nothing now. He collects, and pledges too: withdrawing his own pledge asks
   // about the day he buys it.
@@ -302,7 +302,7 @@ test('a refund that didn’t arrive says so on the pool, and is answered there',
   await confirm.getByRole('button', { name: 'Got it: Dusty sent you a $25.00 refund' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await expect(mine).not.toContainText('refund');
-  await expect(mine).toContainText('Pledge any amount toward the $60 goal.');
+  await expect(mine).toContainText('Pledge any amount you like.');
 });
 
 test('a guest who collects a deleted pool comes off the trip once it’s handed off', async () => {

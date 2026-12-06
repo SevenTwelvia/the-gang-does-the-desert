@@ -99,7 +99,7 @@ describe('automatic post wording', () => {
         goalCents: 20_000,
         payBy: null,
       },
-      'Big Mike started Shade · $200 goal',
+      'Big Mike started Shade · pledge any amount',
     ],
     [
       {

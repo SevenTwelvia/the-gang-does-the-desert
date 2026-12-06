@@ -1005,8 +1005,11 @@ describe('refunds', () => {
     // Both pay their pledges up front.
     await tap(owner, (await sent(mari, { to: g.id.owner, cents: 8000 })).id, 'confirm');
     await tap(owner, (await sent(theo, { to: g.id.owner, cents: 4000 })).id, 'confirm');
-    // It cost $90: $120 pledged, so shares shrink to $60 and $30.
-    let p = await act(owner.post(`/api/pools/${flag.id}/bought`, { finalCents: 9000 }));
+    // Then they lower their pledges to $60 and $30, and it's bought for the $90 pledged.
+    await act(mari.put(`/api/pools/${flag.id}/pledge`, { cents: 6000 }));
+    await act(theo.put(`/api/pools/${flag.id}/pledge`, { cents: 3000 }));
+    let p = await act(owner.post(`/api/pools/${flag.id}/bought`, {}));
+    expect(p.finalCents).toBe(9000);
     expect(person(p, 'Marisol')).toMatchObject({
       shareCents: 6000,
       paidCents: 8000,
@@ -1014,9 +1017,6 @@ describe('refunds', () => {
       state: 'refund',
     });
     expect(person(p, 'Theo')).toMatchObject({ balanceCents: -1000, state: 'refund' });
-    expect(alerts(t, g.id.mari, 'money_bought').map((a) => a.data)).toMatchObject([
-      { title: 'Camp flag was bought for $90', body: 'You’re owed a $20 refund.' },
-    ]);
     expect((await money(owner)).me.owe).toMatchObject([
       {
         person: { nickname: 'Marisol' },
@@ -1088,25 +1088,26 @@ describe('refunds', () => {
 
 describe('“Keep it”', () => {
   it('only ever lowers a refund, even when the cost changes later (D1)', async () => {
-    const flag = await newPool(owner, { name: 'Camp flag', mode: 'pledge', goalCents: 10_000 });
-    await act(mari.put(`/api/pools/${flag.id}/pledge`, { cents: 8000 }));
-    await act(theo.put(`/api/pools/${flag.id}/pledge`, { cents: 4000 }));
-    await tap(owner, (await sent(mari, { to: g.id.owner, cents: 8000 })).id, 'confirm');
-    await tap(owner, (await sent(theo, { to: g.id.owner, cents: 4000 })).id, 'confirm');
-    await act(owner.post(`/api/pools/${flag.id}/bought`, { finalCents: 9000 }));
-    await act(theo.post(`/api/pools/${flag.id}/waive`));
-    // It really cost $105: shares grow to $70 and $35. Theo let Dustin keep $10; only $5 of
-    // that still applies, and Theo doesn't owe the other $5.
-    const p = await act(owner.post(`/api/pools/${flag.id}/bought`, { finalCents: 10_500 }));
+    const kr = await newPool(owner, { name: 'Kitchen run', mode: 'optin', goalCents: 12_000 });
+    await act(mari.put(`/api/pools/${kr.id}/optin`, { in: true }));
+    await act(theo.put(`/api/pools/${kr.id}/optin`, { in: true }));
+    await tap(owner, (await sent(mari, { to: g.id.owner, cents: 6000 })).id, 'confirm');
+    await tap(owner, (await sent(theo, { to: g.id.owner, cents: 6000 })).id, 'confirm');
+    // Bought for $90: shares drop to $45, so each is owed $15. Theo lets Dustin keep it.
+    await act(owner.post(`/api/pools/${kr.id}/bought`, { finalCents: 9000 }));
+    await act(theo.post(`/api/pools/${kr.id}/waive`));
+    // It really cost $105: shares grow to $52.50. Theo let Dustin keep $15; only $7.50 of
+    // that still applies, and Theo doesn't owe the other $7.50.
+    const p = await act(owner.post(`/api/pools/${kr.id}/bought`, { finalCents: 10_500 }));
     expect(person(p, 'Theo')).toMatchObject({
-      shareCents: 3500,
-      waivedCents: 500,
+      shareCents: 5250,
+      waivedCents: 750,
       balanceCents: 0,
       state: 'paid',
     });
     expect(person(p, 'Marisol')).toMatchObject({
-      shareCents: 7000,
-      balanceCents: -1000,
+      shareCents: 5250,
+      balanceCents: -750,
       state: 'refund',
     });
     expect((await money(theo)).me).toMatchObject({ owe: [], owed: [] });

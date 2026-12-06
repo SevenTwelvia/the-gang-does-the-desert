@@ -116,10 +116,9 @@ function Summary({ pool, timeZone }: { pool: PoolDetail; timeZone: string }) {
   const today = todayIn(timeZone, now);
   const split = pool.mode === 'pledge' ? null : splitText(pool);
   const owed = Math.max(0, t.targetCents - t.paidCents);
-  const toGo = pool.mode === 'pledge' ? t.targetCents - t.pledgedCents : 0;
   const barLabel =
     pool.mode === 'pledge' && !bought
-      ? `Paid ${shortMoney(t.paidCents)}, pledged ${shortMoney(t.pledgedCents)} of the ${shortMoney(t.targetCents)} goal`
+      ? `Paid ${shortMoney(t.paidCents)} of the ${shortMoney(t.pledgedCents)} pledged`
       : `Paid ${money(t.paidCents)}, owed ${money(owed)} of ${money(t.targetCents)}`;
 
   return (
@@ -167,8 +166,8 @@ function Summary({ pool, timeZone }: { pool: PoolDetail; timeZone: string }) {
           </div>
           {pool.mode === 'pledge' ? (
             <p className="pool-progress">
-              <span className="money-big">{shortMoney(t.pledgedCents)}</span> pledged of{' '}
-              {shortMoney(t.targetCents)}
+              <span className="money-big">{shortMoney(t.pledgedCents)}</span>
+              {bought ? ' pledged in all' : ' pledged so far'}
             </p>
           ) : (
             <p className="pool-progress">
@@ -176,15 +175,6 @@ function Summary({ pool, timeZone }: { pool: PoolDetail; timeZone: string }) {
               {bought ? ' final cost' : ' to split'}
             </p>
           )}
-          {pool.mode === 'pledge' && !bought ? (
-            <p className="footnote">
-              {toGo > 0
-                ? `${shortMoney(toGo)} to go`
-                : toGo < 0
-                  ? `${shortMoney(-toGo)} over the goal`
-                  : 'Fully pledged'}
-            </p>
-          ) : null}
         </>
       )}
       {split ? <p className="footnote">{split}</p> : null}
@@ -222,12 +212,6 @@ function Summary({ pool, timeZone }: { pool: PoolDetail; timeZone: string }) {
           {shortMoney(waiting.reduce((a, p) => a + p.waitingCents, 0))} waiting for{' '}
           {collector === 'you' ? 'your' : `${collector}’s`} Got it ·{' '}
           {listNames(waiting.map((p) => p.person.nickname))}
-        </p>
-      ) : null}
-      {t.shortCents > 0 ? (
-        <p className="footnote">
-          Pledges came to {shortMoney(t.shortCents)} less than the cost; {collector} covers the
-          rest.
         </p>
       ) : null}
       {pool.payBy || (pool.buyOn && !bought) || (bought && !expense) ? (
@@ -386,7 +370,7 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
     title = 'Your pledge';
     if (!pledged && !mine.shareCents && myPaid === 0) {
       line = pool.can.join
-        ? `Pledge any amount toward the ${shortMoney(pool.goalCents)} goal. You can change it${until}.`
+        ? `Pledge any amount you like. You can change it${until}.`
         : bought
           ? 'Pledges are locked: it’s been bought.'
           : 'Only people going on the trip can pledge.';
@@ -492,11 +476,7 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
           pool={pool}
           again={mode === 'again'}
           autoFocus={mode === 'edit' || mode === 'again'}
-          initial={
-            mine.pledgeCents ??
-            lastPledge ??
-            Math.min(2000, Math.max(500, pool.goalCents - pool.totals.pledgedCents))
-          }
+          initial={mine.pledgeCents ?? lastPledge ?? 2000}
           onSaved={(changed) => {
             setMode('view');
             toast(changed ? 'Pledge saved' : 'Pledged');
@@ -665,6 +645,37 @@ function MyPart({ pool, onPay }: { pool: PoolDetail; onPay: (t: PayTarget) => vo
 // ---- Collector tools ----
 
 function MarkBought({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
+  if (pool.mode === 'pledge') return <MarkPledgesBought pool={pool} onClose={onClose} />;
+  return <MarkSplitBought pool={pool} onClose={onClose} />;
+}
+
+/** A pledge pool has no goal: buying it locks the pledges, and their sum is the total. */
+function MarkPledgesBought({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
+  const save = useAction(pool, () => api.post<{ pool: PoolDetail }>(path(pool, '/bought'), {}));
+  const total = pool.totals.pledgedCents;
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(undefined, { onSuccess: onClose });
+      }}
+    >
+      <p className="callout">
+        {total > 0
+          ? `Pledges lock at ${money(total)} in all. Everyone pays what they pledged.`
+          : 'Nobody has pledged yet.'}
+      </p>
+      <Button type="submit" busy={save.isPending} disabled={total <= 0}>
+        Mark as bought
+      </Button>
+      <p className="footnote muted">Everyone who pledged is told. It’s logged.</p>
+      <FormError message={save.error ? errorMessage(save.error) : null} />
+    </form>
+  );
+}
+
+function MarkSplitBought({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
   const bought = pool.status === 'bought';
   const [value, setValue] = useState(amountText(pool.finalCents ?? pool.goalCents));
   const checked = checkAmount(value, 'final cost');
@@ -684,11 +695,7 @@ function MarkBought({ pool, onClose }: { pool: PoolDetail; onClose: () => void }
         value={value}
         onChange={setValue}
         error={!checked.ok && value.trim() ? checked.error : null}
-        hint={
-          pool.mode === 'pledge'
-            ? `Pledges lock. If they add up to more, shares shrink in proportion and the extra is refunded; if less, ${pool.collector.nickname} covers the rest.`
-            : 'Shares are worked out again from the final cost, exact to the cent.'
-        }
+        hint="Shares are worked out again from the final cost, exact to the cent."
       />
       <Button type="submit" busy={save.isPending} disabled={!checked.ok}>
         {bought ? 'Save final cost' : 'Mark as bought'}
@@ -860,6 +867,7 @@ function CollectorTools({ pool }: { pool: PoolDetail }) {
   const [tool, setTool] = useState<Tool | null>(null);
   const bought = pool.status === 'bought';
   const expense = startedBought(pool);
+  const pledge = pool.mode === 'pledge';
   const close = () => setTool(null);
   const titles: Record<Tool, string> = {
     bought: bought ? 'Change final cost' : 'Mark as bought',
@@ -886,14 +894,16 @@ function CollectorTools({ pool }: { pool: PoolDetail }) {
       </button>
       {open ? (
         <div className="list tools">
-          {!expense ? (
+          {!expense && !(pledge && bought) ? (
             <RowButton
               icon={<ShoppingCart size={18} aria-hidden="true" />}
               title={bought ? 'Change final cost' : 'Mark as bought'}
               sub={
-                bought
-                  ? 'Shares adjust to the new cost'
-                  : 'Enter the final cost; pledges lock, shares adjust'
+                pledge
+                  ? 'Pledges lock; everyone pays what they pledged'
+                  : bought
+                    ? 'Shares adjust to the new cost'
+                    : 'Enter the final cost; shares adjust'
               }
               chevron
               onClick={() => setTool('bought')}
@@ -903,7 +913,7 @@ function CollectorTools({ pool }: { pool: PoolDetail }) {
             to={withTrip(`/money/pools/${pool.id}/edit`, tripParam)}
             icon={<Pencil size={18} aria-hidden="true" />}
             title="Edit pool"
-            sub={`Name, ${expense ? 'cost' : 'goal'}, items, deadline, notes, link, photos`}
+            sub={`Name, ${expense ? 'cost, ' : pledge ? '' : 'total, '}items, deadline, notes, link, photos`}
           />
           <RowButton
             icon={<UserRoundPen size={18} aria-hidden="true" />}
@@ -961,8 +971,8 @@ function Overview({ pool }: { pool: PoolDetail }) {
         <Panel
           title="What it buys"
           aside={
-            total === pool.totals.targetCents
-              ? `Itemized · adds up to the ${pool.status === 'bought' ? 'cost' : 'goal'}`
+            total === pool.totals.targetCents && pool.mode !== 'pledge'
+              ? `Itemized · adds up to the ${pool.status === 'bought' ? 'cost' : 'total'}`
               : 'Itemized'
           }
         >
@@ -981,21 +991,15 @@ function Overview({ pool }: { pool: PoolDetail }) {
             <li className="item-row item-total">
               <span className="row-main">
                 <span className="row-title">Total</span>
-                {total === pool.totals.targetCents ? (
+                {total === pool.totals.targetCents && pool.mode !== 'pledge' ? (
                   <span className="row-sub">
-                    = the {pool.status === 'bought' ? 'cost' : 'goal'}
+                    = the {pool.status === 'bought' ? 'cost' : 'total'}
                   </span>
                 ) : null}
               </span>
               <span className="amount-sm">{shortMoney(total)}</span>
             </li>
           </ul>
-          {pool.mode === 'pledge' && pool.status === 'open' ? (
-            <p className="footnote panel-foot">
-              If the final cost is different, shares are recalculated and any extra is refunded in
-              proportion to pledges.
-            </p>
-          ) : null}
         </Panel>
       ) : null}
       {pool.link ? (
