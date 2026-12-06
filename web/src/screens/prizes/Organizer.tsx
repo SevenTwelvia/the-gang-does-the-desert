@@ -16,11 +16,11 @@ import {
   type TvJoinCode,
 } from '../../api/prizes';
 import { Sheet } from '../../components/Sheet';
-import { Button, FormError, RowButton, RowLink } from '../../components/ui';
+import { Button, FormError, Row, RowButton, RowLink } from '../../components/ui';
 import { useNow, useToast } from '../../session';
 import { CloseSheet } from './CloseSheet';
 import { ConfirmSheet, Fold, withTrip } from './parts';
-import { campDay, closeLabel } from './text';
+import { campDay, closeLabel, noCeremony } from './text';
 
 /** Whether the viewer sees the organizer tools on the ballot at all. */
 export function hasOrganizerTools(view: PrizesView): boolean {
@@ -55,6 +55,9 @@ export function OrganizerTools({ view, asked }: { view: PrizesView; asked?: stri
 
   const closed = view.phase === 'closed' || view.phase === 'live';
   const after = 'After voting closes';
+  // Closed with no nominee anywhere: there's no ceremony to start or put on a TV. Moving the close
+  // time later opens voting again, the only way back.
+  const none = noCeremony(view);
   return (
     <Fold
       title="Organizer tools"
@@ -75,38 +78,50 @@ export function OrganizerTools({ view, asked }: { view: PrizesView; asked?: stri
             />
           </li>
         ) : null}
-        <li>
-          {view.phase === 'live' ? (
-            <RowLink
-              to={liveTo}
+        {none ? (
+          <li>
+            <Row
               icon={<PartyPopper size={18} aria-hidden="true" />}
-              title="Go to the ceremony"
-              sub="It’s live now"
+              title="No nominees, so no ceremony"
+              sub="A later close time opens voting again"
             />
-          ) : (
-            <RowButton
-              icon={<PartyPopper size={18} aria-hidden="true" />}
-              title="Start ceremony"
-              sub={closed ? 'Everyone’s phones follow along' : after}
-              chevron={closed}
-              disabled={!view.can.runCeremony}
-              onClick={() => {
-                start.reset();
-                setSheet('start');
-              }}
-            />
-          )}
-        </li>
-        <li>
-          <RowButton
-            icon={<Tv size={18} aria-hidden="true" />}
-            title="Present on TV"
-            sub={closed ? 'TV or projector' : after}
-            chevron={closed}
-            disabled={!view.can.runCeremony}
-            onClick={() => setSheet('tv')}
-          />
-        </li>
+          </li>
+        ) : (
+          <>
+            <li>
+              {view.phase === 'live' ? (
+                <RowLink
+                  to={liveTo}
+                  icon={<PartyPopper size={18} aria-hidden="true" />}
+                  title="Go to the ceremony"
+                  sub="It’s live now"
+                />
+              ) : (
+                <RowButton
+                  icon={<PartyPopper size={18} aria-hidden="true" />}
+                  title="Start ceremony"
+                  sub={closed ? 'Everyone’s phones follow along' : after}
+                  chevron={closed}
+                  disabled={!view.can.runCeremony}
+                  onClick={() => {
+                    start.reset();
+                    setSheet('start');
+                  }}
+                />
+              )}
+            </li>
+            <li>
+              <RowButton
+                icon={<Tv size={18} aria-hidden="true" />}
+                title="Present on TV"
+                sub={closed ? 'TV or projector' : after}
+                chevron={closed}
+                disabled={!view.can.runCeremony}
+                onClick={() => setSheet('tv')}
+              />
+            </li>
+          </>
+        )}
         {view.can.runCeremony ? (
           <li>
             <RowButton

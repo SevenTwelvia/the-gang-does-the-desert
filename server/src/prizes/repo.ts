@@ -45,6 +45,7 @@ import {
 import type { UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
 import {
+  hasNominees,
   prizeCan,
   prizeTrip,
   prizesTrip,
@@ -608,6 +609,7 @@ export function loadResults(
       emoji: cat.emoji,
       loser: cat.loser === 1,
       crown: cat.crown === 1,
+      kinds: cat.kinds,
       winners,
       rows,
       skipped: mine.filter((b) => b.nominee_id === null).map((b) => liteOf(users, b.user_id)),
@@ -1097,6 +1099,7 @@ export function homePrizes(s: Services, v: PrizeViewer, trip: TripRow): HomePriz
     progress: progressOf(list, can, pt),
     results: done ? loadResults(s, trip.id, v, { can }) : null,
     ceremonyAt: pt.ceremony ? pt.ceremony.started_at : null,
+    nothingToReveal: pt.phase === 'closed' && !hasNominees(s.db, trip.id),
   };
 }
 

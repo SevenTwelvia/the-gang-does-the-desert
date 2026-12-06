@@ -241,6 +241,7 @@ function bigView(stage: CeremonyView['stage']): CeremonyView {
             name: 'Camp Chef',
             emoji: '🍳',
             loser: false,
+            kinds: 'any',
             crown: false,
             winners: [winner],
             rows: nominees.map((n, i) => ({

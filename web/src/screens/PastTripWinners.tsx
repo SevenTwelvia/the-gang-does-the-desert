@@ -1,12 +1,14 @@
 // Past trip's Winners tab (mockup Past-Trip): "10 awards · Funniest was a tie", then each award
 // in ceremony order (emoji, category, the winner and a note, the winners' faces), each opening
-// that year in the Hall of Fame. Before the results are revealed it says when they will be.
+// that year in the Hall of Fame. Before the results are revealed it says when they will be, or
+// that there won't be any (voting closed with no nominees: no ceremony).
 
 import { Link } from 'react-router';
 import { ChevronRight, Trophy } from 'lucide-react';
 import type { PrizesView } from '@dg/shared/client';
 import { awardsSummary, resultNote, winnerNames } from './prizes/elsewhere';
 import { Faces, LoserTag, withTrip } from './prizes/parts';
+import { noCeremony } from './prizes/text';
 
 /** Awards with a winner, once revealed (the trip's numbers show "10 awards"). */
 export function awardsCount(view: PrizesView | undefined): number {
@@ -24,10 +26,19 @@ export function TripWinners({ view }: { view: PrizesView }) {
             <Trophy size={18} aria-hidden="true" />
           </span>
           <span className="row-main">
-            <span className="row-title">Winners revealed at the ceremony</span>
-            <span className="row-sub">
-              {view.phase === 'live' ? 'The ceremony is live · Follow along' : 'Open Prizes'}
-            </span>
+            {noCeremony(view) ? (
+              <>
+                <span className="row-title">No nominees this time</span>
+                <span className="row-sub">So no ceremony · Open Prizes</span>
+              </>
+            ) : (
+              <>
+                <span className="row-title">Winners revealed at the ceremony</span>
+                <span className="row-sub">
+                  {view.phase === 'live' ? 'The ceremony is live · Follow along' : 'Open Prizes'}
+                </span>
+              </>
+            )}
           </span>
           <ChevronRight className="row-chevron" size={16} aria-hidden="true" />
         </Link>

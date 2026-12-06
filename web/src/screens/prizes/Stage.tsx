@@ -28,6 +28,7 @@ import { errorMessage } from '../../api/client';
 import { ceremonyApi, ceremonyChanged } from '../../api/ceremony';
 import { prizesApi } from '../../api/prizes';
 import { cx } from '../../components/ui';
+import { useNow } from '../../session';
 import {
   STAGES,
   announcement,
@@ -35,6 +36,7 @@ import {
   canGoBack,
   hostAction,
   drumLine,
+  noCeremonyComing,
   nomineeLine,
   presenterNextLabel,
   votesText,
@@ -236,6 +238,7 @@ export function Stage({
   exit?: ReactNode;
   waiting?: ReactNode;
 }) {
+  const now = useNow();
   const live = view.status === 'live';
   const cat = live ? view.category : null;
   return (
@@ -274,6 +277,12 @@ export function Stage({
               <Trophy className="cer-tv-rest-icon" aria-hidden="true" />
               <h1 className="cer-tv-rest-title">No awards to present</h1>
               <p className="cer-tv-rest-sub">Nobody added a nominee. Next year, then.</p>
+            </>
+          ) : noCeremonyComing(view, now) ? (
+            <>
+              <Trophy className="cer-tv-rest-icon" aria-hidden="true" />
+              <h1 className="cer-tv-rest-title">No nominees this time, so no ceremony</h1>
+              <p className="cer-tv-rest-sub">Voting has closed, and nobody added a nominee.</p>
             </>
           ) : (
             <>

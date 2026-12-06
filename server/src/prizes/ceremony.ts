@@ -246,7 +246,8 @@ function announceStart(s: Services, trip: TripRow, host: UserRow): void {
 function announceDone(s: Services, trip: TripRow): void {
   const year = yearOf(trip);
   const results: PrizeResult[] = loadResults(s, trip.id, null);
-  const awards = results.filter((r) => r.rows.length > 0).length;
+  // Only categories with a winner, as on the past-trip card: "No votes" isn't an award.
+  const awards = results.filter((r) => r.winners.length > 0).length;
   postSystemSafely(
     s,
     { type: 'prizes_done', tripId: trip.id, year, awards },

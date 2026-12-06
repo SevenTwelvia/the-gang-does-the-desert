@@ -385,6 +385,8 @@ export interface PrizeResult {
   emoji: string;
   loser: boolean;
   crown: boolean;
+  /** What the category takes ('media': a Photo of the Trip, which Best of marks). */
+  kinds: CategoryKinds;
   /** Co-winners when tied; empty with no votes or no nominees. */
   winners: PrizeNominee[];
   /** Each nominee's votes and who cast them, most first. */
@@ -512,6 +514,8 @@ export interface HomePrizes {
   /** Done: winners for the strip (Home after the trip). */
   results: PrizeResult[] | null;
   ceremonyAt: number | null;
+  /** Voting closed with no nominees: no ceremony is coming ("No nominees this time"). */
+  nothingToReveal: boolean;
 }
 
 /** Search: a nominee or piece of evidence (write-in names, "for" lines, reasons). */

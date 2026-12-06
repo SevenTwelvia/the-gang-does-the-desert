@@ -17,6 +17,7 @@ import {
   initialYear,
   leaderSummary,
   leaderboardRows,
+  noCeremonyComing,
   nomineeLine,
   presenterNextLabel,
   reignLabel,
@@ -95,6 +96,7 @@ function result(over: Partial<PrizeResult> = {}): PrizeResult {
     name: 'Best Camp Addition',
     emoji: '🏕️',
     loser: false,
+    kinds: 'any',
     crown: false,
     winners: [nominee()],
     rows: [{ nominee: nominee(), votes: 7, voters: [] }],
@@ -104,6 +106,22 @@ function result(over: Partial<PrizeResult> = {}): PrizeResult {
     ...over,
   };
 }
+
+describe('a ceremony with nothing to reveal', () => {
+  const none = { status: 'none' as const, closesAt: 1_000 };
+
+  it('never comes once voting closed with no nominees', () => {
+    expect(noCeremonyComing(view({ ...none, awards: 0 }), 1_000)).toBe(true);
+  });
+
+  it('is still to come before the close, or with a nominee, or once started', () => {
+    expect(noCeremonyComing(view({ ...none, awards: 0 }), 999)).toBe(false);
+    expect(noCeremonyComing(view({ ...none, awards: 2 }), 5_000)).toBe(false);
+    expect(noCeremonyComing(view({ status: 'live', closesAt: 1_000, awards: 0 }), 5_000)).toBe(
+      false,
+    );
+  });
+});
 
 describe('the host’s button', () => {
   it('walks drum, winner, ballots, then the next award', () => {

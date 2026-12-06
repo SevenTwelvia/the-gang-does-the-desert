@@ -11,7 +11,19 @@ import {
   type CategoryKinds,
   type PrizeCategorySummary,
   type PrizeNominee,
+  type PrizePhase,
 } from '@dg/shared/client';
+
+/**
+ * Voting closed and no category got a nominee: nothing to reveal, so no ceremony is coming
+ * (requirements §12). The phase stays 'closed' for good; a later close time opens voting again.
+ */
+export function noCeremony(v: {
+  phase: PrizePhase;
+  categories: ReadonlyArray<Pick<PrizeCategorySummary, 'nomineeCount'>>;
+}): boolean {
+  return v.phase === 'closed' && v.categories.every((c) => c.nomineeCount === 0);
+}
 
 /** "10 PM", "10:30 PM" at camp; `minutes` always shows them ("10:00 PM"). */
 export function campClock(ms: number, timeZone: string, minutes = false): string {

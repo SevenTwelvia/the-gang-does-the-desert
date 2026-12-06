@@ -1,7 +1,8 @@
 // Prizes on Home (mockups Home-During, Home-After, Desktop-Home): during the trip the "Vote · 3
 // left · 1 skipped · closes Sat 10 PM" quick action (people going, voting open) and "The ceremony
 // is live · Follow along"; after it, the winners strip ("2028 winners · Ceremony Sat, Jan 29 ·
-// ballots revealed", each opening the Hall of Fame), or "Winners revealed at the ceremony".
+// ballots revealed", each opening the Hall of Fame), or "Winners revealed at the ceremony" (or,
+// when voting closed with no nominees, that there's no ceremony).
 
 import { Link } from 'react-router';
 import { ChevronRight, PartyPopper, Trophy, Vote } from 'lucide-react';
@@ -67,6 +68,18 @@ export function HomeWinners({
   const hall = withTrip('/prizes/hall', prizes.tripId);
   if (prizes.phase !== 'done' || !prizes.results) {
     const closed = prizes.phase === 'closed';
+    if (closed && prizes.nothingToReveal) {
+      return (
+        <Link to={withTrip('/prizes', prizes.tripId)} className="card pzx-home-wait">
+          <Trophy size={20} aria-hidden="true" className="accent" />
+          <span className="row-main">
+            <strong>No nominees this time, so no ceremony</strong>
+            <span className="footnote muted">Voting has closed, and nobody added a nominee.</span>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" className="muted" />
+        </Link>
+      );
+    }
     return (
       <Link to={withTrip('/prizes', prizes.tripId)} className="card pzx-home-wait">
         <Trophy size={20} aria-hidden="true" className="accent" />

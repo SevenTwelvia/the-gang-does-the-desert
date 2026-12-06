@@ -27,7 +27,7 @@ import {
   useTripParam,
   withTrip,
 } from './parts';
-import { campDay, closeLabel, progressSegments, progressText } from './text';
+import { campDay, closeLabel, noCeremony, progressSegments, progressText } from './text';
 import { CategoryPanel } from './Vote';
 
 /**
@@ -140,7 +140,9 @@ function BallotHero({ view }: { view: PrizesView }) {
     tag = 'No pressure. Some pressure.';
   } else if (view.phase === 'closed') {
     line = `Voting closed ${closeLabel(view.closesAt, tz)}`;
-    tag = 'Results stay secret until the ceremony.';
+    tag = noCeremony(view)
+      ? 'No nominees this time, so no ceremony.'
+      : 'Results stay secret until the ceremony.';
   } else if (view.phase === 'live') {
     line = 'The ceremony is live';
     tag = 'Drumroll, please.';
@@ -221,7 +223,9 @@ function BallotBody({
                 ? 'Secret until the ceremony. Change votes until close.'
                 : 'Secret until the ceremony.'
               : view.phase === 'closed'
-                ? 'Voting has closed. Results at the ceremony.'
+                ? noCeremony(view)
+                  ? 'Voting has closed. Nobody added a nominee, so there’s nothing to reveal.'
+                  : 'Voting has closed. Results at the ceremony.'
                 : view.phase === 'live'
                   ? 'The winners show here once the ceremony ends.'
                   : 'Tap one for its ballots.'}

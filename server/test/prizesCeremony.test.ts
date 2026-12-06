@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CeremonyView, ChatState, HallOfFame, PersonProfile, PrizesView } from '@dg/shared';
+import type {
+  CeremonyView,
+  ChatState,
+  HallOfFame,
+  HomeData,
+  PersonProfile,
+  PrizesView,
+} from '@dg/shared';
+import { awardsCount } from '../src/trips/repo';
 import { createTrip, going } from './moneyKit';
 import type { Client } from './helpers';
 import {
@@ -546,6 +554,32 @@ describe('after the ceremony', () => {
     // Nothing in an alert named a winner before the end.
     expect(JSON.stringify(prizeAlerts(g.t, g.id.theo, 'prize_ceremony'))).not.toContain('Jess');
   });
+  it('counts only categories with a winner in "The winners are in"', async () => {
+    g = await prizeGang();
+    const king = await addCategory(g.owner, g.trip.id, { name: 'Drunk King', emoji: '👑' });
+    const funny = await addCategory(g.owner, g.trip.id);
+    const chef = await addCategory(g.owner, g.trip.id, { name: 'Camp Chef', emoji: '🌮' });
+    openVoting(g);
+    const dusty = await nominate(g.mari, king, { kind: 'person', userIds: [g.id.owner] });
+    // Funniest has a nominee but only a skip; Camp Chef has a nominee and no ballots at all.
+    await nominate(g.owner, funny, { kind: 'person', userIds: [g.id.mari] });
+    await nominate(g.owner, chef, { kind: 'person', userIds: [g.jessId] });
+    await ok(vote(g.mari, king, { nomineeId: dusty.id }));
+    await ok(vote(g.jess, funny, { skip: true }));
+    setClock(g.t, CLOSES + 60_000);
+    await ok(g.owner.post<PrizesView>(`${base()}/reveal`));
+
+    expect(prizePosts().find((p) => p.type === 'prizes_done')).toMatchObject({
+      year: 2027,
+      awards: 1,
+    });
+    expect(awardsCount(g.t.db, g.trip.id)).toBe(1);
+    const body = g.t.db
+      .prepare(`SELECT body FROM messages WHERE data LIKE '%prizes_done%'`)
+      .get() as { body: string };
+    expect(body.body).toContain('1 award');
+    expect(body.body).not.toContain('3 awards');
+  });
 });
 
 describe('a trip that closed with no nominees', () => {
@@ -567,6 +601,9 @@ describe('a trip that closed with no nominees', () => {
     expect(
       (await ok(g.owner.get<CeremonyView>(`/api/prizes/ceremony?trip=${next.id}`))).canHost,
     ).toBe(false);
+    // Home says no ceremony is coming.
+    const home = await ok(g.mari.get<HomeData>('/api/home'));
+    expect(home.prizes).toMatchObject({ tripId: next.id, phase: 'closed', nothingToReveal: true });
 
     const url = `/api/prizes/trips/${next.id}`;
     const posts = prizePosts().length;

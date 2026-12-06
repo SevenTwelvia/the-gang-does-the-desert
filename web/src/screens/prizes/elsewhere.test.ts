@@ -68,6 +68,7 @@ function result(
     name,
     emoji: '🏕️',
     loser: false,
+    kinds: 'any',
     crown: false,
     winners,
     rows: winners.map((n) => ({ nominee: n, votes: 7, voters: [] })),
@@ -162,29 +163,18 @@ describe('Best of’s award chips', () => {
       },
     });
   const results = [
-    result('Camp Chef', [nominee([MIKE])]),
-    result('Best Moment', [photo('m-moment')]),
-    result('Photo of the Trip', [photo('m-stars'), photo('m-moment')]),
-    result('Worst Photo', [photo('m-blur')], { loser: true }),
+    result('Camp Chef', [nominee([MIKE])], { kinds: 'people' }),
+    result('Best Moment', [photo('m-moment')], { kinds: 'any' }),
+    result('Photo of the Trip', [photo('m-stars'), photo('m-moment')], { kinds: 'media' }),
+    result('Worst Photo', [photo('m-blur')], { loser: true, kinds: 'media' }),
   ];
 
-  it('marks photos that won a photo category, by media id', () => {
-    const kinds = new Map([
-      ['Camp Chef', 'people' as const],
-      ['Best Moment', 'any' as const],
-      ['Photo of the Trip', 'media' as const],
-      ['Worst Photo', 'media' as const],
-    ]);
-    expect([...photoAwards(results, kinds)]).toEqual([
+  it('marks photos that won a photos-only category, by media id, never a loser award', () => {
+    // Best Moment (anything) went to a photo, but only Photo of the Trip's winners wear a chip,
+    // on Home and Past trip alike.
+    expect([...photoAwards(results)]).toEqual([
       ['m-stars', 'Photo of the Trip'],
       ['m-moment', 'Photo of the Trip'],
-    ]);
-  });
-
-  it('takes any photo winner when the kinds aren’t known (Home), never a loser award', () => {
-    expect([...photoAwards(results)]).toEqual([
-      ['m-moment', 'Best Moment'],
-      ['m-stars', 'Photo of the Trip'],
     ]);
     expect(photoAwards(null).size).toBe(0);
   });

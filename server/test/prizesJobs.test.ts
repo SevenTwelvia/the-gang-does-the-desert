@@ -205,6 +205,18 @@ describe('prize reminders', () => {
     expect(posts().map((p) => p.type)).toEqual(['prizes_closed']);
   });
 
+  it('closes now when "Close voting now" sends a time before now, and says so in its answer', async () => {
+    await withCategories();
+    // The web sends a time it knows is past (just after voting opened), whatever its own clock.
+    const now = pt(1, 29, 14, 7);
+    setClock(g.t, now);
+    const opensAt = (await ok(g.owner.get<PrizesView>(`/api/prizes?trip=${g.trip.id}`))).opensAt;
+    const v = await ok(
+      g.owner.put<PrizesView>(`/api/prizes/trips/${g.trip.id}/close`, { closesAt: opensAt + 1 }),
+    );
+    expect(v).toMatchObject({ phase: 'closed', closesAt: now, closeMoved: true });
+  });
+
   it('makes no closing post when voting closes on the first day (a 1- or 2-day trip)', async () => {
     await withCategories();
     // Both copy Golden Hour's list. Sat, Mar 6 – Sun, Mar 7 closes Sat 10 PM; Thu, Mar 11

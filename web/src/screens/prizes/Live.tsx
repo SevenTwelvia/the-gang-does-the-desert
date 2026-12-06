@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, Drum, PartyPopper, Trophy, Tv, X } from 'lucide-
 import { isApiError } from '../../api/client';
 import { useCeremony } from '../../api/ceremony';
 import { Button, cx } from '../../components/ui';
+import { useNow } from '../../session';
 import { useRefetchAt } from '../../lib/refetchAt';
 import type { CeremonyView } from '@dg/shared/client';
 import {
@@ -17,6 +18,7 @@ import {
   ballotsText,
   canGoBack,
   drumLine,
+  noCeremonyComing,
   nomineeLine,
   votesText,
   winnersTitle,
@@ -79,6 +81,7 @@ export function Live() {
 function LiveBody({ view, asked }: { view: CeremonyView; asked?: string }) {
   const moves = useCeremonyMoves(view, asked);
   const [tv, setTv] = useState(false);
+  const now = useNow();
   const trip = view.trip.id;
   const tvRow = view.canHost ? (
     <>
@@ -106,6 +109,19 @@ function LiveBody({ view, asked }: { view: CeremonyView; asked?: string }) {
           <Trophy aria-hidden="true" />
           Open the Hall of Fame
         </Link>
+        <Link to={withTrip('/prizes', asked)} className="cer-link">
+          Back to Prizes
+        </Link>
+      </div>
+    );
+  }
+
+  if (noCeremonyComing(view, now)) {
+    return (
+      <div className="cer-live-rest">
+        <Trophy className="cer-live-rest-icon" aria-hidden="true" />
+        <h1 className="cer-live-rest-title">No nominees this time, so no ceremony</h1>
+        <p className="cer-muted">Voting has closed, and nobody added a nominee.</p>
         <Link to={withTrip('/prizes', asked)} className="cer-link">
           Back to Prizes
         </Link>

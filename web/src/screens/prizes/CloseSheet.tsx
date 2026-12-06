@@ -7,7 +7,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { defaultVotingClose, latestVotingClose, type PrizesView } from '@dg/shared/client';
 import { errorMessage } from '../../api/client';
 import { prizesApi, viewChanged } from '../../api/prizes';
-import { serverNow } from '../../api/queries';
 import { useNow } from '../../session';
 import { Sheet } from '../../components/Sheet';
 import { Button, FormError } from '../../components/ui';
@@ -146,7 +145,9 @@ function CloseForm({
           variant="secondary"
           busy={busy === 'now'}
           disabled={busy !== null}
-          onClick={() => void send(serverNow(), 'now')}
+          // A time certainly past (just after voting opened), not this device's guess at now: the
+          // server closes voting at its own clock, so a skewed phone can't leave it open.
+          onClick={() => void send(view.opensAt + 1, 'now')}
         >
           Close voting now
         </Button>

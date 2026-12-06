@@ -18,6 +18,17 @@ import {
 
 export type CeremonyStage = CeremonyView['stage'];
 
+/**
+ * Voting has closed with no nominee anywhere: nothing to reveal, so the ceremony never starts
+ * (requirements §12). Before the close it's still to come: nominees can still be added.
+ */
+export function noCeremonyComing(
+  v: Pick<CeremonyView, 'status' | 'awards' | 'closesAt'>,
+  now: number,
+): boolean {
+  return v.status === 'none' && v.awards === 0 && now >= v.closesAt;
+}
+
 /** What the host's main button says and does at this step. */
 export function hostAction(v: Pick<CeremonyView, 'stage' | 'last' | 'category'>): {
   label: string;

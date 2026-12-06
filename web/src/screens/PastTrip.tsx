@@ -224,10 +224,7 @@ function TripBestOf({ trip, prizes }: { trip: Trip; prizes: PrizesView | undefin
   const items = best.data ?? [];
   const year = tripYear(trip);
   // The photo that won Photo of the Trip wears it (Past-Trip mockup).
-  const awards = photoAwards(
-    prizes?.results,
-    new Map(prizes?.categories.map((c) => [c.id, c.kinds])),
-  );
+  const awards = photoAwards(prizes?.results);
   const mediaLink = `/media?trip=${encodeURIComponent(trip.id)}`;
   if (!items.length) {
     if (best.isPending) return null;

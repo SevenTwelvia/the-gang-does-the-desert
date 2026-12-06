@@ -322,6 +322,14 @@ describe('results', () => {
       ['Quote of the Trip', '“Who packed the hot sauce”'],
       ['Camp Chef', 'Co-winners · a tie'],
     ]);
+    // Each result says what its category takes, so Best of marks only a Photo of the Trip.
+    expect((await view(g.mari)).results!.map((r) => r.kinds)).toEqual([
+      'any',
+      'any',
+      'media',
+      'message',
+      'any',
+    ]);
   });
 
   it('counts and marks a loser award a person won on the leaderboard', async () => {

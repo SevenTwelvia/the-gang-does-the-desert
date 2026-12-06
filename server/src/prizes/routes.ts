@@ -482,9 +482,10 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     // A time in the past, picked or the default ("Back to 10 PM the night before" once that's
     // gone by): once voting has closed it changes nothing (no change log, no second "Voting
     // closed" post); while voting is open, voting closes now.
-    if (next <= s.now()) {
+    // The request's own clock throughout, so the answer (built with it) shows voting closed.
+    if (next <= pt.now) {
       if (pt.now >= pt.closesAt) return view(v, trip);
-      next = Math.min(s.now(), pt.latest);
+      next = Math.min(pt.now, pt.latest);
     }
     const stored = next === pt.defaultClose ? null : next;
     const now = s.now();
