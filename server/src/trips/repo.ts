@@ -1,5 +1,6 @@
 import {
   GUEST_CHAT_DAYS_AFTER,
+  REMINDER_HOURS,
   accentFrom,
   addDays,
   daysBetween,
@@ -13,6 +14,7 @@ import {
   type TripRsvps,
   type TripSummary,
   type GuestWindow,
+  zonedParts,
   zonedTime,
 } from '@dg/shared';
 import type { DB } from '../db';
@@ -44,6 +46,16 @@ export interface TripRow {
 
 export function tz(row: Pick<TripRow, 'time_zone'>): string {
   return row.time_zone ?? DEFAULT_TIME_ZONE;
+}
+
+/**
+ * Whether it's daytime at camp (9 AM to 9 PM, requirements §12): money reminders and nudges and
+ * the Desert Olympics opening alert wait for it. A reminder skipped at night isn't marked sent,
+ * so it goes out in the morning.
+ */
+export function daytimeAt(trip: Pick<TripRow, 'time_zone'>, now: number): boolean {
+  const { hour } = zonedParts(now, tz(trip));
+  return hour >= REMINDER_HOURS.from && hour < REMINDER_HOURS.until;
 }
 
 export function dates(row: TripRow) {
@@ -185,6 +197,28 @@ export function goingCount(db: DB, tripId: string): number {
   ).n;
 }
 
+/**
+ * The trip's awards so far: Desert Olympics categories the ceremony has revealed (every one once
+ * it's done) that have a winner, the way the results tally them (a vote for one of the
+ * category's nominees). "No nominees" and "No votes" categories aren't awards. Worked out here
+ * rather than from the Prizes repo, which imports this one.
+ */
+export function awardsCount(db: DB, tripId: string): number {
+  return (
+    db
+      .prepare(
+        `SELECT count(*) AS n FROM prize_categories c
+         JOIN prize_ceremonies pc ON pc.trip_id = c.trip_id
+         WHERE c.trip_id = ?
+           AND (pc.status = 'done' OR c.id IN (SELECT value FROM json_each(
+             CASE WHEN json_valid(pc.revealed) THEN pc.revealed ELSE '[]' END)))
+           AND EXISTS (SELECT 1 FROM prize_votes v JOIN prize_nominees n ON n.id = v.nominee_id
+             WHERE v.category_id = c.id AND n.category_id = c.id)`,
+      )
+      .get(tripId) as { n: number }
+  ).n;
+}
+
 export function rsvps(db: DB, trip: TripRow, viewer: UserRow, now: number): TripRsvps {
   const rows = db
     .prepare(
@@ -265,6 +299,7 @@ export function toSummary(db: DB, row: TripRow, now: number): TripSummary {
     status: tripStatus(dates(row), now),
     cover: coverOf(db, row),
     goingCount: goingCount(db, row.id),
+    awardsCount: awardsCount(db, row.id),
   };
 }
 

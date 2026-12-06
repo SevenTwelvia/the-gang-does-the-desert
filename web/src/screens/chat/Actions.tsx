@@ -13,12 +13,14 @@ import {
   Copy,
   ImagePlus,
   MessagesSquare,
+  Paperclip,
   Pencil,
   Pin,
   PinOff,
   Plus,
   Reply,
   ShieldX,
+  Trophy,
   Undo2,
   X,
 } from 'lucide-react';
@@ -34,6 +36,7 @@ import { Sheet } from '../../components/Sheet';
 import { Row, RowButton, Spinner, cx } from '../../components/ui';
 import { plural } from '../../lib/format';
 import { useToast } from '../../session';
+import { usePrizeOffer } from '../prizes/TargetSheet';
 import { QUICK_NAMES } from './emojiData';
 import { messageSummary, timeText } from './layout';
 import { useChatUi } from './ui';
@@ -51,10 +54,15 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
     fn();
   };
   const canThread = ui.canPost && live && !ui.inThread && !m.threadId && m.kind !== 'system';
-  const transcript = mine && m.voice?.transcript.status === 'done';
+  // A voice note used in Prizes keeps its transcript (canUnsend is false while it's used).
+  const transcript = mine && m.canUnsend && m.voice?.transcript.status === 'done';
   // The writer's photos and videos that aren't in Media yet.
   const toMedia =
     mine && live && m.kind === 'media' && m.attachments.some((a) => a.mediaId === null);
+  // Prizes: messages with words (text or a voice note's transcript), while voting is open and
+  // the viewer is going; the server says which categories and nominees.
+  const worded = !!m.text.trim() || m.voice?.transcript.status === 'done';
+  const prize = usePrizeOffer(live && worded && m.kind !== 'system' ? { messageId: m.id } : null);
 
   return (
     <Sheet open onClose={onClose} title="Message" closeLabel="Close">
@@ -162,6 +170,26 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
               onClick={then(() => {
                 void ui.actions.remove(m).then((r) => r && ui.markUndoable(m.id));
               })}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {prize.nominate || prize.evidence ? (
+        <div className="list">
+          {prize.nominate ? (
+            <RowButton
+              icon={icon(Trophy)}
+              title={prize.nominate}
+              sub="Sends it to Prizes"
+              onClick={then(() => ui.openPrize(m, 'nominate'))}
+            />
+          ) : null}
+          {prize.evidence ? (
+            <RowButton
+              icon={icon(Paperclip)}
+              title="Use as prize evidence"
+              onClick={then(() => ui.openPrize(m, 'evidence'))}
             />
           ) : null}
         </div>

@@ -406,6 +406,7 @@ export function PastTripCard({ trip }: { trip: TripSummary }) {
         </strong>
         <span className="row-sub">
           Past trip · {shortRange(trip.startDate, trip.endDate)} · {trip.goingCount} went
+          {trip.awardsCount ? ` · ${plural(trip.awardsCount, 'award')}` : ''}
         </span>
       </span>
       <ChevronRight size={18} aria-hidden="true" className="row-chevron" />

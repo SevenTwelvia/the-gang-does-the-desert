@@ -15,6 +15,7 @@ import type { DB } from '../db';
 import type { Services } from '../services';
 import { canEditTrip, getTrip, toLite, tz, type TripRow } from '../trips/repo';
 import type { UserRow } from '../users/repo';
+import { mediaPrizeUses } from '../prizes/access';
 import {
   canManage,
   canSeeInTrash,
@@ -258,6 +259,8 @@ export function chatOriginal(
 export function inUseOf(db: DB, id: string): string[] {
   const out: string[] = [];
   if (db.prepare('SELECT 1 FROM trips WHERE cover_media_id = ?').get(id)) out.push('Trip cover');
+  // "Prize nominee" / "Prize evidence" (requirements §4: remove it there before deleting).
+  out.push(...mediaPrizeUses(db, id));
   return out;
 }
 
@@ -565,7 +568,17 @@ export function eraseMediaItems(s: Services, ids: string[]): Set<string> {
           'UPDATE trips SET cover_media_id = NULL, cover_file_id = NULL, accent = NULL WHERE id = ?',
         ).run(t.id);
       }
-      db.prepare('DELETE FROM media_items WHERE id = ?').run(id);
+      if (mediaPrizeUses(db, id).length) {
+        // A nominee or evidence in Prizes points at it (only a chat item whose message an admin
+        // removed gets here): the row stays as a trace ("Photo unavailable"), its files and
+        // what described it (caption, file name, hash, colour) go.
+        db.prepare(
+          `UPDATE media_items SET original_file_id = NULL, caption = '', original_name = '',
+             sha256 = NULL, accent = NULL, deleted_at = coalesce(deleted_at, ?) WHERE id = ?`,
+        ).run(s.now(), id);
+      } else {
+        db.prepare('DELETE FROM media_items WHERE id = ?').run(id);
+      }
       const own = new Set([...owned, ...renditions].map((f) => f.file_id));
       if (row.source === 'upload' && row.original_file_id) own.add(row.original_file_id);
       // A file another item (or the chat) still shows stays.

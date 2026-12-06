@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { shortRange, tripDates, weekdayShort, type Trip } from '@dg/shared/client';
+import { shortRange, tripDates, weekdayShort, type PrizesView, type Trip } from '@dg/shared/client';
 import { CircleCheck, Download, History, Images, Pencil } from 'lucide-react';
 import { errorMessage } from '../api/client';
 import { useBestOf } from '../api/media';
+import { usePrizes } from '../api/prizes';
 import { useMoney, useTrip, useWeather } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
 import { MediaTileLink, tileLabel } from './media/Tile';
+import { TripWinners, awardsCount } from './PastTripWinners';
 import { bestOfList } from './media/timeline';
+import { photoAwards } from './prizes/elsewhere';
 import { cantConfirm, didntArrive } from './money/HomeCard';
 import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/parts';
 import {
@@ -22,7 +25,7 @@ import {
   weatherLine,
 } from './trip/parts';
 
-type Tab = 'people' | 'weather' | 'money';
+type Tab = 'people' | 'winners' | 'weather' | 'money';
 
 function TripWeather({ trip }: { trip: Trip }) {
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
@@ -215,11 +218,13 @@ function TripMoneyTab({ trip }: { trip: Trip }) {
 const STRIP_MAX = 6;
 
 /** The trip's Best of (Past-Trip mockup), and the way into its Media. */
-function TripBestOf({ trip }: { trip: Trip }) {
+function TripBestOf({ trip, prizes }: { trip: Trip; prizes: PrizesView | undefined }) {
   const best = useBestOf(trip.id);
   const location = useLocation();
   const items = best.data ?? [];
   const year = tripYear(trip);
+  // The photo that won Photo of the Trip wears it (Past-Trip mockup).
+  const awards = photoAwards(prizes?.results);
   const mediaLink = `/media?trip=${encodeURIComponent(trip.id)}`;
   if (!items.length) {
     if (best.isPending) return null;
@@ -248,15 +253,22 @@ function TripBestOf({ trip }: { trip: Trip }) {
         </Link>
       </div>
       <div className="past-best-row">
-        {items.slice(0, STRIP_MAX).map((t, i) => (
-          <MediaTileLink
-            key={t.id}
-            tile={t}
-            state={list}
-            className={i === 0 ? 'best-tile-wide' : 'best-tile'}
-            label={tileLabel(t, { favoritesCount: true })}
-          />
-        ))}
+        {items.slice(0, STRIP_MAX).map((t, i) => {
+          const award = awards.get(t.id);
+          return (
+            <MediaTileLink
+              key={t.id}
+              tile={t}
+              state={list}
+              className={i === 0 ? 'best-tile-wide' : 'best-tile'}
+              award={award}
+              label={tileLabel(t, {
+                favoritesCount: true,
+                award: award ? `${award} ${year}` : undefined,
+              })}
+            />
+          );
+        })}
       </div>
       {items.length > STRIP_MAX ? (
         <Link
@@ -297,6 +309,8 @@ function TripPage({ trip }: { trip: Trip }) {
   const [tab, setTab] = useState<Tab>('people');
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
   const pools = useMoney(trip.id).data?.totals;
+  const prizes = usePrizes(trip.id).data;
+  const awards = awardsCount(prizes);
   const highs = weather.data?.days.map((d) => d.high).filter((n): n is number => n !== null) ?? [];
   const past = trip.status === 'past';
   return (
@@ -327,6 +341,12 @@ function TripPage({ trip }: { trip: Trip }) {
             <dt>days</dt>
             <dd>{trip.dayCount}</dd>
           </div>
+          {awards ? (
+            <div>
+              <dt>{awards === 1 ? 'award' : 'awards'}</dt>
+              <dd>{awards}</dd>
+            </div>
+          ) : null}
           {pools?.poolCount ? (
             <div>
               <dt>{plural(pools.poolCount, 'pool')}</dt>
@@ -348,6 +368,9 @@ function TripPage({ trip }: { trip: Trip }) {
           value={tab}
           options={[
             { value: 'people', label: past ? 'Who went' : 'Who’s going' },
+            ...(prizes && prizes.phase !== 'none'
+              ? [{ value: 'winners' as const, label: 'Winners' }]
+              : []),
             { value: 'weather', label: 'Weather' },
             { value: 'money', label: 'Money' },
           ]}
@@ -355,10 +378,11 @@ function TripPage({ trip }: { trip: Trip }) {
         />
         {tab === 'people' ? (
           <>
-            <TripBestOf trip={trip} />
+            <TripBestOf trip={trip} prizes={prizes} />
             <WhoWent trip={trip} />
           </>
         ) : null}
+        {tab === 'winners' && prizes ? <TripWinners view={prizes} /> : null}
         {tab === 'weather' ? <TripWeather trip={trip} /> : null}
         {tab === 'money' ? <TripMoneyTab trip={trip} /> : null}
         {trip.offRamp ? (
@@ -371,7 +395,7 @@ function TripPage({ trip }: { trip: Trip }) {
           </div>
         ) : null}
         <p className="footnote muted center">
-          Winners and Desert Wrapped show here once those parts of the app arrive.
+          Desert Wrapped shows here once that part of the app arrives.
         </p>
         {trip.organizers.length ? (
           <div className="cluster footnote muted">

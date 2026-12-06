@@ -9,6 +9,7 @@ import type { UserRow } from '../users/repo';
 import { chatViewer, visibleSql, type Viewer } from './access';
 import { toMessages, type MessageRow } from './repo';
 import { searchMedia } from '../media/search';
+import { searchPrizes } from '../prizes/search';
 
 /** Results per kind (requirements §12: newest first, up to 50 per kind). */
 const MAX = 50;
@@ -103,7 +104,7 @@ function searchPeople(s: Services, words: string[]): SearchResults['people'] {
 /**
  * App-wide search (requirements §4): chat (text, transcripts, GIF titles, polls, automatic
  * posts), pools on trips the person can see, people, and Media (captions, hashtags, people
- * tagged). Prizes join later.
+ * tagged) and Prizes (write-in names, "for" lines and reasons).
  */
 export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
   app.get('/api/search', async (req): Promise<SearchResults> => {
@@ -111,8 +112,9 @@ export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
     const { q, kind } = parse(searchQuerySchema, req.query);
     const words = searchWords(q);
     // Only symbols (`"*"`, `(`): there's nothing to look for.
-    if (!words.length) return { query: q, chat: [], pools: [], people: [], media: [] };
-    const want = (k: 'chat' | 'money' | 'people' | 'media') => kind === 'all' || kind === k;
+    if (!words.length) return { query: q, chat: [], pools: [], people: [], media: [], prizes: [] };
+    const want = (k: 'chat' | 'money' | 'people' | 'media' | 'prizes') =>
+      kind === 'all' || kind === k;
     return {
       query: q,
       chat: want('chat') ? searchChat(s, v, words) : [],
@@ -120,6 +122,8 @@ export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
       people: want('people') ? searchPeople(s, words) : [],
       // The chat's viewer is also Media's (same fields: guests' trips in tripIds).
       media: want('media') ? searchMedia(s, v, words) : [],
+      // Write-in names, "for" lines and reasons on trips the searcher can see.
+      prizes: want('prizes') ? searchPrizes(s, v, words) : [],
     };
   });
 }

@@ -10,7 +10,23 @@ import {
 } from './support/chatExtras';
 import { exifJpeg, makeVideo, uploadApi } from './support/mediaExtras';
 import { newPool, payApi, pngBytes, rsvp, uploadReceipt } from './support/money';
+import { openActions } from './support/chat';
 import { Cast, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
+import {
+  addCategory,
+  addEvidence,
+  categoryView,
+  ceremonyStep,
+  ceremonyView,
+  closeVoting,
+  nominate,
+  openOrganizerTools,
+  prizesView,
+  startCeremony,
+  tvCode,
+  vote,
+} from './support/prizes';
+import { openSheet, suggestApi } from './support/prizesExtras';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
 // Layout checks on one install with an owner and one member.
@@ -665,4 +681,356 @@ test('dark mode on a desktop screen', async () => {
   await expect(gifs.getByRole('group', { name: 'Trending GIFs' })).toBeVisible();
   expect(await sheetOverflow(gifs), 'the GIF picker').toBeLessThanOrEqual(1);
   await isDark('the GIF picker', gifs);
+});
+
+// ---- Prizes (design/briefs/PRIZES-BUILD.md): every screen and sheet, on a phone at the largest
+// text size, on a desktop, and on a dark desktop. They run last: they move Golden Hour from
+// before voting, through voting, to the ceremony and the Hall of Fame. ----
+
+interface Viewer {
+  name: string;
+  page: Page;
+  dark: boolean;
+}
+
+let prizeViewers: Viewer[] | null = null;
+const prizeCats: Record<string, string> = {};
+let writeInId: string;
+
+/** The owner's phone at the largest text, a desktop and a dark desktop (made once). */
+async function viewers(): Promise<Viewer[]> {
+  if (prizeViewers) return prizeViewers;
+  await owner.context.addInitScript(largestText);
+  const desk = await cast.add('prizes desktop', {
+    viewport: { width: 1440, height: 900 },
+    signedInLike: owner,
+  });
+  const dark = await cast.add('prizes dark desktop', {
+    viewport: { width: 1280, height: 800 },
+    colorScheme: 'dark',
+    signedInLike: owner,
+  });
+  prizeViewers = [
+    { name: 'phone', page: owner.page, dark: false },
+    { name: 'desktop', page: desk.page, dark: false },
+    { name: 'dark desktop', page: dark.page, dark: true },
+  ];
+  return prizeViewers;
+}
+
+/** Background darkness problems: what's not opaque and dark (average channel under 60). */
+async function notDark(what: string, element: Locator): Promise<string[]> {
+  const background = await element.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const [r = 255, g = 255, b = 255, alpha = 1] = background.match(/[\d.]+/g)?.map(Number) ?? [];
+  return alpha === 1 && (r + g + b) / 3 < 60 ? [] : [`${what}: background ${background}`];
+}
+
+/** Checks one Prizes screen or sheet for a viewer; answers what's wrong. */
+async function prizeProblems(v: Viewer, what: string, sheet?: Locator): Promise<string[]> {
+  const found: string[] = [];
+  const overflow = Math.max(await sidewaysOverflow(v.page), sheet ? await sheetOverflow(sheet) : 0);
+  if (overflow > 1) found.push(`${v.name}, ${what}: ${overflow}px too wide`);
+  if (v.dark) {
+    found.push(...(await notDark(`${v.name}, ${what}`, v.page.locator('body'))));
+    if (sheet) found.push(...(await notDark(`${v.name}, ${what} (sheet)`, sheet)));
+  }
+  return found;
+}
+
+/** Opens a sheet with `opener`, checks it, and closes it with Escape. */
+async function prizeSheet(
+  v: Viewer,
+  what: string,
+  opener: () => Promise<void>,
+  ready?: (sheet: Locator) => Promise<void>,
+): Promise<string[]> {
+  await opener();
+  const sheet = openSheet(v.page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.spinner')).toHaveCount(0);
+  if (ready) await ready(sheet);
+  const found = await prizeProblems(v, what, sheet);
+  await v.page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  return found;
+}
+
+test('Prizes before voting: the category list, suggestions and organizer tools fit', async () => {
+  test.setTimeout(120_000);
+  const { page } = owner;
+  for (const c of [
+    {
+      name: 'Best Camp Addition',
+      emoji: '🏕️',
+      description: 'The thing that made camp better: a build, a gadget, a hammock tower, a hot tub',
+    },
+    { name: 'Photo of the Trip', emoji: '📸', kinds: 'media' as const },
+    { name: 'Quote of the Trip', emoji: '💬', kinds: 'message' as const },
+    { name: 'Drunk King', emoji: '👑', kinds: 'people' as const, crown: true },
+    {
+      name: 'Most Likely to Get Lost on the Way Back',
+      emoji: '🧭',
+      kinds: 'people' as const,
+      loser: true,
+    },
+  ]) {
+    prizeCats[c.name] = await addCategory(page, tripId, c);
+  }
+  await suggestApi(page, tripId, {
+    name: 'Supercalifragilistic sunset photographer',
+    emoji: '🌅',
+    description: 'Whoever caught the best light of the trip, from the ridge or the dry lake bed',
+  });
+  await suggestApi(page, tripId, { name: 'Best Dressed', emoji: '🕶️' });
+
+  const problems: string[] = [];
+  for (const v of await viewers()) {
+    await open(v.page, `/prizes?trip=${tripId}`);
+    await expect(v.page.getByText('Supercalifragilistic sunset photographer')).toBeVisible();
+    problems.push(...(await prizeProblems(v, 'the category list')));
+    await openOrganizerTools(v.page);
+    await expect(v.page.getByRole('button', { name: /^Add a category/ })).toBeVisible();
+    problems.push(...(await prizeProblems(v, 'the category list with organizer tools')));
+    problems.push(
+      ...(await prizeSheet(v, 'the add-a-category sheet', () =>
+        v.page.getByRole('button', { name: /^Add a category/ }).click(),
+      )),
+      ...(await prizeSheet(v, 'the suggest sheet', () =>
+        v.page.getByRole('button', { name: 'Suggest a category' }).first().click(),
+      )),
+      ...(await prizeSheet(v, 'the close-time sheet (before voting)', () =>
+        v.page.getByRole('button', { name: /^Move close time/ }).click(),
+      )),
+    );
+    await open(v.page, `/prizes/categories?trip=${tripId}`);
+    problems.push(...(await prizeProblems(v, '/prizes/categories')));
+  }
+  expect(problems).toEqual([]);
+});
+
+test('Prizes during voting: the ballot, each category and every sheet fit', async () => {
+  test.setTimeout(240_000);
+  const { page } = owner;
+  // Voting opens: Golden Hour starts today.
+  const today = campToday();
+  await callApi(page, 'PATCH', `/api/trips/${tripId}`, {
+    startDate: today,
+    endDate: addDays(today, 3),
+  });
+  expect((await prizesView(page, tripId)).phase).toBe('voting');
+  // Marisol's messages from today, and the nominees.
+  const { messages } = await callApi<{ messages: { id: string; text: string }[] }>(
+    page,
+    'GET',
+    '/api/chat/messages',
+  );
+  const byText = (start: string) => messages.find((m) => m.text.startsWith(start))!.id;
+  writeInId = await nominate(page, prizeCats['Best Camp Addition']!, {
+    kind: 'writein',
+    name: 'The hot tub made of a stock tank and a very long garden hose',
+    forText: 'filling it one bucket at a time from the water jugs, all afternoon',
+  });
+  await addEvidence(page, writeInId, {
+    reason:
+      'Supercalifragilisticexpialidociouslylongwordwithnospacesatall: it held six people and a cooler',
+  });
+  await addEvidence(page, writeInId, { mediaIds: [photoId] });
+  await addEvidence(page, writeInId, { messageIds: [byText('Me! Bringing it')] });
+  await nominate(page, prizeCats['Drunk King']!, {
+    kind: 'person',
+    userIds: [memberId],
+    forText: 'the margarita machine that ran on a car battery',
+  });
+  await nominate(page, prizeCats['Most Likely to Get Lost on the Way Back']!, {
+    kind: 'person',
+    userIds: [memberId],
+  });
+  await nominate(page, prizeCats['Quote of the Trip']!, {
+    kind: 'message',
+    messageId: byText('Supercalifragilistic'),
+  });
+  await vote(page, prizeCats['Best Camp Addition']!, writeInId);
+  await vote(page, prizeCats['Most Likely to Get Lost on the Way Back']!, 'skip');
+
+  const problems: string[] = [];
+  for (const v of await viewers()) {
+    const p = v.page;
+    // Media's and the chat's ways in, before Marisol's photo is nominated.
+    await open(p, `/media/item/${theirPhotoId}`);
+    problems.push(
+      ...(await prizeSheet(v, 'Media’s nominate sheet', () =>
+        p.getByRole('button', { name: 'Nominate for a prize' }).click(),
+      )),
+      ...(await prizeSheet(v, 'Media’s evidence sheet', () =>
+        p.getByRole('button', { name: 'Use as prize evidence' }).click(),
+      )),
+    );
+    await open(p, `/media?trip=${tripId}`);
+    await p.getByRole('button', { name: 'Select', exact: true }).click();
+    await p.getByRole('button', { name: /^Golden hour from the ridge.*, not selected$/ }).click();
+    const bar = p.getByRole('toolbar', { name: 'Download selected photos and videos' });
+    await expect(bar.getByRole('button', { name: 'Use as prize evidence' })).toBeVisible();
+    problems.push(...(await prizeProblems(v, 'select mode with prize evidence', bar)));
+    problems.push(
+      ...(await prizeSheet(v, 'select mode’s evidence sheet', () =>
+        bar.getByRole('button', { name: 'Use as prize evidence' }).click(),
+      )),
+    );
+    await open(p, '/chat');
+    await expect(chatMessage(p, 'Me! Bringing it Friday')).toBeVisible();
+    for (const [what, action] of [
+      ['the chat’s nominate sheet', /^Nominate for a prize/],
+      ['the chat’s evidence sheet', /^Use as prize evidence/],
+    ] as const) {
+      problems.push(
+        ...(await prizeSheet(v, what, async () => {
+          const actions = await openActions(chatMessage(p, 'Me! Bringing it Friday'));
+          await actions.getByRole('button', { name: action }).click();
+        })),
+      );
+    }
+
+    // The ballot, and each category.
+    await open(p, `/prizes?trip=${tripId}`);
+    await expect(p.getByRole('link', { name: /^Best Camp Addition/ }).first()).toBeVisible();
+    problems.push(...(await prizeProblems(v, 'the ballot')));
+    await openOrganizerTools(p);
+    problems.push(...(await prizeProblems(v, 'the ballot with organizer tools')));
+    problems.push(
+      ...(await prizeSheet(v, 'the close-time sheet', () =>
+        p.getByRole('button', { name: /^Move close time/ }).click(),
+      )),
+    );
+    for (const [name, id] of Object.entries(prizeCats)) {
+      await open(p, `/prizes/c/${id}?trip=${tripId}`);
+      problems.push(...(await prizeProblems(v, `the category ${name}`)));
+    }
+    // The nominate sheet in each kind, and the evidence sheet in each kind.
+    await open(p, `/prizes/c/${prizeCats['Best Camp Addition']}?trip=${tripId}`);
+    await p
+      .getByRole('button', { name: /^Add a nominee/ })
+      .first()
+      .click();
+    const nominateSheet = openSheet(p);
+    for (const kind of ['Person', 'Team', 'Write-in', 'Photo or video', 'Chat message']) {
+      await nominateSheet.getByRole('radio', { name: kind }).click();
+      await expect(nominateSheet.locator('.spinner')).toHaveCount(0);
+      problems.push(...(await prizeProblems(v, `the nominate sheet: ${kind}`, nominateSheet)));
+    }
+    await p.keyboard.press('Escape');
+    await expect(nominateSheet).toHaveCount(0);
+    await p
+      .getByRole('button', { name: /^Add evidence for The hot tub/ })
+      .first()
+      .click();
+    const evidence = openSheet(p);
+    for (const kind of ['Reason', 'From Media', 'From chat']) {
+      await evidence
+        .getByRole('group', { name: 'Kind of evidence' })
+        .locator('label')
+        .filter({ hasText: new RegExp(`^${kind}$`) })
+        .click();
+      await expect(evidence.locator('.spinner')).toHaveCount(0);
+      problems.push(...(await prizeProblems(v, `the evidence sheet: ${kind}`, evidence)));
+    }
+    await p.keyboard.press('Escape');
+    await expect(evidence).toHaveCount(0);
+  }
+  // Marisol's photo goes on the ballot (from the viewer), for the ceremony.
+  await open(page, `/media/item/${theirPhotoId}`);
+  // (Best Camp Addition takes anything, so it's "Nominate for a prize", with a choice.)
+  await page.getByRole('button', { name: 'Nominate for a prize' }).click();
+  await openSheet(page)
+    .getByRole('button', { name: /^Photo of the Trip/ })
+    .click();
+  await expect(openSheet(page)).toHaveCount(0);
+  const photoCat = await categoryView(page, prizeCats['Photo of the Trip']!);
+  await vote(page, prizeCats['Photo of the Trip']!, photoCat.nominees[0]!.id);
+  expect(problems).toEqual([]);
+});
+
+test('the ceremony, presenter mode, the TV and the Hall of Fame fit', async () => {
+  test.setTimeout(240_000);
+  const { page } = owner;
+  await closeVoting(page, tripId);
+  const problems: string[] = [];
+  for (const v of await viewers()) {
+    await open(v.page, `/prizes?trip=${tripId}`);
+    await openOrganizerTools(v.page);
+    problems.push(
+      ...(await prizeSheet(
+        v,
+        'the TV code sheet',
+        () => v.page.getByRole('button', { name: /^Present on TV/ }).click(),
+        async (sheet) => {
+          await sheet.getByRole('button', { name: 'Get a TV code' }).click();
+          await expect(sheet.getByLabel(/^Code: /)).toBeVisible();
+        },
+      )),
+    );
+  }
+
+  // /tv's code form, signed out, on a phone at the largest text and on a dark screen.
+  const tvPhone = await cast.add('tv phone');
+  await tvPhone.context.addInitScript(largestText);
+  const tvDark = await cast.add('tv dark', {
+    viewport: { width: 1280, height: 720 },
+    colorScheme: 'dark',
+  });
+  for (const v of [
+    { name: 'tv phone', page: tvPhone.page, dark: false },
+    { name: 'tv dark', page: tvDark.page, dark: true },
+  ]) {
+    await open(v.page, '/tv');
+    await expect(v.page.getByLabel('Enter the code from the host’s phone')).toBeVisible();
+    problems.push(...(await prizeProblems(v, '/tv’s code form')));
+    await v.page.getByRole('button', { name: 'Show the ceremony' }).click();
+    await expect(v.page.getByRole('alert')).toBeVisible();
+    problems.push(...(await prizeProblems(v, '/tv’s code form with an error')));
+  }
+  const code = await tvCode(page, tripId);
+
+  // The follow-along screen and presenter mode at each step of the first award, and the TV.
+  await startCeremony(page, tripId);
+  await tvDark.page.getByLabel('Enter the code from the host’s phone').fill(code);
+  await tvDark.page.getByRole('button', { name: 'Show the ceremony' }).click();
+  for (const stage of ['drum', 'winner', 'ballots']) {
+    expect((await ceremonyView(page, tripId)).stage).toBe(stage);
+    for (const v of await viewers()) {
+      await open(v.page, `/prizes/live?trip=${tripId}`);
+      problems.push(...(await prizeProblems(v, `the follow-along screen (${stage})`)));
+      await open(v.page, `/prizes/present?trip=${tripId}`);
+      problems.push(...(await prizeProblems(v, `presenter mode (${stage})`)));
+    }
+    await expect(tvDark.page.getByRole('heading', { level: 1 })).toBeVisible();
+    problems.push(
+      ...(await prizeProblems({ name: 'tv', page: tvDark.page, dark: true }, `the TV (${stage})`)),
+    );
+    if (stage !== 'ballots') await ceremonyStep(page, tripId, 'next');
+  }
+  // On the phone, the follow-along screen's own TV sheet.
+  const phone = (await viewers())[0]!;
+  await open(phone.page, `/prizes/live?trip=${tripId}`);
+  const tvButton = phone.page.getByRole('button', { name: /Present on TV/ });
+  if (await tvButton.count()) {
+    problems.push(
+      ...(await prizeSheet(phone, 'the follow-along screen’s TV sheet', () => tvButton.click())),
+    );
+  }
+
+  // Done: the Hall of Fame, with a year opened up.
+  await ceremonyStep(page, tripId, 'finish');
+  expect((await prizesView(page, tripId)).phase).toBe('done');
+  for (const v of await viewers()) {
+    await open(v.page, `/prizes/live?trip=${tripId}`);
+    problems.push(...(await prizeProblems(v, 'the follow-along screen (done)')));
+    await open(v.page, `/prizes?trip=${tripId}`);
+    problems.push(...(await prizeProblems(v, 'Prizes with the winners')));
+    await open(v.page, `/prizes/hall?trip=${tripId}`);
+    problems.push(...(await prizeProblems(v, 'the Hall of Fame')));
+    const rows = v.page.locator('button.cer-hall-toggle[aria-expanded="false"]');
+    for (let i = await rows.count(); i > 0; i--) await rows.first().click();
+    problems.push(...(await prizeProblems(v, 'the Hall of Fame with every row open')));
+  }
+  expect(problems).toEqual([]);
 });

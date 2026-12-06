@@ -45,6 +45,9 @@ import {
 } from './access';
 import { registerLocationRoutes, liveShares } from './locations';
 import { isMuted } from './notify';
+import { MESSAGE_IN_USE, TRANSCRIPT_IN_USE, messagesInPrizes } from '../prizes/access';
+import { prizeItemsChanged } from '../prizes/events';
+import { reigning } from '../prizes/repo';
 import {
   announce,
   changedSince,
@@ -229,6 +232,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       transcripts: whisperReady(s.config),
       addToMediaDefault: !!trip && tripStatus(dates(trip), now) === 'during',
       rev: currentRev(s.db),
+      // Crown wearers from the latest revealed ceremony (on a trip this person can see).
+      reigning: reigning(s, v),
     };
   });
 
@@ -290,6 +295,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     if (m.kind !== 'text' && m.kind !== 'media') {
       throw badRequest('Only text and captions can be edited.');
     }
+    // A quote in Prizes keeps the words people voted on.
+    if (messagesInPrizes(s.db, [m.id]).get(m.id) === 'message') throw conflict(MESSAGE_IN_USE);
     requirePost(v);
     const input = parse(editMessageSchema, req.body);
     const data = parseData(m.data);
@@ -317,6 +324,9 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     if (m.deleted || m.erased_at) return message(v, m.id);
     const mine = m.author_id === v.user.id;
     if (!mine && !v.admin) throw forbidden('Only the writer or an admin can delete a message.');
+    // Used in Prizes (the message, or one of its photos or videos): its writer can't unsend
+    // it; an admin can still remove someone else's.
+    if (mine && messagesInPrizes(s.db, [m.id]).has(m.id)) throw conflict(MESSAGE_IN_USE);
     const now = s.now();
     const covers = messageCovers(s, m.id);
     change(s, m, () => {
@@ -329,6 +339,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     if (m.kind === 'location') endLocation(s, m.id, now);
     // Its photos and videos in Media leave with it (until it's restored).
     messageMediaChanged(s, m.id, covers);
+    // Prizes shows it (or one of its photos or videos) as unavailable now.
+    prizeItemsChanged(s, { messageIds: [m.id] });
     return message(v, m.id);
   });
 
@@ -359,6 +371,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     // Videos and voice notes wait in the trash; converting carries on now.
     if (m.kind === 'voice' || m.kind === 'media') kickMedia(s);
     messageMediaChanged(s, m.id, covers);
+    // Back in Prizes too, where it's used there.
+    prizeItemsChanged(s, { messageIds: [m.id] });
     return message(v, m.id);
   });
 
@@ -523,6 +537,10 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     const data = parseData(m.data);
     if (m.kind !== 'voice' || !data.voice) throw badRequest('That isn’t a voice note.');
     if (m.author_id !== v.user.id) throw forbidden('Only the sender can delete the transcript.');
+    // A voice note's quote in Prizes is its transcript: it stays what was voted on.
+    if (messagesInPrizes(s.db, [m.id]).get(m.id) === 'message') {
+      throw conflict(TRANSCRIPT_IN_USE);
+    }
     if (data.voice.transcript.status === 'deleted') return message(v, m.id);
     data.voice.transcript = { status: 'deleted' };
     change(s, m, () => {

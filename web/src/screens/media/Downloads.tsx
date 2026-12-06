@@ -6,6 +6,7 @@ import { Download, FileArchive, X } from 'lucide-react';
 import { MEDIA_ZIP_PICK_MAX } from '@dg/shared/client';
 import { mediaUrls } from '../../api/media';
 import { cx } from '../../components/ui';
+import { SelectPrizeButton } from '../prizes/TargetSheet';
 import { formatBytes } from './timeline';
 
 /** Separate files start one after another; past this many, the zip is the better choice. */
@@ -28,8 +29,8 @@ export function downloadOriginals(ids: string[]): void {
 }
 
 /**
- * Select mode's bar: "3 selected", then Download originals, Download as zip, Clear (wide) or
- * Cancel (phones). Phones show it above the tab bar.
+ * Select mode's bar: "3 selected", then Download originals, Download as zip, Use as prize
+ * evidence (while voting is open), Clear (wide) or Cancel (phones). Phones show it above the tab bar.
  */
 export function SelectBar({
   tripId,
@@ -101,6 +102,7 @@ export function SelectBar({
           <FileArchive size={18} aria-hidden="true" />
           Download as zip
         </button>
+        <SelectPrizeButton tripId={tripId} ids={ids} onDone={onCancel} />
         {wide ? (
           <button
             type="button"

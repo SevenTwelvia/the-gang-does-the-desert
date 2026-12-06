@@ -71,6 +71,15 @@ describe('redirectFor', () => {
     expect(redirectFor(b, '/sign-in')).toBe('/');
   });
 
+  it('lets anyone open the TV page, signed in or out, mid-onboarding too', () => {
+    expect(redirectFor(boot(), '/tv')).toBeNull();
+    expect(redirectFor(boot({ me: me() }), '/tv')).toBeNull();
+    expect(redirectFor(boot({ me: me({ onboardingStep: 'profile' }) }), '/tv')).toBeNull();
+    expect(redirectFor(boot({ me: me({ needsCredential: true }) }), '/tv')).toBeNull();
+    // Only the page itself: nothing under it.
+    expect(redirectFor(boot(), '/tv/other')).toBe('/sign-in');
+  });
+
   it('asks for a new passkey or password after a recovery code', () => {
     const b = boot({ me: me({ needsCredential: true }) });
     expect(redirectFor(b, '/')).toBe('/recover/finish');

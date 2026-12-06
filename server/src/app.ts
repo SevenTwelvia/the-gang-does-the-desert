@@ -18,6 +18,9 @@ import { registerLiveRoutes } from './live/routes';
 import { registerMediaDownloadRoutes } from './media/download';
 import { registerMediaRoutes } from './media/routes';
 import { registerMoneyRoutes } from './money/routes';
+import { registerCeremonyRoutes } from './prizes/ceremony';
+import { registerPrizeRoutes } from './prizes/routes';
+import { registerTvRoutes } from './prizes/tv';
 import type { PushTransport } from './notifications/push';
 import { registerNotificationRoutes } from './notifications/routes';
 import { isScannerPath } from './security/blocker';
@@ -161,6 +164,9 @@ export async function buildApp(
     registerUploadRoutes(api, s);
     registerMediaRoutes(api, s);
     registerMediaDownloadRoutes(api, s);
+    registerPrizeRoutes(api, s);
+    registerCeremonyRoutes(api, s);
+    registerTvRoutes(api, s);
   });
 
   const webDir = s.config.webDir;

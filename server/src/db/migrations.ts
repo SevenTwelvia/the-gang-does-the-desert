@@ -865,4 +865,170 @@ export const migrations: Migration[] = [
       ALTER TABLE media_items ADD COLUMN location_stripped_at INTEGER;
     `,
   },
+  {
+    version: 10,
+    name: 'prizes',
+    sql: /* sql */ `
+      -- Prizes: the Desert Olympics (requirements §9; design/briefs/PRIZES-BUILD.md). Everything
+      -- belongs to a trip. Deleting a trip (only before it starts) deletes its prizes in code
+      -- (prizes/repo.ts deleteTripPrizes), before the trip row.
+
+      -- The close time organizers and admins moved (null: 10 PM camp time the night before the
+      -- trip ends), and when the category list was finalized (suggestions closed).
+      ALTER TABLE trips ADD COLUMN voting_closes_at INTEGER;
+      ALTER TABLE trips ADD COLUMN prizes_finalized_at INTEGER;
+
+      -- A trip's categories, in ceremony order. Copied from the trip before when a trip is
+      -- created ("categories carry over"); copied_from keeps the earlier category (for "Again.
+      -- Two years running" and the crown passing on).
+      CREATE TABLE prize_categories (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        emoji TEXT NOT NULL,
+        loser INTEGER NOT NULL DEFAULT 0,
+        kinds TEXT NOT NULL DEFAULT 'any' CHECK (kinds IN ('any', 'people', 'media', 'message')),
+        crown INTEGER NOT NULL DEFAULT 0,
+        copied_from TEXT,
+        created_by TEXT REFERENCES users(id),
+        created_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX prize_categories_trip ON prize_categories(trip_id, position);
+
+      -- Suggestions for the list, with +1s. status: open, added (became category_id) or removed.
+      CREATE TABLE prize_suggestions (
+        id TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        emoji TEXT NOT NULL,
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'added', 'removed')),
+        category_id TEXT
+      ) STRICT;
+      CREATE INDEX prize_suggestions_trip ON prize_suggestions(trip_id, status);
+      CREATE TABLE prize_suggestion_plus (
+        suggestion_id TEXT NOT NULL REFERENCES prize_suggestions(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (suggestion_id, user_id)
+      ) STRICT, WITHOUT ROWID;
+
+      -- Nominees. kind person/team: prize_nominee_people; writein: name; media: media_id (its
+      -- uploader is in prize_nominee_people); message: message_id with the text as it was when
+      -- nominated (quote) and its writer in prize_nominee_people. A media item or message used
+      -- here or as evidence is "in use" (can't be deleted, edited or unsent; requirements §4).
+      CREATE TABLE prize_nominees (
+        id TEXT PRIMARY KEY,
+        category_id TEXT NOT NULL REFERENCES prize_categories(id),
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        kind TEXT NOT NULL CHECK (kind IN ('person', 'team', 'writein', 'media', 'message')),
+        name TEXT NOT NULL DEFAULT '',
+        for_text TEXT NOT NULL DEFAULT '',
+        media_id TEXT REFERENCES media_items(id),
+        message_id TEXT REFERENCES messages(id),
+        quote TEXT NOT NULL DEFAULT '',
+        -- The same person, team (sorted ids), write-in (lower case), item or message can't be
+        -- nominated twice in one category.
+        dedupe_key TEXT NOT NULL,
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        UNIQUE (category_id, dedupe_key)
+      ) STRICT;
+      CREATE INDEX prize_nominees_category ON prize_nominees(category_id, created_at);
+      CREATE INDEX prize_nominees_media ON prize_nominees(media_id) WHERE media_id IS NOT NULL;
+      CREATE INDEX prize_nominees_message ON prize_nominees(message_id) WHERE message_id IS NOT NULL;
+      CREATE TABLE prize_nominee_people (
+        nominee_id TEXT NOT NULL REFERENCES prize_nominees(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        PRIMARY KEY (nominee_id, user_id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX prize_nominee_people_user ON prize_nominee_people(user_id);
+
+      -- Evidence on a nominee: a reason, a photo or video from the trip's Media, or a chat
+      -- message (its text as it was when added, in body).
+      CREATE TABLE prize_evidence (
+        id TEXT PRIMARY KEY,
+        nominee_id TEXT NOT NULL REFERENCES prize_nominees(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('reason', 'media', 'message')),
+        body TEXT NOT NULL DEFAULT '',
+        media_id TEXT REFERENCES media_items(id),
+        message_id TEXT REFERENCES messages(id),
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX prize_evidence_nominee ON prize_evidence(nominee_id, created_at);
+      CREATE INDEX prize_evidence_media ON prize_evidence(media_id) WHERE media_id IS NOT NULL;
+      CREATE INDEX prize_evidence_message ON prize_evidence(message_id) WHERE message_id IS NOT NULL;
+
+      -- Ballots: one row per person per category; nominee_id null = skipped. Secret until the
+      -- category is revealed at the ceremony (never sent before; the API checks).
+      CREATE TABLE prize_votes (
+        category_id TEXT NOT NULL REFERENCES prize_categories(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        nominee_id TEXT REFERENCES prize_nominees(id),
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (category_id, user_id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX prize_votes_user ON prize_votes(user_id);
+
+      -- The ceremony: one per trip. position is the award (0-based, among categories with
+      -- nominees, in list order) and stage drum, winner or ballots. done: every category is
+      -- revealed (the ceremony finished, or an organizer revealed all).
+      CREATE TABLE prize_ceremonies (
+        trip_id TEXT PRIMARY KEY REFERENCES trips(id),
+        status TEXT NOT NULL CHECK (status IN ('live', 'done')),
+        host_id TEXT REFERENCES users(id),
+        position INTEGER NOT NULL DEFAULT 0,
+        stage TEXT NOT NULL DEFAULT 'drum' CHECK (stage IN ('drum', 'winner', 'ballots')),
+        -- Categories revealed so far, in order (the step reached; back never hides one again).
+        revealed TEXT NOT NULL DEFAULT '[]',
+        started_at INTEGER NOT NULL,
+        finished_at INTEGER,
+        revealed_all INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+
+      -- TV codes and the TV's own sign-in (read-only, one trip's ceremony), stored as HMACs.
+      CREATE TABLE prize_tv_codes (
+        code_hash TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      ) STRICT, WITHOUT ROWID;
+      CREATE TABLE prize_tv_sessions (
+        token_hash TEXT PRIMARY KEY,
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      ) STRICT, WITHOUT ROWID;
+
+      -- Prize reminders and alerts sent once (key: kind:trip:…).
+      CREATE TABLE prize_sent (
+        key TEXT PRIMARY KEY,
+        sent_at INTEGER NOT NULL
+      ) STRICT, WITHOUT ROWID;
+    `,
+  },
+  {
+    version: 11,
+    name: 'prize-turnout',
+    sql: /* sql */ `
+      -- Who has voted or skipped on a trip ("6 of 14 have voted"). Kept apart from the ballots
+      -- so removing a nominee (which clears its voters' ballots) never lowers the count: that
+      -- would tell the remover someone had voted for it while ballots are secret (§9).
+      CREATE TABLE prize_turnout (
+        trip_id TEXT NOT NULL REFERENCES trips(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        PRIMARY KEY (trip_id, user_id)
+      ) STRICT, WITHOUT ROWID;
+      INSERT OR IGNORE INTO prize_turnout (trip_id, user_id)
+        SELECT c.trip_id, v.user_id FROM prize_votes v
+        JOIN prize_categories c ON c.id = v.category_id;
+    `,
+  },
 ];

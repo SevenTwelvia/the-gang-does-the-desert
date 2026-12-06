@@ -3,15 +3,13 @@ import {
   DEBT_REMINDER_DAYS,
   DUE_REMINDER_DAYS,
   LAST_CALL_DAYS,
-  REMINDER_HOURS,
   dayLabel,
   daysBetween,
   toPay,
   weekdayShort,
-  zonedParts,
 } from '@dg/shared';
 import type { Services } from '../services';
-import { canSeeTrip, getTrip, tz, type TripRow } from '../trips/repo';
+import { canSeeTrip, daytimeAt, getTrip, type TripRow } from '../trips/repo';
 import {
   amount,
   moneyUrl,
@@ -36,15 +34,6 @@ import {
 } from './repo';
 
 const DAY = 24 * 60 * 60 * 1000;
-
-/**
- * Whether it's daytime at camp (9 AM to 9 PM, requirements §12): money reminders and nudges
- * wait for it. A reminder skipped at night isn't marked sent, so it goes out in the morning.
- */
-export function daytimeAt(trip: Pick<TripRow, 'time_zone'>, now: number): boolean {
-  const { hour } = zonedParts(now, tz(trip));
-  return hour >= REMINDER_HOURS.from && hour < REMINDER_HOURS.until;
-}
 
 /** Records a once-only reminder; false if this person already had it. */
 function once(s: Services, key: string, userId: string): boolean {

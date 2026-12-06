@@ -9,6 +9,7 @@ import {
   mediaAlertCards,
   moneyAlertCards,
   moneyAlertKey,
+  prizeAlertCards,
 } from './alerts';
 
 function alert(type: AppNotification['type'], data: Record<string, unknown> = {}): AppNotification {
@@ -156,5 +157,34 @@ describe('Media alerts', () => {
     const n = at('c1', 'media_comment', 'm1');
     expect(alertText(n, 2)).toEqual({ title: 'media_comment m1', body: 'b' });
     expect(alertLink(n)).toBe('/media/item/m1');
+  });
+});
+
+describe('Prize alerts', () => {
+  it('shows them with the words they were sent with', () => {
+    const n = alert('prize_nominated', {
+      title: 'Sandy nominated you for Funniest',
+      body: 'For the bit about the ice chest',
+      url: '/prizes?trip=t1',
+    });
+    expect(alertText(n, 0)).toEqual({
+      title: 'Sandy nominated you for Funniest',
+      body: 'For the bit about the ice chest',
+    });
+    expect(alertLink(n)).toBe('/prizes?trip=t1');
+  });
+
+  it('groups unread ones about the same nominee, newest first, and skips other kinds', () => {
+    const list: AppNotification[] = [
+      { ...alert('prize_nominated', { nomineeId: 'a' }), id: '1' },
+      { ...alert('prize_nominated', { nomineeId: 'a' }), id: '2' },
+      { ...alert('prize_vote_removed', { categoryId: 'c' }), id: '3' },
+      { ...alert('prize_results', { tripId: 't' }), id: '4', readAt: 5 },
+      { ...alert('media_comment', { mediaId: 'm' }), id: '5' },
+    ];
+    expect(prizeAlertCards(list).map((c) => [c.n.id, c.ids])).toEqual([
+      ['1', ['1', '2']],
+      ['3', ['3']],
+    ]);
   });
 });

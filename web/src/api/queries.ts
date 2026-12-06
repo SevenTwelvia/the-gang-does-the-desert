@@ -110,6 +110,9 @@ export function useBootstrap() {
         return b;
       }),
     staleTime: 60_000,
+    // With nothing to show yet (server down, Wi-Fi still connecting, no saved copy), keep
+    // trying, so "Can't reach the app" clears by itself once the server is back.
+    refetchInterval: (q) => (q.state.data ? false : 5_000),
   });
 }
 
@@ -258,6 +261,9 @@ export function tripsChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: keys.trips });
   // Even splits follow who's going, so an RSVP can change everyone's share.
   void client.invalidateQueries({ queryKey: keys.moneyAll });
+  // An RSVP decides who votes (and the turnout count), and the organizer list who runs the
+  // ceremony: Prizes reloads too. The literal key is prizeKeys.all (api/prizes imports this file).
+  void client.invalidateQueries({ queryKey: ['prizes'] });
 }
 
 // ---- Money ----

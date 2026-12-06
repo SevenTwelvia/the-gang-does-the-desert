@@ -1,6 +1,7 @@
 // Puts a chat screen together: builds what its messages can reach (ChatUi) and owns the sheets
-// they open (actions, emoji, who reacted, seen by, the photo viewer). The chat and the thread
-// screen each use one, with their own reply, thread and jump behaviour.
+// they open (actions, emoji, who reacted, seen by, the photo viewer, Prizes' nominate and
+// evidence sheet). The chat and the thread screen each use one, with their own reply, thread and
+// jump behaviour.
 
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +10,7 @@ import { chatOutbox, useChatState, useEmojiMap } from '../../api/chat';
 import { useHome } from '../../api/queries';
 import { useMe } from '../../session';
 import { ActionsSheet, MediaViewer, ReactorsSheet, SeenSheet } from './Actions';
+import { TargetSheet, type TargetMode } from '../prizes/TargetSheet';
 import { EmojiPicker } from './EmojiPicker';
 import type { ChatExtras } from './extras';
 import { useMessageActions, useOnline, useUndoable, useWide, type ChatUi } from './ui';
@@ -19,6 +21,7 @@ type OpenSheet =
   | { kind: 'reactors'; r: Reaction }
   | { kind: 'seen'; m: ChatMessage }
   | { kind: 'viewer'; a: ChatAttachment }
+  | { kind: 'prize'; m: ChatMessage; mode: TargetMode }
   | null;
 
 export interface ScreenBehaviour {
@@ -81,6 +84,7 @@ export function useChatController(b: ScreenBehaviour): {
       openViewer: (a) => setSheet({ kind: 'viewer', a }),
       openReactors: (_m, r) => setSheet({ kind: 'reactors', r }),
       openSeen: (m) => setSheet({ kind: 'seen', m }),
+      openPrize: (m, mode) => setSheet({ kind: 'prize', m, mode }),
       reply,
       edit,
       undoable,
@@ -129,6 +133,9 @@ export function useChatController(b: ScreenBehaviour): {
       {sheet?.kind === 'reactors' ? <ReactorsSheet r={sheet.r} onClose={close} /> : null}
       {sheet?.kind === 'seen' ? <SeenSheet m={sheet.m} onClose={close} /> : null}
       {sheet?.kind === 'viewer' ? <MediaViewer a={sheet.a} onClose={close} /> : null}
+      {sheet?.kind === 'prize' ? (
+        <TargetSheet mode={sheet.mode} target={{ messageId: sheet.m.id }} onClose={close} />
+      ) : null}
     </>
   );
 

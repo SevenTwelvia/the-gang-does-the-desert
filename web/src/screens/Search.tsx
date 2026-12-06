@@ -1,6 +1,7 @@
 // Search (design/mockups/Search.dc.html): one box for the whole app, across all trips. Results
 // come grouped Chat (text, voice-note transcripts, GIF titles, polls, automatic posts), Media
-// (captions, hashtags, people tagged), Money (pools) and People, with tabs to see one group, and recent searches kept on this phone.
+// (captions, hashtags, people tagged), Money (pools), Prizes (write-ins, "for" lines and
+// reasons) and People, with tabs to see one group, and recent searches kept on this phone.
 
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -15,6 +16,7 @@ import {
   Megaphone,
   MessageCircle,
   Search as SearchIcon,
+  Trophy,
   User,
 } from 'lucide-react';
 import { api, errorMessage } from '../api/client';
@@ -37,6 +39,7 @@ import {
   personResultLine,
   planSection,
   poolResultLines,
+  prizeResultLines,
   saveRecent,
   searchTabs,
   searchWordsOf,
@@ -45,7 +48,7 @@ import {
   type SearchTab,
 } from './search';
 
-const TABS: readonly SearchTab[] = ['all', 'chat', 'media', 'money', 'people'];
+const TABS: readonly SearchTab[] = ['all', 'chat', 'media', 'money', 'prizes', 'people'];
 
 function Marked({ text, words }: { text: string; words: readonly string[] }) {
   return (
@@ -169,6 +172,7 @@ export function Search() {
   const chat = data ? planSection(data.chat, tab, 'chat') : null;
   const media = data ? planSection(data.media, tab, 'media') : null;
   const pools = data ? planSection(data.pools, tab, 'money') : null;
+  const prizes = data ? planSection(data.prizes, tab, 'prizes') : null;
   const people = data ? planSection(data.people, tab, 'people') : null;
   const any = data ? totalResults(data) > 0 : false;
 
@@ -219,7 +223,7 @@ export function Search() {
       {!typed ? (
         <p className="search-hint">
           Searches chat (including voice-note transcripts and GIF titles), photo captions and tags,
-          pools and people, across all trips.
+          pools, prize evidence and people, across all trips.
         </p>
       ) : results.isError && !data ? (
         <Banner tone="warning">{errorMessage(results.error)}</Banner>
@@ -362,6 +366,49 @@ export function Search() {
                         <span className="row-sub">
                           <Marked text={lines.sub} words={words} />
                         </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </Group>
+          ) : null}
+          {prizes ? (
+            <Group
+              icon={<Trophy size={16} aria-hidden="true" />}
+              title="Prizes"
+              count={`${prizes.total} · evidence and nominees`}
+              onSeeAll={prizes.seeAll ? () => setTab('prizes') : null}
+            >
+              {prizes.shown.map((hit, i) => {
+                const lines = prizeResultLines(hit, currentTripId);
+                return (
+                  <li key={`${hit.nomineeId}:${i}`}>
+                    <Link
+                      className="row search-row"
+                      to={lines.to}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        open(lines.to);
+                      }}
+                    >
+                      {hit.thumb ? (
+                        <img className="search-media-thumb" src={hit.thumb} alt="" loading="lazy" />
+                      ) : (
+                        <span className="search-pool-icon" aria-hidden="true">
+                          <Trophy size={18} />
+                        </span>
+                      )}
+                      <span className="row-main">
+                        <span className="row-title search-row-strong">
+                          <Marked text={lines.title} words={words} />
+                        </span>
+                        {lines.quote ? (
+                          <span className="row-sub search-row-quote">
+                            <Marked text={lines.quote} words={words} />
+                          </span>
+                        ) : null}
+                        <span className="row-sub">{lines.sub}</span>
                       </span>
                     </Link>
                   </li>

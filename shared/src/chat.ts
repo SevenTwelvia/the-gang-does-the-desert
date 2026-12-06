@@ -4,6 +4,7 @@
 
 import type { PersonLite } from './trips';
 import type { ChatMediaRef, MediaSearchHit } from './media';
+import type { PrizeSearchHit, Reign } from './prizes';
 import { FORBIDDEN_CHARS, charCount } from './text';
 
 // ---- Limits ----
@@ -245,7 +246,29 @@ export type SystemPost =
       fields: Array<'name' | 'dates' | 'offRamp'>;
       by: PersonLite | null;
     }
-  | { type: 'trip_starts_soon'; tripId: string; tripName: string; startDate: string };
+  | { type: 'trip_starts_soon'; tripId: string; tripName: string; startDate: string }
+  /**
+   * Prizes (spoiler-free, requirements §8: winners are never named before the ceremony). The
+   * close time is stored already worded in camp time ("Sat at 10 PM"). Each opens /prizes.
+   */
+  | {
+      type: 'prizes_open';
+      tripId: string;
+      year: number;
+      categories: number;
+      closesLabel: string;
+    }
+  | {
+      type: 'prizes_closing';
+      tripId: string;
+      year: number;
+      closesLabel: string;
+      voted: number;
+      going: number;
+    }
+  | { type: 'prizes_closed'; tripId: string; year: number }
+  | { type: 'prizes_ceremony'; tripId: string; year: number; host: PersonLite }
+  | { type: 'prizes_done'; tripId: string; year: number; awards: number };
 
 export interface QuotedMessage {
   id: string;
@@ -379,6 +402,8 @@ export interface ChatState {
   addToMediaDefault: boolean;
   /** The newest change number; GET /api/chat/changes?since= catches up from it. */
   rev: number;
+  /** Crown wearers from the last ceremony: their emoji shows after their name (requirements §3). */
+  reigning: Reign[];
 }
 
 export interface MessagePage {
@@ -466,6 +491,8 @@ export interface SearchResults {
   people: PersonLite[];
   /** Photos and videos: captions, hashtags and people tagged (requirements §4). */
   media: MediaSearchHit[];
+  /** Prize nominees and evidence: write-in names, "for" lines and reasons (requirements §4). */
+  prizes: PrizeSearchHit[];
 }
 
 // ---- Live channel ----

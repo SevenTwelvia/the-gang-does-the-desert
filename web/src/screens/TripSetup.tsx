@@ -7,6 +7,7 @@ import {
   TRIP_DESCRIPTION_MAX,
   accentFrom,
   addDays,
+  defaultVotingClose,
   formatCoordinates,
   parseCoordinates,
   tripDates,
@@ -14,9 +15,19 @@ import {
   type Trip,
   type TripSetupData,
 } from '@dg/shared/client';
-import { ChevronLeft, ChevronRight, ImagePlus, Images, Trash2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ImagePlus,
+  Images,
+  Lock,
+  Minus,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { api, errorMessage, isApiError } from '../api/client';
 import { mediaApi, mediaChanged, useMediaTimeline } from '../api/media';
+import { prizesApi, viewChanged } from '../api/prizes';
 import { keys, tripsChanged, useHome, usePeople, useTripSetup } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
@@ -43,6 +54,8 @@ import {
   guestWindowLine,
 } from './guestWindow';
 import { tileLabel } from './media/Tile';
+import { closesText, stepClose } from './prizes/elsewhere';
+import { campClock, campDay } from './prizes/text';
 import { RsvpListSheet, rsvpLine, tripYear } from './trip/parts';
 
 const MapView = lazy(() => import('./trip/MapView'));
@@ -739,6 +752,106 @@ function GuestChatSection({ trip, onSaved }: { trip: Trip; onSaved: (t: Trip) =>
   );
 }
 
+/**
+ * Desert Olympics voting (Trip-Setup mockup): opens on the start date (fixed); organizers and
+ * admins move the close time half an hour at a time, or back to the default (10 PM the night
+ * before the end; on a one-day trip, 10 PM that day). Each move goes in the change log
+ * ("Voting closes").
+ */
+function VotingSection({ data }: { data: TripSetupData }) {
+  const client = useQueryClient();
+  const now = useNow();
+  const v = data.voting;
+  const tz = data.trip.timeZone;
+  // Like Prizes' Move close time: a one-day trip's vote closes that evening (requirements §12).
+  const multiDay = data.trip.endDate > data.trip.startDate;
+  const fallback = defaultVotingClose(data.trip);
+  const save = useMutation({
+    mutationFn: (closesAt: number | null) => prizesApi.moveClose(data.trip.id, closesAt),
+    // Stays pending until Trip setup has the new time, so the next step starts from it (not
+    // from the time before, while the refetch is still on its way).
+    onSuccess: (view) => {
+      viewChanged(client, view, data.trip.id);
+      return client.invalidateQueries({ queryKey: keys.tripSetup(data.trip.id) });
+    },
+  });
+  // Shows the new time while it saves, like the guest chat window.
+  const closesAt = save.isPending && save.variables ? save.variables : v.closesAt;
+  const shown = { ...v, closesAt };
+  const earlier = stepClose(shown, -1, now);
+  const later = stepClose(shown, 1, now);
+  return (
+    <Section title="Desert Olympics voting">
+      <div className="list guest-window">
+        <p className="guest-window-intro">
+          Opens on the start date; closes {multiDay ? 'the night before the end' : 'that evening'}.
+        </p>
+        <div className="row">
+          <span className="row-main">
+            <span className="row-sub">Opens</span>
+            <span className="row-title guest-window-date">
+              {campDay(v.opensAt, tz)} · trip start
+            </span>
+          </span>
+          <span className="muted voting-lock" role="img" aria-label="Fixed to the start date">
+            <Lock size={18} aria-hidden="true" />
+          </span>
+        </div>
+        <div className="row">
+          <span className="row-main">
+            <span className="row-sub">Closes · camp time</span>
+            <span className="row-title guest-window-date" aria-live="polite">
+              {closesText(closesAt, tz)}
+            </span>
+          </span>
+          {v.canMove ? (
+            <span className="guest-window-steppers">
+              <button
+                type="button"
+                className="stepper-button"
+                aria-label="Close 30 minutes earlier"
+                disabled={earlier === null || save.isPending}
+                onClick={() => earlier !== null && save.mutate(earlier)}
+              >
+                <Minus size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="stepper-button"
+                aria-label="Close 30 minutes later"
+                disabled={later === null || save.isPending}
+                onClick={() => later !== null && save.mutate(later)}
+              >
+                <Plus size={18} aria-hidden="true" />
+              </button>
+            </span>
+          ) : null}
+        </div>
+        {v.canMove && v.moved && fallback > now ? (
+          <div className="row guest-window-reset">
+            <Button
+              small
+              variant="quiet"
+              disabled={save.isPending}
+              onClick={() => save.mutate(null)}
+            >
+              Back to {campClock(fallback, tz)} {multiDay ? 'the night before' : 'that day'}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <FormError message={save.error ? errorMessage(save.error) : null} />
+      {!v.canMove ? (
+        <p className="section-foot">
+          {closesAt <= now
+            ? 'Voting has closed.'
+            : 'Organizers and admins can move the close time.'}
+        </p>
+      ) : null}
+    </Section>
+  );
+}
+
 function ChangeLog({ data }: { data: TripSetupData }) {
   const now = useNow();
   const [all, setAll] = useState(false);
@@ -859,6 +972,7 @@ export function TripSetup() {
           />
           <CoverSection trip={data.trip} />
           <PeopleSection data={data} />
+          <VotingSection data={data} />
           <GuestChatSection
             trip={data.trip}
             onSaved={(t) => {

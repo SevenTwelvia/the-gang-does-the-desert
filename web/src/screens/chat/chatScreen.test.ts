@@ -70,6 +70,7 @@ const state: ChatState = {
   transcripts: false,
   addToMediaDefault: false,
   rev: 5,
+  reigning: [],
 };
 
 let posted: Array<Record<string, unknown>> = [];

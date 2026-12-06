@@ -113,6 +113,8 @@ export interface ChatUi {
   openViewer: (a: ChatAttachment) => void;
   openReactors: (m: ChatMessage, r: Reaction) => void;
   openSeen: (m: ChatMessage) => void;
+  /** "Nominate for Quote of the Trip" / "Use as prize evidence" (Prizes' sheet). */
+  openPrize: (m: ChatMessage, mode: 'nominate' | 'evidence') => void;
   reply: (m: ChatMessage) => void;
   edit: (m: ChatMessage) => void;
   /** Unsends and removes made just now, which show "Undo" for a little while. */

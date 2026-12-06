@@ -82,6 +82,16 @@ export function systemText(post: SystemPost, viewerId: string | null): string {
         : `The ${fieldsText(post.fields)} for ${post.tripName} changed`;
     case 'trip_starts_soon':
       return `${post.tripName} starts ${dayLabel(post.startDate)}`;
+    case 'prizes_open':
+      return `The Desert Olympics ${post.year} are open: vote in ${post.categories} ${post.categories === 1 ? 'category' : 'categories'} by ${post.closesLabel}`;
+    case 'prizes_closing':
+      return `Voting for the Desert Olympics closes ${post.closesLabel} — ${post.voted} of ${post.going} have voted`;
+    case 'prizes_closed':
+      return `Voting for the Desert Olympics ${post.year} is closed. Results at the ceremony`;
+    case 'prizes_ceremony':
+      return `The ${post.year} ceremony is starting. ${post.host.id === viewerId ? 'You’re' : `${post.host.nickname} is`} hosting: follow along in Prizes`;
+    case 'prizes_done':
+      return `The ${post.year} winners are in: ${count(post.awards, 'award')} in the Hall of Fame`;
     default:
       return '';
   }

@@ -12,4 +12,5 @@ export * from './trips';
 export * from './money';
 export * from './chat';
 export * from './media';
+export * from './prizes';
 export * from './systemText';

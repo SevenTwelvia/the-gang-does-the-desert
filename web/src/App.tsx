@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { useChatBadge, useOutboxRunner } from './api/chat';
 import { useMediaBadge } from './api/media';
+import { usePrizesBadge } from './api/prizes';
+import { useRefetchAt } from './lib/refetchAt';
 import { installDropGuard } from './lib/dropGuard';
 import { useMediaQueueRunner } from './lib/mediaQueue';
 import { keys, useBootstrap, useHome, usePushStatus } from './api/queries';
@@ -43,7 +45,6 @@ import { redirectFor } from './routing';
 import { MeProvider, ReauthProvider, useMe } from './session';
 import { Tour, TOUR_STEPS, useTour } from './screens/Tour';
 import { Home } from './screens/Home';
-import { ComingSoon } from './screens/ComingSoon';
 import { MediaBestOf } from './screens/media/BestOf';
 import { MediaScreen } from './screens/media/Media';
 import { MediaTrash } from './screens/media/Trash';
@@ -87,6 +88,18 @@ const EditPool = lazy(() =>
 const Chat = lazy(() => import('./screens/chat/Chat').then((m) => ({ default: m.Chat })));
 const ChatThread = lazy(() => import('./screens/chat/Thread').then((m) => ({ default: m.Thread })));
 const ChatPins = lazy(() => import('./screens/chat/Pins').then((m) => ({ default: m.Pins })));
+const Prizes = lazy(() => import('./screens/prizes/Prizes').then((m) => ({ default: m.Prizes })));
+const PrizeCategories = lazy(() =>
+  import('./screens/prizes/Categories').then((m) => ({ default: m.CategoryList })),
+);
+const PrizesLive = lazy(() => import('./screens/prizes/Live').then((m) => ({ default: m.Live })));
+const PrizesPresent = lazy(() =>
+  import('./screens/prizes/Present').then((m) => ({ default: m.Present })),
+);
+const HallOfFame = lazy(() =>
+  import('./screens/prizes/HallOfFame').then((m) => ({ default: m.HallOfFame })),
+);
+const Tv = lazy(() => import('./screens/prizes/Tv').then((m) => ({ default: m.Tv })));
 const Search = lazy(() => import('./screens/Search').then((m) => ({ default: m.Search })));
 const RecoverySheet = lazy(() =>
   import('./screens/RecoverySheet').then((m) => ({ default: m.RecoverySheet })),
@@ -186,6 +199,18 @@ function UpdateBanner() {
   );
 }
 
+const PRIZES_PAGE = /^\/prizes(\/c\/[^/]+)?$/;
+
+/** Moving between /prizes and /prizes/c/:id on a wide screen: the same two-column page. */
+function samePrizesPage(from: string, to: string): boolean {
+  return (
+    from !== to &&
+    PRIZES_PAGE.test(from) &&
+    PRIZES_PAGE.test(to) &&
+    window.matchMedia('(min-width: 1024px)').matches
+  );
+}
+
 /** Decides what each person may see: setup, sign-in, onboarding or the app. */
 function Root() {
   const { data, error, refetch, isFetching } = useBootstrap();
@@ -196,12 +221,30 @@ function Root() {
     if (appearance) applyAppearance(appearance);
   }, [appearance]);
 
-  // Each screen starts at the top and tells screen readers it changed.
+  // Each screen starts at the top and tells screen readers it changed. On wide screens the
+  // Prizes tab and its categories are one two-column page: stepping between them only swaps the
+  // side panel, so the ballot keeps its place.
+  const lastPath = useRef(location.pathname);
   useEffect(() => {
+    const from = lastPath.current;
+    lastPath.current = location.pathname;
+    if (samePrizesPage(from, location.pathname)) return;
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
   if (!data) {
+    // The ceremony's TV needs no account and keeps trying by itself, so it doesn't wait for
+    // the app's start-up details (a projector left on "Can't reach the app" stays there). The
+    // same tree as signed out below, so the TV isn't remounted when they arrive.
+    if (location.pathname === '/tv') {
+      return (
+        <>
+          <NotificationLinks />
+          <UpdateBanner />
+          <Outlet />
+        </>
+      );
+    }
     return error ? <Offline onRetry={() => void refetch()} busy={isFetching} /> : <Splash />;
   }
   const target = redirectFor(data, location.pathname);
@@ -231,21 +274,35 @@ function Root() {
   );
 }
 
+interface TabBadge {
+  count: number;
+  label: string;
+  /** A dot instead of a number. */
+  dot?: boolean;
+}
+
 /**
  * Counts on the tabs: Money shows who the viewer owes plus payments waiting for their Got it;
- * Chat shows unread messages (kept fresh by live updates).
+ * Chat shows unread messages (kept fresh by live updates); Media new items; Prizes a dot.
  */
-function useTabBadges(): Record<string, { count: number; label: string }> {
+function useTabBadges(): Record<string, TabBadge> {
   const home = useHome();
   const chat = useChatBadge();
   const media = useMediaBadge();
-  const badges: Record<string, { count: number; label: string }> = {};
+  const prizes = usePrizesBadge();
+  useRefetchAt([prizes.data?.opensAt, prizes.data?.closesAt]);
+  const badges: Record<string, TabBadge> = {};
   const money = home.data?.money?.badge ?? 0;
   if (money) badges['/money'] = { count: money, label: `Money, ${money} to do` };
   const unread = chat.data?.unread ?? 0;
   if (unread) badges['/chat'] = { count: unread, label: `Chat, ${unread} unread` };
   const fresh = media.data?.count ?? 0;
   if (fresh) badges['/media'] = { count: fresh, label: `Media, ${fresh} new` };
+  // Prizes shows a dot, not a count: a vote is waiting, or the ceremony is live.
+  if (prizes.data?.live)
+    badges['/prizes'] = { count: 0, dot: true, label: 'Prizes, ceremony live' };
+  else if (prizes.data?.waiting)
+    badges['/prizes'] = { count: 0, dot: true, label: 'Prizes, vote waiting' };
   return badges;
 }
 
@@ -264,8 +321,8 @@ function TabBar({ highlight }: { highlight: string | null }) {
           <span className="tab-icon">
             <Icon size={24} aria-hidden="true" />
             {badges[to] ? (
-              <span className="tab-badge" aria-hidden="true">
-                {badges[to].count > 99 ? '99+' : badges[to].count}
+              <span className={cx('tab-badge', badges[to].dot && 'is-dot')} aria-hidden="true">
+                {badges[to].dot ? null : badges[to].count > 99 ? '99+' : badges[to].count}
               </span>
             ) : null}
           </span>
@@ -297,8 +354,8 @@ function Sidebar({ highlight }: { highlight: string | null }) {
             <Icon size={22} aria-hidden="true" />
             {label}
             {badges[to] ? (
-              <span className="sidebar-badge" aria-hidden="true">
-                {badges[to].count > 99 ? '99+' : badges[to].count}
+              <span className={cx('sidebar-badge', badges[to].dot && 'is-dot')} aria-hidden="true">
+                {badges[to].dot ? null : badges[to].count > 99 ? '99+' : badges[to].count}
               </span>
             ) : null}
           </NavLink>
@@ -369,6 +426,31 @@ const routes: RouteObject[] = [
       { path: '/welcome/profile', element: <WelcomeProfile /> },
       { path: '/welcome/install', element: <InstallGuide onboarding /> },
       { path: '/welcome/notifications', element: <WelcomeNotifications /> },
+      // The ceremony full screen (no tab bar): the TV needs no account; the rest are signed in.
+      {
+        path: '/tv',
+        element: (
+          <Suspense fallback={<Splash />}>
+            <Tv />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/prizes/live',
+        element: (
+          <Suspense fallback={<Splash />}>
+            <PrizesLive />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/prizes/present',
+        element: (
+          <Suspense fallback={<Splash />}>
+            <PrizesPresent />
+          </Suspense>
+        ),
+      },
       {
         element: <AppLayout />,
         children: [
@@ -388,7 +470,11 @@ const routes: RouteObject[] = [
           { path: 'chat/thread/:id', element: <ChatThread /> },
           { path: 'chat/pins', element: <ChatPins /> },
           { path: 'search', element: <Search /> },
-          { path: 'prizes', element: <ComingSoon tab="prizes" /> },
+          { path: 'prizes', element: <Prizes /> },
+          // The same element as the tab, so wide screens keep the ballot mounted (Prizes.tsx).
+          { path: 'prizes/c/:id', element: <Prizes /> },
+          { path: 'prizes/categories', element: <PrizeCategories /> },
+          { path: 'prizes/hall', element: <HallOfFame /> },
           { path: 'settings', element: <Settings /> },
           { path: 'settings/passkeys', element: <PasskeySettings /> },
           { path: 'settings/password', element: <PasswordSettings /> },

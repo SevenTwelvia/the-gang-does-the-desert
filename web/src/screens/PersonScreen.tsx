@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   PAY_APPS,
@@ -9,7 +9,7 @@ import {
   type PayApp,
   type PersonProfile,
 } from '@dg/shared/client';
-import { Copy } from 'lucide-react';
+import { ChevronRight, Copy, Crown } from 'lucide-react';
 import { api } from '../api/client';
 import { keys, usePerson } from '../api/queries';
 import { Avatar } from '../components/art';
@@ -20,6 +20,8 @@ import { problemWith } from '../lib/hooks';
 import { shownError, useMe, useNow, useToast } from '../session';
 import { possessive } from './chat/system';
 import { NotFound } from './NotFound';
+import { trophyText } from './prizes/elsewhere';
+import { withTrip } from './prizes/parts';
 import { roleLine } from './shared';
 
 /** Zelle and Apple Cash handles are phone numbers or emails: shown partly hidden. */
@@ -144,6 +146,18 @@ export function PersonScreen() {
       <div className="person-head">
         <Avatar person={p} size={96} />
         <h1 className="large-title">{p.nickname}</h1>
+        {p.reigning.length ? (
+          <div className="pzx-flair-wrap">
+            {p.reigning.map((r) => (
+              <span key={r.title} className="pzx-flair">
+                <Crown size={14} aria-hidden="true" />
+                {r.title}
+              </span>
+            ))}
+            {/* Every crown is from the latest ceremony, so they all reign until the same one. */}
+            <span className="footnote muted">{p.reigning[0]?.until}</span>
+          </div>
+        ) : null}
         <p className="muted">
           {roleLine(p)} · joined {formatDate(p.joinedAt, now)}
         </p>
@@ -169,7 +183,53 @@ export function PersonScreen() {
           <dt>{p.uploads === 1 ? 'upload' : 'uploads'}</dt>
           <dd>{p.uploads.toLocaleString('en-US')}</dd>
         </div>
+        <div>
+          <dt>{p.votesCast === 1 ? 'vote cast' : 'votes cast'}</dt>
+          <dd>{p.votesCast.toLocaleString('en-US')}</dd>
+        </div>
       </dl>
+
+      <Section
+        title="Trophies"
+        aside={
+          <Link to="/prizes/hall" className="card-link">
+            Hall of Fame <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        }
+      >
+        {p.trophies.length ? (
+          <div role="group" aria-label="Trophy case" className="pzx-trophies">
+            {p.trophies.map((t) => {
+              const text = trophyText(t, p.reigning[0] ?? null);
+              return (
+                <Link
+                  key={`${t.tripId}:${t.categoryId}`}
+                  to={withTrip('/prizes/hall', t.tripId)}
+                  className="pzx-trophy"
+                  aria-label={text.label}
+                >
+                  <span className="pzx-trophy-top">
+                    <span className="pz-emoji" aria-hidden="true">
+                      {t.emoji}
+                    </span>
+                    {t.reigning ? (
+                      <span className="pzx-trophy-tag">Reigning</span>
+                    ) : t.loser ? (
+                      <span className="pz-tag">Loser award</span>
+                    ) : null}
+                  </span>
+                  <span className="pzx-trophy-name">{text.title}</span>
+                  <span className="footnote muted">{text.sub}</span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="callout muted">
+            {isMe ? 'No trophies yet. Plenty of time to start a rivalry.' : 'No trophies yet.'}
+          </p>
+        )}
+      </Section>
 
       <Section title="Payment handles" foot="Money’s Pay buttons use these.">
         <div className="list">

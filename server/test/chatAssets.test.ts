@@ -131,7 +131,7 @@ describe('search', () => {
   it('finds nothing at all for a search of only symbols', async () => {
     for (const q of ['"*"', '(', '[]']) {
       const found = await ok(mari.get<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`));
-      expect(found).toEqual({ query: q, chat: [], pools: [], people: [], media: [] });
+      expect(found).toEqual({ query: q, chat: [], pools: [], people: [], media: [], prizes: [] });
     }
   });
 

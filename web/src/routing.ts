@@ -21,6 +21,7 @@ const isUnder = (path: string, base: string) => path === base || path.startsWith
  * - Signed out: sign-in and invite links.
  * - After a recovery code: make a new passkey or password first.
  * - New accounts go through the onboarding steps (and may go back to earlier ones).
+ * - The ceremony's TV page (/tv) is for anyone: it has its own TV sign-in, not an account.
  */
 export function redirectFor(b: Bootstrap, path: string): string | null {
   const setup = isUnder(path, '/setup');
@@ -30,6 +31,7 @@ export function redirectFor(b: Bootstrap, path: string): string | null {
   const signIn = path === '/sign-in';
 
   if (b.setupRequired) return setup ? null : '/setup';
+  if (path === '/tv') return null;
   const me = b.me;
   if (setup) return me ? '/' : '/sign-in';
   if (!me) return signIn || invite ? null : '/sign-in';

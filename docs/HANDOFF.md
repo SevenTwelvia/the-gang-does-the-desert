@@ -1,8 +1,8 @@
 # Handoff: The Gang Does the Desert
 
-Status as of Dec 5, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather), 3 (Money) and 4 (Chat) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions. The owner kept every Money and Chat default (Dec 5). The `edge` image with ffmpeg and whisper.cpp built and published on GitHub (Dec 5). **Milestone 5 (Media) is built** on `ccr-67a3db5f-o9a2or`, not merged yet: its PR is SevenTwelvia/the-gang-does-the-desert#5; it needs the owner's look at the new Media defaults in requirements §12, and the image built on GitHub once merged. The owner chose to strip GPS location on upload (Dec 5). No NAS test install has been tried yet (owner, Dec 5).
+Status as of Dec 6, 2026: **building.** Milestones 1 (accounts, invites and passkeys), 2 (trips, Home and weather), 3 (Money), 4 (Chat) and 5 (Media) are merged, along with the container image, the TrueNAS setup guide and GitHub Actions (Media: SevenTwelvia/the-gang-does-the-desert#5 and SevenTwelvia/the-gang-does-the-desert#6, merge commit `33e59d2`). The owner kept every Money and Chat default (Dec 5) and chose to strip GPS location on upload (Dec 5). **Milestone 6 (Prizes and the ceremony) is built** on `claude/dreamy-pascal-0yk4z0`, not merged yet; it needs the owner's look at the new Prizes defaults in requirements §12 ("Set while building Prizes"). No NAS test install has been tried yet (owner, Dec 5).
 
-Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv (there is no main), then build milestone 6: Prizes and the ceremony."* (If Media isn't merged yet, merge PR #5 first: check its CI and the image build, and update this file with the merge commit.)
+Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and docs/ARCHITECTURE.md on the default branch, claude/focused-hypatia-rtghmv (there is no main), then build milestone 7: Desert Wrapped."* (If Prizes isn't merged yet, open a PR from `claude/dreamy-pascal-0yk4z0` and merge it first: check its CI, and update this file with the merge commit.)
 
 ## Where things are
 
@@ -16,7 +16,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 | Mockup source files (copy of version 50) | `design/mockups/` (`*.dc.html` boards + `canvas.json`) |
 | Build briefs used for the mockups | `design/briefs/BRIEF.md` (format rules, design language, sample scenario, people, data, density rules), `design/briefs/BRIEF-DESKTOP.md` |
 | Mockup tools | `design/tools/` (see below) |
-| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is merged too (SevenTwelvia/the-gang-does-the-desert#3, merge commit `82e4cc9`). Milestone 4's branch, `ccr-9ca18d5f-vlrjvk`, is merged too (SevenTwelvia/the-gang-does-the-desert#4, merge commit `be7df90`). Milestone 5 is built on `ccr-67a3db5f-o9a2or`, in review as SevenTwelvia/the-gang-does-the-desert#5 (not merged yet). |
+| Branches | `claude/focused-hypatia-rtghmv` is the repository's default branch (there's no `main`). Milestone 1's build branch, `claude/admiring-johnson-uzylc1`, is merged into it (SevenTwelvia/the-gang-does-the-desert#1). Milestone 2's branch, `claude/hopeful-carson-3bekr3`, is merged too (SevenTwelvia/the-gang-does-the-desert#2, merge commit `313a6b1`). Milestone 3's branch, `claude/confident-faraday-4ufpi8`, is merged too (SevenTwelvia/the-gang-does-the-desert#3, merge commit `82e4cc9`). Milestone 4's branch, `ccr-9ca18d5f-vlrjvk`, is merged too (SevenTwelvia/the-gang-does-the-desert#4, merge commit `be7df90`). Milestone 5's branch, `ccr-67a3db5f-o9a2or`, is merged too (SevenTwelvia/the-gang-does-the-desert#5, with follow-up fixes in SevenTwelvia/the-gang-does-the-desert#6, merge commit `33e59d2`). Milestone 6 is built on `claude/dreamy-pascal-0yk4z0` (no PR yet). |
 
 ## What's done
 
@@ -90,7 +90,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Tested: 614 unit and server tests, and 83 end-to-end tests (31 new Chat tests in `chat.spec.ts` and `chat-extras.spec.ts`, plus the chat screens and sheets, and dark desktop chat, in the layout checks).
   - New defaults are listed in requirements §12 ("Set while building Chat") for the owner to veto.
 
-- **Milestone 5: Media** (Dec 5, on `ccr-67a3db5f-o9a2or`):
+- **Milestone 5: Media** (Dec 5, merged):
   - Each trip's photos and videos on a timeline by camp day, sorted by capture time (camera date, the video's own recording time, else the file's), with filters (who uploaded, who's in it, hashtags, favorites, photos or videos) and search. Guests see only their trips' Media.
   - Uploads at full quality (up to 10 GB a file), resumable, photos first, from the Upload screen, Home's upload card, or by dragging files onto Media or Home on a computer. A queue on the phone (IndexedDB) survives reloads and no signal, skips duplicates (SHA-256, "Already uploaded by …"), refuses RAW files, runs in one tab per person, and asks to pick a file again when the phone couldn't keep it. "Change trip" moves dropped files for 10 seconds.
   - Processing on the NAS: photos (JPEG, PNG, WebP, HEIC/HEIF, AVIF, GIF) get a 2,048-pixel WebP and a thumbnail with no camera data; videos get HLS streams at 360p/720p/1080p (up to the original's size) with a poster. Originals are stored with their location removed on upload (and blanked again on download).
@@ -102,18 +102,37 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Tested: 855 unit and server tests (plus 18 sandbox tests that run with the real helpers, in CI as root and as a non-root user), and 111 end-to-end tests (26 new Media tests in `media.spec.ts` and `media-more.spec.ts`, plus the Media screens and sheets in the layout checks, desktop and dark).
   - New defaults are listed in requirements §12 ("Set while building Media" and "Finer points of Media") for the owner to veto.
 
+- **Milestone 6: Prizes and the ceremony** (Dec 6, on `claude/dreamy-pascal-0yk4z0`):
+  - The owner's answers (Dec 6): the TV joins with a short code; crowns are a per-category switch; results stay secret until the ceremony or "Reveal all results"; a chat message used in Prizes is locked while used.
+  - The Desert Olympics: categories carried over from the last trip (or copied), suggestions with +1s until an organizer finalizes, then voting from the trip's first day until 10 PM the night before the end (moved 30 minutes at a time from Trip setup or Prizes). Nominees are people, teams, write-ins, photos or videos from Media, or chat messages, each with evidence (reasons, photos, messages). One vote or skip per category; turnout ("6 of 14 have voted") is public, ballots are not.
+  - The ceremony: an organizer hosts from a phone, a laptop in presenter mode (full screen, arrow keys and Space), or a TV signed in with a 6-character code at `/tv`; everyone else follows along on their phone. Each award goes drumroll → winner → ballots; the host can step back or hand over; "Reveal all results" skips it.
+  - Afterwards: the Hall of Fame (every year's winners and ballots, an all-time leaderboard with loser awards), crowns in the chat and on profiles until the next ceremony, trophies on profiles, winners' second lines ("Takes the crown from …", "Again. Two years running"), Photo of the Trip chips in Best of, and award counts on past-trip cards.
+  - Prizes elsewhere: Home's countdown, Vote tile, ceremony banner and winners card (also for the last trip while the next one is upcoming), Past trip's winners, Trip setup's voting section, "Nominate for Photo of the Trip" and "Use as prize evidence" in Media (one photo or many from select mode), "Nominate for Quote of the Trip" and evidence from a chat message's actions, the Prizes tab dot, Search's Prizes results, prize alerts in Settings and at the top of Prizes, and five spoiler-free automatic posts.
+  - Built in waves by workflows: the contract and brief (`design/briefs/PRIZES-BUILD.md`), then the server, the ballot screens, the ceremony and Prizes elsewhere, the e2e tests, then an adversarial review in four lenses (secrecy and security, server correctness, the web app, requirements and tests), each finding checked by a skeptic and fixed with a test, for 9 rounds (74 confirmed; the owner stopped it at 9, when the last rounds were finding mostly low-severity wording and test gaps). The serious ones: a profile's "votes cast" changed live and so showed who had just voted for a nominee; user text could unlock any file for a TV; moving a started trip's dates later reopened setup over live prize data; presenter mode showed hidden photos and quotes some guests in the room can't see; erased messages kept their words in Prizes.
+  - Tested: 997 unit and server tests, and 146 end-to-end tests (`prizes.spec.ts`, `prizes-more.spec.ts`, `prizes-edges.spec.ts`, `prizes-home.spec.ts`, `prizes-close.spec.ts`, plus the Prizes screens and sheets in the layout checks).
+  - New defaults are listed in requirements §12 ("Set while building Prizes") for the owner to veto.
+
 ## Next steps
 
-1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). At the first trip, turn on Drunk King's Crown switch in Prizes' categories. Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
    2. ~~trips, Home and weather~~ (done)
    3. ~~Money~~ (done)
    4. ~~Chat~~ (done)
-   5. ~~Media~~ (built; merge pending)
-   6. Prizes and the ceremony
+   5. ~~Media~~ (done)
+   6. ~~Prizes and the ceremony~~ (built; merge pending)
    7. Desert Wrapped
 3. **Then**: notification hardening, real-device testing (iPhone and Android), a security review, a key-recovery and snapshot-restore drill, group invites, and a release freeze before the trip.
+
+## Known risks from milestone 6
+
+- **The TV page hasn't been tried on a real TV** (the owner's Google TV): it's tested in Chromium at 1920×1080, signed out, polling every 1.5 seconds, with the server down on first load. A TV browser that blocks `__Host-` cookies or third-party-looking storage would need a look.
+- **Presenter mode's full screen** is tested in Chromium only; Safari on a Mac and a laptop driving a projector haven't been tried.
+- **A long category on the TV** (far more than 10 nominees or 14 ballots) scrolls inside the band rather than fitting.
+- **The clock drives the phases**: voting opens at midnight camp time and closes at 10 PM, and open apps refetch at those moments (`lib/refetchAt.ts`) and the hourly job sends `prizes-changed`. A phone asleep at that moment catches up when it wakes.
+- **This container had no libvips tools**, so the milestone was tested locally with an ffmpeg stand-in (see Gotchas); media.spec's HEIC upload test only passes on CI, which has real libvips. CI ran the whole suite.
+- **Not on real phones yet**: voting, nominating from Media and the chat, and following the ceremony live haven't been tried on an iPhone or Android.
 
 ## Known risks from milestone 5
 
@@ -127,7 +146,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **The upload queue runs in one tab only** (a Web Lock plus a BroadcastChannel); it is unit-tested with faked tabs, but two real tabs (and a tab closing mid-upload) haven't been tried in a browser.
 - **Cancelling an upload leaves its unfinished upload on the server** until clean-up throws it away after 48 hours without a piece.
 - **Real phones haven't tried uploads**: HEIC from an iPhone, a long 4K video, the app being closed mid-upload, and Share-to-app aren't proven on devices. The e2e tests use Chromium with generated files.
-- **Waiting for Prizes:** "Nominate for Photo of the Trip" and "Use as prize evidence" are left out of the viewer until milestone 6.
+- ~~**Waiting for Prizes:**~~ "Nominate for Photo of the Trip" and "Use as prize evidence" are in the viewer since milestone 6.
 
 ## Known risks from milestone 4
 
@@ -196,7 +215,6 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Dusty's own 2:11 PM chat reply sits below the "New messages" line.
   - Two finished uploads aren't in the Day 2 timeline.
   - Only Best Camp Addition shows ballots in the Hall of Fame.
-  - "Use as prize evidence" has no picker screen yet.
   - Add a nominee always opens on Best Camp Addition.
 - Session ops:
   - The container has 4 CPUs, so run at most 2 agents at once.
@@ -249,3 +267,12 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **Queued requests say who they're for** (`x-dg-user`, `RequestOptions.as` in `api/client.ts`, `httpTransport(…, as)`): Media uploads, the duplicate check, saving an item, chat uploads and chat sends. A mismatch is a 401, so anything new that sends later on someone's behalf should carry it too.
   - **The upload queue runs in one tab per person** (Web Lock `dg-media-queue:<userId>` and BroadcastChannel `dg-media-queue`); other tabs show it and hand it their files. Each e2e person has their own browser context, so tests aren't affected, but a second page in the same context doesn't run the queue. A tab taking over holds what other tabs send until it runs the queue. Followers keep files they added until a `state` shows them finished, or a running tab that showed or acknowledged them (`took`) leaves them out (removed). A running tab that hasn't shown them yet (each `state` carries `leader`, new on every takeover) gets them again, up to 5 times per running tab; one showing a `needs-file` entry whose file a follower has gets a `repick` with the file. Taps in a tab that is taking over wait in `held` until it runs the queue.
   - **Saving an upload the server threw away answers 404 on the `uploadId` field**; the web queue uploads the file again only then, not on a missing trip's 404.
+- Building (learned in milestone 6):
+  - **Results are secret until revealed, everywhere.** Anything that shows votes, voters, per-nominee counts or winners must go through `revealedCategoryIds` (`server/src/prizes/access.ts`), including counts that change as people vote (a profile's "votes cast" counts only revealed categories; turnout lives in `prize_turnout` so removing a nominee can't lower it). The secrecy tests in `prizesResults.test.ts` and `prizesTv.test.ts` read the raw JSON for names.
+  - **The room sees the ceremony.** Presenter mode and the TV pass `group` to the views, which drops photos and quotes any guest going can't see, and earlier trips' winners unless every guest can see that trip. A phone's own view uses only the viewer's access.
+  - **A message or photo used in Prizes is locked**: when you add or remove a nominee or evidence, call `prizeUseChanged` so the chat message (Edit, Unsend) and the Media item (Delete) update live; when a used item is hidden, removed or restored, `prizeItemsChanged` refreshes Prizes.
+  - **Quotes are copied as plain text** (`quoteOf`: formatting dropped, spoilers ▒▒▒); never show a stored quote through the chat's formatter.
+  - **The TV cookie reaches only `/api/tv/*`**, and `/api/tv/files/:id` serves only the files `tvFileIds` finds in the current view's media fields (never a regex over the JSON).
+  - **No libvips locally?** Small shell scripts over ffmpeg can stand in for `vipsheader`/`vipsthumbnail`/`vips` for e2e uploads (not HEIC; milestone 6 wrote them in its scratchpad, not the repo). Put it on PATH only for e2e: with it, the server's vips tests run and fail, while without it they skip. CI has the real tools.
+  - **Prize specs make many people and trips in `beforeAll`**: under load that takes over a minute, so they set `test.setTimeout(180_000)` there.
+  - **Prizes and Vote share one route component** (`prizes` and `prizes/c/:id` both render `Prizes`), so the desktop two-column page isn't remounted when a category is picked; Root skips its scroll reset between them.
