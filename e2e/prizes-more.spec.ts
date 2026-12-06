@@ -40,6 +40,8 @@ const today = campToday();
 const year = Number(today.slice(0, 4));
 
 test.beforeAll(async ({ browser }) => {
+  // A big cast to set up (every phone onboards), slower when the suite runs files side by side.
+  test.setTimeout(180_000);
   app = await startApp();
   cast = new Cast(browser, app);
   dusty = await setUpOwner(cast);

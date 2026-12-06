@@ -56,6 +56,8 @@ const QUOTE_TEXT = 'I’m not lost, the desert moved';
 const CAPTION = 'Sunset over the playa';
 
 test.beforeAll(async ({ browser }) => {
+  // A big cast to set up (every phone onboards), slower when the suite runs files side by side.
+  test.setTimeout(180_000);
   app = await startApp();
   cast = new Cast(browser, app);
   dusty = await setUpOwner(cast);

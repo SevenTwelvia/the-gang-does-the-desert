@@ -556,8 +556,9 @@ test('Search’s Media tab, Profile’s uploads, and Trip setup’s cover from M
   }
   await mari.page.goto(`/people/${ownerId}`);
   const stats = mari.page.getByLabel('Stats across all trips in the app');
-  await expect(stats.getByRole('term')).toHaveText('uploads');
-  await expect(stats.getByRole('definition')).toHaveText(String(uploads));
+  // The first stat is uploads (votes cast follows it).
+  await expect(stats.getByRole('term').first()).toHaveText('uploads');
+  await expect(stats.getByRole('definition').first()).toHaveText(String(uploads));
 
   // Trip setup: Pick from Media makes it the cover.
   await page.goto(`/trips/${tripId}/setup`);
