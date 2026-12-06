@@ -166,7 +166,6 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
         {tripDates(trip.startDate, trip.endDate)}
         {organizedBy(trip) ? ` · ${organizedBy(trip)}` : ''}
       </p>
-      {trip.description ? <p className="callout cover-description">{trip.description}</p> : null}
       {trip.canEdit ? (
         <Link to={`/trips/${trip.id}/setup`} className="cover-chip">
           <Pencil size={16} aria-hidden="true" /> Edit trip
@@ -589,6 +588,11 @@ export function Home() {
       </TripCover>
       <div className="page page-after-cover">
         <OfflineNote />
+        {data?.mode === 'before' && trip?.description ? (
+          <div className="card" aria-label="About this trip">
+            <p className="callout pre-line">{trip.description}</p>
+          </div>
+        ) : null}
         {unread.map((n) => (
           <AlertCard
             key={n.id}

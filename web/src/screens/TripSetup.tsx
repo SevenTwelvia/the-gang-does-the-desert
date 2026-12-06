@@ -290,7 +290,7 @@ function TripForm({
             onChange={(v) => set('description', v)}
             maxLength={TRIP_DESCRIPTION_MAX}
             error={fieldError('description')}
-            hint="Optional. Shows on Home under the countdown."
+            hint="Optional. Shows on Home below the cover photo."
           />
         </div>
       </Section>

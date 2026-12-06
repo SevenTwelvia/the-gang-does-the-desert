@@ -1725,7 +1725,7 @@ export function myLine(p: PoolSummary, meId: string): string {
   }
 }
 
-/** "$130 of $240" */
+/** "$130 of $240" (pledge pools: of what's pledged so far) */
 export const progressText = (p: PoolSummary) =>
   `${shortMoney(p.totals.paidCents)} of ${shortMoney(p.totals.targetCents)}`;
 
@@ -1733,10 +1733,9 @@ export const progressText = (p: PoolSummary) =>
 export function poolAria(p: PoolSummary, meId: string): string {
   const collects = p.collector.id === meId ? 'you collect' : `${p.collector.nickname} collects`;
   const t = p.totals;
-  const of = p.mode === 'pledge' && p.status === 'open' ? 'goal' : 'total';
   const amounts =
     p.mode === 'pledge'
-      ? `${shortMoney(t.paidCents)} paid and ${shortMoney(t.pledgedCents)} pledged of the ${shortMoney(t.targetCents)} ${of}`
+      ? `${shortMoney(t.paidCents)} paid of ${shortMoney(t.pledgedCents)} pledged`
       : `${shortMoney(t.paidCents)} paid of ${shortMoney(t.targetCents)}, ${t.paidCount} of ${t.payerCount} paid`;
   return `${p.name}, ${modeLabel(p).toLowerCase()}${p.status === 'bought' ? ', bought' : ''}, ${collects}. ${amounts}. ${myLine(p, meId)}.`;
 }

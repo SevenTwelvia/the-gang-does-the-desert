@@ -73,7 +73,7 @@ export function announcePool(s: Services, state: MoneyState, pool: PoolRow, by: 
           ? `${name} bought it for ${amount(pool.goal_cents)}, split evenly among everyone going.${dates}`
           : `${name} bought it for ${amount(pool.goal_cents)}. Tap I’m in to share it.${dates}`;
     } else if (pool.mode === 'pledge') {
-      body = `Pledge any amount toward the ${amount(pool.goal_cents)} goal. ${collects}${dates}`;
+      body = `Pledge any amount you like. ${collects}${dates}`;
     } else if (pool.mode === 'even') {
       body = `${amount(pool.goal_cents)}, split evenly among everyone going. ${collects}${dates}`;
     } else {

@@ -51,9 +51,9 @@ describe('the new pool form', () => {
       ok: false,
       error: 'Enter the amount you paid in dollars, like 25 or 13.50.',
     });
-    expect(checkAmount('0', amountNoun('pledge'))).toEqual({
+    expect(checkAmount('0', amountNoun('even'))).toEqual({
       ok: false,
-      error: 'The goal has to be more than $0.',
+      error: 'The total to split has to be more than $0.',
     });
     expect(amountNoun('even')).toBe('total to split');
   });

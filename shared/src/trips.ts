@@ -140,7 +140,7 @@ export interface RoutePreview {
 }
 
 export const TRIP_NAME_MAX = 60;
-export const TRIP_DESCRIPTION_MAX = 500;
+export const TRIP_DESCRIPTION_MAX = 5000;
 export const OFFRAMP_NAME_MAX = 80;
 export const TRIP_DAYS_MAX = 21;
 export const ORGANIZERS_MIN = 1;

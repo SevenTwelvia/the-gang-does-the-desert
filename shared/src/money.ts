@@ -121,7 +121,7 @@ export interface PoolPerson {
 }
 
 export interface PoolTotals {
-  /** The final cost once bought, otherwise the goal. */
+  /** Pledge pools: everything pledged. Splits: the final cost once bought, otherwise the goal. */
   targetCents: number;
   /** Pledge pools: everything pledged. Splits: the sum of the shares. */
   pledgedCents: number;
@@ -137,8 +137,6 @@ export interface PoolTotals {
   paidCount: number;
   /** People other than the collector with a share. */
   payerCount: number;
-  /** Bought pledge pools whose pledges fall short of the final cost: the collector covers this. */
-  shortCents: number;
 }
 
 /** What the viewer has to do with one pool. */
@@ -611,9 +609,8 @@ export interface PoolMath {
  * The shares and balances for one pool (requirements §6):
  * - Even and opt-in splits share the final cost (or the goal until it's bought) exactly to the
  *   cent; the first to RSVP pay the extra cents.
- * - Pledge pools: each owes their pledge. Once bought, if pledges add up to more than the final
- *   cost, each share shrinks in proportion to the pledge (overpayers are owed a refund); if they
- *   fall short, each pays their pledge and the collector covers the rest.
+ * - Pledge pools have no goal: each owes their pledge, and the pool's total is what everyone
+ *   pledged (pledges lock once it's bought).
  * - The collector's own share counts as paid: they hold the money.
  * - Anyone who paid but has no share any more (stopped going, opted out, withdrew) is owed it back.
  * - Forgiving only lowers what someone owes, and "Keep it" only lowers a refund: if a share changes
@@ -624,19 +621,17 @@ export interface PoolMath {
  *   reached the current collector.
  */
 export function poolMath(input: PoolMathInput): PoolMath {
-  const target =
-    input.status === 'bought' && input.finalCents !== null ? input.finalCents : input.goalCents;
   const parts = input.participants;
+  let target: number;
   let shares: number[];
   let pledged: number;
-  let short = 0;
   if (input.mode === 'pledge') {
-    const pledges = parts.map((p) => Math.max(0, p.pledgeCents ?? 0));
-    pledged = pledges.reduce((a, b) => a + b, 0);
-    if (input.status === 'bought' && pledged > target) shares = splitProportional(target, pledges);
-    else shares = pledges;
-    if (input.status === 'bought' && pledged < target) short = target - pledged;
+    shares = parts.map((p) => Math.max(0, p.pledgeCents ?? 0));
+    pledged = shares.reduce((a, b) => a + b, 0);
+    target = pledged;
   } else {
+    target =
+      input.status === 'bought' && input.finalCents !== null ? input.finalCents : input.goalCents;
     shares = splitEven(target, parts.length);
     pledged = shares.reduce((a, b) => a + b, 0);
   }
@@ -725,7 +720,6 @@ export function poolMath(input: PoolMathInput): PoolMath {
       peopleCount: people.filter((p) => p.shareCents > 0 || (p.pledgeCents ?? 0) > 0).length,
       paidCount: payers.filter((p) => p.balanceCents <= 0).length,
       payerCount: payers.length,
-      shortCents: short,
     },
   };
 }
@@ -851,7 +845,7 @@ export function moneyEventText(e: Pick<MoneyEvent, 'type' | 'data' | 'actor'>): 
       return `${
         d.bought
           ? `${who} added a ${m(num(d.goalCents))} expense`
-          : `${who} started the pool · ${POOL_MODE_LABELS[(d.mode as PoolMode) ?? 'pledge'] ?? ''}, ${m(num(d.goalCents))} goal`
+          : `${who} started the pool · ${POOL_MODE_LABELS[(d.mode as PoolMode) ?? 'pledge'] ?? ''}${d.mode === 'pledge' ? '' : `, ${m(num(d.goalCents))} goal`}`
       }${d.receipt === true ? ' · receipt attached' : ''}`;
     case 'pool_edited': {
       const changes = Array.isArray(d.changes)

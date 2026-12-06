@@ -321,7 +321,8 @@ export const createPoolSchema = z
     mode: z.enum(['pledge', 'even', 'optin']),
     /** "Already bought": the goal is what was paid, and people pay the buyer back. */
     bought: z.boolean().default(false),
-    goalCents: cents,
+    /** The total to split (or what was paid). Pledge pools have no goal: it's ignored. */
+    goalCents: cents.optional(),
     payBy: optionalDate,
     buyOn: optionalDate,
     /** Who collects (the creator by default). */
@@ -337,6 +338,10 @@ export const createPoolSchema = z
   .refine((p) => !(p.bought && p.mode === 'pledge'), {
     message: 'Already-bought pools are split evenly or among people who opt in.',
     path: ['mode'],
+  })
+  .refine((p) => p.mode === 'pledge' || p.goalCents !== undefined, {
+    message: 'Enter the amount in dollars.',
+    path: ['goalCents'],
   });
 
 export const updatePoolSchema = z.object({
@@ -352,7 +357,8 @@ export const updatePoolSchema = z.object({
 
 export const pledgeSchema = z.object({ cents });
 export const optInSchema = z.object({ in: z.boolean() });
-export const boughtSchema = z.object({ finalCents: cents });
+/** The final cost (left out for pledge pools: their total is what was pledged). */
+export const boughtSchema = z.object({ finalCents: cents.optional() });
 export const collectorSchema = z.object({ userId: id });
 export const forgiveSchema = z.object({ userId: id, cents: cents.optional() });
 

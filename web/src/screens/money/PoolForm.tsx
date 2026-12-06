@@ -66,7 +66,7 @@ const KINDS: ReadonlyArray<{ value: Kind; title: string; text: string; icon: Rea
   {
     value: 'pledge',
     title: 'Pledge any amount',
-    text: 'People chip in what they like toward a goal',
+    text: 'People chip in what they can; the pool is what they pledge',
     icon: <HandCoins size={20} aria-hidden="true" />,
   },
   {
@@ -133,12 +133,11 @@ function draftFrom(pool: PoolDetail | null, meId: string): Draft {
   };
 }
 
-const amountLabel = (k: Kind) =>
-  k === 'pledge' ? 'Goal' : k === 'bought' ? 'What you paid' : 'Total to split';
+/** Pledge pools have no amount: their total is whatever people pledge. */
+const amountLabel = (k: Kind) => (k === 'bought' ? 'What you paid' : 'Total to split');
 
-/** The amount inside a sentence: "Enter the amount you paid in dollars", "Use $45.00 as the goal". */
-export const amountNoun = (k: Kind) =>
-  k === 'pledge' ? 'goal' : k === 'bought' ? 'amount you paid' : 'total to split';
+/** The amount inside a sentence: "Enter the amount you paid in dollars", "Use $45.00 as the total to split". */
+export const amountNoun = (k: Kind) => (k === 'bought' ? 'amount you paid' : 'total to split');
 
 /** The items with something typed in, read as numbers, or what to fix. */
 export function readItems(items: ItemDraft[]): { items: PoolItem[]; error: string | null } {
@@ -332,9 +331,10 @@ function Items({
 }: {
   items: ItemDraft[];
   onChange: (items: ItemDraft[]) => void;
-  onUseTotal: (cents: number) => void;
+  /** Left out when the pool has no amount to set (pledge pools). */
+  onUseTotal?: (cents: number) => void;
   amountCents: number | null;
-  /** "goal", "amount you paid", "total to split" */
+  /** "amount you paid", "total to split" */
   goalNoun: string;
 }) {
   const read = readItems(items);
@@ -404,7 +404,7 @@ function Items({
           <span className="footnote">Items add up to {money(total)}</span>
         ) : null}
       </div>
-      {read.items.length && total > 0 && total !== amountCents ? (
+      {onUseTotal && read.items.length && total > 0 && total !== amountCents ? (
         <Button small variant="plain" onClick={() => onUseTotal(total)}>
           Use {money(total)} as the {goalNoun}
         </Button>
@@ -630,7 +630,10 @@ function PoolForm({
   const kind = d.kind;
   const label = amountLabel(kind);
   const name = checkPoolName(d.name);
-  const amount = checkAmount(d.amount, amountNoun(kind));
+  const hasAmount = kind !== 'pledge';
+  const amount = hasAmount
+    ? checkAmount(d.amount, amountNoun(kind))
+    : ({ ok: true, cents: 0 } as const);
   const link = checkLink(d.link);
   const notes = checkPoolNotes(d.notes);
   const items = readItems(d.items);
@@ -641,7 +644,7 @@ function PoolForm({
 
   const hint =
     kind === 'pledge'
-      ? 'People pledge any amount and can change it until you buy. If the final cost differs, any extra is refunded.'
+      ? 'Everyone pledges what they can and can change it until you buy. The pool’s total is what everyone pledges.'
       : kind === 'even'
         ? `Split evenly among the ${plural(going, 'person', 'people')} going, exact to the cent. If the final cost differs, shares are recalculated.`
         : kind === 'optin'
@@ -662,7 +665,7 @@ function PoolForm({
         const before = draftFrom(base, me.id);
         const body: Record<string, unknown> = {};
         if (name.value !== base.name) body.name = name.value;
-        if (amount.cents !== base.goalCents) body.goalCents = amount.cents;
+        if (hasAmount && amount.cents !== base.goalCents) body.goalCents = amount.cents;
         if (d.payBy !== before.payBy) body.payBy = payBy;
         if (joinable && d.buyOn !== before.buyOn) body.buyOn = buyOn;
         if (notes.value !== base.notes) body.notes = notes.value;
@@ -676,7 +679,7 @@ function PoolForm({
           name: name.value,
           mode: kind === 'bought' ? d.boughtMode : kind,
           bought: kind === 'bought',
-          goalCents: amount.cents,
+          ...(hasAmount ? { goalCents: amount.cents } : {}),
           payBy,
           buyOn,
           collectorId: d.collectorId,
@@ -804,13 +807,17 @@ function PoolForm({
           onChange={(e) => set('name', e.target.value)}
           error={show(name) ?? serverField('name')}
         />
-        <MoneyField
-          label={label}
-          value={d.amount}
-          onChange={(v) => set('amount', v)}
-          error={show(amount) ?? serverField('goalCents')}
-          hint={hint}
-        />
+        {hasAmount ? (
+          <MoneyField
+            label={label}
+            value={d.amount}
+            onChange={(v) => set('amount', v)}
+            error={show(amount) ?? serverField('goalCents')}
+            hint={hint}
+          />
+        ) : (
+          <p className="hint">{hint}</p>
+        )}
         {kind === 'bought' && !editing ? (
           <div className="stack-sm">
             <Segmented
@@ -903,7 +910,7 @@ function PoolForm({
             <Items
               items={d.items}
               onChange={(items) => set('items', items)}
-              onUseTotal={(c) => set('amount', amountText(c))}
+              onUseTotal={hasAmount ? (c) => set('amount', amountText(c)) : undefined}
               amountCents={amount.ok ? amount.cents : null}
               goalNoun={amountNoun(kind)}
             />

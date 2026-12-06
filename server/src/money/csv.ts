@@ -62,14 +62,13 @@ export function moneyCsv(
   const pools = db
     .prepare('SELECT * FROM pools WHERE trip_id = ? ORDER BY created_at, rowid')
     .all(trip.id) as PoolRow[];
+  const state = loadMoney(db, trip, now);
   for (const p of pools) {
     const details = [POOL_MODE_LABELS[p.mode]];
     if (startedBought(p)) details.push('already bought');
     else if (p.status === 'bought') {
-      details.push(
-        `bought ${when(p.bought_at ?? p.created_at)}`,
-        `goal ${formatMoney(p.goal_cents)}`,
-      );
+      details.push(`bought ${when(p.bought_at ?? p.created_at)}`);
+      if (p.mode !== 'pledge') details.push(`goal ${formatMoney(p.goal_cents)}`);
     } else details.push('open');
     if (p.pay_by) details.push(`pay by ${dayLabel(p.pay_by)}`);
     if (p.buy_on) details.push(`buys ${dayLabel(p.buy_on)}`);
@@ -82,12 +81,17 @@ export function moneyCsv(
       p.name,
       'Pool',
       nick(p.collector_id),
-      dollars(p.status === 'bought' && p.final_cents !== null ? p.final_cents : p.goal_cents),
+      dollars(
+        p.status === 'bought' && p.final_cents !== null
+          ? p.final_cents
+          : p.mode === 'pledge'
+            ? (state.pool.get(p.id)?.math.totals.pledgedCents ?? 0)
+            : p.goal_cents,
+      ),
       details.join('; '),
     ]);
   }
 
-  const state = loadMoney(db, trip, now);
   for (const ps of [...state.pools].reverse()) {
     for (const p of ps.math.people) {
       const details: string[] = [];

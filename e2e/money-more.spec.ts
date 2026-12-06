@@ -168,18 +168,23 @@ test('a past trip keeps its money: a debt on My to-do, and the trip page’s Mon
   await expect(moneyTab(m)).toHaveAccessibleName('Money, 1 to do');
 });
 
-test('a pledge pool bought for less: shares shrink, and overpayers get refunds or let it go', async () => {
+test('pledges lowered after paying: overpayers get refunds or let it go', async () => {
   const o = owner.page;
   await o.goto(`/money/pools/${iceRunId}`);
   const summary = o.getByRole('region', { name: 'Pool summary' });
-  await expect(summary).toContainText('$100 pledged of $100');
+  await expect(summary).toContainText('$100 pledged so far');
   await expect(summary).toContainText('2 of 2 paid');
-  // Bought for $50: pledges lock, and each share shrinks in proportion to the pledge.
+  // Ice came cheaper than hoped: Marisol and Sandy halve their pledges, to $50 in all.
+  await callApi(mari.page, 'PUT', `/api/pools/${iceRunId}/pledge`, { cents: 2000 });
+  await callApi(sandy.page, 'PUT', `/api/pools/${iceRunId}/pledge`, { cents: 3000 });
+  await o.reload();
+  await expect(summary).toContainText('$50 pledged so far');
+  // Bought: pledges lock, and the pool's total is what was pledged (there's no cost to enter).
   await o.getByRole('button', { name: /^Collector tools/ }).click();
   await o.getByRole('button', { name: /^Mark as bought/ }).click();
   const bought = o.getByRole('dialog', { name: 'Mark as bought' });
-  await expect(bought.getByLabel('Final cost')).toHaveValue('100');
-  await bought.getByLabel('Final cost').fill('50');
+  await expect(bought.getByLabel('Final cost')).toHaveCount(0);
+  await expect(bought).toContainText('Pledges lock at $50.00 in all.');
   await bought.getByRole('button', { name: 'Mark as bought' }).click();
   await expect(bought).toBeHidden();
   await expect(summary).toContainText('Pledge any amount · bought');
@@ -192,13 +197,11 @@ test('a pledge pool bought for less: shares shrink, and overpayers get refunds o
     'Owed a $30.00 refund',
   );
 
-  // Marisol paid $40 toward a $20 share: she's owed $20, and her pledge is locked.
+  // Marisol paid $40 toward a $20 pledge: she's owed $20, and her pledge is locked.
   const m = mari.page;
   await m.goto(`/money/pools/${iceRunId}`);
   const mine = m.getByRole('region', { name: 'Your pledge' });
-  await expect(mine).toContainText(
-    '$40 pledged · your share is $20.00 · Dusty owes you a $20.00 refund',
-  );
+  await expect(mine).toContainText('$20 · Dusty owes you a $20.00 refund');
   await expect(mine.getByRole('button', { name: 'Change amount' })).toHaveCount(0);
   await expect(mine.getByRole('button', { name: 'Withdraw' })).toHaveCount(0);
   await m.goto('/money');
@@ -224,7 +227,7 @@ test('a pledge pool bought for less: shares shrink, and overpayers get refunds o
   await confirm.getByRole('button', { name: 'Got it: Dusty sent you a $20.00 refund' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await m.goto(`/money/pools/${iceRunId}`);
-  await expect(mine).toContainText('$40 pledged · your share is $20.00 · paid · confirmed');
+  await expect(mine).toContainText('$20 · paid · confirmed');
 
   // Sandy lets Dusty keep her $30 ("Keep it"), which settles it. That can't be undone, so it
   // asks first; Cancel leaves the refund owed.
@@ -252,7 +255,7 @@ test('a pledge pool bought for less: shares shrink, and overpayers get refunds o
   await expect(owed).toHaveCount(0);
   await s.goto(`/money/pools/${iceRunId}`);
   await expect(s.getByRole('region', { name: 'Your pledge' })).toContainText(
-    '$60 pledged · your share is $30.00 · paid · confirmed',
+    '$30 · paid · confirmed',
   );
   // Dusty owes nobody now, and it's all in the history.
   await o.goto('/money');
@@ -515,8 +518,9 @@ test('admins export the trip’s money as CSV; members can’t', async () => {
   expect(rows.some((r) => r.includes(',Ice run,Pool,Dusty,50.00,'))).toBe(true);
   expect(rows.some((r) => r.includes(',Ice run,Payment,Marisol → Dusty,40.00,'))).toBe(true);
   expect(rows.some((r) => r.includes(',Ice run,Refund,Dusty → Marisol,20.00,'))).toBe(true);
-  // A cell that starts like a formula gets an apostrophe, so spreadsheets don't run it.
-  expect(rows.some((r) => r.includes(",'+1 cooler,Pool,Dusty,10.00,"))).toBe(true);
+  // A cell that starts like a formula gets an apostrophe, so spreadsheets don't run it. (Its
+  // total is what's pledged: nothing yet.)
+  expect(rows.some((r) => r.includes(",'+1 cooler,Pool,Dusty,0.00,"))).toBe(true);
   expect(rows.some((r) => /(^|,)\+1 cooler/.test(r))).toBe(false);
   // Someone else's "Didn't get it" reads as waiting, as it does in the app.
   expect(rows.find((r) => r.includes(',Snacks,Payment,Sandy → Marisol,5.00,'))).toMatch(

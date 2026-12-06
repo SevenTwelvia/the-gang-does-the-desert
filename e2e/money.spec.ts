@@ -119,9 +119,9 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   // Nothing filled in yet: the form says what's missing.
   await page.getByRole('button', { name: 'Create pool' }).click();
   await expect(page.getByText('Enter a pool name.')).toBeVisible();
-  await expect(page.getByText('Enter the goal in dollars, like 25 or 13.50.')).toBeVisible();
+  // A pledge pool has no goal: its total is what people pledge.
+  await expect(page.getByLabel('Goal', { exact: true })).toHaveCount(0);
   await page.getByLabel('Name', { exact: true }).fill('Firewood');
-  await page.getByLabel('Goal', { exact: true }).fill('240');
   await page.getByLabel('Pay by', { exact: true }).fill(payBy);
   await page.getByLabel('Buys on', { exact: true }).fill(buyOn);
   // Marisol collects by default; Dusty collects this one.
@@ -139,8 +139,7 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   const summary = page.getByRole('region', { name: 'Pool summary' });
   await expect(summary).toContainText('Dusty collects');
   await expect(summary).toContainText('Pledge any amount');
-  await expect(summary).toContainText('$0 pledged of $240');
-  await expect(summary).toContainText('$240 to go');
+  await expect(summary).toContainText('$0 pledged so far');
   await expect(summary).toContainText(`Pay by ${dayLabel(payBy)} · in 5 days`);
   await expect(summary).toContainText(`Buys ${dayLabel(buyOn)}`);
   // She started it, so she has the collector tools too, and they say who else does.
@@ -154,12 +153,11 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   const sandySummary = s.getByRole('region', { name: 'Pool summary' });
   const pledge = s.getByRole('region', { name: 'Your pledge' });
   await expect(pledge).toContainText(
-    `Pledge any amount toward the $240 goal. You can change it until ${dayLabel(buyOn)}.`,
+    `Pledge any amount you like. You can change it until ${dayLabel(buyOn)}.`,
   );
   await pledge.getByLabel('Pledge amount').fill('30');
   await pledge.getByRole('button', { name: 'Pledge $30', exact: true }).click();
-  await expect(sandySummary).toContainText('$30 pledged of $240');
-  await expect(sandySummary).toContainText('$210 to go');
+  await expect(sandySummary).toContainText('$30 pledged so far');
   await expect(pledge).toContainText('$30 · not paid yet');
   await expect(pledge).toContainText(`Change or withdraw until ${dayLabel(buyOn)}`);
 
@@ -169,7 +167,7 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   await expect(pledge.getByLabel('Pledge amount')).toHaveValue('35');
   await pledge.getByLabel('Pledge amount').fill('45');
   await pledge.getByRole('button', { name: 'Save pledge' }).click();
-  await expect(sandySummary).toContainText('$45 pledged of $240');
+  await expect(sandySummary).toContainText('$45 pledged so far');
   await expect(pledge).toContainText('$45 · not paid yet');
 
   await pledge.getByRole('button', { name: 'Withdraw' }).click();
@@ -178,7 +176,7 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
     `Withdraw your $45 pledge? You can pledge again until Dusty buys on ${dayLabel(buyOn)}.`,
   );
   await sure.getByRole('button', { name: 'Withdraw' }).click();
-  await expect(sandySummary).toContainText('$0 pledged of $240');
+  await expect(sandySummary).toContainText('$0 pledged so far');
   // The card says what happened, and pledging again is a tap away.
   await expect(pledge).toContainText('You withdrew your pledge. It’s in the change history.');
   await pledge.getByRole('button', { name: 'Pledge again' }).click();
@@ -190,11 +188,8 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   // Marisol pledges too; her page shows the totals and the progress.
   await callApi(page, 'PUT', `/api/pools/${firewoodId}/pledge`, { cents: 4000 });
   await page.reload();
-  await expect(summary).toContainText('$70 pledged of $240');
-  await expect(summary).toContainText('$170 to go');
-  await expect(
-    summary.getByRole('img', { name: 'Paid $0, pledged $70 of the $240 goal' }),
-  ).toBeVisible();
+  await expect(summary).toContainText('$70 pledged so far');
+  await expect(summary.getByRole('img', { name: 'Paid $0 of the $70 pledged' })).toBeVisible();
   await pick(page, 'Pool details', 'Pledges (2)');
   const pledges = page.getByRole('region', { name: 'Pledges' });
   await expect(pledges.getByRole('listitem').filter({ hasText: 'Sandy' })).toContainText('$30.00');
@@ -462,9 +457,7 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
   await expect(page.getByRole('region', { name: 'Your pledge' })).toContainText(
     '$40 · paid · confirmed',
   );
-  await expect(
-    page.getByRole('img', { name: 'Paid $40, pledged $70 of the $240 goal' }),
-  ).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Paid $40 of the $70 pledged' })).toBeVisible();
   await page.goto(`/money/pools/${kitchenId}`);
   const share = page.getByRole('region', { name: 'Your share' });
   await expect(share).toContainText('$46.59 · $36.59 left to pay');
@@ -623,7 +616,7 @@ test('a guest sees this trip’s money, pledges and pays, but starts no pools an
   await pledge.getByLabel('Pledge amount').fill('50');
   await pledge.getByRole('button', { name: 'Pledge $50', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Pool summary' })).toContainText(
-    '$120 pledged of $240',
+    '$120 pledged so far',
   );
   await pledge.getByRole('button', { name: 'Pay Dusty $50.00', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Pay Dusty' });

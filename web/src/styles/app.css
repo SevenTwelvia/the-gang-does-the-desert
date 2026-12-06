@@ -996,11 +996,28 @@ button.row:active {
   text-decoration: none;
 }
 
+/* The frame measures the cover's width, so the cover can take the photo's shape. */
+.cover-frame {
+  container-type: inline-size;
+}
+
+/* As tall as the photo needs at this width, within a limit (no cropping; see .cover-photo). */
+.cover.has-ratio {
+  min-height: max(calc(190px + var(--safe-top)), min(calc(100cqw / var(--cover-ratio)), 55svh));
+}
+
 @media (min-width: 1024px) {
+  .cover-frame {
+    padding: 24px 32px 0;
+  }
+
   .cover {
-    margin: 24px 32px 0;
     border-radius: 24px;
     min-height: 220px;
+  }
+
+  .cover.has-ratio {
+    min-height: max(220px, min(calc(100cqw / var(--cover-ratio)), 70svh));
   }
 
   .cover-bar {
@@ -1520,12 +1537,23 @@ dialog.sheet::backdrop {
 }
 
 /* Cover on Home and past trips: a photo when the trip has one. */
-.cover-photo {
+.cover-photo,
+.cover-photo-fill {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Once the cover has the photo's shape, the whole photo shows (any spare room is the fill). */
+.cover.has-ratio .cover-photo {
+  object-fit: contain;
+}
+
+.cover-photo-fill {
+  filter: blur(24px);
+  transform: scale(1.15);
 }
 
 /* A shade at the bottom keeps white text readable on any photo, and on the sunset art. */
@@ -1563,12 +1591,6 @@ dialog.sheet::backdrop {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.95;
-}
-
-.cover-description {
-  max-width: 36em;
-  margin-top: 4px;
-  white-space: pre-line;
 }
 
 .cover-chip {

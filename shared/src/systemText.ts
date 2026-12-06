@@ -47,7 +47,7 @@ export function systemText(post: SystemPost, viewerId: string | null): string {
             ? `${money(post.goalCents)} split evenly`
             : post.mode === 'optin'
               ? `${money(post.goalCents)} split among who opts in`
-              : `${money(post.goalCents)} goal`;
+              : 'pledge any amount';
       const payBy = post.payBy ? ` · pay by ${dayLabel(post.payBy)}` : '';
       return `${post.by.nickname} started ${post.poolName} · ${how}${payBy}`;
     }

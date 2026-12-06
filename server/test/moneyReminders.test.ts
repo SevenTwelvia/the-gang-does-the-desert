@@ -225,7 +225,7 @@ describe('last calls', () => {
     t.clock.t = at(2027, 1, 20, 8);
     await newPool(owner, { name: 'Tarp', mode: 'pledge', goalCents: 5000, buyOn: '2027-01-22' });
     expect(alerts(t, g.id.mari, 'pool_created').map((a) => a.data.body)).toEqual([
-      'Pledge any amount toward the $50 goal. Dustin collects. Buys Fri, Jan 22.',
+      'Pledge any amount you like. Dustin collects. Buys Fri, Jan 22.',
     ]);
     // Not 24 hours after the announcement either, nor on the day.
     for (const day of [20, 21, 22]) await runAt(at(2027, 1, day, 9));

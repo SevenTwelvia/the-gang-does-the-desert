@@ -69,7 +69,6 @@ function pool(over: Partial<PoolSummary> = {}): PoolSummary {
       peopleCount: 11,
       paidCount: 6,
       payerCount: 10,
-      shortCents: 0,
     },
     mine: {
       inPool: true,

@@ -319,15 +319,17 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     const collector = checkCollector(s, trip, input.collectorId ?? user.id, 'collectorId');
     const id = newId();
     const bought = input.bought;
+    // Pledge pools have no goal: their total is whatever gets pledged.
+    const goalCents = input.mode === 'pledge' ? 0 : input.goalCents!;
     const row: PoolRow = {
       id,
       trip_id: trip.id,
       name: input.name,
       mode: input.mode,
       status: bought ? 'bought' : 'open',
-      goal_cents: input.goalCents,
+      goal_cents: goalCents,
       // "Already bought": what was paid is the final cost, recorded as bought when it's made.
-      final_cents: bought ? input.goalCents : null,
+      final_cents: bought ? goalCents : null,
       bought_at: bought ? now : null,
       bought_by: bought ? user.id : null,
       pay_by: input.payBy ?? null,
@@ -422,6 +424,12 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     if (input.name !== undefined && input.name !== p.name) {
       changes.push({ field: 'Name', from: p.name, to: input.name });
       p.name = input.name;
+    }
+    if (input.goalCents !== undefined && p.mode === 'pledge') {
+      throw badRequest(
+        'Pledge pools don’t have a goal: the total is what people pledge.',
+        'goalCents',
+      );
     }
     if (input.goalCents !== undefined && input.goalCents !== p.goal_cents) {
       if (startedBought(p)) {
@@ -716,11 +724,21 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
   app.post('/api/pools/:id/bought', async (req): Promise<{ pool: PoolDetail }> => {
     const { user } = requireAuth(req);
     const { pool, trip } = managePool(s, user, params(req).id!);
-    const { finalCents } = parse(boughtSchema, req.body);
+    const input = parse(boughtSchema, req.body);
     const now = s.now();
     const firstTime = pool.status === 'open';
-    if (!firstTime && pool.final_cents === finalCents) return detail(s, user, pool.id);
     const before = poolState(loadMoney(s.db, trip, now), pool.id);
+    let finalCents: number;
+    if (pool.mode === 'pledge') {
+      // A pledge pool's total is what was pledged; pledges lock once it's bought.
+      if (!firstTime) return detail(s, user, pool.id);
+      finalCents = before.math.totals.pledgedCents;
+      if (finalCents <= 0) throw conflict('Nobody has pledged yet.');
+    } else {
+      if (input.finalCents === undefined) throw badRequest('Enter the final cost.', 'finalCents');
+      finalCents = input.finalCents;
+    }
+    if (!firstTime && pool.final_cents === finalCents) return detail(s, user, pool.id);
     tx(s.db, () => {
       const ref = { id: pool.id, name: pool.name };
       if (firstTime) {

@@ -82,7 +82,7 @@ describe('automatic posts', () => {
       payBy: '2028-01-20',
     };
     expect(systemText(base, DUSTY.id)).toBe(
-      'Big Mike started Firewood · $250 goal · pay by Thu, Jan 20',
+      'Big Mike started Firewood · pledge any amount · pay by Thu, Jan 20',
     );
     expect(systemText({ ...base, mode: 'even', payBy: null }, DUSTY.id)).toBe(
       'Big Mike started Firewood · $250 split evenly',
