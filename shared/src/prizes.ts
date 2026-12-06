@@ -421,7 +421,15 @@ export interface CeremonyView {
 
 /** One year in the Hall of Fame. */
 export interface HallYear {
-  trip: { id: string; name: string; year: number; startDate: string; endDate: string };
+  /** timeZone: camp's, for "revealed Sat, Jan 29". */
+  trip: {
+    id: string;
+    name: string;
+    year: number;
+    startDate: string;
+    endDate: string;
+    timeZone: string;
+  };
   /** When its results were revealed. */
   revealedAt: number;
   results: PrizeResult[];

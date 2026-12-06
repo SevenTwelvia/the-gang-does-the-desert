@@ -13,6 +13,8 @@ import './styles/chat.css';
 import './styles/media.css';
 import './styles/media-upload.css';
 import './styles/prizes.css';
+import './styles/prizes-more.css';
+import './styles/ceremony.css';
 
 applyAppearance(storedAppearance());
 listenForInstallPrompt();

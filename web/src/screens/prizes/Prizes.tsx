@@ -156,7 +156,12 @@ function BallotBody({
         </Link>
       ) : null}
       {view.phase === 'done' && view.results ? (
-        <Winners results={view.results} link={link} year={view.trip.year} />
+        <Winners
+          results={view.results}
+          link={link}
+          year={view.trip.year}
+          hall={withTrip('/prizes/hall', view.trip.id)}
+        />
       ) : null}
       {view.phase === 'voting' && !going ? (
         <p className="pz-note">Only people going vote. You can still cheer.</p>
@@ -174,7 +179,7 @@ function BallotBody({
               : view.phase === 'closed'
                 ? 'Voting has closed. Results at the ceremony.'
                 : view.phase === 'live'
-                  ? 'Results show here as they’re revealed.'
+                  ? 'The winners show here once the ceremony ends.'
                   : 'Tap one for its ballots.'}
           </p>
         </div>
@@ -238,10 +243,13 @@ function Winners({
   results,
   link,
   year,
+  hall,
 }: {
   results: PrizeResult[];
   link: (id: string) => string;
   year: number;
+  /** The Hall of Fame, opened at this year. */
+  hall: string;
 }) {
   return (
     <section className="pz-card" aria-labelledby="pz-winners">
@@ -276,7 +284,7 @@ function Winners({
           </li>
         ))}
       </ul>
-      <Link to="/prizes/hall" className="link-button pz-card-foot">
+      <Link to={hall} className="link-button pz-card-foot">
         Open the Hall of Fame
       </Link>
     </section>

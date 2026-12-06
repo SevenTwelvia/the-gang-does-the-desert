@@ -30,7 +30,6 @@ import {
   type PrizeMessageRef,
   type PrizeNominee,
   type PrizeResult,
-  type PrizesView,
 } from '@dg/shared/client';
 import { errorMessage } from '../../api/client';
 import { categoryChanged, prizesApi, usePrizeCategory, usePrizes } from '../../api/prizes';
@@ -98,9 +97,6 @@ export function CategoryPanel({
   embedded?: boolean;
 }) {
   const query = usePrizeCategory(id);
-  // The trip's view gives the pickers their trip and quotes their camp time. Links into a
-  // category carry ?trip=; without it, the current trip's.
-  const prizes = usePrizes(tripParam);
   const cat = query.data;
   useRefetchAt([cat?.closesAt]);
   const back = { to: withTrip('/prizes', tripParam), label: 'Prizes' };
@@ -112,8 +108,8 @@ export function CategoryPanel({
         back={embedded ? undefined : back}
       />
     );
-  const trip =
-    prizes.data && prizes.data.categories.some((c) => c.id === id) ? prizes.data.trip : null;
+  // The category's trip gives the pickers their trip and quotes their camp time.
+  const trip = cat.trip;
   return (
     <>
       {embedded ? null : <NavBar back={back} title="Vote" heading={false} />}
@@ -129,7 +125,7 @@ export function CategoryPanel({
   );
 }
 
-type TripInfo = PrizesView['trip'];
+type TripInfo = PrizeCategoryView['trip'];
 
 function CategoryBody({
   cat,

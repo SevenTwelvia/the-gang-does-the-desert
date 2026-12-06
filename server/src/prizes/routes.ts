@@ -61,7 +61,7 @@ import {
   type PrizeTrip,
   type PrizeViewer,
 } from './access';
-import { prizesChanged } from './events';
+import { prizeUseChanged, prizesChanged } from './events';
 import { closeText, notifyNominated, notifyVoteRemoved } from './notify';
 import {
   categoriesOf,
@@ -673,6 +673,10 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
         if (input.evidence) addEvidence(v, pt, getNominee(s.db, id)!, input.evidence);
       });
       prizesChanged(s, trip.id);
+      prizeUseChanged(s, {
+        messageIds: [messageId, ...(input.evidence?.messageIds ?? [])],
+        mediaIds: [mediaId, ...(input.evidence?.mediaIds ?? [])],
+      });
       notifyNominated(
         s,
         trip,
@@ -703,6 +707,9 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     }
     limit(v);
     let voters: string[] = [];
+    const used = s.db
+      .prepare('SELECT media_id, message_id FROM prize_evidence WHERE nominee_id = ?')
+      .all(n.id) as Array<{ media_id: string | null; message_id: string | null }>;
     tx(s.db, () => {
       voters = (
         s.db.prepare('SELECT user_id FROM prize_votes WHERE nominee_id = ?').all(n.id) as {
@@ -715,6 +722,10 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       s.db.prepare('DELETE FROM prize_nominees WHERE id = ?').run(n.id);
     });
     prizesChanged(s, trip.id);
+    prizeUseChanged(s, {
+      messageIds: [n.message_id, ...used.map((u) => u.message_id)],
+      mediaIds: [n.media_id, ...used.map((u) => u.media_id)],
+    });
     // Those voters vote again (whoever removed it already knows).
     notifyVoteRemoved(
       s,
@@ -741,6 +752,7 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     limit(v);
     tx(s.db, () => addEvidence(v, pt, n, input));
     prizesChanged(s, trip.id);
+    prizeUseChanged(s, { messageIds: input.messageIds, mediaIds: input.mediaIds });
     reply.code(201);
     return categoryView(s, v, cat.id);
   });
@@ -759,6 +771,7 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     limit(v);
     s.db.prepare('DELETE FROM prize_evidence WHERE id = ?').run(e.id);
     prizesChanged(s, trip.id);
+    prizeUseChanged(s, { messageIds: [e.message_id], mediaIds: [e.media_id] });
     return categoryView(s, v, cat.id);
   });
 

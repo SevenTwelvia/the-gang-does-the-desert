@@ -1,0 +1,237 @@
+/* Prizes in the rest of the app (design/briefs/PRIZES-BUILD.md, "Other screens"): Home's winners
+   strip and "Winners revealed at the ceremony", Past trip's Winners rows, Trip setup's voting
+   lock, the profile's crown flair and trophy case, the chat crown, Media's prize buttons and the
+   nominate/evidence sheet, Search's Prizes quote line. Classes start with pzx-. The amber is the
+   mockups' (#A16207 light, #F59E0B dark); type is in rem, so the largest text size grows the
+   cards instead of clipping them. */
+
+/* ---- Home: the winners strip (Home-After) ---- */
+
+.pzx-strip {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-16px - var(--safe-right)) 0 calc(-16px - var(--safe-left));
+  padding: 0 calc(16px + var(--safe-right)) 4px calc(16px + var(--safe-left));
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.pzx-strip > li {
+  flex-shrink: 0;
+  display: flex;
+}
+
+a.pzx-strip-card {
+  width: 8.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.pzx-strip-top {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.pzx-strip-emoji {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.pzx-strip-cat {
+  margin-top: 2px;
+  min-height: 2em;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pzx-strip-name {
+  font-size: var(--t-callout);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pzx-strip-note {
+  font-size: var(--t-caption);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1024px) {
+  .pzx-strip {
+    margin: 0;
+    padding: 0 0 4px;
+    flex-wrap: wrap;
+  }
+}
+
+a.pzx-home-wait {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.pzx-home-wait svg {
+  flex-shrink: 0;
+}
+
+/* ---- Past trip: the Winners tab ---- */
+
+.pzx-win-row .pz-emoji {
+  align-self: center;
+}
+
+.pzx-win-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ---- Trip setup: voting ---- */
+
+.voting-lock {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* ---- Profile: crown flair and the trophy case (Profile) ---- */
+
+.pzx-flair-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.pzx-flair,
+.pzx-trophy-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: var(--t-footnote);
+  font-weight: 600;
+}
+
+.pzx-trophy-tag {
+  padding: 2px 8px;
+  font-size: var(--t-caption);
+  font-weight: 700;
+}
+
+.pzx-trophies {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-16px - var(--safe-right)) 0 calc(-16px - var(--safe-left));
+  padding: 0 calc(16px + var(--safe-right)) 4px calc(16px + var(--safe-left));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@media (min-width: 1024px) {
+  .pzx-trophies {
+    margin: 0;
+    padding: 0 0 4px;
+    flex-wrap: wrap;
+  }
+}
+
+a.pzx-trophy {
+  flex-shrink: 0;
+  width: 9.75rem;
+  min-height: 6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.pzx-trophy-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pzx-trophy-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Chat: the crown after a reigning winner's nickname ---- */
+
+.msg-crown {
+  display: inline-flex;
+  color: #a16207;
+}
+
+:root[data-theme='dark'] .msg-crown {
+  color: #f59e0b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .msg-crown {
+    color: #f59e0b;
+  }
+}
+
+/* ---- Media: the viewer's prize buttons (Media-Viewer), always on black ---- */
+
+.pzx-media-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 4px;
+}
+
+.pzx-media-btn {
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--m-btn, #1c1917);
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: var(--t-footnote);
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pzx-media-btn svg {
+  flex-shrink: 0;
+}
+
+/* ---- The nominate / evidence sheet ---- */
+
+.pzx-chosen {
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- Search: a Prizes result's quote ---- */
+
+.search-row-quote {
+  color: var(--text);
+}

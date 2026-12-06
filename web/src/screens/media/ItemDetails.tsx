@@ -39,6 +39,7 @@ import { cx } from '../../components/ui';
 import { plural } from '../../lib/format';
 import { useMe, useNow, useToast } from '../../session';
 import { EmojiPicker } from '../chat/EmojiPicker';
+import { MediaPrizeButtons } from '../prizes/TargetSheet';
 import { emojiName } from '../chat/emojiData';
 import { EditSheet, ShareSheet, TagSheet, TakedownSheet } from './ItemSheets';
 import { trashLeftLabel } from './timeline';
@@ -70,6 +71,7 @@ export function inUseNote(inUse: string[]): string | null {
   if (!inUse.length) return null;
   const first = inUse[0]!;
   if (first === 'Trip cover') return 'Used as the trip cover · change the cover before deleting';
+  if (first === 'Prize nominee') return 'Nominated for a prize · remove it there before deleting';
   return `Used as ${first.toLowerCase()} · remove it there before deleting`;
 }
 
@@ -822,6 +824,7 @@ export function DarkDetails({ item, controls }: { item: MediaItem; controls: Ite
               </button>
             ) : null}
           </div>
+          <MediaPrizeButtons item={item} variant="dark" />
           <p className="media-foot">
             <span>Your favorites build the Best of album.</span>
             <span>Location removed on upload.</span>
@@ -931,6 +934,7 @@ export function PanelDetails({
               </button>
             ))}
           </div>
+          <MediaPrizeButtons item={item} variant="panel" />
           <Takedowns item={item} controls={controls} />
           {own.length || others.length ? (
             <section className="media-manage" aria-label="Hide, delete or take down">

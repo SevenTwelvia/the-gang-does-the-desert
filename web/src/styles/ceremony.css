@@ -1,0 +1,1839 @@
+/* The ceremony and the Hall of Fame (ceremony screens agent). Mockups: Prizes-Live (the phone's
+   follow-along), Ceremony-TV (presenter mode and the TV, 1920×1080) and Hall-of-Fame.
+   The ceremony is dark whatever the theme (its own colours below); the Hall of Fame follows the
+   theme's tokens. Presenter mode scales with the screen: on a TV-shaped screen every size is a
+   multiple of --u (one mockup pixel), and on a phone it's a plain column in rem. The playful
+   headings are the system font at 800–900 (no outside fonts); nothing is set inline. Classes
+   start with cer- (Prizes' own start with pz-). */
+
+/* ---- The dark palette ---- */
+
+.cer-dark {
+  color-scheme: dark;
+  --cer-bg: #0c0a09;
+  --cer-card: #1c1917;
+  --cer-chip: #292524;
+  --cer-line: #3a3430;
+  --cer-line-2: #57534e;
+  --cer-text: #fafaf9;
+  --cer-muted: #b5ada5;
+  --cer-muted-2: #d6cfc6;
+  --cer-accent: var(--trip-accent, #bf5522);
+  --cer-ink: var(--trip-ink-dark, #fb923c);
+  --cer-soft: var(--trip-soft-dark, #402619);
+  --cer-live: #f04438;
+  background: var(--cer-bg);
+  color: var(--cer-text);
+}
+
+.cer-muted {
+  color: var(--cer-muted);
+}
+
+.cer-link {
+  color: var(--cer-ink);
+  font-weight: 600;
+}
+
+.cer-error,
+.cer-tv-error {
+  color: #fda29b;
+  font-weight: 600;
+}
+
+.cer-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-footnote);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cer-muted);
+}
+
+.cer-tag {
+  padding: 0 6px;
+  border: 1px solid var(--cer-line-2);
+  border-radius: 999px;
+  font-size: 0.85em;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---- Faces ---- */
+
+.cer-av {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cer-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cer-faces {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.cer-faces .cer-av {
+  border: 3px solid var(--cer-card);
+}
+
+.cer-faces .cer-av + .cer-av {
+  margin-left: -12px;
+}
+
+.cer-mark,
+.cer-thumb {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--cer-chip);
+  color: var(--cer-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cer-thumb {
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.cer-mark svg {
+  width: 55%;
+  height: 55%;
+}
+
+.cer-md .cer-av,
+.cer-md.cer-mark,
+.cer-md.cer-thumb {
+  width: 44px;
+  height: 44px;
+  font-size: 0.9rem;
+}
+
+.cer-lg .cer-av,
+.cer-lg.cer-mark,
+.cer-lg.cer-thumb {
+  width: 72px;
+  height: 72px;
+  font-size: 1.4rem;
+}
+
+.cer-lg.cer-thumb {
+  width: 120px;
+  height: 120px;
+  border-radius: 18px;
+}
+
+.cer-lg .cer-av + .cer-av {
+  margin-left: -16px;
+}
+
+.cer-xl .cer-av,
+.cer-xl.cer-mark,
+.cer-xl.cer-thumb {
+  width: 96px;
+  height: 96px;
+  font-size: 1.9rem;
+}
+
+.cer-xl .cer-av + .cer-av {
+  margin-left: -24px;
+}
+
+.cer-xl.cer-thumb {
+  width: 160px;
+  height: 160px;
+  border-radius: 24px;
+}
+
+/* ---- Progress ---- */
+
+.cer-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--cer-line);
+}
+
+.cer-dot.is-on {
+  width: 22px;
+  background: var(--cer-ink);
+}
+
+.cer-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cer-step {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--cer-line-2);
+}
+
+.cer-step.is-on {
+  background: var(--cer-ink);
+}
+
+/* ---- Ballots (phone, TV and the Hall of Fame) ---- */
+
+.cer-ballots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.cer-ballot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--cer-line);
+}
+
+.cer-ballot:first-child,
+.cer-ballot.is-win + .cer-ballot {
+  border-top: 0;
+}
+
+.cer-ballot.is-win {
+  border-radius: 12px;
+  background: var(--cer-soft);
+}
+
+.cer-ballot-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cer-ballot-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--cer-ink);
+}
+
+.cer-ballot-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cer-ballot-n {
+  font-weight: 800;
+}
+
+.cer-ballot.is-skip .cer-ballot-name,
+.cer-ballot.is-skip .cer-ballot-n {
+  color: var(--cer-muted);
+}
+
+.cer-voters {
+  font-size: var(--t-footnote);
+  color: var(--cer-muted);
+}
+
+.cer-ballot.is-win .cer-voters {
+  color: var(--cer-muted-2);
+}
+
+.cer-voters-big {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 6px 14px;
+  margin-top: 6px;
+}
+
+.cer-voter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--cer-text);
+  font-weight: 600;
+}
+
+.cer-voter > span:last-child {
+  overflow-wrap: anywhere;
+}
+
+.cer-voter .cer-av {
+  width: 28px;
+  height: 28px;
+  font-size: 0.65rem;
+}
+
+/* ---- The phone's follow-along (Prizes-Live) ---- */
+
+.cer-live {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.cer-live-head {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: 0 8px;
+}
+
+.cer-live-leave {
+  justify-self: start;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cer-text);
+}
+
+.cer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--cer-chip);
+  font-size: var(--t-footnote);
+  font-weight: 700;
+}
+
+.cer-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--cer-live);
+}
+
+.cer-live-main {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 16px 28px;
+}
+
+.cer-live-main:focus {
+  outline: none;
+}
+
+.cer-live-loading {
+  text-align: center;
+  padding-top: 48px;
+}
+
+.cer-live-award {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  color: var(--cer-muted);
+}
+
+.cer-live-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cer-live-cat p {
+  margin: 0;
+}
+
+.cer-live-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cer-live-emoji {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--cer-card);
+  font-size: 1.76rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cer-live-cat-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cer-live-cat-name {
+  margin: 0;
+  font-size: var(--t-h1);
+  line-height: 1.15;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cer-live-card {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--cer-card);
+}
+
+.cer-live-drum,
+.cer-live-win {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.cer-live-drum-icon {
+  width: 64px;
+  height: 64px;
+  color: var(--cer-ink);
+  stroke-width: 1.6;
+}
+
+.cer-live-huge {
+  font-size: 2.6rem;
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cer-live-noms {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.cer-live-nom {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--cer-chip);
+  font-size: var(--t-footnote);
+  font-weight: 600;
+}
+
+.cer-live-and {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-title);
+  font-weight: 800;
+  color: var(--cer-ink);
+}
+
+.cer-live-win-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cer-live-win-faces .cer-faces .cer-av {
+  border-color: var(--cer-card);
+}
+
+.cer-live-win-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cer-live-win-name {
+  font-size: 2rem;
+  line-height: 1.12;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cer-live-win-for {
+  font-size: var(--t-body);
+}
+
+.cer-live-votes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--cer-soft);
+  font-size: var(--t-h1);
+  font-weight: 900;
+}
+
+.cer-live-votes svg {
+  color: var(--cer-ink);
+}
+
+.cer-live-ballots {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cer-live-ballots-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--t-footnote);
+}
+
+.cer-live-ballots-title {
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+
+.cer-live-follow {
+  margin: auto 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 12px;
+  font-size: var(--t-footnote);
+  color: var(--cer-muted);
+  text-align: center;
+}
+
+.cer-live-host {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border: 1px dashed var(--cer-line-2);
+  border-radius: 18px;
+}
+
+.cer-live-host-text {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-footnote);
+}
+
+.cer-live-host-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cer-live-next,
+.cer-live-back,
+.cer-tv-start {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--cer-accent);
+  color: #ffffff;
+  font: inherit;
+  font-size: var(--t-callout);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cer-live-back {
+  background: var(--cer-chip);
+  color: var(--cer-text);
+}
+
+.cer-live-next:disabled,
+.cer-live-back:disabled,
+.cer-tv-start:disabled,
+.cer-tv-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.cer-live-next svg,
+.cer-live-back svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cer-live-hostline {
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-footnote);
+}
+
+.cer-live-row {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--cer-card);
+  color: var(--cer-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cer-live-row > svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--cer-muted);
+}
+
+.cer-live-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-footnote);
+}
+
+.cer-live-row-title {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+
+.cer-live-rest {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 8px;
+  text-align: center;
+}
+
+.cer-live-rest p {
+  margin: 0;
+  max-width: 26rem;
+}
+
+.cer-live-rest .button,
+.cer-live-rest .cer-live-row {
+  max-width: 22rem;
+}
+
+.cer-live-rest-icon {
+  width: 56px;
+  height: 56px;
+  color: var(--cer-ink);
+  stroke-width: 1.6;
+}
+
+.cer-live-rest-title {
+  margin: 0;
+  font-size: var(--t-h1);
+  line-height: 1.15;
+  font-weight: 900;
+}
+
+.cer-live-cta {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: var(--cer-accent);
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cer-live-cta svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- The big screen: presenter mode and the TV (Ceremony-TV) ---- */
+
+.cer-main {
+  display: contents;
+}
+
+/* A phone (or a narrow window): one scrolling column, sized in rem. */
+.cer-tv {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 16px)
+    calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 16px);
+}
+
+.cer-tv svg {
+  flex-shrink: 0;
+}
+
+.cer-tv-center {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.cer-tv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.cer-tv-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.cer-tv-brand-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--cer-ink);
+}
+
+.cer-tv-brand-title {
+  font-size: var(--t-section);
+  font-weight: 800;
+}
+
+.cer-tv-brand-sub,
+.cer-tv-award {
+  color: var(--cer-muted);
+  font-size: var(--t-callout);
+}
+
+.cer-tv-award {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.cer-tv-cat {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cer-tv-emoji {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 18px;
+  background: var(--cer-card);
+  font-size: 2.1rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cer-tv-cat-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cer-tv-cat-name {
+  margin: 0;
+  font-size: var(--t-large);
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cer-tv-cat-desc {
+  margin: 0;
+  color: var(--cer-muted);
+}
+
+.cer-tv-main {
+  display: flex;
+  align-items: center;
+}
+
+.cer-tv-drum,
+.cer-tv-win {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.cer-tv-drum-icon {
+  width: 72px;
+  height: 72px;
+  color: var(--cer-ink);
+  stroke-width: 1.6;
+}
+
+.cer-tv-drum-text,
+.cer-tv-win-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cer-tv-huge {
+  font-size: 2.6rem;
+  line-height: 1.08;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.cer-tv-sub {
+  color: var(--cer-muted);
+  font-size: var(--t-section);
+}
+
+.cer-tv-win-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cer-tv-win-faces .cer-faces .cer-av {
+  border-color: var(--cer-bg);
+}
+
+.cer-tv-and {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-title);
+  font-weight: 800;
+  color: var(--cer-ink);
+}
+
+.cer-tv-win-for {
+  font-size: var(--t-section);
+  color: var(--cer-muted-2);
+}
+
+.cer-tv-votes {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-radius: 22px;
+  background: var(--cer-soft);
+  font-size: var(--t-h1);
+  font-weight: 900;
+}
+
+.cer-tv-votes svg {
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--cer-ink);
+}
+
+.cer-tv-band {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cer-tv-band-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: var(--cer-muted);
+}
+
+.cer-tv-band-head h2,
+.cer-tv-next-hint h2 {
+  margin: 0;
+  color: var(--cer-text);
+  font-size: var(--t-title);
+  font-weight: 800;
+}
+
+.cer-tv-next-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  border: 2px dashed var(--cer-line);
+  border-radius: 22px;
+  text-align: center;
+}
+
+.cer-tv-next-hint h2 {
+  color: var(--cer-muted);
+  font-weight: 600;
+}
+
+.cer-tv-noms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 12px;
+}
+
+.cer-tv-nom {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--cer-card);
+}
+
+.cer-tv-nom-name {
+  font-size: var(--t-section);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.cer-tv-nom-for {
+  color: var(--cer-muted);
+  overflow-wrap: anywhere;
+}
+
+.cer-ballots-big {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 12px;
+}
+
+.cer-ballots-big .cer-ballot {
+  border: 0;
+  border-radius: 18px;
+  padding: 14px 16px;
+  background: var(--cer-card);
+}
+
+.cer-ballots-big .cer-ballot.is-win {
+  background: var(--cer-soft);
+}
+
+.cer-ballots-big .cer-ballot.is-skip {
+  background: transparent;
+  border: 2px dashed var(--cer-line);
+}
+
+.cer-ballots-big .cer-ballot-name {
+  font-size: var(--t-section);
+  font-weight: 800;
+}
+
+.cer-ballots-big .cer-ballot-n {
+  font-size: var(--t-title);
+  font-weight: 900;
+}
+
+.cer-tv-rest {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.cer-tv-rest-icon {
+  width: 72px;
+  height: 72px;
+  color: var(--cer-ink);
+  stroke-width: 1.6;
+}
+
+.cer-tv-rest-title {
+  margin: 0;
+  font-size: 2.4rem;
+  line-height: 1.1;
+  font-weight: 900;
+}
+
+.cer-tv-rest-sub {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--cer-muted);
+  font-size: var(--t-section);
+}
+
+.cer-tv-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  color: var(--cer-muted);
+  font-size: var(--t-callout);
+}
+
+.cer-tv-follow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cer-tv-follow svg {
+  width: 20px;
+  height: 20px;
+}
+
+.cer-tv-foot-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.cer-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.cer-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.cer-chip.is-on {
+  background: var(--cer-chip);
+  color: var(--cer-text);
+}
+
+.cer-tv-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border: 1px solid var(--cer-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--cer-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cer-tv-btn svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.cer-tv-btn kbd {
+  min-width: 2em;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--cer-chip);
+  color: var(--cer-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cer-tv-next {
+  border-color: var(--cer-line-2);
+  color: var(--cer-text);
+}
+
+.cer-tv-exit {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  color: var(--cer-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cer-tv-exit:hover,
+.cer-tv-btn:hover {
+  color: var(--cer-text);
+}
+
+.cer-tv-offline {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #7a2e0e;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* The TV's code form. */
+.cer-code {
+  width: 100%;
+  max-width: 30rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.cer-code-title {
+  margin: 0;
+  font-size: var(--t-large);
+  font-weight: 900;
+}
+
+.cer-code-label {
+  font-size: var(--t-section);
+  font-weight: 600;
+}
+
+.cer-code-input {
+  width: 100%;
+  max-width: 22rem;
+  min-height: 72px;
+  padding: 8px 16px;
+  border: 2px solid var(--cer-line-2);
+  border-radius: 18px;
+  background: var(--cer-card);
+  color: var(--cer-text);
+  font-family: var(--mono);
+  font-size: 2.4rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.cer-code-input:focus {
+  outline: 3px solid var(--cer-ink);
+  outline-offset: 2px;
+}
+
+.cer-code-hint {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cer-muted);
+}
+
+.cer-code-hint svg {
+  width: 20px;
+  height: 20px;
+}
+
+.cer-code .cer-tv-start {
+  min-width: 14rem;
+  min-height: 52px;
+  font-size: var(--t-body);
+}
+
+/* A TV, projector or laptop: the 1920×1080 layout, scaled to fit. --u is one mockup pixel. */
+@media (min-width: 900px) and (min-height: 500px) and (min-aspect-ratio: 4/3) {
+  .cer-tv {
+    --u: min(calc(100vw / 1920), calc(100vh / 1080));
+    overflow: hidden;
+    gap: 0;
+    padding: calc(var(--u) * 48) calc(var(--u) * 80) calc(var(--u) * 40);
+    font-size: calc(var(--u) * 22);
+  }
+
+  .cer-tv-head {
+    flex-wrap: nowrap;
+    gap: calc(var(--u) * 24);
+    min-height: calc(var(--u) * 48);
+  }
+
+  .cer-tv-brand {
+    gap: calc(var(--u) * 14);
+    flex-wrap: nowrap;
+  }
+
+  .cer-tv-brand-icon {
+    width: calc(var(--u) * 34);
+    height: calc(var(--u) * 34);
+  }
+
+  .cer-tv-brand-title {
+    font-size: calc(var(--u) * 28);
+  }
+
+  .cer-tv-brand-sub,
+  .cer-tv-award {
+    font-size: calc(var(--u) * 22);
+  }
+
+  .cer-tv-award {
+    gap: calc(var(--u) * 20);
+  }
+
+  .cer-tv .cer-dots {
+    gap: calc(var(--u) * 8);
+  }
+
+  .cer-tv .cer-dot {
+    width: calc(var(--u) * 14);
+    height: calc(var(--u) * 14);
+    border-radius: calc(var(--u) * 7);
+  }
+
+  .cer-tv .cer-dot.is-on {
+    width: calc(var(--u) * 44);
+  }
+
+  .cer-tv-cat {
+    margin-top: calc(var(--u) * 40);
+    gap: calc(var(--u) * 32);
+  }
+
+  .cer-tv-emoji {
+    width: calc(var(--u) * 112);
+    height: calc(var(--u) * 112);
+    border-radius: calc(var(--u) * 30);
+    font-size: calc(var(--u) * 64);
+  }
+
+  .cer-tv .cer-kicker {
+    font-size: calc(var(--u) * 22);
+    letter-spacing: 0.08em;
+  }
+
+  .cer-tv-cat-name {
+    font-size: calc(var(--u) * 80);
+  }
+
+  .cer-tv-cat-desc {
+    font-size: calc(var(--u) * 28);
+  }
+
+  .cer-tv-main {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .cer-tv-drum,
+  .cer-tv-win {
+    flex-wrap: nowrap;
+    gap: calc(var(--u) * 44);
+  }
+
+  .cer-tv-drum-icon {
+    width: calc(var(--u) * 140);
+    height: calc(var(--u) * 140);
+  }
+
+  .cer-tv-huge {
+    font-size: calc(var(--u) * 120);
+  }
+
+  .cer-tv-sub,
+  .cer-tv-win-for {
+    font-size: calc(var(--u) * 30);
+  }
+
+  .cer-tv-win-for {
+    font-size: calc(var(--u) * 40);
+  }
+
+  .cer-tv-and {
+    gap: calc(var(--u) * 12);
+    font-size: calc(var(--u) * 34);
+  }
+
+  .cer-tv-and svg {
+    width: calc(var(--u) * 36);
+    height: calc(var(--u) * 36);
+  }
+
+  .cer-tv-win-faces {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: calc(var(--u) * 16);
+  }
+
+  .cer-tv .cer-xl .cer-av,
+  .cer-tv .cer-xl.cer-mark {
+    width: calc(var(--u) * 184);
+    height: calc(var(--u) * 184);
+    font-size: calc(var(--u) * 60);
+    border-width: calc(var(--u) * 6);
+  }
+
+  .cer-tv .cer-xl .cer-av + .cer-av {
+    margin-left: calc(var(--u) * -44);
+  }
+
+  .cer-tv .cer-xl.cer-thumb {
+    width: calc(var(--u) * 260);
+    height: calc(var(--u) * 260);
+    border-radius: calc(var(--u) * 32);
+  }
+
+  .cer-tv-votes {
+    flex-shrink: 0;
+    gap: calc(var(--u) * 16);
+    padding: calc(var(--u) * 24) calc(var(--u) * 32);
+    border-radius: calc(var(--u) * 32);
+    font-size: calc(var(--u) * 64);
+  }
+
+  .cer-tv-band {
+    height: calc(var(--u) * 300);
+    flex-shrink: 0;
+    gap: calc(var(--u) * 16);
+    overflow: hidden;
+  }
+
+  .cer-tv-band-head {
+    flex-wrap: nowrap;
+    gap: calc(var(--u) * 16);
+    font-size: calc(var(--u) * 22);
+  }
+
+  .cer-tv-band-head h2 {
+    font-size: calc(var(--u) * 30);
+  }
+
+  .cer-tv-next-hint {
+    flex: 1;
+    padding: calc(var(--u) * 20);
+    border-width: calc(var(--u) * 2);
+    border-radius: calc(var(--u) * 22);
+  }
+
+  .cer-tv-next-hint h2 {
+    font-size: calc(var(--u) * 26);
+  }
+
+  .cer-tv-noms {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: calc(var(--u) * 16);
+  }
+
+  .cer-tv-noms > .cer-tv-nom {
+    flex: 1 1 0;
+    max-width: calc(var(--u) * 420);
+  }
+
+  .cer-tv-nom {
+    gap: calc(var(--u) * 12);
+    padding: calc(var(--u) * 20);
+    border-radius: calc(var(--u) * 22);
+    overflow: hidden;
+  }
+
+  .cer-tv .cer-md .cer-av,
+  .cer-tv .cer-md.cer-mark,
+  .cer-tv .cer-md.cer-thumb {
+    width: calc(var(--u) * 48);
+    height: calc(var(--u) * 48);
+    font-size: calc(var(--u) * 17);
+    border-width: calc(var(--u) * 3);
+  }
+
+  .cer-tv .cer-md.cer-thumb {
+    width: calc(var(--u) * 96);
+    height: calc(var(--u) * 64);
+    border-radius: calc(var(--u) * 12);
+  }
+
+  .cer-tv .cer-md .cer-av + .cer-av {
+    margin-left: calc(var(--u) * -12);
+  }
+
+  .cer-tv-nom-name {
+    font-size: calc(var(--u) * 28);
+  }
+
+  .cer-tv-nom-for {
+    font-size: calc(var(--u) * 22);
+  }
+
+  .cer-tv .cer-ballots-big {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: calc(var(--u) * 16);
+  }
+
+  .cer-tv .cer-ballots-big .cer-ballot {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: calc(var(--u) * 14);
+    padding: calc(var(--u) * 18) calc(var(--u) * 20);
+    border-radius: calc(var(--u) * 22);
+    overflow: hidden;
+  }
+
+  /* The winner's voters in two columns, like the mockup; the rest one under the other. */
+  .cer-tv .cer-ballots-big .cer-ballot.is-win {
+    flex-grow: 2;
+  }
+
+  .cer-tv .cer-ballots-big .cer-ballot.is-skip {
+    border-width: calc(var(--u) * 2);
+  }
+
+  .cer-tv .cer-ballot-head {
+    gap: calc(var(--u) * 10);
+  }
+
+  .cer-tv .cer-ballot-icon {
+    width: calc(var(--u) * 28);
+    height: calc(var(--u) * 28);
+  }
+
+  .cer-tv .cer-ballots-big .cer-ballot-name {
+    font-size: calc(var(--u) * 26);
+  }
+
+  .cer-tv .cer-ballots-big .cer-ballot-n {
+    font-size: calc(var(--u) * 30);
+  }
+
+  .cer-tv .cer-voters-big {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 6);
+    font-size: calc(var(--u) * 22);
+  }
+
+  .cer-tv .cer-ballot.is-win .cer-voters-big {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--u) * 6) calc(var(--u) * 18);
+  }
+
+  .cer-tv .cer-voter {
+    gap: calc(var(--u) * 10);
+  }
+
+  .cer-tv .cer-voter .cer-av {
+    width: calc(var(--u) * 36);
+    height: calc(var(--u) * 36);
+    font-size: calc(var(--u) * 14);
+  }
+
+  .cer-tv .cer-voters.cer-none {
+    font-size: calc(var(--u) * 22);
+  }
+
+  .cer-tv-rest-icon {
+    width: calc(var(--u) * 140);
+    height: calc(var(--u) * 140);
+  }
+
+  .cer-tv-rest-title {
+    font-size: calc(var(--u) * 110);
+  }
+
+  .cer-tv-rest-sub {
+    max-width: calc(var(--u) * 1200);
+    font-size: calc(var(--u) * 34);
+  }
+
+  .cer-tv-foot {
+    flex-wrap: nowrap;
+    min-height: calc(var(--u) * 44);
+    margin-top: calc(var(--u) * 24);
+    gap: calc(var(--u) * 24);
+    font-size: calc(var(--u) * 20);
+  }
+
+  .cer-tv-follow {
+    gap: calc(var(--u) * 10);
+  }
+
+  .cer-tv-follow svg {
+    width: calc(var(--u) * 26);
+    height: calc(var(--u) * 26);
+  }
+
+  .cer-tv-foot-right {
+    flex-wrap: nowrap;
+    gap: calc(var(--u) * 20);
+  }
+
+  .cer-chips {
+    gap: calc(var(--u) * 6);
+    font-size: calc(var(--u) * 18);
+  }
+
+  .cer-chip {
+    padding: calc(var(--u) * 4) calc(var(--u) * 12);
+  }
+
+  /* Buttons stay big enough to hit on a 1280×720 laptop. */
+  .cer-tv-btn,
+  .cer-tv-exit {
+    min-height: max(44px, calc(var(--u) * 44));
+    font-size: max(15px, calc(var(--u) * 20));
+  }
+
+  .cer-tv-start {
+    min-height: max(48px, calc(var(--u) * 64));
+    padding: 0 max(20px, calc(var(--u) * 32));
+    border-radius: max(24px, calc(var(--u) * 32));
+    font-size: max(17px, calc(var(--u) * 28));
+  }
+
+  .cer-tv-error {
+    font-size: max(15px, calc(var(--u) * 20));
+  }
+
+  .cer-code {
+    max-width: calc(var(--u) * 900);
+    gap: calc(var(--u) * 28);
+  }
+
+  .cer-code .app-art {
+    width: calc(var(--u) * 120);
+    height: calc(var(--u) * 120);
+  }
+
+  .cer-code-title {
+    font-size: calc(var(--u) * 80);
+  }
+
+  .cer-code-label,
+  .cer-code-hint {
+    font-size: max(17px, calc(var(--u) * 34));
+  }
+
+  .cer-code-hint svg {
+    width: calc(var(--u) * 34);
+    height: calc(var(--u) * 34);
+  }
+
+  .cer-code-input {
+    max-width: calc(var(--u) * 640);
+    min-height: calc(var(--u) * 140);
+    border-radius: calc(var(--u) * 28);
+    font-size: max(32px, calc(var(--u) * 96));
+  }
+
+  .cer-code .cer-tv-start {
+    min-width: calc(var(--u) * 480);
+  }
+}
+
+/* ---- The Hall of Fame (follows the theme) ---- */
+
+.cer-hall {
+  /* The ballots list shares the ceremony's classes, in the theme's colours here. */
+  --cer-line: var(--sep);
+  --cer-muted: var(--text-2);
+  --cer-muted-2: var(--text-2);
+  --cer-soft: var(--accent-soft);
+  --cer-ink: var(--accent-ink);
+  --cer-text: var(--text);
+  --cer-card: var(--surface);
+  gap: 12px;
+}
+
+.cer-hall .seg {
+  margin-top: 4px;
+}
+
+.cer-hall-card {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 6px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.cer-hall-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.cer-hall-head p {
+  margin: 0;
+}
+
+.cer-hall-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cer-hall-title {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 800;
+}
+
+.cer-hall-sub {
+  font-size: var(--t-caption);
+  color: var(--text-2);
+}
+
+.cer-hall-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cer-hall-rows > li + li {
+  border-top: 1px solid var(--sep);
+}
+
+.cer-hall-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cer-hall-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.cer-hall-toggle {
+  cursor: pointer;
+}
+
+.cer-hall-emoji .pz-emoji {
+  width: 28px;
+  height: 28px;
+  font-size: 1.06rem;
+}
+
+.cer-hall-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cer-hall-cat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.cer-hall-win {
+  font-size: var(--t-callout);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cer-hall-note {
+  font-size: var(--t-footnote);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.cer-hall-quote {
+  font-size: var(--t-footnote);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.cer-hall-line .pz-faces .avatar {
+  border-color: var(--surface);
+}
+
+.cer-hall-line .pz-faces .avatar + .avatar {
+  margin-left: -10px;
+}
+
+.cer-hall-chev {
+  flex-shrink: 0;
+  color: var(--text-2);
+  transition: transform 0.15s;
+}
+
+.cer-hall-chev.is-open {
+  transform: rotate(180deg);
+}
+
+.cer-hall-photo {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cer-hall-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cer-hall-gone {
+  width: auto;
+  font-size: var(--t-caption);
+  color: var(--text-2);
+}
+
+.cer-hall-ballots {
+  margin: 0 0 10px 38px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: var(--t-footnote);
+}
+
+.cer-hall-ballots .cer-ballot {
+  padding: 6px 8px;
+}
+
+.cer-hall-ballots .cer-voters {
+  font-size: var(--t-caption);
+}
+
+.cer-hall-foot {
+  margin: 6px 8px 2px;
+  font-size: var(--t-caption);
+  color: var(--text-2);
+}
+
+.cer-lb-row {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.cer-lb-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--t-callout);
+  font-weight: 600;
+}
+
+.cer-lb-crown {
+  display: inline-flex;
+  /* Amber in both themes. */
+  color: var(--warning);
+}
+
+.cer-lb-wins {
+  min-width: 32px;
+  text-align: right;
+  font-size: var(--t-body);
+  font-weight: 800;
+}
+
+.cer-hall-more {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+@media (min-width: 1024px) {
+  .cer-hall {
+    padding-top: 24px;
+  }
+}

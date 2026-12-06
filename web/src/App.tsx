@@ -92,6 +92,14 @@ const PrizesVote = lazy(() => import('./screens/prizes/Vote').then((m) => ({ def
 const PrizeCategories = lazy(() =>
   import('./screens/prizes/Categories').then((m) => ({ default: m.CategoryList })),
 );
+const PrizesLive = lazy(() => import('./screens/prizes/Live').then((m) => ({ default: m.Live })));
+const PrizesPresent = lazy(() =>
+  import('./screens/prizes/Present').then((m) => ({ default: m.Present })),
+);
+const HallOfFame = lazy(() =>
+  import('./screens/prizes/HallOfFame').then((m) => ({ default: m.HallOfFame })),
+);
+const Tv = lazy(() => import('./screens/prizes/Tv').then((m) => ({ default: m.Tv })));
 const Search = lazy(() => import('./screens/Search').then((m) => ({ default: m.Search })));
 const RecoverySheet = lazy(() =>
   import('./screens/RecoverySheet').then((m) => ({ default: m.RecoverySheet })),
@@ -387,6 +395,31 @@ const routes: RouteObject[] = [
       { path: '/welcome/profile', element: <WelcomeProfile /> },
       { path: '/welcome/install', element: <InstallGuide onboarding /> },
       { path: '/welcome/notifications', element: <WelcomeNotifications /> },
+      // The ceremony full screen (no tab bar): the TV needs no account; the rest are signed in.
+      {
+        path: '/tv',
+        element: (
+          <Suspense fallback={<Splash />}>
+            <Tv />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/prizes/live',
+        element: (
+          <Suspense fallback={<Splash />}>
+            <PrizesLive />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/prizes/present',
+        element: (
+          <Suspense fallback={<Splash />}>
+            <PrizesPresent />
+          </Suspense>
+        ),
+      },
       {
         element: <AppLayout />,
         children: [
@@ -409,6 +442,7 @@ const routes: RouteObject[] = [
           { path: 'prizes', element: <Prizes /> },
           { path: 'prizes/c/:id', element: <PrizesVote /> },
           { path: 'prizes/categories', element: <PrizeCategories /> },
+          { path: 'prizes/hall', element: <HallOfFame /> },
           { path: 'settings', element: <Settings /> },
           { path: 'settings/passkeys', element: <PasskeySettings /> },
           { path: 'settings/password', element: <PasswordSettings /> },

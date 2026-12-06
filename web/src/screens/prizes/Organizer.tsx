@@ -162,7 +162,7 @@ export function OrganizerTools({ view, asked }: { view: PrizesView; asked?: stri
 }
 
 /** "Present on TV": a short code the TV types at /tv, and presenter mode on this screen. */
-function TvSheet({
+export function TvSheet({
   tripId,
   open,
   onClose,

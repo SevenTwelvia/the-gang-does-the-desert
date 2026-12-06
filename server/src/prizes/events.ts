@@ -1,3 +1,5 @@
+import { announce, getMessage, touch } from '../chat/repo';
+import { tx } from '../db';
 import type { Services } from '../services';
 import { canSeeTrip, getTrip } from '../trips/repo';
 import { getUser } from '../users/repo';
@@ -19,4 +21,31 @@ export function prizesChanged(s: Services, tripId: string): void {
     },
     { type: 'prizes-changed', tripId },
   );
+}
+
+/**
+ * A chat message started or stopped being used in Prizes (as a nominee or evidence, itself or
+ * through a chat photo or video in Media): its writer's Edit and Unsend change, so the message
+ * gets a new change number and open chats catch up. Call it after the change commits.
+ */
+export function prizeUseChanged(
+  s: Services,
+  refs: { messageIds?: Array<string | null>; mediaIds?: Array<string | null> },
+): void {
+  const ids = new Set<string>();
+  for (const id of refs.messageIds ?? []) if (id) ids.add(id);
+  const media = (refs.mediaIds ?? []).filter((id): id is string => !!id);
+  if (media.length) {
+    const row = s.db.prepare('SELECT message_id FROM media_items WHERE id = ?');
+    for (const id of media) {
+      const m = row.get(id) as { message_id: string | null } | undefined;
+      if (m?.message_id) ids.add(m.message_id);
+    }
+  }
+  for (const id of ids) {
+    const msg = getMessage(s.db, id);
+    if (!msg) continue;
+    const rev = tx(s.db, () => touch(s.db, id));
+    announce(s, msg, rev);
+  }
 }

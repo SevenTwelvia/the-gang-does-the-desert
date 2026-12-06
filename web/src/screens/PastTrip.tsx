@@ -4,11 +4,13 @@ import { shortRange, tripDates, weekdayShort, type Trip } from '@dg/shared/clien
 import { CircleCheck, Download, History, Images, Pencil } from 'lucide-react';
 import { errorMessage } from '../api/client';
 import { useBestOf } from '../api/media';
+import { usePrizes } from '../api/prizes';
 import { useMoney, useTrip, useWeather } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
 import { MediaTileLink, tileLabel } from './media/Tile';
+import { TripWinners, awardsCount } from './PastTripWinners';
 import { bestOfList } from './media/timeline';
 import { cantConfirm, didntArrive } from './money/HomeCard';
 import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/parts';
@@ -22,7 +24,7 @@ import {
   weatherLine,
 } from './trip/parts';
 
-type Tab = 'people' | 'weather' | 'money';
+type Tab = 'people' | 'winners' | 'weather' | 'money';
 
 function TripWeather({ trip }: { trip: Trip }) {
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
@@ -297,6 +299,8 @@ function TripPage({ trip }: { trip: Trip }) {
   const [tab, setTab] = useState<Tab>('people');
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
   const pools = useMoney(trip.id).data?.totals;
+  const prizes = usePrizes(trip.id).data;
+  const awards = awardsCount(prizes);
   const highs = weather.data?.days.map((d) => d.high).filter((n): n is number => n !== null) ?? [];
   const past = trip.status === 'past';
   return (
@@ -327,6 +331,12 @@ function TripPage({ trip }: { trip: Trip }) {
             <dt>days</dt>
             <dd>{trip.dayCount}</dd>
           </div>
+          {awards ? (
+            <div>
+              <dt>{awards === 1 ? 'award' : 'awards'}</dt>
+              <dd>{awards}</dd>
+            </div>
+          ) : null}
           {pools?.poolCount ? (
             <div>
               <dt>{plural(pools.poolCount, 'pool')}</dt>
@@ -348,6 +358,9 @@ function TripPage({ trip }: { trip: Trip }) {
           value={tab}
           options={[
             { value: 'people', label: past ? 'Who went' : 'Who’s going' },
+            ...(prizes && prizes.phase !== 'none'
+              ? [{ value: 'winners' as const, label: 'Winners' }]
+              : []),
             { value: 'weather', label: 'Weather' },
             { value: 'money', label: 'Money' },
           ]}
@@ -359,6 +372,7 @@ function TripPage({ trip }: { trip: Trip }) {
             <WhoWent trip={trip} />
           </>
         ) : null}
+        {tab === 'winners' && prizes ? <TripWinners view={prizes} /> : null}
         {tab === 'weather' ? <TripWeather trip={trip} /> : null}
         {tab === 'money' ? <TripMoneyTab trip={trip} /> : null}
         {trip.offRamp ? (
@@ -371,7 +385,7 @@ function TripPage({ trip }: { trip: Trip }) {
           </div>
         ) : null}
         <p className="footnote muted center">
-          Winners and Desert Wrapped show here once those parts of the app arrive.
+          Desert Wrapped shows here once that part of the app arrives.
         </p>
         {trip.organizers.length ? (
           <div className="cluster footnote muted">

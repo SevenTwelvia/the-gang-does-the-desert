@@ -12,6 +12,7 @@ import { Link } from 'react-router';
 import {
   CheckCheck,
   ChevronRight,
+  Crown,
   Ellipsis,
   MessagesSquare,
   RotateCcw,
@@ -368,6 +369,18 @@ export function MessageContent({ m, pending = false }: { m: ChatMessage; pending
 
 // ---- One message ----
 
+/** The crown after a reigning winner's nickname ("Drunk King 2027"), until the next ceremony. */
+export function ReignCrown({ userId }: { userId: string | undefined }) {
+  const ui = useChatUi();
+  const reign = userId ? ui.state?.reigning.find((r) => r.userId === userId) : undefined;
+  if (!reign) return null;
+  return (
+    <span className="msg-crown" role="img" aria-label={reign.title} title={reign.title}>
+      <Crown size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
 function Header({ m, mine }: { m: ChatMessage; mine: boolean }) {
   if (mine) return null;
   const name = m.author?.nickname ?? 'Someone';
@@ -380,6 +393,7 @@ function Header({ m, mine }: { m: ChatMessage; mine: boolean }) {
       ) : (
         <span className="msg-name">{name}</span>
       )}
+      <ReignCrown userId={m.author?.id} />
       <span aria-hidden="true">·</span>
       <TimeButton m={m} />
       {m.editedAt && !m.deleted ? <span>· edited</span> : null}

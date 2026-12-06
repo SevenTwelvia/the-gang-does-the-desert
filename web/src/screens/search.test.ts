@@ -14,6 +14,7 @@ import {
   personResultLine,
   planSection,
   poolResultLines,
+  prizeResultLines,
   resultWhen,
   saveRecent,
   searchTabs,
@@ -75,6 +76,7 @@ describe('search tabs and sections', () => {
       'Chat 3',
       'Media 0',
       'Money 1',
+      'Prizes 0',
       'People 1',
     ]);
     expect(totalResults(results({ chat: [], pools: [], people: [] }))).toBe(0);
@@ -234,5 +236,47 @@ describe('recent searches', () => {
 describe('the search field', () => {
   it('says photos are searchable too, like the mockup', () => {
     expect(SEARCH_PLACEHOLDER).toBe('Chat, photos, pools, people…');
+  });
+});
+
+describe('Prizes results', () => {
+  const hit = {
+    tripId: 't28',
+    tripName: 'Golden Hour',
+    categoryId: 'c-camp',
+    categoryName: 'Best Camp Addition',
+    emoji: '🏕️',
+    nomineeId: 'n1',
+    title: 'Evidence for Tumbleweed',
+    text: 'the hot tub made of a stock tank',
+    detail: '2 photos by Sparky',
+    thumb: null,
+    matchedIn: 'reason' as const,
+  };
+
+  it('counts them in the tabs', () => {
+    const r = results({ prizes: [hit] });
+    expect(searchTabs(r).map((t) => t.label)).toEqual([
+      'All 6',
+      'Chat 3',
+      'Media 0',
+      'Money 1',
+      'Prizes 1',
+      'People 1',
+    ]);
+    expect(totalResults(r)).toBe(6);
+  });
+
+  it('quotes the match, names the category and opens it', () => {
+    expect(prizeResultLines(hit, 't28')).toEqual({
+      title: 'Evidence for Tumbleweed',
+      quote: '“the hot tub made of a stock tank”',
+      sub: '🏕️ Best Camp Addition · 2 photos by Sparky',
+      to: '/prizes/c/c-camp?trip=t28',
+    });
+    expect(prizeResultLines({ ...hit, text: '' }, 't29').sub).toBe(
+      '🏕️ Best Camp Addition · 2 photos by Sparky · Golden Hour',
+    );
+    expect(prizeResultLines({ ...hit, text: '' }, 't29').quote).toBe('');
   });
 });

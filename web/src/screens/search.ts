@@ -4,7 +4,7 @@
 
 import { dayLabel, formatMoney, type PersonLite, type SearchResults } from '@dg/shared/client';
 
-export type SearchTab = 'all' | 'chat' | 'media' | 'money' | 'people';
+export type SearchTab = 'all' | 'chat' | 'media' | 'money' | 'prizes' | 'people';
 
 /** Results a section shows on the All tab before "See all". */
 export const SECTION_PREVIEW = 3;
@@ -18,23 +18,28 @@ export interface TabOption {
   label: string;
 }
 
-/** "All 8", "Chat 3", "Media 2", "Money 1", "People 1": the tabs, with how many each holds. */
+/**
+ * "All 8", "Chat 3", "Media 2", "Money 1", "Prizes 1", "People 1": the tabs, with how many each
+ * holds.
+ */
 export function searchTabs(r: SearchResults): TabOption[] {
   const chat = r.chat.length;
   const media = r.media.length;
   const money = r.pools.length;
+  const prizes = r.prizes.length;
   const people = r.people.length;
   return [
-    { value: 'all', label: `All ${chat + media + money + people}` },
+    { value: 'all', label: `All ${totalResults(r)}` },
     { value: 'chat', label: `Chat ${chat}` },
     { value: 'media', label: `Media ${media}` },
     { value: 'money', label: `Money ${money}` },
+    { value: 'prizes', label: `Prizes ${prizes}` },
     { value: 'people', label: `People ${people}` },
   ];
 }
 
 export function totalResults(r: SearchResults): number {
-  return r.chat.length + r.media.length + r.pools.length + r.people.length;
+  return r.chat.length + r.media.length + r.pools.length + r.prizes.length + r.people.length;
 }
 
 export interface SectionPlan<T> {
@@ -223,6 +228,24 @@ export function mediaResultLine(
 export function mediaResultTitle(hit: SearchResults['media'][number]): string {
   const caption = hit.item.caption.trim().split('\n')[0] ?? '';
   return caption || (hit.item.type === 'video' ? 'Video' : 'Photo');
+}
+
+/**
+ * A Prizes result (Search mockup): "Evidence for Tumbleweed", the matched words in quotes, and
+ * "🏕️ Best Camp Addition · 2 photos by Sparky" (with the trip when it's another one). It opens
+ * the category.
+ */
+export function prizeResultLines(
+  hit: SearchResults['prizes'][number],
+  currentTripId: string | null,
+): { title: string; quote: string; sub: string; to: string } {
+  const trip = currentTripId && hit.tripId !== currentTripId ? hit.tripName : null;
+  return {
+    title: hit.title,
+    quote: hit.text ? `“${hit.text}”` : '',
+    sub: [`${hit.emoji} ${hit.categoryName}`, hit.detail, trip].filter(Boolean).join(' · '),
+    to: `/prizes/c/${encodeURIComponent(hit.categoryId)}?trip=${encodeURIComponent(hit.tripId)}`,
+  };
 }
 
 /** "Member" or "Guest". */

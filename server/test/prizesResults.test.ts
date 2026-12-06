@@ -107,7 +107,8 @@ describe('results', () => {
     ]);
     const funny = r[1]!;
     expect(
-      funny.rows.map((x) => [x.nominee.name, x.votes, x.voters.map((p) => p.nickname)]),
+      // Voters in the same millisecond come back in either order: compare them sorted.
+      funny.rows.map((x) => [x.nominee.name, x.votes, x.voters.map((p) => p.nickname).sort()]),
     ).toEqual([
       ['Tumbleweed', 2, ['Dustin', 'Marisol']],
       [c.team.name, 1, ['Jess']],

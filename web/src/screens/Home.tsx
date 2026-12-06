@@ -51,6 +51,7 @@ import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
 import { useWide } from './chat/ui';
 import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
+import { CeremonyLive, HomeWinners, VoteTile, votingTile } from './HomePrizes';
 import { MediaTileLink, tileLabel } from './media/Tile';
 import { bestOfList } from './media/timeline';
 import { UploadDropCard } from './media/uploadCard';
@@ -133,6 +134,7 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
     );
   }
   if (home.mode === 'after') {
+    const awards = home.prizes?.results?.filter((r) => r.winners.length > 0).length ?? 0;
     return (
       <>
         <p className="cover-eyebrow">
@@ -143,6 +145,7 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
         <p className="footnote">
           {trip.rsvp.going.length} went
           {home.media?.count ? ` · ${photosAndVideos(home.media.count)}` : ''}
+          {awards ? ` · ${plural(awards, 'award')}` : ''}
         </p>
       </>
     );
@@ -382,10 +385,10 @@ function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
           {plural(trip.rsvp.going.length, 'person', 'people')} went
           {line ? ` · ${line}` : ''}
         </span>
-        <span className="footnote muted">
-          Winners and Desert Wrapped arrive with those parts of the app.
-        </span>
+        <span className="footnote muted">Desert Wrapped arrives with that part of the app.</span>
       </Link>
+      <CeremonyLive prizes={home.prizes} />
+      <HomeWinners prizes={home.prizes} year={tripYear(trip)} timeZone={trip.timeZone} />
       {home.media ? <HomeBestOf media={home.media} year={tripYear(trip)} /> : null}
       <MoneyCard home={home} />
       <NextTrip home={home} />
@@ -509,14 +512,31 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
   const wide = useWide();
   if (!trip || home.mode === 'none') return <NextTrip home={home} />;
   if (home.mode === 'during') {
+    const vote = votingTile(home.prizes) ? (
+      <VoteTile prizes={home.prizes} timeZone={trip.timeZone} />
+    ) : null;
     return (
       <>
+        <CeremonyLive prizes={home.prizes} />
         <RightNow
           trip={trip}
           now={now}
           tiles={
-            wide ? null : (
-              <ChatTile before={home.media ? <UploadTile media={home.media} /> : null} />
+            wide ? (
+              vote ? (
+                <section className="home-tiles" aria-label="Quick actions">
+                  {vote}
+                </section>
+              ) : null
+            ) : (
+              <ChatTile
+                before={
+                  <>
+                    {vote}
+                    {home.media ? <UploadTile media={home.media} /> : null}
+                  </>
+                }
+              />
             )
           }
         />

@@ -653,6 +653,7 @@ export function hallOfFame(s: Services, v: PrizeViewer): HallOfFame {
         year: yearOf(t),
         startDate: t.start_date,
         endDate: t.end_date,
+        timeZone: tz(t),
       },
       revealedAt: pt.ceremony?.finished_at ?? pt.ceremony?.started_at ?? 0,
       results: loadResults(s, t.id, v, { can: prizeCan(s, v, pt) }),
