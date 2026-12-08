@@ -180,6 +180,8 @@ describe('undoing a confirmation from the history', () => {
           payer: 'Sandy',
           refund: false,
           counted: false,
+          recorded: false,
+          otherRecipient: null,
         },
       ],
     ]);
@@ -218,6 +220,8 @@ describe('undoing a confirmation from the history', () => {
       payer: 'Sandy',
       refund: false,
       counted: false,
+      recorded: false,
+      otherRecipient: null,
     };
     expect([...undoableConfirms([first, second], MIKE).entries()]).toEqual([[first.id, whole]]);
     // One pool's history has only its own part, and still says what the Undo takes back.
@@ -242,6 +246,8 @@ describe('undoing a confirmation from the history', () => {
           payer: 'Sandy',
           refund: false,
           counted: false,
+          recorded: false,
+          otherRecipient: null,
         },
       ],
     ]);
@@ -259,6 +265,8 @@ describe('undoing a confirmation from the history', () => {
       payer: 'Big Mike',
       refund: true,
       counted: false,
+      recorded: false,
+      otherRecipient: null,
     });
   });
 
@@ -286,6 +294,8 @@ describe('undoing a confirmation from the history', () => {
         payer: 'Big Mike',
         refund: true,
         counted: true,
+        recorded: false,
+        otherRecipient: null,
       },
     ]);
     // Not to the collector who sent it.

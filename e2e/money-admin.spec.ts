@@ -99,7 +99,7 @@ test('an admin changes someone’s amount, even once it’s bought', async () =>
   await pick(page, 'What Dusty pays', 'An even part');
   await sheet.getByRole('button', { name: 'Opt them in' }).click();
   await expect(sheet).toBeHidden();
-  await pick(page, 'Pool details', 'People');
+  await pick(page, 'Pool details', 'People (3)');
   const people = page.getByRole('region', { name: 'Who has paid' });
   await expect(people).toContainText('Set their own amount');
   await expect(people.getByRole('listitem').filter({ hasText: 'Sandy' })).toContainText('$30.00');
@@ -119,7 +119,7 @@ test('an admin marks someone paid: it counts at once, and can be undone', async 
   await tools.getByRole('button', { name: /Mark someone paid/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Mark someone paid' });
   await sheet.getByRole('button', { name: /^Sandy/ }).click();
-  await expect(sheet.getByLabel('They paid')).toHaveValue('30.00');
+  await expect(sheet.getByLabel('They paid')).toHaveValue('30');
   await sheet.getByRole('button', { name: 'Mark $30.00 paid' }).click();
   await expect(sheet).toBeHidden();
   await pick(page, 'Pool details', 'History');
@@ -127,7 +127,9 @@ test('an admin marks someone paid: it counts at once, and can be undone', async 
   await expect(changes).toContainText('Dusty recorded Sandy’s $30 payment to Marisol');
 
   await sandy.page.goto(`/money/pools/${gasId}`);
-  await expect(sandy.page.getByRole('region', { name: 'Your share' })).toContainText('Paid');
+  await expect(sandy.page.getByRole('region', { name: 'Your share' })).toContainText(
+    'paid · confirmed',
+  );
 
   // Undo takes it away.
   await changes.getByRole('button', { name: 'Undo the $30.00 payment recorded for Sandy' }).click();

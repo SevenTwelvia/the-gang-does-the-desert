@@ -1831,7 +1831,8 @@ function PoolScreen({ id }: { id: string }) {
             timeZone={pool.trip.timeZone}
             onDone={() => focusLater(marked(page, 'head'))}
           />
-          {othersToConfirm.length ? (
+          {/* Always there for admins: a row just confirmed keeps its Undo once the list empties. */}
+          {me.isAdmin ? (
             <ConfirmList payments={othersToConfirm} timeZone={pool.trip.timeZone} asAdmin />
           ) : null}
           {pool.can.manage ? <CollectorTools pool={pool} /> : null}
