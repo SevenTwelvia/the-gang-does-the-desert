@@ -13,7 +13,7 @@ import { MediaTileLink, tileLabel } from './media/Tile';
 import { TripWinners, awardsCount } from './PastTripWinners';
 import { bestOfList } from './media/timeline';
 import { photoAwards } from './prizes/elsewhere';
-import { cantConfirm, didntArrive } from './money/HomeCard';
+import { cantConfirm, didntArrive } from './money/words';
 import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/parts';
 import {
   Faces,

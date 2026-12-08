@@ -90,62 +90,38 @@ test.afterEach(async ({}, testInfo) => {
   expect(cast.takeProblems(), 'console errors, page errors or server errors').toEqual([]);
 });
 
-test('during the trip, Home’s Chat tile counts unread messages; computers get a Chat card', async () => {
+test('Home has no chat: no Chat tile on phones and no Chat card on computers', async () => {
   await say(mari.page, 'Ice is in the blue cooler');
   await say(mari.page, 'Sunset hike at 5?');
   const { unread } = await callApi<{ unread: number }>(owner.page, 'GET', '/api/chat/badge');
   // Mari's two, and the automatic posts: the trip being on, and Jess's new nickname.
   expect(unread).toBe(4);
 
+  // On a phone: the quick actions are there, without a Chat tile (the Chat tab is for that).
   const { page } = owner;
   await page.goto('/');
-  const tile = page
-    .getByRole('region', { name: 'Quick actions' })
-    .getByRole('link', { name: 'Chat · 4 unread' });
-  await expect(tile).toBeVisible();
-  await expect(tile).toContainText('4 unread');
-  // A message arriving now updates it live.
-  await say(mari.page, 'Bring a headlamp');
-  await expect(
-    page
-      .getByRole('region', { name: 'Quick actions' })
-      .getByRole('link', { name: 'Chat · 5 unread' }),
-  ).toBeVisible();
+  const tiles = page.getByRole('region', { name: 'Quick actions' });
+  await expect(tiles.getByRole('link', { name: 'Upload photos and videos' })).toBeVisible();
+  await expect(tiles.getByRole('link', { name: /^Chat/ })).toHaveCount(0);
 
-  // On a computer: a Chat card with the newest three and Open.
+  // On a computer: no Chat card either.
   const desk = await cast.add('desk', {
     viewport: { width: 1280, height: 800 },
     signedInLike: owner,
   });
   await desk.page.goto('/');
-  const card = desk.page.getByRole('region', { name: 'Chat' });
-  await expect(card).toBeVisible();
-  await expect(card).toContainText('5 unread');
-  const items = card.getByRole('listitem');
-  await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText('Ice is in the blue cooler');
-  await expect(items.nth(2)).toContainText('Bring a headlamp');
-  await expect(items.nth(2)).toContainText('Marisol');
-  await expect(card).toContainText('Mesquite (guest) can see the chat');
-  await card.getByRole('link', { name: 'Open the chat' }).click();
-  await expect(desk.page).toHaveURL(at('/chat'));
-  await expect(chatMessage(desk.page, 'Bring a headlamp')).toBeVisible();
-  // Open on screen, the chat is marked read.
+  await expect(desk.page.getByRole('heading', { name: 'The gang' })).toBeVisible();
+  await expect(desk.page.getByRole('region', { name: 'Chat' })).toHaveCount(0);
+  await expect(desk.page.getByText('Ice is in the blue cooler')).toHaveCount(0);
+  // The chat itself is a tap away in the sidebar, and opening it marks it read.
+  await desk.page.goto('/chat');
+  await expect(chatMessage(desk.page, 'Sunset hike at 5?')).toBeVisible();
   await expect
     .poll(
       async () => (await callApi<{ unread: number }>(desk.page, 'GET', '/api/chat/badge')).unread,
     )
     .toBe(0);
   await desk.close();
-
-  // Read on the computer: the phone's tile catches up.
-  await page.goto('/');
-  await expect(
-    page
-      .getByRole('region', { name: 'Quick actions' })
-      .getByRole('link', { name: 'Chat', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Quick actions' })).toContainText('All caught up');
 });
 
 test('two photos with captions go from the + menu; another person opens one full screen', async () => {

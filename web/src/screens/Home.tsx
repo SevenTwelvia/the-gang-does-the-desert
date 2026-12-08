@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   addDays,
@@ -47,13 +47,11 @@ import { useMediaQueue } from '../lib/mediaQueue';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { useMe, useNow } from '../session';
 import { useWide } from './chat/ui';
-import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
+import { LiveLocations } from './HomeChat';
 import { CeremonyLive, HomeWinners, VoteTile, votingTile } from './HomePrizes';
 import { MediaTileLink, tileLabel } from './media/Tile';
 import { photoAwards } from './prizes/elsewhere';
 import { bestOfList } from './media/timeline';
-import { UploadDropCard } from './media/uploadCard';
-import { MoneyCard } from './money/HomeCard';
 import { usePushControls } from './pushControls';
 import { roleLine } from './shared';
 import {
@@ -69,12 +67,23 @@ import {
 } from './trip/parts';
 
 const INSTALL_DISMISSED = 'dg-install-dismissed';
+// "Turn on notifications?" closed with its X: it stays gone on this device (Settings still has
+// the switch).
+const PUSH_DISMISSED = 'dg-push-dismissed';
 
-function readDismissed(): boolean {
+function readDismissed(key: string): boolean {
   try {
-    return localStorage.getItem(INSTALL_DISMISSED) === '1';
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
+  }
+}
+
+function saveDismissed(key: string) {
+  try {
+    localStorage.setItem(key, '1');
+  } catch {
+    // Fine: it just shows again next time.
   }
 }
 
@@ -391,7 +400,6 @@ function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
       {home.media ? (
         <HomeBestOf media={home.media} prizes={home.prizes} year={tripYear(trip)} />
       ) : null}
-      <MoneyCard home={home} />
       <NextTrip home={home} />
     </>
   );
@@ -507,20 +515,6 @@ function HomeBestOf({
   );
 }
 
-/** Computers: drop photos and videos on Home's upload card (Desktop-Home mockup). */
-function HomeUploadCard({ home }: { home: HomeData }) {
-  const navigate = useNavigate();
-  const wide = useWide();
-  const trip = home.current;
-  if (!wide || !home.media || !trip || home.mode === 'none') return null;
-  return (
-    <UploadDropCard
-      trip={{ id: home.media.tripId, name: trip.name, startDate: trip.startDate }}
-      onChosen={(t) => void navigate(`/media/upload?trip=${encodeURIComponent(t.id)}`)}
-    />
-  );
-}
-
 /**
  * Counting down to the next trip while the last one's Desert Olympics haven't finished (the close
  * was moved later, or the ceremony hasn't happened): its Vote tile, "Winners revealed at the
@@ -548,42 +542,32 @@ function EarlierPrizes({ home, trip }: { home: HomeData; trip: Trip }) {
 
 function TripContent({ home, now }: { home: HomeData; now: number }) {
   const trip = home.current;
-  // Computers show the newest chat messages in a card; phones have the Chat tab and tile.
+  // Phones get an Upload tile; computers upload from the Media page.
   const wide = useWide();
   if (!trip || home.mode === 'none') return <NextTrip home={home} />;
   if (home.mode === 'during') {
     const vote = votingTile(home.prizes) ? (
       <VoteTile prizes={home.prizes} timeZone={trip.timeZone} />
     ) : null;
+    const upload = !wide && home.media ? <UploadTile media={home.media} /> : null;
     return (
       <>
         <CeremonyLive prizes={home.prizes} />
+        <RsvpCard trip={trip} />
         <RightNow
           trip={trip}
           now={now}
           tiles={
-            wide ? (
-              vote ? (
-                <section className="home-tiles" aria-label="Quick actions">
-                  {vote}
-                </section>
-              ) : null
-            ) : (
-              <ChatTile
-                before={
-                  <>
-                    {vote}
-                    {home.media ? <UploadTile media={home.media} /> : null}
-                  </>
-                }
-              />
-            )
+            vote || upload ? (
+              <section className="home-tiles" aria-label="Quick actions">
+                {vote}
+                {upload}
+              </section>
+            ) : null
           }
         />
         <GettingThere trip={trip} />
         <LiveLocations />
-        {wide ? <ChatCard /> : null}
-        <RsvpCard trip={trip} />
       </>
     );
   }
@@ -594,8 +578,6 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
       <RsvpCard trip={trip} />
       <TripForecast trip={trip} />
       <GettingThere trip={trip} />
-      {wide ? <ChatCard /> : null}
-      <MoneyCard home={home} />
     </>
   );
 }
@@ -611,7 +593,8 @@ export function Home() {
   // them here too.
   const moneyList = useMoneyAlerts({ enabled: me.notify.money });
   const push = usePushControls();
-  const [installDismissed, setInstallDismissed] = useState(readDismissed);
+  const [installDismissed, setInstallDismissed] = useState(() => readDismissed(INSTALL_DISMISSED));
+  const [pushDismissed, setPushDismissed] = useState(() => readDismissed(PUSH_DISMISSED));
   const markRead = useMutation({
     mutationFn: ({ ids, kind }: { ids: string[]; kind: 'account' | 'money' }) =>
       api.post<{ notifications: AppNotification[] }>(`/api/notifications/read?kind=${kind}`, {
@@ -638,7 +621,7 @@ export function Home() {
   const moneyAlerts = me.notify.money ? moneyAlertCards(moneyList.data ?? []) : [];
   const gang = (people.data ?? []).filter((p) => p.status === 'active');
   const showInstall = isPhoneOrTablet() && !isStandalone() && !installDismissed;
-  const showPush = !showInstall && push.state === 'off';
+  const showPush = !showInstall && !pushDismissed && push.state === 'off';
   const data = home.data;
   const trip = data?.current ?? null;
 
@@ -649,11 +632,6 @@ export function Home() {
       </TripCover>
       <div className="page page-after-cover">
         <OfflineNote />
-        {data?.mode === 'before' && trip?.description ? (
-          <div className="card" aria-label="About this trip">
-            <p className="callout pre-line">{trip.description}</p>
-          </div>
-        ) : null}
         {unread.map((n) => (
           <AlertCard
             key={n.id}
@@ -694,11 +672,7 @@ export function Home() {
               className="icon-button"
               aria-label="Hide this reminder"
               onClick={() => {
-                try {
-                  localStorage.setItem(INSTALL_DISMISSED, '1');
-                } catch {
-                  // Fine: it just shows again next time.
-                }
+                saveDismissed(INSTALL_DISMISSED);
                 setInstallDismissed(true);
               }}
             >
@@ -709,12 +683,26 @@ export function Home() {
 
         {showPush ? (
           <div className="card stack-sm">
-            <div className="cluster">
-              <BellRing size={20} aria-hidden="true" className="accent" />
-              <strong>Turn on notifications?</strong>
+            <div className="card-head push-card-head">
+              <div className="cluster">
+                <BellRing size={20} aria-hidden="true" className="accent" />
+                <strong>Turn on notifications?</strong>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Hide this reminder"
+                onClick={() => {
+                  saveDismissed(PUSH_DISMISSED);
+                  setPushDismissed(true);
+                }}
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
             </div>
             <p className="callout muted">
-              So you hear about trip changes, weather warnings and money, and chat later.
+              So you hear about trip changes, weather warnings and money, and chat later. You can
+              also turn them on in Settings.
             </p>
             <Button small variant="secondary" busy={push.busy} onClick={push.turnOn}>
               Turn on
@@ -724,6 +712,12 @@ export function Home() {
                 {push.error}
               </p>
             ) : null}
+          </div>
+        ) : null}
+
+        {(data?.mode === 'before' || data?.mode === 'during') && trip?.description ? (
+          <div className="card" aria-label="About this trip">
+            <p className="callout pre-line">{trip.description}</p>
           </div>
         ) : null}
 
@@ -784,8 +778,6 @@ export function Home() {
             ) : null}
           </div>
         </div>
-
-        {data ? <HomeUploadCard home={data} /> : null}
 
         <p className="footnote center home-note">
           <ShieldCheck size={14} aria-hidden="true" className="inline-icon" /> Private to the gang.

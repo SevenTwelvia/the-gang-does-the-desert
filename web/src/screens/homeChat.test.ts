@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { person } from './chat/testMessages';
-import { liveChip, milesOutText, shortAgo, unreadText } from './homeChat';
+import { liveChip, milesOutText, shortAgo } from './homeChat';
 
 const MO = person('p-mo', 'Mojave Mo');
 const NOW = 1_800_000_000_000;
 
-describe('chat on Home', () => {
-  it('counts unread messages', () => {
-    expect(unreadText(13)).toBe('13 unread');
-    expect(unreadText(250)).toBe('99+ unread');
-    expect(unreadText(0)).toBe('All caught up');
-  });
-
+describe('live locations on Home', () => {
   it('words live locations', () => {
     expect(shortAgo(NOW - 20_000, NOW)).toBe('just now');
     expect(shortAgo(NOW - 2 * 60_000, NOW)).toBe('2 min ago');

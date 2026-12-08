@@ -53,7 +53,7 @@ import { Banner, Button, FormError, Spinner, cx } from '../../components/ui';
 import { plural, tripLabel } from '../../lib/format';
 import { useMe, useNow, useToast } from '../../session';
 import type { UndoableConfirm } from './history';
-import { cantConfirm, didntArrive, heldWords } from './HomeCard';
+import { cantConfirm, didntArrive, heldWords } from './words';
 
 // ---- Amounts, trips and links ----
 

@@ -1468,6 +1468,12 @@ dialog.sheet::backdrop {
   transform: rotate(180deg);
 }
 
+/* "Turn on notifications?" on Home, with its X on the same line as the title. */
+.push-card-head {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
 .install-card {
   display: flex;
   align-items: center;
@@ -2375,10 +2381,6 @@ a.panel-row:active {
   gap: 12px;
 }
 
-a.money-square {
-  flex-direction: row;
-}
-
 /* Debts: a person, what's owed, and Pay; tap the name for each pool. */
 .debt + .debt {
   border-top: 1px solid var(--sep);
@@ -3176,44 +3178,6 @@ a.money-square {
   color: var(--accent-ink);
 }
 
-/* Home's money card */
-.money-card-rows {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .money-card-rows {
-    display: flex;
-    flex-direction: column;
-    margin: 4px -16px 0;
-    border-top: 1px solid var(--sep);
-  }
-}
-
-.money-card-rows > li + li {
-  border-top: 1px solid var(--sep);
-}
-
-.money-card-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  min-height: 52px;
-  padding: 10px 16px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.money-card-row .btn {
-  margin-left: auto;
-}
-
-.money-next {
-  color: var(--warning);
-  font-weight: 600;
-}
-
 /* A trip page's Money tab */
 .money-past {
   display: flex;
@@ -3501,113 +3465,6 @@ a.card.home-tile {
 
 .home-live-sub {
   font-size: var(--t-caption);
-}
-
-.home-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.home-chat-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.home-chat-unread {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--badge);
-  color: var(--on-accent);
-  font-size: var(--t-footnote);
-  font-weight: 700;
-}
-
-.home-chat-open {
-  min-height: 44px;
-}
-
-.home-chat-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.home-chat-msg {
-  display: flex;
-  gap: 10px;
-}
-
-.home-chat-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.home-chat-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 6px;
-  font-size: var(--t-footnote);
-  color: var(--text-2);
-}
-
-.home-chat-name {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.home-chat-text {
-  overflow-wrap: anywhere;
-}
-
-.home-chat-reactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.home-chat-reaction {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--fill);
-  font-size: var(--t-footnote);
-  font-weight: 600;
-}
-
-.home-chat-post,
-.home-chat-guests {
-  display: flex;
-  gap: 8px;
-  font-size: var(--t-footnote);
-  line-height: 1.4;
-  color: var(--text-2);
-}
-
-.home-chat-post {
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-.home-chat-post svg,
-.home-chat-guests svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.home-chat-guests {
-  padding-top: 12px;
-  border-top: 1px solid var(--sep);
 }
 
 /* ---- Guest chat window (trip setup) ---- */

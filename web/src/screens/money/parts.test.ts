@@ -11,7 +11,7 @@ import type {
   PoolPerson,
   PoolSummary,
 } from '@dg/shared/client';
-import { cantConfirm, didntArrive, heldWords, oweLineText } from './HomeCard';
+import { cantConfirm, didntArrive, heldWords, oweLineText } from './words';
 import {
   amountText,
   commentRows,

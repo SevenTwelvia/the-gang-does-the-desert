@@ -1,12 +1,7 @@
-// Chat on Home (design/mockups/Home-During.dc.html, Desktop-Home.dc.html): the Chat tile's
-// line and the live location chips. Pure, tested in homeChat.test.ts.
+// Live location chips on Home (design/mockups/Home-During.dc.html). Pure, tested in
+// homeChat.test.ts.
 
 import type { ChatBadge } from '@dg/shared/client';
-
-/** "13 unread", or "All caught up". */
-export function unreadText(unread: number): string {
-  return unread > 0 ? `${unread > 99 ? '99+' : unread} unread` : 'All caught up';
-}
 
 /** "just now", "2 min ago", "1 h ago" (live locations update often, so short). */
 export function shortAgo(ms: number, now: number): string {
