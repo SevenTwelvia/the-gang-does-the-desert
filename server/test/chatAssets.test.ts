@@ -7,6 +7,8 @@ import { ftsQuery, searchWords } from '../src/chat/search';
 
 // Custom emoji, stickers and house GIFs (requirements §8), and app-wide search (§4).
 
+const MB = 1024 * 1024;
+
 let g: Gang;
 let t: TestApp;
 let owner: Client;
@@ -79,6 +81,17 @@ describe('emoji, stickers and house GIFs', () => {
     ]);
     // Guests read them (pictures included).
     expect((await jess.client.get(all.emoji[0]!.url)).status).toBe(200);
+  });
+
+  it('lets MP4 house GIFs be bigger than GIF or WebP ones', async () => {
+    const pad = (head: Buffer, n: number) => Buffer.concat([head, Buffer.alloc(n - head.length)]);
+    const add = (name: string, bytes: Buffer, type: string) =>
+      addAsset(t, theo, `kind=gif&name=${name}&width=1&height=1`, bytes, type);
+    // MP4 up to 100 MB; GIF and WebP up to 25 MB.
+    expect((await add('Long', pad(MP4, 30 * MB), 'video/mp4')).statusCode).toBe(200);
+    expect((await add('Big', pad(GIF, 25 * MB), 'image/gif')).statusCode).toBe(200);
+    expect((await add('Bigger', pad(GIF, 25 * MB + 1), 'image/gif')).statusCode).toBe(413);
+    expect((await add('Huge', pad(MP4, 100 * MB + 1), 'video/mp4')).statusCode).toBe(413);
   });
 
   it('sends stickers and house GIFs, and keeps them in old messages once removed', async () => {
