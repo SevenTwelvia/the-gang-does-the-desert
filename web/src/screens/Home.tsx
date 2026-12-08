@@ -6,8 +6,6 @@ import {
   addDays,
   dateRange,
   dayLabel,
-  formatMiles,
-  formatDuration,
   todayIn,
   tripDates,
   weekdayShort,
@@ -15,7 +13,6 @@ import {
   type HomeData,
   type HomeMedia,
   type HomePrizes,
-  type RoutePreview,
   type Trip,
   type WeatherReport,
 } from '@dg/shared/client';
@@ -48,7 +45,6 @@ import { alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
 import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
 import { useMediaQueue } from '../lib/mediaQueue';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
-import { readSaved } from '../lib/saved';
 import { useMe, useNow } from '../session';
 import { useWide } from './chat/ui';
 import { ChatCard, ChatTile, LiveLocations } from './HomeChat';
@@ -233,10 +229,9 @@ function TripForecast({ trip }: { trip: Trip }) {
   return <ForecastStrip report={weather.data} to={`/trips/${trip.id}/weather`} />;
 }
 
-/** Getting there: the off-ramp, and the drive time if it was worked out on Directions. */
+/** Getting there: the off-ramp, with directions a tap away. */
 function GettingThere({ trip }: { trip: Trip }) {
   if (!trip.offRamp) return null;
-  const route = readSaved<RoutePreview>(`route:${trip.id}`)?.data;
   return (
     <Link
       to={`/trips/${trip.id}/directions`}
@@ -248,11 +243,7 @@ function GettingThere({ trip }: { trip: Trip }) {
       </span>
       <span className="row-main">
         <strong>Getting there</strong>
-        <span className="row-sub">
-          {route
-            ? `${formatMiles(route.miles)} · ${formatDuration(route.minutes)} to ${trip.offRamp.name}`
-            : `${trip.offRamp.name}, the paved off-ramp · saved for the drive`}
-        </span>
+        <span className="row-sub">{trip.offRamp.name}</span>
       </span>
       <span className="card-link">
         Directions <ChevronRight size={16} aria-hidden="true" />

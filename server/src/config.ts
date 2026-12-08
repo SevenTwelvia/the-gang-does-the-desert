@@ -52,8 +52,6 @@ const EnvSchema = z.object({
    * the app's own user (development and tests); off turns the helper off on purpose.
    */
   MEDIA_SANDBOX: z.string().optional(),
-  /** OpenRouteService key, for the in-app route preview (free account). */
-  ORS_API_KEY: z.string().optional(),
   /**
    * Tests only: sends every outside request (weather, warnings, map tiles, routes) to this
    * address instead of the real services, e.g. http://127.0.0.1:9999.
@@ -73,7 +71,6 @@ export interface Config {
   setupCode: string | null;
   logLevel: z.infer<typeof LogLevel>;
   version: string;
-  orsApiKey: string | null;
   /** GIPHY: the key phones search with, and the API they call (the fake one in tests). */
   giphyApiKey: string | null;
   giphyBase: string;
@@ -128,7 +125,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     setupCode: e.SETUP_CODE?.trim() || null,
     logLevel: e.LOG_LEVEL,
     version: e.APP_VERSION,
-    orsApiKey: e.ORS_API_KEY?.trim() || null,
     giphyApiKey: e.GIPHY_API_KEY?.trim() || null,
     giphyBase: outside ? `${outside}/giphy` : 'https://api.giphy.com',
     whisperBin: e.WHISPER_BIN?.trim() || null,

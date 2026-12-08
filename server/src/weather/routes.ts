@@ -1,17 +1,8 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import {
-  WEATHER_RANGE_MAX,
-  daysBetween,
-  round,
-  routeRequestSchema,
-  weatherRangeSchema,
-  type RoutePreview,
-  type WeatherReport,
-} from '@dg/shared';
+import { WEATHER_RANGE_MAX, daysBetween, weatherRangeSchema, type WeatherReport } from '@dg/shared';
 import { requireAuth } from '../auth/guards';
 import { HttpError, badRequest, notFound, parse, tooMany } from '../http/errors';
 import { requestOrigin } from '../http/origin';
-import { OutsideError } from '../outside/http';
 import type { Services } from '../services';
 import { canSeeTrip, getTrip, type TripRow } from '../trips/repo';
 import type { UserRow } from '../users/repo';
@@ -33,15 +24,6 @@ function seeTrip(s: Services, user: UserRow, id: string): TripRow {
 }
 
 const unavailable = (message: string) => new HttpError(503, 'unavailable', message);
-
-/** Simplifies a long route line for the phone: keeps at most `max` evenly spaced points. */
-export function thin(points: [number, number][], max = 400): [number, number][] {
-  if (points.length <= max) return points;
-  const step = (points.length - 1) / (max - 1);
-  const out: [number, number][] = [];
-  for (let i = 0; i < max; i++) out.push(points[Math.round(i * step)]!);
-  return out;
-}
 
 /** The map files the proxy passes on (OpenFreeMap's style, tiles, fonts and icons). */
 const TILE_PATH = /^(styles|planet|natural_earth|fonts|sprites)(\/[A-Za-z0-9_.,~%+\- /]+)?$/;
@@ -97,67 +79,6 @@ export function registerWeatherRoutes(app: FastifyInstance, s: Services): void {
       .prepare('DELETE FROM alert_dismissals WHERE user_id = ? AND chain_id = ?')
       .run(user.id, alert.chain_id);
     return { ok: true };
-  });
-
-  // ---- Route preview (OpenRouteService), from you to the off-ramp ----
-
-  app.post('/api/trips/:id/route', async (req): Promise<{ route: RoutePreview }> => {
-    const { user } = requireAuth(req);
-    const trip = seeTrip(s, user, (req.params as { id: string }).id);
-    if (trip.offramp_lat === null || trip.offramp_lon === null) {
-      throw new HttpError(409, 'conflict', 'The trip has no off-ramp location yet.');
-    }
-    const key = s.config.orsApiKey;
-    if (!key) {
-      throw unavailable(
-        'Route previews aren’t set up on this server yet. The maps buttons still work.',
-      );
-    }
-    const from = parse(routeRequestSchema, req.body);
-    limit(s, `route:${user.id}`, 30, HOUR, 'That’s a lot of route checks. Try again soon.');
-    // Where you are, rounded to about half a mile, is all the routing service sees.
-    const start = `${round(from.lon, 2)},${round(from.lat, 2)}`;
-    const end = `${trip.offramp_lon},${trip.offramp_lat}`;
-    type OrsAnswer = {
-      features?: {
-        geometry?: { coordinates?: [number, number][] };
-        properties?: { summary?: { distance?: number; duration?: number } };
-      }[];
-    };
-    let answer: OrsAnswer;
-    try {
-      answer = await s.outside.json<OrsAnswer>(
-        'ors',
-        `/v2/directions/driving-car?start=${start}&end=${end}`,
-        { headers: { authorization: key, accept: 'application/geo+json' } },
-      );
-    } catch (err) {
-      if (err instanceof OutsideError && (err.status === 404 || err.status === 400)) {
-        throw new HttpError(
-          422,
-          'bad_request',
-          'We couldn’t find a driving route from where you are.',
-        );
-      }
-      throw unavailable('The route service isn’t answering. The maps buttons still work.');
-    }
-    const f = answer.features?.[0];
-    const summary = f?.properties?.summary;
-    const line = f?.geometry?.coordinates ?? [];
-    if (!summary?.distance || !summary.duration || line.length < 2) {
-      throw new HttpError(
-        422,
-        'bad_request',
-        'We couldn’t find a driving route from where you are.',
-      );
-    }
-    return {
-      route: {
-        miles: Math.round((summary.distance / 1609.344) * 10) / 10,
-        minutes: Math.round(summary.duration / 60),
-        line: thin(line.map(([lon, lat]) => [round(lon, 5), round(lat, 5)])),
-      },
-    };
   });
 
   // ---- Map tiles (OpenFreeMap), through the server so phones only talk to us ----
