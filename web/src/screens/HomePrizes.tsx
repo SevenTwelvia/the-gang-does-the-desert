@@ -27,7 +27,7 @@ export function VoteTile({ prizes, timeZone }: { prizes: HomePrizes | null; time
   if (!prizes?.progress || !votingTile(prizes)) return null;
   const t = voteTileText(prizes.progress, prizes.closesAt, timeZone);
   return (
-    <Link to={withTrip('/prizes', prizes.tripId)} className="card home-tile" aria-label={t.label}>
+    <Link to={withTrip('/games', prizes.tripId)} className="card home-tile" aria-label={t.label}>
       <span className="home-tile-title">
         <Vote size={20} aria-hidden="true" className="accent" />
         Vote
@@ -44,7 +44,7 @@ export function VoteTile({ prizes, timeZone }: { prizes: HomePrizes | null; time
 export function CeremonyLive({ prizes }: { prizes: HomePrizes | null }) {
   if (prizes?.phase !== 'live') return null;
   return (
-    <Link to={withTrip('/prizes/live', prizes.tripId)} className="pz-live">
+    <Link to={withTrip('/games/live', prizes.tripId)} className="pz-live">
       <PartyPopper size={22} aria-hidden="true" />
       <span className="pz-live-text">
         <span className="pz-live-title">The ceremony is live</span>
@@ -65,12 +65,12 @@ export function HomeWinners({
   timeZone: string;
 }) {
   if (!prizes || prizes.phase === 'none' || prizes.phase === 'live') return null;
-  const hall = withTrip('/prizes/hall', prizes.tripId);
+  const hall = withTrip('/games/hall', prizes.tripId);
   if (prizes.phase !== 'done' || !prizes.results) {
     const closed = prizes.phase === 'closed';
     if (closed && prizes.nothingToReveal) {
       return (
-        <Link to={withTrip('/prizes', prizes.tripId)} className="card pzx-home-wait">
+        <Link to={withTrip('/games', prizes.tripId)} className="card pzx-home-wait">
           <Trophy size={20} aria-hidden="true" className="accent" />
           <span className="row-main">
             <strong>No nominees this time, so no ceremony</strong>
@@ -81,7 +81,7 @@ export function HomeWinners({
       );
     }
     return (
-      <Link to={withTrip('/prizes', prizes.tripId)} className="card pzx-home-wait">
+      <Link to={withTrip('/games', prizes.tripId)} className="card pzx-home-wait">
         <Trophy size={20} aria-hidden="true" className="accent" />
         <span className="row-main">
           <strong>Winners revealed at the ceremony</strong>

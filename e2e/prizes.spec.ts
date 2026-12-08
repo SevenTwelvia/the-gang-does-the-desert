@@ -107,7 +107,7 @@ function ballotRow(page: Page, name: string) {
 /** Adds a category on the open Categories screen through its sheet. */
 async function addCategoryUi(
   page: Page,
-  c: { name: string; emoji: string; description?: string; kinds?: string; crown?: boolean },
+  c: { name: string; emoji: string; description?: string; crown?: boolean },
 ) {
   const fold = await openOrganizerTools(page);
   await fold.getByRole('button', { name: /^Add a category/ }).click();
@@ -116,7 +116,6 @@ async function addCategoryUi(
   await sheet.getByLabel('Emoji', { exact: true }).fill(c.emoji);
   await sheet.getByLabel('Name', { exact: true }).fill(c.name);
   if (c.description) await sheet.getByLabel(/^Description/).fill(c.description);
-  if (c.kinds) await pick(page, 'Nominees', c.kinds);
   if (c.crown) await sheet.getByRole('switch', { name: /^Crown/ }).check();
   await sheet.getByRole('button', { name: 'Add category' }).click();
   await expect(sheet).toHaveCount(0);
@@ -142,14 +141,11 @@ test('before voting: organizers make the list, members suggest and +1, then it�
     name: CHEF,
     emoji: '🍳',
     description: 'Fed the camp, one way or another.',
-    kinds: 'People',
   });
   await addCategoryUi(page, { name: KING, emoji: '👑', crown: true });
-  await addCategoryUi(page, { name: PHOTO, emoji: '📸', kinds: 'Photos' });
-  await addCategoryUi(page, { name: QUOTE, emoji: '💬', kinds: 'Quotes' });
+  await addCategoryUi(page, { name: PHOTO, emoji: '📸' });
+  await addCategoryUi(page, { name: QUOTE, emoji: '💬' });
   await expect(listNames(page)).toHaveText([CHEF, KING, PHOTO, QUOTE]);
-  await expect(page.getByText('Nominees are photos and videos.')).toBeVisible();
-  await expect(page.getByText('Nominees are chat messages.')).toBeVisible();
   await expect(page.locator('.pz-tag-crown')).toHaveCount(1);
 
   // The ceremony order: the quote goes before the photo.
@@ -222,7 +218,7 @@ test('the list locks when voting opens on the trip’s first day', async () => {
   await expect(page.getByText('No pressure. Some pressure.')).toBeVisible();
   const fold = await openOrganizerTools(page);
   await fold.getByRole('link', { name: /^Category list/ }).click();
-  await expect(page).toHaveURL(at('/prizes/categories'));
+  await expect(page).toHaveURL(at('/games/categories'));
   await expect(page.getByText(/^Locked .+, when voting opened$/)).toBeVisible();
   await expect(listNames(page)).toHaveText([CHEF, KING, QUOTE, PHOTO, TENT]);
   await expect(page.getByRole('button', { name: `Edit ${CHEF}` })).toHaveCount(0);
@@ -255,8 +251,9 @@ test('nominees of every kind, through the sheet, with the self rules', async () 
     'aria-checked',
     'true',
   );
-  // Only the kinds a "People" category takes.
-  await expect(sheet.getByRole('radio', { name: 'Photo or video' })).toHaveCount(0);
+  // Every category takes every kind.
+  await expect(sheet.getByRole('radio', { name: 'Photo or video' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'Chat message' })).toBeVisible();
   const me = sheet.getByRole('radio', { name: /that’s you/ });
   await expect(me).toHaveText(/Marisol \(you\)/);
   await expect(me).toHaveAttribute('aria-disabled', 'true');
@@ -355,11 +352,9 @@ test('nominees of every kind, through the sheet, with the self rules', async () 
 
   // A photo from Media: only others' photos are listed (Sandy's, for Dusty).
   await openCategory(page, cats[PHOTO]!, PHOTO);
-  await expect(page.getByText('Nominees are photos and videos.')).toBeVisible();
   await page.getByRole('button', { name: /^Add a nominee/ }).click();
   sheet = page.getByRole('dialog', { name: 'Add a nominee' });
-  // One kind only: no kind picker.
-  await expect(sheet.getByRole('radiogroup', { name: 'What kind of nominee' })).toHaveCount(0);
+  await sheet.getByRole('radio', { name: 'Photo or video' }).click();
   const photos = sheet.getByRole('radiogroup', { name: 'Pick from this trip’s Media' });
   await photos.getByRole('radio', { name: `${CAPTION}, by Sandy` }).click();
   await expect(sheet.getByText(`Selected: ${CAPTION} · Sandy`)).toBeVisible();
@@ -372,6 +367,7 @@ test('nominees of every kind, through the sheet, with the self rules', async () 
   await openCategory(page, cats[QUOTE]!, QUOTE);
   await page.getByRole('button', { name: /^Add a nominee/ }).click();
   sheet = page.getByRole('dialog', { name: 'Add a nominee' });
+  await sheet.getByRole('radio', { name: 'Chat message' }).click();
   const msgs = sheet.getByRole('radiogroup', { name: 'Pick a message' });
   await expect(msgs.getByRole('radio').filter({ hasText: QUOTE_TEXT })).toBeVisible();
   await expect(
@@ -516,7 +512,7 @@ test('voting: pick, change, clear and skip; progress and the badge; nobody else�
   const { page } = sandy;
   const answers = recordPrizeAnswers(page);
   await openPrizes(page);
-  await expect(prizesTab(page)).toHaveAccessibleName('Prizes, vote waiting');
+  await expect(prizesTab(page)).toHaveAccessibleName('Games, vote waiting');
   // Prize alerts sit on top: Sandy was nominated.
   await expect(
     page
@@ -574,21 +570,21 @@ test('voting: pick, change, clear and skip; progress and the badge; nobody else�
   await expect(yourVote).toContainText('Skipped this category');
 
   // Back on the ballot: one left, and the badge still waits.
-  await page.getByRole('link', { name: 'Back to Prizes' }).click();
+  await page.getByRole('link', { name: 'Back to Games' }).click();
   await expect(hero).toContainText('You’ve voted in 2 of 5');
   await expect(hero).toContainText('2 skipped · 1 to go');
   await expect(ballotRow(page, KING)).toContainText('Your pick: Marisol');
   await expect(ballotRow(page, QUOTE)).toContainText('Skipped · you can still vote');
   await expect(ballotRow(page, TENT)).toContainText('Not voted');
-  await expect(prizesTab(page)).toHaveAccessibleName('Prizes, vote waiting');
+  await expect(prizesTab(page)).toHaveAccessibleName('Games, vote waiting');
 
   await ballotRow(page, TENT).click();
   await nomineeRadio(page, /^The wind/).check();
   await yourVote.getByRole('button', { name: 'Save vote' }).click();
   await expect(yourVote).toContainText('Saved: The wind');
   // Every category answered: the dot goes.
-  await expect(prizesTab(page)).toHaveAccessibleName('Prizes');
-  await page.getByRole('link', { name: 'Back to Prizes' }).click();
+  await expect(prizesTab(page)).toHaveAccessibleName('Games');
+  await page.getByRole('link', { name: 'Back to Games' }).click();
   await expect(hero).toContainText('You’ve voted in 3 of 5');
   await expect(hero).toContainText('2 skipped · All done');
   await expect(
@@ -624,7 +620,7 @@ test('the guest votes; a member who isn’t going sees it read-only', async () =
   await openPrizes(ray.page);
   await expect(ray.page.getByText('Only people going vote. You can still cheer.')).toBeVisible();
   await expect(ray.page.locator('.pz-progress')).toHaveCount(0);
-  await expect(prizesTab(ray.page)).toHaveAccessibleName('Prizes');
+  await expect(prizesTab(ray.page)).toHaveAccessibleName('Games');
   await expect(ballotRow(ray.page, CHEF)).toContainText('2 nominees');
   await ballotRow(ray.page, CHEF).click();
   await expect(ray.page.getByRole('heading', { name: 'Nominees', exact: true })).toBeVisible();
@@ -695,15 +691,15 @@ test('the ceremony: the host reveals Camp Chef’s tie while two phones follow a
   await fold.getByRole('button', { name: /^Start ceremony/ }).click();
   const confirm = page.getByRole('dialog', { name: 'Start the ceremony?' });
   await confirm.getByRole('button', { name: 'Start ceremony' }).click();
-  await expect(page).toHaveURL(at('/prizes/live'));
+  await expect(page).toHaveURL(at('/games/live'));
   await shows(page, 1, CHEF, 'drum');
   await expect(page.getByText('Live from camp', { exact: true })).toBeVisible();
 
   // Sandy follows from the banner; Jess opens it from her badge's Prizes.
   await openPrizes(sandy.page);
-  await expect(prizesTab(sandy.page)).toHaveAccessibleName('Prizes, ceremony live');
+  await expect(prizesTab(sandy.page)).toHaveAccessibleName('Games, ceremony live');
   await sandy.page.getByRole('link', { name: /The ceremony is live/ }).click();
-  await expect(sandy.page).toHaveURL(at('/prizes/live'));
+  await expect(sandy.page).toHaveURL(at('/games/live'));
   await openPrizes(jess.page);
   await jess.page.getByRole('link', { name: /The ceremony is live/ }).click();
   for (const p of [sandy.page, jess.page]) {
@@ -766,7 +762,7 @@ test('the ceremony: the host reveals Camp Chef’s tie while two phones follow a
 
 test('Marisol takes over hosting and runs presenter mode at 1920×1080 with the arrow keys', async () => {
   test.setTimeout(90_000);
-  await mari.page.goto(`/prizes/live?trip=${tripId}`);
+  await mari.page.goto(`/games/live?trip=${tripId}`);
   await shows(mari.page, 2, KING, 'drum');
   await expect(mari.page.getByText('Dusty is hosting', { exact: true })).toBeVisible();
   await mari.page.getByRole('button', { name: 'Take over hosting' }).click();
@@ -782,7 +778,7 @@ test('Marisol takes over hosting and runs presenter mode at 1920×1080 with the 
     signedInLike: mari,
   });
   const { page } = presenter;
-  await page.goto(`/prizes/present?trip=${tripId}`);
+  await page.goto(`/games/present?trip=${tripId}`);
   // In a main landmark, like the TV and the follow-along screen.
   await expect(page.getByRole('main').getByRole('heading', { name: KING })).toBeVisible();
   await expect(page.getByText('Drumroll…', { exact: true })).toBeVisible();
@@ -823,7 +819,7 @@ test('Marisol takes over hosting and runs presenter mode at 1920×1080 with the 
   await shows(sandy.page, 2, KING, 'ballots');
   await expect(next).toHaveAccessibleName('Host: press for next, next award');
   // Anyone else in presenter mode just watches.
-  await dusty.page.goto(`/prizes/present?trip=${tripId}`);
+  await dusty.page.goto(`/games/present?trip=${tripId}`);
   await expect(dusty.page.getByRole('heading', { name: 'Ballots revealed' })).toBeVisible();
   await expect(dusty.page.getByRole('button', { name: /^Host: press/ })).toHaveCount(0);
   await dusty.page.keyboard.press('ArrowRight');
@@ -834,7 +830,7 @@ test('Marisol takes over hosting and runs presenter mode at 1920×1080 with the 
 test('a TV joins with the host’s code, refuses a wrong one, and follows by itself', async () => {
   test.setTimeout(90_000);
   // Dusty (an organizer) gets the code from the follow-along screen's sheet.
-  await dusty.page.goto(`/prizes/live?trip=${tripId}`);
+  await dusty.page.goto(`/games/live?trip=${tripId}`);
   await dusty.page.getByRole('button', { name: /^Present on TV/ }).click();
   const sheet = dusty.page.getByRole('dialog', { name: 'Present on TV' });
   await sheet.getByRole('button', { name: 'Get a TV code' }).click();
@@ -921,16 +917,16 @@ test('the rest of the awards, then the host finishes the ceremony', async () => 
   // Now the results are out (and the secrecy check above would have caught them).
   expect(leaks(done)).not.toEqual([]);
   await openPrizes(sandy.page);
-  await expect(prizesTab(sandy.page)).toHaveAccessibleName('Prizes');
+  await expect(prizesTab(sandy.page)).toHaveAccessibleName('Games');
   await expect(sandy.page.getByRole('heading', { name: `${year} winners` })).toBeVisible();
   await expect(ballotRow(sandy.page, CHEF)).toContainText('Sandy and Dusty + Marisol');
 });
 
 test('the Hall of Fame: winners, ballots that open, the leaderboard', async () => {
   const { page } = sandy;
-  await page.goto(`/prizes/live?trip=${tripId}`);
+  await page.goto(`/games/live?trip=${tripId}`);
   await page.getByRole('link', { name: 'Open the Hall of Fame' }).click();
-  await expect(page).toHaveURL(at('/prizes/hall'));
+  await expect(page).toHaveURL(at('/games/hall'));
   await expect(page.getByRole('heading', { name: 'Hall of Fame' })).toBeVisible();
   await expect(page.getByRole('heading', { name: `${year} winners` })).toBeVisible();
   // One year so far: no switcher.
@@ -1026,7 +1022,7 @@ test('next trip: the crown in the chat and on the profile, then a second year in
   await revealAll(dusty.page, nextId);
 
   const { page } = sandy;
-  await page.goto('/prizes/hall');
+  await page.goto('/games/hall');
   await expect(page.getByRole('heading', { name: `${year} winners` })).toBeVisible();
   await expect(page.locator('.cer-hall-row').filter({ hasText: KING })).toContainText(
     'Marisol · Takes the crown from Sandy',

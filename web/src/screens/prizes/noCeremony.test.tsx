@@ -25,7 +25,6 @@ function category(id: string, nomineeCount: number): PrizeCategorySummary {
     description: '',
     emoji: '🏕️',
     loser: false,
-    kinds: 'any',
     crown: false,
     nomineeCount,
     myVote: null,

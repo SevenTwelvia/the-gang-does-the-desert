@@ -7,7 +7,6 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type {
   AppNotification,
-  CategoryKinds,
   CeremonyView,
   NomineeKind,
   PrizeCategoryView,
@@ -153,7 +152,6 @@ export interface CategoryInput {
   description: string;
   emoji: string;
   loser: boolean;
-  kinds: CategoryKinds;
   crown: boolean;
 }
 

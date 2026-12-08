@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import type {
-  CategoryKinds,
   CeremonyView,
   PrizeCategoryView,
   PrizeNominee,
@@ -26,7 +25,6 @@ export interface CategoryInput {
   emoji: string;
   description?: string;
   loser?: boolean;
-  kinds?: CategoryKinds;
   crown?: boolean;
 }
 
@@ -253,18 +251,18 @@ export async function uploadPhoto(
 
 /** The Prizes tab on a phone, or the Prizes link in the sidebar on a desktop. */
 export function prizesTab(page: Page): Locator {
-  return page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Prizes/ });
+  return page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Games/ });
 }
 
 /** Opens a trip's Prizes and waits for its heading ("Desert Olympics 2027"). */
 export async function openPrizes(page: Page, tripId?: string): Promise<void> {
-  await page.goto(tripId ? `/prizes?trip=${enc(tripId)}` : '/prizes');
+  await page.goto(tripId ? `/games?trip=${enc(tripId)}` : '/games');
   await expect(page.getByRole('heading', { name: /^Desert Olympics \d{4}$/ })).toBeVisible();
 }
 
 /** Opens one category (Vote) and waits for its name. */
 export async function openCategory(page: Page, categoryId: string, name: string): Promise<void> {
-  await page.goto(`/prizes/c/${enc(categoryId)}`);
+  await page.goto(`/games/c/${enc(categoryId)}`);
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
 

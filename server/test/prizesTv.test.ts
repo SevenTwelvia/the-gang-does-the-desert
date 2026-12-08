@@ -37,7 +37,6 @@ async function closed() {
   const pic = await addCategory(g.owner, g.trip.id, {
     name: 'Photo of the Trip',
     emoji: '📸',
-    kinds: 'media',
   });
   const funny = await addCategory(g.owner, g.trip.id);
   openVoting(g);

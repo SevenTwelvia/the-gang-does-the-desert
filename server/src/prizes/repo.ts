@@ -6,7 +6,6 @@ import {
   parseMessage,
   plainText,
   tally,
-  type CategoryKinds,
   type HallOfFame,
   type HallYear,
   type HomePrizes,
@@ -72,7 +71,6 @@ export interface CategoryRow {
   description: string;
   emoji: string;
   loser: 0 | 1;
-  kinds: CategoryKinds;
   crown: 0 | 1;
   copied_from: string | null;
   created_by: string | null;
@@ -609,7 +607,6 @@ export function loadResults(
       emoji: cat.emoji,
       loser: cat.loser === 1,
       crown: cat.crown === 1,
-      kinds: cat.kinds,
       winners,
       rows,
       skipped: mine.filter((b) => b.nominee_id === null).map((b) => liteOf(users, b.user_id)),
@@ -913,7 +910,6 @@ function summaries(
       description: c.description,
       emoji: c.emoji,
       loser: c.loser === 1,
-      kinds: c.kinds,
       crown: c.crown === 1,
       nomineeCount: counts.get(c.id) ?? 0,
       myVote:
@@ -1129,7 +1125,7 @@ export function copySourceTrip(db: DB, trip: TripRow): { id: string } | undefine
     .get(trip.id, trip.start_date) as { id: string } | undefined;
 }
 /**
- * Copies the latest earlier trip's categories (name, description, emoji, loser, kinds, crown,
+ * Copies the latest earlier trip's categories (name, description, emoji, loser, crown,
  * order; copied_from) onto a trip with none. Returns how many.
  */
 export function copyCategories(db: DB, trip: TripRow, byId: string, now: number): number {
@@ -1138,24 +1134,11 @@ export function copyCategories(db: DB, trip: TripRow, byId: string, now: number)
   if (!from) return 0;
   const cats = categoriesOf(db, from.id);
   const add = db.prepare(
-    `INSERT INTO prize_categories (id, trip_id, position, name, description, emoji, loser, kinds,
-       crown, copied_from, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO prize_categories (id, trip_id, position, name, description, emoji, loser,
+       crown, copied_from, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   cats.forEach((c, i) =>
-    add.run(
-      newId(),
-      trip.id,
-      i,
-      c.name,
-      c.description,
-      c.emoji,
-      c.loser,
-      c.kinds,
-      c.crown,
-      c.id,
-      byId,
-      now,
-    ),
+    add.run(newId(), trip.id, i, c.name, c.description, c.emoji, c.loser, c.crown, c.id, byId, now),
   );
   return cats.length;
 }

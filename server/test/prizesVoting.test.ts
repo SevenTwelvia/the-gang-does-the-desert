@@ -46,17 +46,14 @@ async function setup() {
   const photoCat = await addCategory(g.owner, g.trip.id, {
     name: 'Photo of the Trip',
     emoji: '📸',
-    kinds: 'media',
   });
   const quote = await addCategory(g.owner, g.trip.id, {
     name: 'Quote of the Trip',
     emoji: '💬',
-    kinds: 'message',
   });
   const people = await addCategory(g.owner, g.trip.id, {
     name: 'Camp Chef',
     emoji: '🌮',
-    kinds: 'people',
   });
   return { funny, photoCat, quote, people };
 }
@@ -157,16 +154,17 @@ describe('nominees', () => {
     expect(all.nominees.map((n) => n.people.length).sort((a, b) => a - b)).toEqual([9, 10]);
   });
 
-  it('keeps each category to its kinds', async () => {
+  it('takes every kind of nominee in every category', async () => {
     const { photoCat, quote, people } = await setup();
     openVoting(g);
     expect((await add(g.mari, photoCat, { kind: 'person', userIds: [g.id.owner] })).status).toBe(
-      409,
+      201,
     );
-    expect((await add(g.mari, quote, { kind: 'writein', name: 'x' })).status).toBe(409);
+    expect((await add(g.mari, quote, { kind: 'writein', name: 'x' })).status).toBe(201);
     const item = await photo(g.t, g.owner, g.trip.id);
-    expect((await add(g.mari, people, { kind: 'media', mediaId: item.id })).status).toBe(409);
-    expect((await add(g.mari, people, { kind: 'writein', name: 'The grill' })).status).toBe(201);
+    expect((await add(g.mari, people, { kind: 'media', mediaId: item.id })).status).toBe(201);
+    const line = await say(g.owner, 'Who brought the ice');
+    expect((await add(g.mari, people, { kind: 'message', messageId: line.id })).status).toBe(201);
   });
 
   it('takes others’ ready photos of this trip, not your own or hidden ones', async () => {

@@ -76,7 +76,7 @@ describe('search tabs and sections', () => {
       'Chat 3',
       'Media 0',
       'Money 1',
-      'Prizes 0',
+      'Games 0',
       'People 1',
     ]);
     expect(totalResults(results({ chat: [], pools: [], people: [] }))).toBe(0);
@@ -261,7 +261,7 @@ describe('Prizes results', () => {
       'Chat 3',
       'Media 0',
       'Money 1',
-      'Prizes 1',
+      'Games 1',
       'People 1',
     ]);
     expect(totalResults(r)).toBe(6);
@@ -272,7 +272,7 @@ describe('Prizes results', () => {
       title: 'Evidence for Tumbleweed',
       quote: '“the hot tub made of a stock tank”',
       sub: '🏕️ Best Camp Addition · 2 photos by Sparky',
-      to: '/prizes/c/c-camp?trip=t28',
+      to: '/games/c/c-camp?trip=t28',
     });
     expect(prizeResultLines({ ...hit, text: '' }, 't29').sub).toBe(
       '🏕️ Best Camp Addition · 2 photos by Sparky · Golden Hour',

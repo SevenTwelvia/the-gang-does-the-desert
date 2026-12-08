@@ -54,12 +54,10 @@ async function voted() {
   const quote = await addCategory(g.owner, g.trip.id, {
     name: 'Quote of the Trip',
     emoji: '💬',
-    kinds: 'message',
   });
   const chef = await addCategory(g.owner, g.trip.id, {
     name: 'Camp Chef',
     emoji: '🌮',
-    kinds: 'people',
     loser: false,
   });
   openVoting(g);
@@ -286,12 +284,10 @@ describe('results', () => {
     const shot = await addCategory(g.owner, g.trip.id, {
       name: 'Photo of the Trip',
       emoji: '📸',
-      kinds: 'media',
     });
     const quote = await addCategory(g.owner, g.trip.id, {
       name: 'Quote of the Trip',
       emoji: '💬',
-      kinds: 'message',
     });
     const chef = await addCategory(g.owner, g.trip.id, { name: 'Camp Chef', emoji: '🌮' });
     const dawn = await photo(g.t, g.jess, g.trip.id, 'Sunrise over the playa');
@@ -321,14 +317,6 @@ describe('results', () => {
       ['Photo of the Trip', 'Sunrise over the playa'],
       ['Quote of the Trip', '“Who packed the hot sauce”'],
       ['Camp Chef', 'Co-winners · a tie'],
-    ]);
-    // Each result says what its category takes, so Best of marks only a Photo of the Trip.
-    expect((await view(g.mari)).results!.map((r) => r.kinds)).toEqual([
-      'any',
-      'any',
-      'media',
-      'message',
-      'any',
     ]);
   });
 

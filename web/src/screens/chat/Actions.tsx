@@ -181,7 +181,7 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
             <RowButton
               icon={icon(Trophy)}
               title={prize.nominate}
-              sub="Sends it to Prizes"
+              sub="Sends it to Games"
               onClick={then(() => ui.openPrize(m, 'nominate'))}
             />
           ) : null}

@@ -165,13 +165,13 @@ describe('Prize alerts', () => {
     const n = alert('prize_nominated', {
       title: 'Sandy nominated you for Funniest',
       body: 'For the bit about the ice chest',
-      url: '/prizes?trip=t1',
+      url: '/games?trip=t1',
     });
     expect(alertText(n, 0)).toEqual({
       title: 'Sandy nominated you for Funniest',
       body: 'For the bit about the ice chest',
     });
-    expect(alertLink(n)).toBe('/prizes?trip=t1');
+    expect(alertLink(n)).toBe('/games?trip=t1');
   });
 
   it('groups unread ones about the same nominee, newest first, and skips other kinds', () => {

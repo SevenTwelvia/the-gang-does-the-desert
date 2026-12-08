@@ -138,7 +138,6 @@ describe('a category', () => {
       name: '',
       emoji: '🏕️',
       description: '',
-      kinds: 'any' as const,
       loser: false,
       crown: false,
     };
@@ -161,7 +160,6 @@ describe('a category', () => {
         name: 'Drunk King',
         emoji: '👑',
         description: 'Long may they reign.',
-        kinds: 'any',
         loser: false,
         crown: true,
       },

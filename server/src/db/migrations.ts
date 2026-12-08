@@ -1040,4 +1040,14 @@ export const migrations: Migration[] = [
       ALTER TABLE payments ADD COLUMN recorded_by TEXT REFERENCES users(id);
     `,
   },
+  {
+    version: 13,
+    name: 'prize-categories-anything',
+    sql: /* sql */ `
+      -- Every category takes anything now (people, teams, write-ins, photos, chat messages).
+      -- The column stays (with its default) so older rows and copies keep loading; nothing
+      -- reads it.
+      UPDATE prize_categories SET kinds = 'any';
+    `,
+  },
 ];

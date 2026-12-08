@@ -84,15 +84,15 @@ export function resultNote(r: Pick<PrizeResult, 'note' | 'winners' | 'rows'>): s
 
 /**
  * The photo awards a trip's revealed results gave, by media id ("Photo of the Trip"), for the
- * winning tiles in Home's and Past trip's Best of. Only categories for photos and videos, and
- * never a loser award. A photo that won two keeps the first, in ceremony order.
+ * winning tiles in Home's and Past trip's Best of. Any category a photo or video won, never a
+ * loser award. A photo that won two keeps the first, in ceremony order.
  */
 export function photoAwards(
   results: readonly PrizeResult[] | null | undefined,
 ): Map<string, string> {
   const out = new Map<string, string>();
   for (const r of results ?? []) {
-    if (r.loser || r.kinds !== 'media') continue;
+    if (r.loser) continue;
     for (const w of r.winners) {
       if (w.kind === 'media' && w.media && !out.has(w.media.id)) out.set(w.media.id, r.name);
     }

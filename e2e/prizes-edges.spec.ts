@@ -146,7 +146,7 @@ test('desktop: voting or skipping in the side panel keeps it on that category', 
     const row = ballot.filter({ hasText: 'Camp Chef' }).getByRole('link');
     await row.focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(new RegExp(`/prizes/c/${categories['Camp Chef']}`));
+    await expect(page).toHaveURL(new RegExp(`/games/c/${categories['Camp Chef']}`));
     await expect(panel('Camp Chef')).toBeVisible();
     await expect(panel('Camp Chef').getByRole('heading', { name: 'Camp Chef' })).toBeFocused();
     await expect(column).toHaveAttribute('data-kept', 'yes');
@@ -241,7 +241,6 @@ function bigView(stage: CeremonyView['stage']): CeremonyView {
             name: 'Camp Chef',
             emoji: '🍳',
             loser: false,
-            kinds: 'any',
             crown: false,
             winners: [winner],
             rows: nominees.map((n, i) => ({

@@ -135,7 +135,7 @@ export const NOTIFY_ROWS: ReadonlyArray<{
     sub: 'New pools and payment reminders',
     icon: CircleDollarSign,
   },
-  { category: 'prizes', title: 'Prizes', sub: 'Voting and results', icon: Trophy },
+  { category: 'prizes', title: 'Games', sub: 'Voting and results', icon: Trophy },
   {
     category: 'media',
     title: 'New photos & videos',

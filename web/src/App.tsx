@@ -110,7 +110,7 @@ export const TABS: ReadonlyArray<{ to: string; label: string; icon: LucideIcon }
   { to: '/money', label: 'Money', icon: CircleDollarSign },
   { to: '/media', label: 'Media', icon: Images },
   { to: '/chat', label: 'Chat', icon: MessageCircle },
-  { to: '/prizes', label: 'Prizes', icon: Trophy },
+  { to: '/games', label: 'Games', icon: Trophy },
 ];
 
 function Splash() {
@@ -199,9 +199,9 @@ function UpdateBanner() {
   );
 }
 
-const PRIZES_PAGE = /^\/prizes(\/c\/[^/]+)?$/;
+const PRIZES_PAGE = /^\/games(\/c\/[^/]+)?$/;
 
-/** Moving between /prizes and /prizes/c/:id on a wide screen: the same two-column page. */
+/** Moving between /games and /games/c/:id on a wide screen: the same two-column page. */
 function samePrizesPage(from: string, to: string): boolean {
   return (
     from !== to &&
@@ -209,6 +209,12 @@ function samePrizesPage(from: string, to: string): boolean {
     PRIZES_PAGE.test(to) &&
     window.matchMedia('(min-width: 1024px)').matches
   );
+}
+
+/** /prizes… (before Prizes became Games): the same place under /games, query and hash kept. */
+function OldPrizesPath() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={`${pathname.replace(/^\/prizes/, '/games')}${search}${hash}`} replace />;
 }
 
 /** Decides what each person may see: setup, sign-in, onboarding or the app. */
@@ -299,10 +305,9 @@ function useTabBadges(): Record<string, TabBadge> {
   const fresh = media.data?.count ?? 0;
   if (fresh) badges['/media'] = { count: fresh, label: `Media, ${fresh} new` };
   // Prizes shows a dot, not a count: a vote is waiting, or the ceremony is live.
-  if (prizes.data?.live)
-    badges['/prizes'] = { count: 0, dot: true, label: 'Prizes, ceremony live' };
+  if (prizes.data?.live) badges['/games'] = { count: 0, dot: true, label: 'Games, ceremony live' };
   else if (prizes.data?.waiting)
-    badges['/prizes'] = { count: 0, dot: true, label: 'Prizes, vote waiting' };
+    badges['/games'] = { count: 0, dot: true, label: 'Games, vote waiting' };
   return badges;
 }
 
@@ -436,7 +441,7 @@ const routes: RouteObject[] = [
         ),
       },
       {
-        path: '/prizes/live',
+        path: '/games/live',
         element: (
           <Suspense fallback={<Splash />}>
             <PrizesLive />
@@ -444,13 +449,15 @@ const routes: RouteObject[] = [
         ),
       },
       {
-        path: '/prizes/present',
+        path: '/games/present',
         element: (
           <Suspense fallback={<Splash />}>
             <PrizesPresent />
           </Suspense>
         ),
       },
+      // Prizes became Games (/prizes → /games): old links, alerts and bookmarks still land.
+      { path: '/prizes/*', element: <OldPrizesPath /> },
       {
         element: <AppLayout />,
         children: [
@@ -470,11 +477,11 @@ const routes: RouteObject[] = [
           { path: 'chat/thread/:id', element: <ChatThread /> },
           { path: 'chat/pins', element: <ChatPins /> },
           { path: 'search', element: <Search /> },
-          { path: 'prizes', element: <Prizes /> },
+          { path: 'games', element: <Prizes /> },
           // The same element as the tab, so wide screens keep the ballot mounted (Prizes.tsx).
-          { path: 'prizes/c/:id', element: <Prizes /> },
-          { path: 'prizes/categories', element: <PrizeCategories /> },
-          { path: 'prizes/hall', element: <HallOfFame /> },
+          { path: 'games/c/:id', element: <Prizes /> },
+          { path: 'games/categories', element: <PrizeCategories /> },
+          { path: 'games/hall', element: <HallOfFame /> },
           { path: 'settings', element: <Settings /> },
           { path: 'settings/passkeys', element: <PasskeySettings /> },
           { path: 'settings/password', element: <PasswordSettings /> },

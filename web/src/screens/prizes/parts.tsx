@@ -233,12 +233,12 @@ export function PrizesFallback({
   tripParam?: string;
   back?: { to: string; label: string };
 }) {
-  const head = back ? <NavBar back={back} title="Prizes" /> : <h1 className="h1">Prizes</h1>;
+  const head = back ? <NavBar back={back} title="Games" /> : <h1 className="h1">Games</h1>;
   if (!error) {
     return (
       <div className={cx('page', !back && 'page-top')}>
         {head}
-        <Spinner label="Loading Prizes" />
+        <Spinner label="Loading Games" />
       </div>
     );
   }
@@ -255,13 +255,13 @@ export function PrizesFallback({
         <Banner tone="info" title="That isn’t here">
           <p>It may have been removed, or it’s not a trip you can see.</p>
           <p>
-            <Link to="/prizes" className="link-button">
-              Back to Prizes
+            <Link to="/games" className="link-button">
+              Back to Games
             </Link>
           </p>
         </Banner>
       ) : (
-        <Banner tone="warning" title="Couldn’t load Prizes">
+        <Banner tone="warning" title="Couldn’t load Games">
           <p>Check your connection, then try again.</p>
         </Banner>
       )}

@@ -21,7 +21,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  kindsNote,
   nomineeTitle,
   timeLeft,
   type PrizeCategoryView,
@@ -74,7 +73,7 @@ export function CategoryPanel({
     setShownId(id);
     setMoved(true);
   }
-  const back = { to: withTrip('/prizes', tripParam), label: 'Prizes' };
+  const back = { to: withTrip('/games', tripParam), label: 'Games' };
   if (!cat)
     return (
       <PrizesFallback
@@ -130,7 +129,7 @@ function CategoryBody({
   useEffect(() => {
     if (focusTitle) titleRef.current?.focus({ preventScroll: true });
   }, [focusTitle]);
-  const stepLink = (to: string) => withTrip(`/prizes/c/${to}`, tripParam);
+  const stepLink = (to: string) => withTrip(`/games/c/${to}`, tripParam);
 
   const remove = useMutation({
     mutationFn: (n: PrizeNominee) => prizesApi.removeNominee(n.id),
@@ -140,7 +139,6 @@ function CategoryBody({
       toast('Nominee removed');
     },
   });
-  const note = kindsNote(c.kinds);
   const voting = cat.phase === 'voting';
 
   return (
@@ -158,11 +156,10 @@ function CategoryBody({
           </div>
         </div>
         {c.description ? <p className="pz-cat-desc">{c.description}</p> : null}
-        {note || c.loser || (c.crown && c.reigning.length) ? (
+        {c.loser || (c.crown && c.reigning.length) ? (
           <p className="pz-cat-meta">
             {c.loser ? <LoserTag /> : null}
             {c.crown ? <Reigns people={c.reigning} /> : null}
-            {note ? <span>{note}</span> : null}
           </p>
         ) : null}
       </section>

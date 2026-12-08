@@ -198,7 +198,7 @@ function TargetBody({
     return (
       <div className="stack">
         <p className="pz-sheet-sub">
-          {isMedia ? 'This photo or video' : 'This message'} goes on the ballot. Sends it to Prizes.
+          {isMedia ? 'This photo or video' : 'This message'} goes on the ballot. Sends it to Games.
         </p>
         {nominateOptions(t).length ? (
           <div className="list" role="group" aria-label="Categories">
@@ -222,8 +222,8 @@ function TargetBody({
         )}
         <FormError message={error} />
         {t.tripId ? (
-          <Link className="footnote" to={withTrip('/prizes', t.tripId)} onClick={onClose}>
-            Open Prizes
+          <Link className="footnote" to={withTrip('/games', t.tripId)} onClick={onClose}>
+            Open Games
           </Link>
         ) : null}
       </div>

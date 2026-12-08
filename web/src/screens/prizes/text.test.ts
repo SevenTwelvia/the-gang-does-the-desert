@@ -49,23 +49,14 @@ describe('close times at camp', () => {
 });
 
 describe('the ballot', () => {
-  it('says the pick, a skip, or what the category takes', () => {
-    expect(
-      myVoteText({ myVote: { nomineeId: 'n', title: 'Big Mike + Chef' }, kinds: 'any' }),
-    ).toEqual({ text: 'Your pick: ', pick: 'Big Mike + Chef' });
-    expect(myVoteText({ myVote: 'skipped', kinds: 'any' }).text).toBe(
-      'Skipped · you can still vote',
-    );
-    expect(myVoteText({ myVote: null, kinds: 'message' }).text).toBe(
-      'Not voted · chat messages only',
-    );
-    expect(myVoteText({ myVote: null, kinds: 'media' }).text).toBe(
-      'Not voted · photos and videos only',
-    );
-    expect(myVoteText({ myVote: null, kinds: 'people' }).text).toBe('Not voted');
-    expect(myVoteText({ myVote: null, kinds: 'any', nomineeCount: 0 }).text).toBe(
-      'No nominees yet',
-    );
+  it('says the pick, a skip, or that there are no nominees yet', () => {
+    expect(myVoteText({ myVote: { nomineeId: 'n', title: 'Big Mike + Chef' } })).toEqual({
+      text: 'Your pick: ',
+      pick: 'Big Mike + Chef',
+    });
+    expect(myVoteText({ myVote: 'skipped' }).text).toBe('Skipped · you can still vote');
+    expect(myVoteText({ myVote: null }).text).toBe('Not voted');
+    expect(myVoteText({ myVote: null, nomineeCount: 0 }).text).toBe('No nominees yet');
   });
 
   it('shows progress like the mockup', () => {

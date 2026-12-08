@@ -12,7 +12,7 @@ import { getUser } from '../users/repo';
  * a push shows just "Prizes". Nothing here ever names a vote or a count before the reveal.
  */
 
-export const prizesUrl = (tripId: string) => `/prizes?trip=${encodeURIComponent(tripId)}`;
+export const prizesUrl = (tripId: string) => `/games?trip=${encodeURIComponent(tripId)}`;
 
 /** "10 PM", "10:30 PM" (camp time). */
 export function campClock(ms: number, timeZone: string): string {
@@ -53,7 +53,7 @@ export function notifyPrize(
     userId,
     type,
     { tripId: trip.id, ...data, title: push.title, body: push.body, url },
-    { name: 'Prizes', kind: 'alert', ...push, url },
+    { name: 'Games', kind: 'alert', ...push, url },
     { category: 'prizes' },
   );
   return true;

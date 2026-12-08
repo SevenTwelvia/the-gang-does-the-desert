@@ -170,17 +170,15 @@ describe('who sees and edits the list', () => {
       crown: true,
     });
     let v = await ok(add(g.owner));
-    expect(v.categories.map((c) => [c.name, c.loser, c.crown, c.kinds])).toEqual([
-      ['Drunk King', false, true, 'any'],
-      ['Worst Tent Setup', true, false, 'any'],
+    expect(v.categories.map((c) => [c.name, c.loser, c.crown])).toEqual([
+      ['Drunk King', false, true],
+      ['Worst Tent Setup', true, false],
     ]);
     const b = v.categories[1]!.id;
     expect(v.can).toMatchObject({ editList: true, finalize: true });
 
-    v = await ok(
-      g.owner.patch(`/api/prizes/categories/${b}`, { kinds: 'people', name: 'Worst Tent' }),
-    );
-    expect(v.categories[1]).toMatchObject({ name: 'Worst Tent', kinds: 'people', loser: true });
+    v = await ok(g.owner.patch(`/api/prizes/categories/${b}`, { name: 'Worst Tent' }));
+    expect(v.categories[1]).toMatchObject({ name: 'Worst Tent', loser: true });
     expect((await g.mari.patch(`/api/prizes/categories/${b}`, { name: 'x' })).status).toBe(403);
 
     v = await ok(g.owner.put('/api/prizes/order', { tripId: g.trip.id, ids: [b, a] }));
@@ -366,7 +364,6 @@ describe('categories carry over', () => {
     await addCategory(g.owner, g.trip.id, {
       name: 'Quote of the Trip',
       emoji: '💬',
-      kinds: 'message',
     });
     const next = await createTrip(g.owner, [g.id.owner], {
       name: 'Starfall',
@@ -374,9 +371,9 @@ describe('categories carry over', () => {
       endDate: '2028-01-29',
     });
     const v = await view(g.mari, next.id);
-    expect(v.categories.map((c) => [c.name, c.crown, c.kinds, c.description])).toEqual([
-      ['Drunk King', true, 'any', 'Long live the king'],
-      ['Quote of the Trip', false, 'message', ''],
+    expect(v.categories.map((c) => [c.name, c.crown, c.description])).toEqual([
+      ['Drunk King', true, 'Long live the king'],
+      ['Quote of the Trip', false, ''],
     ]);
     const row = g.t.db
       .prepare('SELECT copied_from FROM prize_categories WHERE trip_id = ? AND name = ?')
@@ -432,7 +429,6 @@ describe('categories carry over', () => {
     const pic = await addCategory(g.owner, g.trip.id, {
       name: 'Photo of the Trip',
       emoji: '📸',
-      kinds: 'media',
     });
     openVoting(g);
     const item = await photo(g.t, g.mari, g.trip.id);
