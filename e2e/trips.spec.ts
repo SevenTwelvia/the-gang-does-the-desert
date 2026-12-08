@@ -167,13 +167,11 @@ test('Weather shows each day, typical weather and other dates', async () => {
   await expect(page.getByText(/Open-Meteo \(CC BY 4.0\)/)).toBeVisible();
 });
 
-test('Directions: the off-ramp and the maps apps', async () => {
+test('Directions: the maps apps', async () => {
   const { page } = owner;
   await page.goto('/');
   await page.getByRole('link', { name: 'Getting there' }).click();
   await expect(page).toHaveURL(at(`/trips/${tripId}/directions`));
-  await expect(page.getByRole('region', { name: 'Map', exact: true })).toBeVisible();
-
   await expect(page.getByRole('link', { name: 'Google Maps, opens the app' })).toHaveAttribute(
     'href',
     'https://www.google.com/maps/dir/?api=1&destination=34.8461,-116.3209&travelmode=driving',
@@ -186,9 +184,6 @@ test('Directions: the off-ramp and the maps apps', async () => {
     'href',
     /waze\.com\/ul\?ll=34\.8461,-116\.3209/,
   );
-  await expect(page.getByText('34.8461° N, 116.3209° W')).toBeVisible();
-  // The map's style and tiles came through our server.
-  await expect.poll(() => app.fake.count('tiles')).toBeGreaterThan(0);
 });
 
 test('organizers edit the trip; the cover photo colours the app; edits are logged', async () => {
@@ -323,7 +318,7 @@ test('the trip info, weather and directions stay readable with no signal', async
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Day 2 of 4' })).toBeVisible();
   await page.goto(`/trips/${tripId}/directions`);
-  await expect(page.getByText('34.8461° N, 116.3209° W')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Google Maps, opens the app' })).toBeVisible();
   await page.goto(`/trips/${tripId}/weather`);
   await expect(page.locator('.wx-day').first()).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
@@ -337,7 +332,7 @@ test('the trip info, weather and directions stay readable with no signal', async
     await expect(page.getByRole('heading', { name: 'Day 2 of 4' })).toBeVisible();
     await page.getByRole('link', { name: 'Getting there' }).click();
     await expect(page.getByText(OFF_RAMP.name).first()).toBeVisible();
-    await expect(page.getByText('The map needs signal.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Waze, opens the app' })).toBeVisible();
     await page.goto(`/trips/${tripId}/weather`);
     await expect(page.locator('.wx-day').first()).toBeVisible();
   } finally {

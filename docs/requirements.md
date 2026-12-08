@@ -80,7 +80,7 @@ The app must look modern, be easy to use, and put data security first.
 ## 4. Cross-cutting rules
 
 - **Offline (for the drive).** Camp has good signal, so only these work with no signal (owner, Dec 3):
-  - trip info, the last-loaded weather, and directions to the off-ramp (its location and the hand-off to your maps app; the in-app map needs signal)
+  - trip info, the last-loaded weather, and directions to the off-ramp (the hand-off to your maps app)
   - chat messages written without signal, which send automatically later
   - uploads, which pause and pick up where they left off
   - **Dropped:** offline voting, saved photo previews, offline "I paid", and offline chat history and pins. These need signal.
@@ -105,7 +105,6 @@ The app must look modern, be easy to use, and put data security first.
 - **Location:** the **same exact camp spot** every year, always in the **US**.
 - **Directions go only to the closest paved-road off-ramp.** No campsite pin is stored; guests find their own way from there.
 - **Getting there:** a hand-off to **Google Maps / Apple Maps / Waze** for turn-by-turn, miles and drive time. The app doesn't ask for your location.
-- **In-app map:** **online only, nothing stored.** Map tiles are loaded through the NAS. The map needs signal.
 - **Weather** (Open-Meteo plus the US National Weather Service):
   - Highs and lows, wind and gusts, **rain chance and rainfall amounts**, **dust and air quality**, **UV and heat**, **sunrise/sunset/twilight**, and **moon phase for stargazing**.
   - A real forecast within about 16 days; typical weather for the same dates in past years before that. Past trips show the weather that actually happened.
@@ -623,7 +622,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 - **Snapshots only, and no monitoring:** a dead or stolen NAS loses everything, and outages go unnoticed until someone complains. The key recovery sheet is essential even for snapshots.
 - **GIPHY:** limited free searches; phones contact GIPHY directly, and its GIFs can't be saved on the NAS. A removed GIF shows a placeholder, and the house library is the permanent option.
 - **Always loading everything** (no data-saver mode, the owner's choice) is fine with camp's good signal, but chat can load slowly on spotty stretches of the drive.
-- **No signal, no map:** the map needs signal. Directions should be opened, or the native maps app's offline area downloaded, before losing coverage.
+- **No signal, no directions:** start directions, or download the native maps app's offline area, before losing coverage.
 - **Future App Store requirements:** Apple requires in-app account deletion, tools for reporting and blocking user content, and 90-day TestFlight rebuilds. Android's developer verification goes worldwide in 2027.
 - **Fireworks on BLM land** are banned year-round in Southern California and Arizona, and under fire orders in Nevada and Utah. FYI only; it depends on where camp is.
 

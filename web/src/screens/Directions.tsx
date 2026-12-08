@@ -1,70 +1,18 @@
-import { Suspense, lazy, useState } from 'react';
 import { useParams } from 'react-router';
-import { formatCoordinates, mapLinks, type Trip } from '@dg/shared/client';
-import { Copy, MapPin, Navigation } from 'lucide-react';
+import { mapLinks, type Trip } from '@dg/shared/client';
+import { Navigation } from 'lucide-react';
 import { errorMessage } from '../api/client';
 import { useTrip } from '../api/queries';
-import { Banner, Button, NavBar, Spinner } from '../components/ui';
-import { useOfflineSince } from '../lib/saved';
+import { Banner, NavBar, Spinner } from '../components/ui';
 import { OfflineNote } from './trip/parts';
-
-const MapView = lazy(() => import('./trip/MapView'));
 
 function DirectionsBody({ trip }: { trip: Trip }) {
   const offRamp = trip.offRamp!;
-  const offline = useOfflineSince() !== null;
-  const [copied, setCopied] = useState(false);
   const links = mapLinks(offRamp);
-  const coords = formatCoordinates(offRamp.lat, offRamp.lon);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`${offRamp.lat}, ${offRamp.lon}`);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Some browsers block the clipboard; the coordinates are on screen to copy by hand.
-    }
-  };
 
   return (
     <>
       <OfflineNote />
-      <section className="card map-card" aria-label="Map">
-        {offline ? (
-          <p className="map-offline callout muted">
-            The map needs signal. The off-ramp and maps buttons below still work.
-          </p>
-        ) : (
-          <Suspense fallback={<div className="map" />}>
-            <MapView offRamp={offRamp} label={`Map of the area around ${offRamp.name}`} zoom={9} />
-          </Suspense>
-        )}
-        <p className="footnote muted">
-          © OpenStreetMap contributors · OpenFreeMap · loads through our server, nothing stored
-        </p>
-      </section>
-
-      <section className="card offramp-card" aria-label="The off-ramp">
-        <span className="row-icon">
-          <MapPin size={20} aria-hidden="true" />
-        </span>
-        <span className="row-main">
-          <strong>{offRamp.name}</strong>
-          <span className="row-sub">Closest paved-road off-ramp · saved for offline</span>
-          <span className="footnote">{coords}</span>
-        </span>
-        <Button
-          small
-          variant="quiet"
-          onClick={() => void copy()}
-          aria-label="Copy coordinates"
-          icon={<Copy size={18} aria-hidden="true" />}
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </Button>
-      </section>
-
       <section className="stack-sm" aria-label="Open in your maps app">
         <h2 className="section-title">Open in your maps app</h2>
         <p className="footnote muted">Turn-by-turn to {offRamp.name}</p>

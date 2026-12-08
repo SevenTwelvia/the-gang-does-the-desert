@@ -43,7 +43,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Home's modes: none, before (countdown, RSVP, forecast, getting there), during (conditions at camp first, tonight and tomorrow) and after (the recap and "Create the next trip"); past trips as cards; a two-column desktop layout.
   - Weather from the server: forecast, typical weather (10 years) and what actually happened; highs and lows, wind and gusts, rain, dust and air quality, UV and heat, sun, twilight and moon; expandable days and a date picker.
   - NWS warnings: a Home banner each person can hide (back if upgraded) and a push to people going from 2 weeks before through the trip.
-  - Directions: hand-off to Google Maps, Apple Maps and Waze, and an OpenFreeMap map of the off-ramp loaded through the server.
+  - Directions: hand-off to Google Maps, Apple Maps and Waze.
   - The cover's colour becomes the app's accent. Trip info, the last weather and the last route stay readable with no signal.
   - A built-in job queue for weather refreshes, warning checks and reminders.
   - Tested: 188 unit and server tests, and 28 end-to-end tests (13 new trip steps, plus the trip screens in the layout checks). Tests never call the real weather, map or routing services.

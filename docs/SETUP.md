@@ -126,7 +126,7 @@ The app fetches weather itself, so the NAS needs to reach these addresses on the
 |---|---|
 | `api.open-meteo.com`, `archive-api.open-meteo.com`, `air-quality-api.open-meteo.com` | Forecasts, past weather and air quality. Free, no key. |
 | `api.weather.gov` | National Weather Service warnings. Free, no key. |
-| `tiles.openfreemap.org` | The map on Directions. Free, no key. |
+| `tiles.openfreemap.org` | The maps in Trip setup and live location. Free, no key. |
 
 Phones only ever talk to your app; the app talks to these.
 

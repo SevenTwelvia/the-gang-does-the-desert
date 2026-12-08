@@ -243,9 +243,7 @@ function GettingThere({ trip }: { trip: Trip }) {
       </span>
       <span className="row-main">
         <strong>Getting there</strong>
-        <span className="row-sub">
-          {trip.offRamp.name}, the paved off-ramp · saved for the drive
-        </span>
+        <span className="row-sub">{trip.offRamp.name}</span>
       </span>
       <span className="card-link">
         Directions <ChevronRight size={16} aria-hidden="true" />

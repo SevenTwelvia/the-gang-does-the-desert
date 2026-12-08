@@ -1759,8 +1759,7 @@ a.card:active {
   color: var(--warning);
 }
 
-.getting-there,
-.offramp-card {
+.getting-there {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -1770,10 +1769,6 @@ a.card:active {
 
 a.getting-there {
   flex-direction: row;
-}
-
-.offramp-card .row-main {
-  min-width: min(100%, 10em);
 }
 
 /* Right now at camp. */
@@ -1982,13 +1977,6 @@ li.wx-row {
 }
 
 /* Map. */
-.map-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-}
-
 .map-wrap {
   position: relative;
 }
@@ -2005,8 +1993,7 @@ li.wx-row {
   height: 180px;
 }
 
-.map-failed,
-.map-offline {
+.map-failed {
   padding: 24px 16px;
   text-align: center;
 }
