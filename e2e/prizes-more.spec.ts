@@ -494,17 +494,10 @@ test('an organizer reveals every winner without a ceremony', async () => {
     'Drunk King': ['Dusty'],
   });
 
-  // The automatic posts are system rows that open Prizes.
+  // The results stay out of the chat…
   await openChat(mari.page);
-  const done = chatLog(mari.page).getByRole('link', {
-    name: `The ${year} winners are in: 4 awards in the Hall of Fame`,
-  });
-  await expect(done).toBeVisible();
-  await expect(
-    chatLog(mari.page).getByRole('article').filter({ hasText: 'winners are in' }),
-  ).toHaveCount(0);
-  await done.click();
-  await expect(mari.page).toHaveURL(new RegExp(`/games\\?trip=${tripId}$`));
+  await expect(chatLog(mari.page)).not.toContainText('winners are in');
+  await mari.page.goto(`/games?trip=${tripId}`);
   // …and the winners hear about it at the top of Prizes.
   await expect(prizeAlerts(mari.page).getByText(`You won Funniest ${year}!`)).toBeVisible();
   await expect(

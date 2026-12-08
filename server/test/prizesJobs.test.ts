@@ -6,7 +6,6 @@ import { sendPrizeReminders } from '../src/prizes/jobs';
 import { PNG, connect, upload } from './chatKit';
 import { DAY, MIN } from './helpers';
 import { markReady } from './mediaKit';
-import { createTrip } from './moneyKit';
 import {
   CLOSES,
   OPENS,
@@ -78,7 +77,7 @@ async function withCategories() {
 }
 
 describe('prize reminders', () => {
-  it('opens at 9 AM on the first day, posts on the closing morning and once closed', async () => {
+  it('alerts at 9 AM on the first day, and posts nothing in the chat', async () => {
     const { funny } = await withCategories();
     runAt(1, 26, 10);
     runAt(1, 27, 8);
@@ -86,15 +85,6 @@ describe('prize reminders', () => {
     expect(prizeAlerts(g.t, g.id.mari)).toEqual([]);
 
     runAt(1, 27, 9);
-    expect(posts()).toEqual([
-      {
-        type: 'prizes_open',
-        tripId: g.trip.id,
-        year: 2027,
-        categories: 2,
-        closesLabel: 'Fri at 10 PM',
-      },
-    ]);
     for (const id of [g.id.owner, g.id.mari, g.jessId]) {
       expect(prizeAlerts(g.t, id, 'prize_voting_open')).toEqual([
         expect.objectContaining({
@@ -108,36 +98,17 @@ describe('prize reminders', () => {
     expect(prizeAlerts(g.t, g.id.theo)).toEqual([]);
     runAt(1, 27, 10);
     runAt(1, 28, 9);
-    expect(posts()).toHaveLength(1);
     expect(prizeAlerts(g.t, g.id.mari, 'prize_voting_open')).toHaveLength(1);
 
     // Marisol votes: 1 of 3 going.
     const wind = await nominate(g.owner, funny, { kind: 'writein', name: 'Tumbleweed' });
     await ok(vote(g.mari, funny, { nomineeId: wind.id }));
     runAt(1, 29, 8);
-    expect(posts()).toHaveLength(1);
     runAt(1, 29, 9, 5);
-    expect(posts()[1]).toEqual({
-      type: 'prizes_closing',
-      tripId: g.trip.id,
-      year: 2027,
-      closesLabel: 'Fri at 10 PM',
-      voted: 1,
-      going: 3,
-    });
-    runAt(1, 29, 21, 59);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_open', 'prizes_closing']);
     runAt(1, 29, 22, 30);
     runAt(1, 29, 23, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_open', 'prizes_closing', 'prizes_closed']);
-    expect(posts()[2]).toEqual({ type: 'prizes_closed', tripId: g.trip.id, year: 2027 });
-    // The chat says it as the app does.
-    const body = g.t.db
-      .prepare(`SELECT body FROM messages WHERE data LIKE '%prizes_closing%'`)
-      .get() as { body: string };
-    expect(body.body).toBe(
-      'Voting for the Desert Olympics closes Fri at 10 PM — 1 of 3 have voted',
-    );
+    // Voting opening, closing and closed alert people but stay out of the chat.
+    expect(posts()).toEqual([]);
   });
 
   it('alerts someone who says they’re going overnight at the next daytime run', async () => {
@@ -161,36 +132,13 @@ describe('prize reminders', () => {
       }),
     ]);
     expect(prizeAlerts(g.t, g.id.mari, 'prize_voting_open')).toHaveLength(1);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_open']);
-  });
-
-  it('gives a moved close time its own closing and closed posts', async () => {
-    await withCategories();
-    // Missed: the server was down through the closing morning.
-    runAt(1, 29, 22, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_closed']);
-    // Reopened until Saturday 6 PM.
-    await ok(g.owner.put(`/api/prizes/trips/${g.trip.id}/close`, { closesAt: pt(1, 30, 18) }));
-    runAt(1, 29, 23, 30);
-    runAt(1, 30, 9);
-    runAt(1, 30, 10);
-    // The opening post it never made catches up while voting is open again.
-    expect(posts().map((p) => p.type)).toEqual(['prizes_closed', 'prizes_open', 'prizes_closing']);
-    expect(posts()[2]).toMatchObject({ closesLabel: 'Sat at 6 PM' });
-    runAt(1, 30, 18, 10);
-    runAt(1, 30, 19, 10);
-    expect(posts().map((p) => p.type)).toEqual([
-      'prizes_closed',
-      'prizes_open',
-      'prizes_closing',
-      'prizes_closed',
-    ]);
+    expect(posts().map((p) => p.type)).toEqual([]);
   });
 
   it('changes nothing when a past close time is sent after voting closed', async () => {
     await withCategories();
     runAt(1, 29, 22, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_closed']);
+    expect(posts().map((p) => p.type)).toEqual([]);
     const before = edits();
     // The next afternoon an organizer taps "+30 minutes" from Fri 10 PM: still in the past.
     setClock(g.t, pt(1, 30, 14, 13));
@@ -202,7 +150,7 @@ describe('prize reminders', () => {
     expect(v).toMatchObject({ phase: 'closed', closesAt: CLOSES, closeMoved: false });
     expect(edits()).toBe(before);
     runAt(1, 30, 15, 10);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_closed']);
+    expect(posts().map((p) => p.type)).toEqual([]);
   });
 
   it('closes now when "Close voting now" sends a time before now, and says so in its answer', async () => {
@@ -215,38 +163,6 @@ describe('prize reminders', () => {
       g.owner.put<PrizesView>(`/api/prizes/trips/${g.trip.id}/close`, { closesAt: opensAt + 1 }),
     );
     expect(v).toMatchObject({ phase: 'closed', closesAt: now, closeMoved: true });
-  });
-
-  it('makes no closing post when voting closes on the first day (a 1- or 2-day trip)', async () => {
-    await withCategories();
-    // Both copy Golden Hour's list. Sat, Mar 6 – Sun, Mar 7 closes Sat 10 PM; Thu, Mar 11
-    // closes at 10 PM that day.
-    const weekend = await createTrip(g.owner, [g.id.owner], {
-      name: 'Weekend',
-      startDate: '2027-03-06',
-      endDate: '2027-03-07',
-    });
-    const day = await createTrip(g.owner, [g.id.owner], {
-      name: 'Day Trip',
-      startDate: '2027-03-11',
-      endDate: '2027-03-11',
-    });
-    const of = (tripId: string) =>
-      posts()
-        .filter((p) => p.tripId === tripId)
-        .map((p) => p.type);
-    for (const [trip, d, label] of [
-      [weekend, 6, 'Sat at 10 PM'],
-      [day, 11, 'Thu at 10 PM'],
-    ] as const) {
-      runAt(3, d, 9);
-      runAt(3, d, 10);
-      runAt(3, d, 21);
-      expect(of(trip.id)).toEqual(['prizes_open']);
-      expect(posts().find((p) => p.tripId === trip.id)).toMatchObject({ closesLabel: label });
-      runAt(3, d, 22, 30);
-      expect(of(trip.id)).toEqual(['prizes_open', 'prizes_closed']);
-    }
   });
 
   it('closes now when “back to 10 PM the night before” is already past during voting', async () => {
@@ -264,7 +180,7 @@ describe('prize reminders', () => {
     ]);
     runAt(2, 3, 12, 30);
     runAt(2, 3, 13, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_open', 'prizes_closed']);
+    expect(posts().map((p) => p.type)).toEqual([]);
   });
 
   it('changes nothing when the default is put back after a moved close has passed', async () => {
@@ -273,7 +189,7 @@ describe('prize reminders', () => {
     await ok(g.owner.put(`/api/prizes/trips/${g.trip.id}/close`, { closesAt: pt(1, 30, 2) }));
     runAt(1, 27, 9);
     runAt(1, 30, 2, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_open', 'prizes_closed']);
+    expect(posts().map((p) => p.type)).toEqual([]);
     const before = edits();
     setClock(g.t, pt(1, 30, 3));
     const v = await ok(
@@ -283,43 +199,30 @@ describe('prize reminders', () => {
     expect(edits()).toBe(before);
     runAt(1, 30, 3, 30);
     runAt(1, 30, 4, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_open', 'prizes_closed']);
+    expect(posts().map((p) => p.type)).toEqual([]);
   });
 
-  it('skips the closing post when voting closes before 9 AM', async () => {
-    await withCategories();
-    await ok(g.owner.put(`/api/prizes/trips/${g.trip.id}/close`, { closesAt: pt(1, 30, 8) }));
-    runAt(1, 27, 9);
-    runAt(1, 29, 22, 30);
-    runAt(1, 30, 7);
-    runAt(1, 30, 8, 30);
-    runAt(1, 30, 9, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_open', 'prizes_closed']);
-    expect(posts()[0]).toMatchObject({ closesLabel: 'Sat at 8 AM' });
-  });
-
-  it('posts “voting closed” before the ceremony when it starts first, once', async () => {
+  it('posts only the ceremony when it starts before the job runs', async () => {
     const { funny } = await withCategories();
     setClock(g.t, pt(1, 28, 10));
     await nominate(g.owner, funny, { kind: 'writein', name: 'Tumbleweed' });
     setClock(g.t, pt(1, 29, 22, 5));
     await ok(g.owner.post(`/api/prizes/trips/${g.trip.id}/ceremony/start`));
     runAt(1, 29, 22, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_closed', 'prizes_ceremony']);
-    expect(posts()[0]).toEqual({ type: 'prizes_closed', tripId: g.trip.id, year: 2027 });
+    expect(posts().map((p) => p.type)).toEqual(['prizes_ceremony']);
   });
 
-  it('posts “voting closed” before the results when everything is revealed first, once', async () => {
+  it('posts nothing when everything is revealed before the job runs', async () => {
     const { funny } = await withCategories();
     setClock(g.t, pt(1, 28, 10));
     await nominate(g.owner, funny, { kind: 'writein', name: 'Tumbleweed' });
     setClock(g.t, pt(1, 29, 22, 5));
     await ok(g.owner.post(`/api/prizes/trips/${g.trip.id}/reveal`));
     runAt(1, 29, 22, 30);
-    expect(posts().map((p) => p.type)).toEqual(['prizes_closed', 'prizes_done']);
+    expect(posts().map((p) => p.type)).toEqual([]);
   });
 
-  it('doesn’t post “voting closed” twice when the job already did', async () => {
+  it('posts the ceremony once after the job already ran', async () => {
     const { funny } = await withCategories();
     setClock(g.t, pt(1, 28, 10));
     await nominate(g.owner, funny, { kind: 'writein', name: 'Tumbleweed' });
@@ -327,7 +230,7 @@ describe('prize reminders', () => {
     setClock(g.t, pt(1, 29, 22, 5));
     await ok(g.owner.post(`/api/prizes/trips/${g.trip.id}/ceremony/start`));
     await ok(g.owner.post(`/api/prizes/trips/${g.trip.id}/reveal`));
-    expect(posts().map((p) => p.type)).toEqual(['prizes_closed', 'prizes_ceremony', 'prizes_done']);
+    expect(posts().map((p) => p.type)).toEqual(['prizes_ceremony']);
   });
 
   it('stays quiet for a trip with no categories', async () => {

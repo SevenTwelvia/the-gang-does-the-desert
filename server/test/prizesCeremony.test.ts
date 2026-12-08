@@ -499,9 +499,8 @@ describe('after the ceremony', () => {
   it('posts and alerts once each: the start, then the winners and everyone else', async () => {
     await voted();
     await ok(start(g.owner));
-    // "Voting closed" first: the hourly job hadn't run since the close.
+    // Only the start reaches the chat ("voting closed" and the results stay out).
     expect(prizePosts()).toEqual([
-      { type: 'prizes_closed', tripId: g.trip.id, year: 2027 },
       { type: 'prizes_ceremony', tripId: g.trip.id, year: 2027, hostId: g.id.owner },
     ]);
     const chat = await ok(
@@ -529,12 +528,7 @@ describe('after the ceremony', () => {
     await ok(step(g.theo, 'finish'));
     await g.owner.post(`${base()}/reveal`);
 
-    expect(prizePosts().map((p) => p.type)).toEqual([
-      'prizes_closed',
-      'prizes_ceremony',
-      'prizes_done',
-    ]);
-    expect(prizePosts()[2]).toMatchObject({ year: 2027, awards: 3 });
+    expect(prizePosts().map((p) => p.type)).toEqual(['prizes_ceremony']);
     expect(
       prizeAlerts(g.t, g.id.owner)
         .filter((a) => a.type !== 'prize_nominated')
@@ -553,7 +547,7 @@ describe('after the ceremony', () => {
     // Nothing in an alert named a winner before the end.
     expect(JSON.stringify(prizeAlerts(g.t, g.id.theo, 'prize_ceremony'))).not.toContain('Jess');
   });
-  it('counts only categories with a winner in "The winners are in"', async () => {
+  it('counts only categories with a winner as awards', async () => {
     g = await prizeGang();
     const king = await addCategory(g.owner, g.trip.id, { name: 'Drunk King', emoji: '👑' });
     const funny = await addCategory(g.owner, g.trip.id);
@@ -568,16 +562,9 @@ describe('after the ceremony', () => {
     setClock(g.t, CLOSES + 60_000);
     await ok(g.owner.post<PrizesView>(`${base()}/reveal`));
 
-    expect(prizePosts().find((p) => p.type === 'prizes_done')).toMatchObject({
-      year: 2027,
-      awards: 1,
-    });
     expect(awardsCount(g.t.db, g.trip.id)).toBe(1);
-    const body = g.t.db
-      .prepare(`SELECT body FROM messages WHERE data LIKE '%prizes_done%'`)
-      .get() as { body: string };
-    expect(body.body).toContain('1 award');
-    expect(body.body).not.toContain('3 awards');
+    // The results stay out of the chat: winners hear by alert.
+    expect(prizePosts()).toEqual([]);
   });
 });
 

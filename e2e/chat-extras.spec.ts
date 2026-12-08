@@ -20,7 +20,7 @@ import {
   toast,
   type ChatFiles,
 } from './support/chatExtras';
-import { answer, dayLabel, guestInvite, monthDay, payApi, pngBytes, rsvp } from './support/money';
+import { dayLabel, guestInvite, monthDay, payApi, pngBytes, rsvp } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
@@ -600,57 +600,25 @@ test('live location: shared for 15 minutes near the off-ramp, on Home, then stop
   expect(ended.location).toMatchObject({ active: false, lat: null, lon: null });
 });
 
-test('automatic money posts: a new pool when “Post in chat” is on, and a confirmation', async () => {
+test('money stays out of the chat: no post for a new pool or a confirmed payment', async () => {
   const { page } = owner;
-  /** Starts an even split on the New pool screen. */
-  const newExpense = async (name: string, total: string, post: boolean) => {
-    await page.goto('/money/new');
-    await page.getByText('Even split', { exact: true }).click();
-    await page.getByLabel('Name', { exact: true }).fill(name);
-    await page.getByLabel('Total to split', { exact: true }).fill(total);
-    const share = page.getByRole('switch', { name: /Post in chat when created/ });
-    await expect(share).toBeChecked();
-    if (!post) await share.uncheck();
-    await page.getByRole('button', { name: 'Create pool' }).click();
-    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-    return new URL(page.url()).pathname.split('/').at(-1)!;
-  };
-  const firewood = await newExpense('Mesquite firewood', '45', true);
-  await newExpense('Shade canopy', '60', false);
+  await page.goto('/money/new');
+  await page.getByText('Even split', { exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Mesquite firewood');
+  await page.getByLabel('Total to split', { exact: true }).fill('45');
+  await expect(page.getByRole('switch', { name: /Post in chat/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Create pool' }).click();
+  await expect(page.getByRole('heading', { name: 'Mesquite firewood', level: 1 })).toBeVisible();
 
-  await openChat(page);
-  const post = chatLog(page).getByRole('link', {
-    name: 'Dusty started Mesquite firewood · $15 each',
-  });
-  await expect(post).toBeVisible();
-  await expect(chatLog(page)).not.toContainText('Shade canopy');
-  // The post opens the pool.
-  await post.click();
-  await expect(page).toHaveURL(at(`/money/pools/${firewood}`));
-
-  // Mari pays her share and Dusty taps Received: the chat says so ("your" for Mari).
+  // Mari pays her share and Dusty taps Received: the alerts say so, the chat doesn't.
   await payApi(mari.page, { tripId, to: ownerId, cents: 1500 });
-  await openChat(mari.page);
   await page.goto('/money');
   const confirm = page.getByRole('region', { name: 'To confirm' });
   await confirm.getByRole('button', { name: 'Received: Marisol paid you $15.00' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
-  await expect(
-    chatLog(mari.page).getByRole('link', { name: 'Dusty confirmed your $15 payment' }),
-  ).toBeVisible();
   await openChat(page);
-  await expect(
-    chatLog(page).getByRole('link', { name: 'You confirmed Marisol’s $15 payment' }),
-  ).toBeVisible();
-  await openChat(jess.page);
-  await expect(
-    chatLog(jess.page).getByRole('link', { name: 'Dusty confirmed Marisol’s $15 payment' }),
-  ).toBeVisible();
-  // Not posted: a payment nobody has confirmed yet.
-  const waiting = await payApi(mari.page, { tripId, to: ownerId, cents: 100 });
-  await expect(chatLog(jess.page)).not.toContainText('$1 payment');
-  await answer(owner.page, waiting, 'dispute');
-  await expect(chatLog(jess.page)).not.toContainText('$1 payment');
+  await expect(chatLog(page)).not.toContainText('Mesquite firewood');
+  await expect(chatLog(page)).not.toContainText('$15 payment');
 });
 
 test('Search finds chat, pools and people; tabs filter; a chat result opens at the message', async () => {
@@ -665,9 +633,8 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   const chat = page.getByRole('region', { name: /^Chat/ });
   const money = page.getByRole('region', { name: /^Money/ });
   const people = page.getByRole('region', { name: /^People/ });
-  await expect(chat.getByRole('link')).toHaveCount(3);
+  await expect(chat.getByRole('link')).toHaveCount(2);
   await expect(chat).toContainText('Mesquite smoke smells great tonight');
-  await expect(chat).toContainText('Dusty started Mesquite firewood');
   // Long lines show an excerpt around the words found.
   await expect(chat).toContainText('…changed their nickname to Mesquite');
   await expect(money.getByRole('link')).toHaveCount(1);
@@ -678,7 +645,7 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   await expect(chat.locator('mark').first()).toHaveText(/mesquite/i);
 
   const tabs = page.getByRole('group', { name: 'Show results from' });
-  for (const label of ['All 5', 'Chat 3', 'Money 1', 'People 1']) {
+  for (const label of ['All 4', 'Chat 2', 'Money 1', 'People 1']) {
     await expect(tabs.getByRole('radio', { name: label })).toBeVisible();
   }
   await pick(page, 'Show results from', 'People 1');
@@ -688,8 +655,8 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   await pick(page, 'Show results from', 'Money 1');
   await expect(money).toBeVisible();
   await expect(people).toHaveCount(0);
-  await pick(page, 'Show results from', 'Chat 3');
-  await expect(chat.getByRole('link')).toHaveCount(3);
+  await pick(page, 'Show results from', 'Chat 2');
+  await expect(chat.getByRole('link')).toHaveCount(2);
   await expect(money).toHaveCount(0);
 
   // A chat result opens the chat at that message.

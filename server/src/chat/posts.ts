@@ -67,8 +67,20 @@ export function postSystemOnce(
 }
 
 /**
+ * The only automatic posts the chat still gets: a new trip, nickname changes and the ceremony
+ * starting. The rest (money, countdowns, trip edits and reminders, voting open/closing/closed,
+ * results) were too much noise in the chat; each already sends its own alert, so nothing is lost.
+ */
+export const CHAT_POST_TYPES: ReadonlySet<StoredSystemPost['type']> = new Set([
+  'trip_created',
+  'nickname',
+  'prizes_ceremony',
+]);
+
+/**
  * Posts after the change behind it is saved, never failing it: a post that can't be made is
- * logged instead. With a key, posts once per key (see postSystemOnce).
+ * logged instead. With a key, posts once per key (see postSystemOnce). Types not in
+ * CHAT_POST_TYPES are skipped.
  */
 export function postSystemSafely(
   s: Services,
@@ -76,6 +88,7 @@ export function postSystemSafely(
   tripId: string | null,
   key?: string,
 ): void {
+  if (!CHAT_POST_TYPES.has(post.type)) return;
   try {
     if (key) postSystemOnce(s, key, post, tripId);
     else postSystem(s, post, tripId);
