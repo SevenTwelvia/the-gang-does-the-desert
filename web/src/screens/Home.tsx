@@ -67,12 +67,23 @@ import {
 } from './trip/parts';
 
 const INSTALL_DISMISSED = 'dg-install-dismissed';
+// "Turn on notifications?" closed with its X: it stays gone on this device (Settings still has
+// the switch).
+const PUSH_DISMISSED = 'dg-push-dismissed';
 
-function readDismissed(): boolean {
+function readDismissed(key: string): boolean {
   try {
-    return localStorage.getItem(INSTALL_DISMISSED) === '1';
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
+  }
+}
+
+function saveDismissed(key: string) {
+  try {
+    localStorage.setItem(key, '1');
+  } catch {
+    // Fine: it just shows again next time.
   }
 }
 
@@ -542,6 +553,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
     return (
       <>
         <CeremonyLive prizes={home.prizes} />
+        <RsvpCard trip={trip} />
         <RightNow
           trip={trip}
           now={now}
@@ -556,7 +568,6 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
         />
         <GettingThere trip={trip} />
         <LiveLocations />
-        <RsvpCard trip={trip} />
       </>
     );
   }
@@ -582,7 +593,8 @@ export function Home() {
   // them here too.
   const moneyList = useMoneyAlerts({ enabled: me.notify.money });
   const push = usePushControls();
-  const [installDismissed, setInstallDismissed] = useState(readDismissed);
+  const [installDismissed, setInstallDismissed] = useState(() => readDismissed(INSTALL_DISMISSED));
+  const [pushDismissed, setPushDismissed] = useState(() => readDismissed(PUSH_DISMISSED));
   const markRead = useMutation({
     mutationFn: ({ ids, kind }: { ids: string[]; kind: 'account' | 'money' }) =>
       api.post<{ notifications: AppNotification[] }>(`/api/notifications/read?kind=${kind}`, {
@@ -609,7 +621,7 @@ export function Home() {
   const moneyAlerts = me.notify.money ? moneyAlertCards(moneyList.data ?? []) : [];
   const gang = (people.data ?? []).filter((p) => p.status === 'active');
   const showInstall = isPhoneOrTablet() && !isStandalone() && !installDismissed;
-  const showPush = !showInstall && push.state === 'off';
+  const showPush = !showInstall && !pushDismissed && push.state === 'off';
   const data = home.data;
   const trip = data?.current ?? null;
 
@@ -620,11 +632,6 @@ export function Home() {
       </TripCover>
       <div className="page page-after-cover">
         <OfflineNote />
-        {data?.mode === 'before' && trip?.description ? (
-          <div className="card" aria-label="About this trip">
-            <p className="callout pre-line">{trip.description}</p>
-          </div>
-        ) : null}
         {unread.map((n) => (
           <AlertCard
             key={n.id}
@@ -665,11 +672,7 @@ export function Home() {
               className="icon-button"
               aria-label="Hide this reminder"
               onClick={() => {
-                try {
-                  localStorage.setItem(INSTALL_DISMISSED, '1');
-                } catch {
-                  // Fine: it just shows again next time.
-                }
+                saveDismissed(INSTALL_DISMISSED);
                 setInstallDismissed(true);
               }}
             >
@@ -680,12 +683,26 @@ export function Home() {
 
         {showPush ? (
           <div className="card stack-sm">
-            <div className="cluster">
-              <BellRing size={20} aria-hidden="true" className="accent" />
-              <strong>Turn on notifications?</strong>
+            <div className="card-head push-card-head">
+              <div className="cluster">
+                <BellRing size={20} aria-hidden="true" className="accent" />
+                <strong>Turn on notifications?</strong>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Hide this reminder"
+                onClick={() => {
+                  saveDismissed(PUSH_DISMISSED);
+                  setPushDismissed(true);
+                }}
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
             </div>
             <p className="callout muted">
-              So you hear about trip changes, weather warnings and money, and chat later.
+              So you hear about trip changes, weather warnings and money, and chat later. You can
+              also turn them on in Settings.
             </p>
             <Button small variant="secondary" busy={push.busy} onClick={push.turnOn}>
               Turn on
@@ -695,6 +712,12 @@ export function Home() {
                 {push.error}
               </p>
             ) : null}
+          </div>
+        ) : null}
+
+        {(data?.mode === 'before' || data?.mode === 'during') && trip?.description ? (
+          <div className="card" aria-label="About this trip">
+            <p className="callout pre-line">{trip.description}</p>
           </div>
         ) : null}
 

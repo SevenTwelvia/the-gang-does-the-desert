@@ -1468,6 +1468,12 @@ dialog.sheet::backdrop {
   transform: rotate(180deg);
 }
 
+/* "Turn on notifications?" on Home, with its X on the same line as the title. */
+.push-card-head {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
 .install-card {
   display: flex;
   align-items: center;
