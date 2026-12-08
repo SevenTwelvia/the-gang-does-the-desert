@@ -94,22 +94,22 @@ test('during the trip, Home’s Chat tile counts unread messages; computers get 
   await say(mari.page, 'Ice is in the blue cooler');
   await say(mari.page, 'Sunset hike at 5?');
   const { unread } = await callApi<{ unread: number }>(owner.page, 'GET', '/api/chat/badge');
-  // Mari's two, and the automatic posts: the trip being on, and Jess's new nickname.
-  expect(unread).toBe(4);
+  // Mari's two, and the automatic post for the trip being on.
+  expect(unread).toBe(3);
 
   const { page } = owner;
   await page.goto('/');
   const tile = page
     .getByRole('region', { name: 'Quick actions' })
-    .getByRole('link', { name: 'Chat · 4 unread' });
+    .getByRole('link', { name: 'Chat · 3 unread' });
   await expect(tile).toBeVisible();
-  await expect(tile).toContainText('4 unread');
+  await expect(tile).toContainText('3 unread');
   // A message arriving now updates it live.
   await say(mari.page, 'Bring a headlamp');
   await expect(
     page
       .getByRole('region', { name: 'Quick actions' })
-      .getByRole('link', { name: 'Chat · 5 unread' }),
+      .getByRole('link', { name: 'Chat · 4 unread' }),
   ).toBeVisible();
 
   // On a computer: a Chat card with the newest three and Open.
@@ -120,7 +120,7 @@ test('during the trip, Home’s Chat tile counts unread messages; computers get 
   await desk.page.goto('/');
   const card = desk.page.getByRole('region', { name: 'Chat' });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('5 unread');
+  await expect(card).toContainText('4 unread');
   const items = card.getByRole('listitem');
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText('Ice is in the blue cooler');
