@@ -330,9 +330,7 @@ export const createPoolSchema = z
   .object({
     name: poolNameSchema,
     mode: z.enum(['pledge', 'even', 'optin']),
-    /** "Already bought": the goal is what was paid, and people pay the buyer back. */
-    bought: z.boolean().default(false),
-    /** The total to split (or what was paid). Pledge pools have no goal: it's ignored. */
+    /** The total to split. Pledge pools have no goal: it's ignored. */
     goalCents: cents.optional(),
     payBy: optionalDate,
     buyOn: optionalDate,
@@ -345,10 +343,6 @@ export const createPoolSchema = z
     items: z.array(poolItemSchema).max(POOL_ITEMS_MAX).optional(),
     /** New pool's "Post in chat" switch: an automatic post tells the group. */
     postInChat: z.boolean().default(true),
-  })
-  .refine((p) => !(p.bought && p.mode === 'pledge'), {
-    message: 'Already-bought pools are split evenly or among people who opt in.',
-    path: ['mode'],
   })
   .refine((p) => p.mode === 'pledge' || p.goalCents !== undefined, {
     message: 'Enter the amount in dollars.',
@@ -367,7 +361,23 @@ export const updatePoolSchema = z.object({
 });
 
 export const pledgeSchema = z.object({ cents });
-export const optInSchema = z.object({ in: z.boolean() });
+/**
+ * Opting in or out of an opt-in split. cents: the amount the person pays (null: an even part of
+ * what's left once others' amounts are taken out); left out, an amount already set stays.
+ */
+export const optInSchema = z.object({ in: z.boolean(), cents: cents.nullable().optional() });
+/**
+ * Admins only: someone's pledge (pledge pools) or opt-in (opt-in splits), at any time. in: false
+ * withdraws the pledge or opts them out; cents as in optInSchema (a pledge needs an amount).
+ */
+export const memberSchema = z.object({ in: z.boolean(), cents: cents.nullable().optional() });
+/** Admins only: records that someone paid the collector (cash at camp, say): it counts at once. */
+export const recordPaymentSchema = z.object({
+  userId: id,
+  /** Left out: everything they have left to pay on the pool. */
+  cents: cents.optional(),
+  app: z.enum(PAY_APPS).optional(),
+});
 /** The final cost (left out for pledge pools: their total is what was pledged). */
 export const boughtSchema = z.object({ finalCents: cents.optional() });
 export const collectorSchema = z.object({ userId: id });
@@ -377,7 +387,7 @@ export const createPaymentSchema = z.object({
   tripId: id,
   /** pay: a share or pledge to its collector. refund: a collector paying back an overpayment. */
   kind: z.enum(['pay', 'refund']).default('pay'),
-  /** Who gets the money (and taps Got it). */
+  /** Who gets the money (and taps Received). */
   to: id,
   /** Paying for someone else (pay only). */
   forUserId: id.optional(),

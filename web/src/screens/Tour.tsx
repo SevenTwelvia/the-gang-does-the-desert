@@ -12,7 +12,7 @@ export const TOUR_STEPS = [
   },
   {
     title: 'Money',
-    text: 'Pools for firewood, food and gear. Pledge, pay with your usual app, then tap “I paid.” It counts once the collector taps “Got it.”',
+    text: 'Pools for firewood, food and gear. Pledge, pay with your usual app, then tap “I paid.” It counts once the collector taps “Received.”',
   },
   {
     title: 'Media',

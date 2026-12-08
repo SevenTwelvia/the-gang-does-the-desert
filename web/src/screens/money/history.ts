@@ -17,6 +17,7 @@ const FOLDS: Partial<Record<MoneyEventType, { many: string; mine: (n: number) =>
   pledge_withdrawn: { many: 'withdrew pledges', mine: (n) => `withdrew ${n} pledges` },
   opted_in: { many: 'opted in', mine: (n) => `opted in ${n} times` },
   opted_out: { many: 'opted out', mine: (n) => `opted out ${n} times` },
+  amount_set: { many: 'changed their amounts', mine: (n) => `changed an amount ${n} times` },
   cancelled: { many: 'cancelled payments', mine: (n) => `cancelled ${n} payments` },
   forgiven: { many: 'were forgiven', mine: (n) => `forgave ${n} shares` },
 };
@@ -104,18 +105,18 @@ export function historyDays(events: MoneyEvent[], timeZone: string, now: number)
 
 /**
  * Where a payment stands, from its newest entry: shown next to its "says they paid" line. A refund
- * to someone who can't see the trip anymore counted without a Got it: counted.
+ * to someone who can't see the trip anymore counted without being confirmed: counted.
  */
 export type PaymentState = 'waiting' | 'confirmed' | 'counted' | 'disputed' | 'cancelled';
 
 /**
  * A payment's part on one pool. Payments are logged pool by pool, and deleting a pool cancels only
- * its part: the rest of the payment still waits for Got it, or gets confirmed.
+ * its part: the rest of the payment still waits to be confirmed, or gets confirmed.
  */
 export const paymentPart = (e: Pick<MoneyEvent, 'paymentId' | 'pool'>) =>
   `${e.paymentId ?? ''}:${e.pool?.id ?? ''}`;
 
-/** A "confirmed" entry: a Got it, or a refund that counted without one. */
+/** A "confirmed" entry: a confirmation, or a refund that counted without one. */
 export const confirmedState = (e: Pick<MoneyEvent, 'data'>): PaymentState =>
   e.data.reason === 'no_access' ? 'counted' : 'confirmed';
 
@@ -136,7 +137,7 @@ export function paymentStates(events: MoneyEvent[]): Map<string, PaymentState> {
   return out;
 }
 
-/** A Got it the viewer can still take back (or a count made without it, once they're back). */
+/** A Received the viewer can still take back (or a count made without it, once they're back). */
 export interface UndoableConfirm {
   paymentId: string;
   /** All of the payment: one Undo takes back every pool it covers. */
@@ -146,35 +147,44 @@ export interface UndoableConfirm {
   /** The payer's nickname. */
   payer: string;
   refund: boolean;
-  /** It counted without the viewer's Got it, while they couldn't open the trip. */
+  /** It counted without being confirmed, while they couldn't open the trip. */
   counted: boolean;
+  /** An admin recorded it: undoing takes it away (there's no "I paid" to go back to). */
+  recorded: boolean;
+  /** Someone else was paid (the viewer is an admin): the person it goes back to waiting for. */
+  otherRecipient: string | null;
 }
 
 const centsOf = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null;
 
 /**
- * The viewer's own Got its that still stand, by the entry that offers the Undo: the newest
+ * The viewer's own confirmations that still stand, by the entry that offers the Undo: the newest
  * "confirmed" entry for each payment. A payment over several pools logs an entry per pool at the
  * same moment, each with its part and the whole payment's amount, so even one pool's history
  * (which has only that part) knows what an Undo takes back. Entries come newest first, as the
  * history loads them (a page never ends inside a moment, so the newest entry for a payment is
- * always loaded). Whose Got it it is comes from the person paid (recipientId), or for older
- * entries from whoever tapped it. A refund that counted without a Got it while the person paid
+ * always loaded). Whose Received it is comes from the person paid (recipientId), or for older
+ * entries from whoever tapped it. A refund that counted without being confirmed while the person paid
  * couldn't open the trip is theirs to undo too, once they can again (anyone reading the history
  * can).
  */
-export function undoableConfirms(events: MoneyEvent[], myId: string): Map<string, UndoableConfirm> {
+export function undoableConfirms(
+  events: MoneyEvent[],
+  myId: string,
+  /** Admins can undo anyone's confirmation, and take back a payment an admin recorded. */
+  isAdmin = false,
+): Map<string, UndoableConfirm> {
   const states = paymentStates(events);
   const out = new Map<string, UndoableConfirm>();
-  // Each payment's newest Got it: its entry, and the moment it was tapped.
+  // Each payment's newest Received: its entry, and the moment it was tapped.
   const newest = new Map<string, { id: string; at: number }>();
   for (const e of events) {
     if (e.type !== 'confirmed' || !e.paymentId) continue;
     const cents = centsOf(e.data.cents) ?? 0;
     const first = newest.get(e.paymentId);
     if (first) {
-      // Another pool's part of the same Got it (entries from before the whole amount was logged
+      // Another pool's part of the same Received (entries from before the whole amount was logged
       // add up their parts).
       const u = out.get(first.id);
       if (u && e.at === first.at && centsOf(e.data.total) === null) {
@@ -187,7 +197,8 @@ export function undoableConfirms(events: MoneyEvent[], myId: string): Map<string
     const counted = e.data.reason === 'no_access';
     const to =
       typeof e.data.recipientId === 'string' ? e.data.recipientId : counted ? null : e.actor?.id;
-    if (to !== myId) continue;
+    // Admins undo anyone's, except one that counted without being confirmed (only its person can).
+    if (to !== myId && (!isAdmin || counted)) continue;
     if (states.get(paymentPart(e)) !== confirmedState(e)) continue;
     const total = centsOf(e.data.total);
     out.set(e.id, {
@@ -197,6 +208,9 @@ export function undoableConfirms(events: MoneyEvent[], myId: string): Map<string
       payer: typeof e.data.payer === 'string' ? e.data.payer : 'someone',
       refund: e.data.kind === 'refund',
       counted,
+      recorded: e.data.recorded === true,
+      otherRecipient:
+        to === myId ? null : typeof e.data.recipient === 'string' ? e.data.recipient : 'them',
     });
   }
   return out;

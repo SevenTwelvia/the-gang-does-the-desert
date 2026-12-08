@@ -45,7 +45,7 @@ export function Pools() {
             <div className="panel-head pools-legend">
               <Legend
                 items={[
-                  { tone: 'paid', label: 'Paid (after Got it)' },
+                  { tone: 'paid', label: 'Paid (once confirmed)' },
                   { tone: 'rest', label: 'Pledged or owed' },
                 ]}
               />

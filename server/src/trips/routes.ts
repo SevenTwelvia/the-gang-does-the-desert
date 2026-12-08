@@ -496,7 +496,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
   /**
    * Only a trip that hasn't started can be deleted (a mistake, or plans fell through), and only
    * while no payment on it is confirmed (decision D6): its pools and payments go with it.
-   * Undoing Got it on every confirmed payment allows it again.
+   * Undoing Received on every confirmed payment allows it again.
    */
   app.delete('/api/trips/:id', async (req) => {
     const { user } = requireAuth(req);

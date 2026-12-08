@@ -60,17 +60,17 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - "I paid":
     - pay buttons for Venmo, Cash App and PayPal (amount filled in), and Copy for Zelle and Apple Cash;
     - pay in parts, or pay for someone else; one payment covers a collector's pools, earliest pay-by date first;
-    - it counts only after "Got it". "Didn't get it" stays private to the people involved, and Got it can be undone;
+    - it counts only after "Received". "Not received" stays private to the people involved, and Received can be undone;
     - refunds, "Keep it", and forgiving all or part of a debt.
   - Screens:
     - My to-do, All pools, the pool page and New/Edit pool;
-    - the change history (filters, Undo Got it, deleted pools restorable for 30 days) and the pay sheet;
+    - the change history (filters, Undo Received, deleted pools restorable for 30 days) and the pay sheet;
     - Home's money card before and after a trip ("Money to-do" and "You're all square"), plus unread money alerts on Home;
     - the Money badge, and a Money tab on past trips.
   - Reminders run on the job queue, only in the daytime at camp:
     - pay-by dates and a last call before a buy date;
     - a weekly reminder of what's still owed;
-    - Got it nudges and "Didn't get it" follow-ups;
+    - Received nudges and "Not received" follow-ups;
     - organizers hear when a collector can't take payments anymore.
   - Admins export a trip's money as CSV. Trips with confirmed payments can't be deleted, and guests with money on a trip can't be taken off it.
   - A full review found 40 problems (2 critical, 6 high), all fixed. Three more review rounds checked the fixes and found 22 more, mostly about people who leave a trip while money is open; those are fixed too.
@@ -82,7 +82,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Messages: text with links and *bold* / _italic_ / ~strike~ / `code`, @mentions and @everyone, replies with quotes, threads, photos (up to 10, resized to 2,000 px on the phone), videos (converted on the server to MP4, location data removed), voice notes with Whisper transcripts made on the server, GIPHY and house GIFs, custom emoji and stickers, polls, live location (15 minutes, 1 hour or until stopped) and link previews fetched by the server.
   - Late messages written with no signal go where they were written, with an "earlier message arrived" chip. Sends wait in an outbox on the phone and retry by themselves with no signal; photos, videos and voice notes upload in resumable pieces that survive closing the app.
   - Reactions (quick six and any emoji, who reacted), edit (marked "edited"), unsend (30 days in the trash, Undo), admin removal, pins (newest three in a banner), bookmarks, "New messages" and "Jump to latest", unread badge, "Seen by", typing, per-person chat mute (or mentions only) and the Chat switch for pushes.
-  - Automatic posts: nickname changes, new pools (New pool's "Post in chat" switch), bought, collector hand-offs, Got it, new trips, trip changes, "starts soon" and the countdown.
+  - Automatic posts: nickname changes, new pools (New pool's "Post in chat" switch), bought, collector hand-offs, Received, new trips, trip changes, "starts soon" and the countdown.
   - App-wide Search (chat, pools, people). Home's chat tile during a trip and chat card on desktop. Trip setup's guest chat windows, and a guest's window line in Members.
   - Desktop: the chat with a side panel (Thread · Pins · Members), hover actions, drag and drop, and keys (Enter sends, Shift+Enter starts a new line, Esc cancels an edit or closes the @mention list).
   - The image now carries ffmpeg and whisper.cpp with the small English model (`WHISPER_MODEL=off` turns transcripts off). GIPHY needs `GIPHY_API_KEY` (SETUP §11); without one the picker shows House GIFs only.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkAmount, type Person, type PersonLite, type Trip } from '@dg/shared/client';
-import { amountNoun, collectorsFrom, readItems } from './PoolForm';
+import { AMOUNT_NOUN, collectorsFrom, readItems } from './PoolForm';
 
 function person(nickname: string, over: Partial<Person> = {}): Person {
   return {
@@ -47,15 +47,14 @@ describe('the new pool form', () => {
   });
 
   it('names the amount the way the form asks for it', () => {
-    expect(checkAmount('', amountNoun('bought'))).toEqual({
+    expect(checkAmount('', AMOUNT_NOUN)).toEqual({
       ok: false,
-      error: 'Enter the amount you paid in dollars, like 25 or 13.50.',
+      error: 'Enter the total to split in dollars, like 25 or 13.50.',
     });
-    expect(checkAmount('0', amountNoun('even'))).toEqual({
+    expect(checkAmount('0', AMOUNT_NOUN)).toEqual({
       ok: false,
       error: 'The total to split has to be more than $0.',
     });
-    expect(amountNoun('even')).toBe('total to split');
   });
 
   it('offers only people the server lets collect', () => {

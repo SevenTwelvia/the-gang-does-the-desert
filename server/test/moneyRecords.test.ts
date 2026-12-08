@@ -434,7 +434,7 @@ describe('the CSV export', () => {
     for (const line of lines) expect(line).not.toMatch(/(^|,)[=+\-@]/);
   });
 
-  it('keeps others’ “Didn’t get it” private', async () => {
+  it('keeps others’ “Not received” private', async () => {
     await newPool(mari);
     const p = await paid(theo, { tripId: g.trip.id, to: g.id.mari, cents: 3000 });
     await mari.post(`/api/payments/${p.id}/dispute`);
@@ -509,57 +509,6 @@ describe('receipts and photos', () => {
     expect((await theo.get(second.url)).status).toBe(404);
   });
 
-  it('sent with a new expense show in its “added” entry, not as an edit', async () => {
-    const kitchen = await newPool(owner, {
-      name: 'Camp kitchen run',
-      bought: true,
-      goalCents: 18640,
-    });
-    t.clock.advance(MIN);
-    const p = poolOf(await upload(t, owner, `/api/pools/${kitchen.id}/receipt`));
-    expect(p.hasReceipt).toBe(true);
-    expect(p.history).toHaveLength(1);
-    expect(p.history[0]).toMatchObject({
-      type: 'pool_created',
-      data: { bought: true, goalCents: 18640, receipt: true },
-    });
-    expect((await history(theo)).events.map((e) => e.type)).toEqual(['pool_created']);
-    const csv = (await owner.get('/api/money/export.csv')).text;
-    expect(csv).toContain(
-      ',Camp kitchen run,Change,Dustin,,Dustin added a $186.40 expense · receipt attached\r\n',
-    );
-
-    // A new receipt after that is an edit.
-    const again = poolOf(await upload(t, owner, `/api/pools/${kitchen.id}/receipt`));
-    expect(again.history.map((e) => e.type)).toEqual(['pool_edited', 'pool_created']);
-    expect(again.history[0]!.data).toEqual({
-      changes: [{ field: 'Receipt', from: 'photo', to: 'new photo' }],
-    });
-
-    // So is one sent later, or by someone else, or after something else happened to the pool.
-    const edited = async (
-      name: string,
-      by: Client,
-      before: (x: PoolDetail) => unknown = () => undefined,
-    ) => {
-      const x = await newPool(mari, { name, bought: true, goalCents: 6000 });
-      await before(x);
-      return poolOf(await upload(t, by, `/api/pools/${x.id}/receipt`)).history.map((e) => e.type);
-    };
-    const later = await edited('Ice', mari, () => t.clock.advance(10 * MIN));
-    const byOwner = await edited('Tarp', owner);
-    const afterPay = await edited('Rope', mari, (x) =>
-      paid(theo, {
-        tripId: g.trip.id,
-        to: g.id.mari,
-        cents: 2000,
-        parts: [{ poolId: x.id, cents: 2000 }],
-      }),
-    );
-    for (const types of [later, byOwner]) expect(types).toEqual(['pool_edited', 'pool_created']);
-    expect(afterPay).toEqual(['pool_edited', 'paid', 'pool_created']);
-  });
-
   it('keep a trip with a confirmed payment from being deleted (D6)', async () => {
     await newPool(owner);
     const p = await paid(mari, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
@@ -572,7 +521,7 @@ describe('receipts and photos', () => {
     for (const table of ['trips', 'pools', 'payments', 'payment_parts']) {
       expect(count(`SELECT count(*) AS n FROM ${table}`), table).toBe(1);
     }
-    // With Got it undone, it can go.
+    // With Received undone, it can go.
     await owner.post(`/api/payments/${p.id}/undo`);
     expect((await owner.del(`/api/trips/${g.trip.id}`)).status).toBe(200);
     expect(count('SELECT count(*) AS n FROM trips')).toBe(0);

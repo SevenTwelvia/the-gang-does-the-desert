@@ -20,7 +20,7 @@ export type StoredSystemPost =
       byId: string;
       collectorId: string;
       mode: 'pledge' | 'even' | 'optin';
-      bought: boolean;
+      bought?: boolean;
       goalCents: number;
       eachCents?: number | null;
       payBy: string | null;

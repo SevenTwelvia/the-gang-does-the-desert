@@ -37,30 +37,13 @@ import { api, errorMessage, isApiError } from '../../api/client';
 import { keys, moneyChanged, useMoney, usePeople, usePool, useTrip } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
-import {
-  Banner,
-  Button,
-  Field,
-  FormError,
-  NavBar,
-  Segmented,
-  Spinner,
-  SwitchRow,
-} from '../../components/ui';
+import { Banner, Button, Field, FormError, NavBar, Spinner, SwitchRow } from '../../components/ui';
 import { preparePhoto } from '../../lib/accent';
 import { plural } from '../../lib/format';
 import { useMe, useToast } from '../../session';
-import {
-  MoneyField,
-  amountText,
-  money,
-  startedBought,
-  tripLabel,
-  useTripParam,
-  withTrip,
-} from './parts';
+import { MoneyField, amountText, money, tripLabel, useTripParam, withTrip } from './parts';
 
-type Kind = PoolMode | 'bought';
+type Kind = PoolMode;
 
 const KINDS: ReadonlyArray<{ value: Kind; title: string; text: string; icon: ReactNode }> = [
   {
@@ -78,14 +61,8 @@ const KINDS: ReadonlyArray<{ value: Kind; title: string; text: string; icon: Rea
   {
     value: 'optin',
     title: 'Opt-in split',
-    text: 'Only people who tap “I’m in” share it',
+    text: 'Only people who tap “I’m in” share it; each can set their own amount',
     icon: <HandHelping size={20} aria-hidden="true" />,
-  },
-  {
-    value: 'bought',
-    title: 'Already bought',
-    text: 'You paid already; people pay you back',
-    icon: <Receipt size={20} aria-hidden="true" />,
   },
 ];
 
@@ -98,8 +75,6 @@ export interface ItemDraft {
 
 interface Draft {
   kind: Kind;
-  /** Who pays back an "already bought" pool: everyone going, or those who opt in. */
-  boughtMode: 'even' | 'optin';
   name: string;
   amount: string;
   payBy: string;
@@ -120,8 +95,7 @@ const newItem = (i?: PoolItem): ItemDraft => ({
 
 function draftFrom(pool: PoolDetail | null, meId: string): Draft {
   return {
-    kind: pool ? (startedBought(pool) ? 'bought' : pool.mode) : 'pledge',
-    boughtMode: pool?.mode === 'optin' ? 'optin' : 'even',
+    kind: pool ? pool.mode : 'pledge',
     name: pool?.name ?? '',
     amount: pool ? amountText(pool.goalCents) : '',
     payBy: pool?.payBy ?? '',
@@ -133,11 +107,11 @@ function draftFrom(pool: PoolDetail | null, meId: string): Draft {
   };
 }
 
-/** Pledge pools have no amount: their total is whatever people pledge. */
-const amountLabel = (k: Kind) => (k === 'bought' ? 'What you paid' : 'Total to split');
+/** The amount field (pledge pools have none: their total is whatever people pledge). */
+const AMOUNT_LABEL = 'Total to split';
 
-/** The amount inside a sentence: "Enter the amount you paid in dollars", "Use $45.00 as the total to split". */
-export const amountNoun = (k: Kind) => (k === 'bought' ? 'amount you paid' : 'total to split');
+/** The amount inside a sentence: "Enter the total to split in dollars", "Use $45.00 as the total to split". */
+export const AMOUNT_NOUN = 'total to split';
 
 /** The items with something typed in, read as numbers, or what to fix. */
 export function readItems(items: ItemDraft[]): { items: PoolItem[]; error: string | null } {
@@ -291,8 +265,8 @@ function CollectorPicker({
       ) : null}
       <Sheet open={open} onClose={() => setOpen(false)} title="Who collects?">
         <p className="callout muted">
-          They hold the money: people pay them, and they tap Got it. Anyone in the group who can see
-          this trip can collect.
+          They hold the money: people pay them, and they tap Received. Anyone in the group who can
+          see this trip can collect.
         </p>
         <fieldset className="organizer-picker">
           <legend className="visually-hidden">Collector</legend>
@@ -618,7 +592,6 @@ function PoolForm({
   const [more, setMore] = useState(
     () => !!pool && (pool.items.length > 0 || !!pool.notes || !!pool.link || !!pool.photos.length),
   );
-  const [receipt, setReceipt] = useState<Picked | null>(null);
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [tried, setTried] = useState(false);
   // New pools: an automatic chat post tells the group (on unless switched off).
@@ -628,12 +601,9 @@ function PoolForm({
 
   const editing = !!pool;
   const kind = d.kind;
-  const label = amountLabel(kind);
   const name = checkPoolName(d.name);
   const hasAmount = kind !== 'pledge';
-  const amount = hasAmount
-    ? checkAmount(d.amount, amountNoun(kind))
-    : ({ ok: true, cents: 0 } as const);
+  const amount = hasAmount ? checkAmount(d.amount, AMOUNT_NOUN) : ({ ok: true, cents: 0 } as const);
   const link = checkLink(d.link);
   const notes = checkPoolNotes(d.notes);
   const items = readItems(d.items);
@@ -647,11 +617,7 @@ function PoolForm({
       ? 'Everyone pledges what they can and can change it until you buy. The pool’s total is what everyone pledges.'
       : kind === 'even'
         ? `Split evenly among the ${plural(going, 'person', 'people')} going, exact to the cent. If the final cost differs, shares are recalculated.`
-        : kind === 'optin'
-          ? 'Split evenly among everyone who taps “I’m in.” If the final cost differs, shares are recalculated.'
-          : editing
-            ? 'Changing it changes everyone’s share.'
-            : 'People pay you back their share, exact to the cent.';
+        : 'Shared by everyone who taps “I’m in.” Anyone can set their own amount (say they use more or less); the rest is split evenly among the others. If the final cost differs, shares are recalculated.';
 
   const save = useMutation({
     mutationFn: async () => {
@@ -677,8 +643,7 @@ function PoolForm({
         await api.post<{ pool: PoolDetail }>('/api/pools', {
           tripId: trip.id,
           name: name.value,
-          mode: kind === 'bought' ? d.boughtMode : kind,
-          bought: kind === 'bought',
+          mode: kind,
           ...(hasAmount ? { goalCents: amount.cents } : {}),
           payBy,
           buyOn,
@@ -692,11 +657,6 @@ function PoolForm({
       // The pool exists now; photos follow. One that fails can be added from Edit.
       let result = made;
       try {
-        if (receipt && kind === 'bought') {
-          result = (
-            await api.putFile<{ pool: PoolDetail }>(`/api/pools/${made.id}/receipt`, receipt.blob)
-          ).pool;
-        }
         for (const p of photos) {
           result = (await api.putFile<{ pool: PoolDetail }>(`/api/pools/${made.id}/photos`, p.blob))
             .pool;
@@ -760,9 +720,8 @@ function PoolForm({
       ) : null}
       {editing ? (
         <p className="callout muted">
-          {POOL_MODE_LABELS[pool.mode]}
-          {kind === 'bought' ? ' · already bought' : ''}. The kind stays as it started; every change
-          is logged in the history.
+          {POOL_MODE_LABELS[pool.mode]}. The kind stays as it started; every change is logged in the
+          history.
         </p>
       ) : (
         <>
@@ -809,7 +768,7 @@ function PoolForm({
         />
         {hasAmount ? (
           <MoneyField
-            label={label}
+            label={AMOUNT_LABEL}
             value={d.amount}
             onChange={(v) => set('amount', v)}
             error={show(amount) ?? serverField('goalCents')}
@@ -818,46 +777,6 @@ function PoolForm({
         ) : (
           <p className="hint">{hint}</p>
         )}
-        {kind === 'bought' && !editing ? (
-          <div className="stack-sm">
-            <Segmented
-              label="Who pays you back"
-              value={d.boughtMode}
-              options={[
-                { value: 'even', label: 'Everyone going' },
-                { value: 'optin', label: 'Opt-in' },
-              ]}
-              onChange={(v) => set('boughtMode', v)}
-            />
-            <p className="hint">
-              Even split among the {plural(going, 'person', 'people')} going, or opt-in: only people
-              who tap “I’m in” share it.
-            </p>
-            <div className="field">
-              <span className="label">
-                Receipt photo <span className="muted">Optional</span>
-              </span>
-              <div className="cluster">
-                {receipt ? (
-                  <PickedPhotos
-                    photos={[receipt]}
-                    label={() => 'Receipt photo'}
-                    onRemove={() => setReceipt(null)}
-                  />
-                ) : null}
-                <PhotoButton
-                  label={receipt ? 'Replace receipt photo' : 'Attach receipt photo'}
-                  busy={prepare.isPending}
-                  onFiles={(f) =>
-                    prepare.mutate(f.slice(0, 1), { onSuccess: (p) => setReceipt(p[0] ?? null) })
-                  }
-                >
-                  {receipt ? 'Replace' : 'Attach'}
-                </PhotoButton>
-              </div>
-            </div>
-          </div>
-        ) : null}
         {!editing ? (
           <CollectorPicker
             tripId={trip.id}
@@ -912,7 +831,7 @@ function PoolForm({
               onChange={(items) => set('items', items)}
               onUseTotal={hasAmount ? (c) => set('amount', amountText(c)) : undefined}
               amountCents={amount.ok ? amount.cents : null}
-              goalNoun={amountNoun(kind)}
+              goalNoun={AMOUNT_NOUN}
             />
             <TextArea
               label="Notes"

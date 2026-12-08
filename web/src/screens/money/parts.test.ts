@@ -108,7 +108,7 @@ describe('money helpers', () => {
     expect(groups.map((g) => g.countsWhenSent)).toEqual([undefined, undefined]);
   });
 
-  it('says when a refund counts once it’s sent (they can’t open the trip to tap Got it)', () => {
+  it('says when a refund counts once it’s sent (they can’t open the trip to tap Received)', () => {
     const lines: Debt['lines'] = [
       { poolId: 'c', poolName: 'Canopy', cents: 250, payBy: null, kind: 'refund' },
     ];
@@ -150,13 +150,13 @@ describe('money helpers', () => {
       toPayCents: 0,
       state: 'waiting' as const,
     };
-    expect(myLine(pool({ mine: waiting }), 'dusty')).toBe('You paid $20 · waiting for Got it');
-    // Nobody can tap Got it on it (the person paid can't open the trip anymore).
+    expect(myLine(pool({ mine: waiting }), 'dusty')).toBe('You paid $20 · waiting to be confirmed');
+    // Nobody can confirm it (the person paid can't open the trip anymore).
     expect(myLine(pool({ mine: { ...waiting, stuckCents: 2000 } }), 'dusty')).toBe(
-      'You paid $20 · nobody can tap Got it on it',
+      'You paid $20 · nobody can confirm it',
     );
     expect(myLine(pool({ mine: { ...waiting, stuckCents: 500 } }), 'dusty')).toBe(
-      'You paid $20 · waiting for Got it',
+      'You paid $20 · waiting to be confirmed',
     );
   });
 
@@ -197,7 +197,7 @@ describe('money helpers', () => {
     expect(paidForMe([ice], [], [], 'mike')).toEqual([]);
   });
 
-  it('lists a payment made for the viewer that nobody can tap Got it on by itself', () => {
+  it('lists a payment made for the viewer that nobody can confirm by itself', () => {
     const jess: PersonLite = { ...mike, id: 'jess', nickname: 'Jess', firstName: 'Jess' };
     const theo: PersonLite = { ...mike, id: 'theo', nickname: 'Theo', firstName: 'Theo' };
     const mine = { ...pool().mine, waitingCents: 2000, toPayCents: 0, state: 'waiting' as const };
@@ -222,16 +222,16 @@ describe('money helpers', () => {
       createElement(PaidForYou, { items: [], stuck: stuckForMe([forMe]) }),
     );
     expect(html).toContain('$20.00 paid for you');
-    expect(html).toContain('Jess can’t tap Got it on it');
+    expect(html).toContain('Jess can’t confirm it');
     expect(html).toContain('Theo cancels it and pays whoever collects now');
-    expect(html).not.toContain('waiting for Jess’s Got it');
+    expect(html).not.toContain('waiting for Jess to confirm');
     // One Jess can still confirm is an ordinary waiting row, named for her even after a hand-off.
     const ok = { ...forMe, recipientAway: undefined };
     const items = paidForMe([pool({ mine })], [], [ok], 'sandy');
     expect(items).toEqual([{ pool: pool({ mine }), cents: 2000, to: 'Jess' }]);
     expect(stuckForMe([ok])).toEqual([]);
     expect(renderToStaticMarkup(createElement(PaidForYou, { items }))).toContain(
-      'waiting for Jess’s Got it',
+      'waiting for Jess to confirm',
     );
   });
 
@@ -322,7 +322,13 @@ describe('the collector tools note', () => {
 
 describe('what the viewer can do on a pool', () => {
   type ControlsPool = Parameters<typeof myControls>[0];
-  const can: PoolDetail['can'] = { manage: false, join: true, forgive: false, comment: true };
+  const can: PoolDetail['can'] = {
+    manage: false,
+    join: true,
+    forgive: false,
+    admin: false,
+    comment: true,
+  };
   const base = pool();
   function controlsPool(over: Partial<ControlsPool> = {}): ControlsPool {
     return {
@@ -341,7 +347,7 @@ describe('what the viewer can do on a pool', () => {
   }
 
   it('gives the collector the joining controls, never the paying ones', () => {
-    // An opt-in pool added as already bought: people can still opt in.
+    // (A bought pool with can.join set, so the joining controls show.)
     const c = myControls(
       controlsPool({
         mode: 'optin',
@@ -415,7 +421,7 @@ describe('what the viewer can do on a pool', () => {
       refund: 500,
       pay: false,
     });
-    // The refund is sent and waiting for the viewer's Got it.
+    // The refund is sent and waiting for the viewer to confirm.
     const sent = { ...refund, waitingCents: -500 };
     expect(myControls(controlsPool({ mine: sent }), 'dusty')).toMatchObject({
       keepRefund: false,
@@ -521,13 +527,13 @@ describe('where someone stands on the People tab', () => {
       waitingCents: 3000,
       state: 'waiting' as const,
     };
-    expect(text(even, sent)).toBe('Waiting for Got it');
+    expect(text(even, sent)).toBe('Waiting to be confirmed');
     expect(text(even, { ...sent, disputedCents: 3000 })).toBe(
       'Payment didn’t arrive · asked to check',
     );
     // Another payment covers it anyway.
     expect(text(even, { ...sent, waitingCents: 5000, disputedCents: 2000 })).toBe(
-      'Waiting for Got it',
+      'Waiting to be confirmed',
     );
   });
 
@@ -538,10 +544,12 @@ describe('where someone stands on the People tab', () => {
       'Refund didn’t arrive · asked to check',
     );
     // Everyone else sees it as on its way.
-    expect(text(pledge, { ...back, disputedCents: 0 })).toBe('Refund sent · waiting for Got it');
+    expect(text(pledge, { ...back, disputedCents: 0 })).toBe(
+      'Refund sent · waiting to be confirmed',
+    );
     // Another refund on its way covers it anyway.
     expect(text(pledge, { ...back, waitingCents: -4000, disputedCents: -1500 })).toBe(
-      'Refund sent · waiting for Got it',
+      'Refund sent · waiting to be confirmed',
     );
     // Part of it is still to send: that's what the row says.
     expect(text(pledge, { ...back, waitingCents: -1000, disputedCents: -1000 })).toBe(
@@ -554,8 +562,6 @@ describe('where someone stands on the People tab', () => {
       text: 'Collects',
       amount: 3000,
     });
-    const expense = { ...even, boughtAt: 1 };
-    expect(text(expense, { isCollector: true })).toBe('Bought it');
     expect(
       text(even, { shareCents: 3000, paidCents: 1000, balanceCents: 2000, state: 'owes' }),
     ).toBe('Paid $10 · $20 to go');
@@ -563,7 +569,7 @@ describe('where someone stands on the People tab', () => {
     expect(text(even, { state: 'forgiven' })).toBe('Forgiven');
     expect(text(even, { balanceCents: -1000, state: 'refund' })).toBe('Owed a $10.00 refund');
     expect(text(even, { balanceCents: -1000, waitingCents: -1000, state: 'refund' })).toBe(
-      'Refund sent · waiting for Got it',
+      'Refund sent · waiting to be confirmed',
     );
     expect(personState(pledge, share('x', { pledgeCents: 2500, shareCents: 2500 })).amount).toBe(
       2500,
@@ -575,10 +581,10 @@ describe('what the collector can forgive', () => {
   it('counts a payment that didn’t arrive as not sent', () => {
     const owes = { balanceCents: 3000, waitingCents: 0, disputedCents: 0 };
     expect(forgivable(owes)).toBe(3000);
-    // Waiting for Got it: it may yet arrive, so it can't be forgiven.
+    // Waiting to be confirmed: it may yet arrive, so it can't be forgiven.
     expect(forgivable({ ...owes, waitingCents: 3000 })).toBe(0);
     expect(forgivable({ ...owes, waitingCents: 1000 })).toBe(2000);
-    // "Didn't get it": it can.
+    // "Not received": it can.
     expect(forgivable({ ...owes, waitingCents: 3000, disputedCents: 3000 })).toBe(3000);
     expect(forgivable({ ...owes, waitingCents: 4000, disputedCents: 3000 })).toBe(2000);
     // Owed a refund, or nothing at all.
@@ -646,7 +652,7 @@ describe('other trips at the bottom of My to-do', () => {
     expect(didntArrive(3)).toBe('3 payments didn’t arrive');
   });
 
-  it('counts the viewer’s payments nobody can tap Got it on', () => {
+  it('counts the viewer’s payments nobody can confirm', () => {
     expect(cantConfirm(1)).toBe('A payment can’t be confirmed');
     expect(cantConfirm(2)).toBe('2 payments can’t be confirmed');
     expect(elsewhereText({ ...none, stuck: 1 })).toBe('A payment can’t be confirmed');
@@ -697,13 +703,13 @@ describe('the viewer’s own card on a pool', () => {
   }
   const sent = { balanceCents: 3000, waitingCents: 3000, state: 'waiting' as const };
 
-  it('says what’s left to pay, and what’s waiting for Got it', () => {
+  it('says what’s left to pay, and what’s waiting to be confirmed', () => {
     expect(myShareState(card({ balanceCents: 3000, state: 'owes' }), 'sandy')).toBe('not paid yet');
     expect(
       myShareState(card({ paidCents: 1000, balanceCents: 2000, state: 'owes' }), 'sandy'),
     ).toBe('$20.00 left to pay');
     expect(myShareState(card(sent, [payment({ status: 'waiting' })]), 'sandy')).toBe(
-      '$30.00 waiting for Big Mike’s Got it',
+      '$30.00 waiting for Big Mike to confirm',
     );
     expect(myShareState(card({ paidCents: 3000, state: 'paid' }), 'sandy')).toBe(
       'paid · confirmed',
@@ -726,7 +732,7 @@ describe('the viewer’s own card on a pool', () => {
     expect(myShareState(forHer, 'sandy')).toBe('Big Mike didn’t get Theo’s payment for you');
     // Another payment that's on its way covers it anyway.
     const covered = card({ ...sent, waitingCents: 5000, disputedCents: 2000 }, [payment()]);
-    expect(myShareState(covered, 'sandy')).toBe('$50.00 waiting for Big Mike’s Got it');
+    expect(myShareState(covered, 'sandy')).toBe('$50.00 waiting for Big Mike to confirm');
   });
 
   it('says when the viewer said a refund didn’t arrive', () => {
@@ -740,7 +746,7 @@ describe('the viewer’s own card on a pool', () => {
       cents: 2000,
     });
     expect(myShareState(card({ ...owed, waitingCents: -2000 }, [back]), 'sandy')).toBe(
-      'your refund is waiting for your Got it',
+      'your refund is waiting for you to confirm',
     );
     const notThere = card({ ...owed, waitingCents: -2000, disputedCents: -2000 }, [
       { ...back, status: 'disputed' },
@@ -748,19 +754,17 @@ describe('the viewer’s own card on a pool', () => {
     expect(myShareState(notThere, 'sandy')).toBe('you told Big Mike the refund didn’t arrive');
   });
 
-  it('says when nobody can tap Got it on a payment: the person paid can’t open the trip', () => {
-    // Waiting, or marked "Didn't get it" before they lost the trip: either way it can't count.
+  it('says when nobody can confirm a payment: the person paid can’t open the trip', () => {
+    // Waiting, or marked "Not received" before they lost the trip: either way it can't count.
     const away = payment({ status: 'waiting', recipientAway: true });
-    expect(myShareState(card(sent, [away]), 'sandy')).toBe(
-      'Big Mike can’t tap Got it on your payment',
-    );
+    expect(myShareState(card(sent, [away]), 'sandy')).toBe('Big Mike can’t confirm your payment');
     const asked = card({ ...sent, disputedCents: 3000 }, [{ ...away, status: 'disputed' }]);
-    expect(myShareState(asked, 'sandy')).toBe('Big Mike can’t tap Got it on your payment');
+    expect(myShareState(asked, 'sandy')).toBe('Big Mike can’t confirm your payment');
     // Someone else's for her; and two people who can't.
     const forHer = card(sent, [{ ...away, payer: theo }]);
-    expect(myShareState(forHer, 'sandy')).toBe('Big Mike can’t tap Got it on a payment for you');
+    expect(myShareState(forHer, 'sandy')).toBe('Big Mike can’t confirm a payment for you');
     const two = card(sent, [away, { ...away, id: 'pay2', recipient: theo }]);
-    expect(myShareState(two, 'sandy')).toBe('nobody can tap Got it on your payment');
+    expect(myShareState(two, 'sandy')).toBe('nobody can confirm your payment');
     // A refund to someone away counts once it's sent, so it's never stuck.
     expect(stuckPay(away)).toBe(true);
     expect(stuckPay({ ...away, kind: 'refund' })).toBe(false);

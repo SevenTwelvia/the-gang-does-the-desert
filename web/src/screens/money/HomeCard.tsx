@@ -28,7 +28,7 @@ export function didntArrive(n: number): string {
 
 /**
  * "A payment can’t be confirmed", "2 payments can’t be confirmed": the viewer's, to someone who
- * can't open the trip anymore, so nobody can tap Got it on them. The viewer cancels them.
+ * can't open the trip anymore, so nobody can confirm them. The viewer cancels them.
  */
 export function cantConfirm(n: number): string {
   return n === 1 ? 'A payment can’t be confirmed' : `${n} payments can’t be confirmed`;
@@ -230,7 +230,7 @@ function CardBody({
                 </span>
                 <span className="row-main">
                   <span className="row-title">{plural(m.toConfirm, 'payment')} to confirm</span>
-                  <span className="row-sub">Tap Got it once the money arrives</span>
+                  <span className="row-sub">Tap Received once the money arrives</span>
                 </span>
                 <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
               </Link>

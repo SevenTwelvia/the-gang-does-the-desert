@@ -77,7 +77,7 @@ test.beforeAll(async ({ browser }) => {
   });
 
   // Money on the upcoming trip: a pledge pool with everything filled in, which Marisol has paid
-  // into (so Dusty has a Got it to tap), and an expense she paid for, which Dusty owes her for.
+  // into (so Dusty has a confirmation to tap), and an expense she paid for, which Dusty owes her for.
   for (const person of [owner, member]) await rsvp(person.page, tripId, 'going');
   await callApi(member.page, 'PATCH', '/api/me', {
     payHandles: {
@@ -345,11 +345,11 @@ test('signed-in screens fit a phone at the largest text size', async () => {
   await owner.page.getByRole('button', { name: 'Create invite link' }).click();
   await expect(owner.page.getByRole('img', { name: 'QR code for the invite link' })).toBeVisible();
   await check('/admin/members with an invite');
-  // A new pool that's already bought asks for more.
+  // A new opt-in split.
   await open(owner.page, '/money/new');
-  await owner.page.getByText('Already bought', { exact: true }).click();
-  await expect(owner.page.getByLabel('What you paid')).toBeVisible();
-  await check('/money/new, already bought');
+  await owner.page.getByText('Opt-in split', { exact: true }).click();
+  await expect(owner.page.getByLabel('Total to split')).toBeVisible();
+  await check('/money/new, opt-in split');
   // The pay sheet, paying in full and in parts.
   const sheet = await openPaySheet(owner.page);
   await check('the pay sheet', sheet);

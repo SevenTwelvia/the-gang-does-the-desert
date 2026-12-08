@@ -117,16 +117,26 @@ export async function joinAsGuest(
   return { client, me: res.body.me };
 }
 
-/** Starts a pool (an even split of $90 called Firewood unless told otherwise). */
+/**
+ * Starts a pool (an even split of $90 called Firewood unless told otherwise). With bought: true
+ * it's then marked bought for its goal, straight away.
+ */
 export async function newPool(by: Client, body: Record<string, unknown> = {}): Promise<PoolDetail> {
+  const { bought, ...rest } = body;
   const res = await by.post<{ pool: PoolDetail }>('/api/pools', {
     name: 'Firewood',
     mode: 'even',
     goalCents: 9000,
-    ...body,
+    ...rest,
   });
   if (res.status !== 200) throw new Error(`pool failed: ${res.text}`);
-  return res.body.pool;
+  if (!bought) return res.body.pool;
+  const made = res.body.pool;
+  const done = await by.post<{ pool: PoolDetail }>(`/api/pools/${made.id}/bought`, {
+    ...(made.mode === 'pledge' ? {} : { finalCents: made.goalCents }),
+  });
+  if (done.status !== 200) throw new Error(`marking bought failed: ${done.text}`);
+  return done.body.pool;
 }
 
 export async function pool(c: Client, id: string): Promise<PoolDetail> {

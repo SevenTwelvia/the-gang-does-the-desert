@@ -11,6 +11,7 @@ import {
   forgiveSchema,
   historyQuerySchema,
   moneyQuerySchema,
+  memberSchema,
   optInSchema,
   owingQuerySchema,
   pledgeSchema,
@@ -18,6 +19,7 @@ import {
   toRefund,
   updatePoolSchema,
   type Debt,
+  type MoneyEventType,
   type MoneyHistoryPage,
   type PoolDetail,
   type PoolItem,
@@ -41,6 +43,7 @@ import {
   tellCancelledByDelete,
   tellCollector,
   tellForgiven,
+  tellMemberSet,
   tellShares,
   type CancelledPart,
 } from './alerts';
@@ -57,7 +60,6 @@ import {
   owingTo,
   parseItems,
   poolDetail,
-  startedBought,
   tripMoney,
   usersById,
   type MoneyState,
@@ -67,8 +69,6 @@ import {
 } from './repo';
 
 const DAY = 24 * 60 * 60 * 1000;
-/** A receipt sent this soon after its creator added the expense came with the New pool form. */
-const WITH_NEW_EXPENSE_MS = 10 * 60 * 1000;
 const NO_TRIP = 'We couldn’t find that trip.';
 const NO_POOL = 'We couldn’t find that pool.';
 const NOT_MANAGER =
@@ -156,9 +156,96 @@ function itemsText(items: PoolItem[]): string {
 }
 
 /**
- * Pledging and opting in: people going, while the pool is open (an "already bought" opt-in pool
- * stays open to opt-ins: that's how people join it). Bought comes first (409), then going (403).
+ * An opt-in amount has to fit in what isn't spoken for yet: the cost (the final cost once it's
+ * bought, the goal until then) less the amounts the others going have set.
  */
+function checkOptInRoom(ps: PoolState, userId: string, cents: number): void {
+  const r = ps.row;
+  const target = r.status === 'bought' && r.final_cents !== null ? r.final_cents : r.goal_cents;
+  const taken = ps.math.people
+    .filter((p) => p.isParticipant && p.userId !== userId && p.pledgeCents !== null)
+    .reduce((a, p) => a + p.pledgeCents!, 0);
+  const left = Math.max(0, target - taken);
+  if (cents > left) {
+    throw badRequest(
+      left > 0
+        ? `That’s more than is left: ${amount(left)} of the ${amount(target)} isn’t spoken for.`
+        : `All ${amount(target)} is spoken for by the amounts others set.`,
+      'cents',
+    );
+  }
+}
+
+/**
+ * Puts someone in or out of a pledge pool or an opt-in split, or changes their amount, and logs
+ * it. `by` is the person themselves, or an admin (then the entry names who it was for). On an
+ * opt-in split, cents null means an even part of the rest, and left out keeps what they had.
+ * False when nothing changed.
+ */
+function setMember(
+  s: Services,
+  trip: TripRow,
+  ps: PoolState,
+  by: UserRow,
+  person: UserRow,
+  want: { in: boolean; cents?: number | null },
+  now: number,
+): boolean {
+  const r = ps.row;
+  const pledge = r.mode === 'pledge';
+  const member = ps.members.get(person.id);
+  const had = member ? member.pledge_cents : null;
+  const log = (type: MoneyEventType, data: Record<string, unknown> = {}) =>
+    logEvent(
+      s.db,
+      {
+        tripId: trip.id,
+        pool: { id: r.id, name: r.name },
+        actorId: by.id,
+        type,
+        data: { ...data, ...(by.id === person.id ? {} : { who: person.nickname }) },
+      },
+      now,
+    );
+  if (!want.in) {
+    if (!member) return false;
+    s.db.prepare('DELETE FROM pool_members WHERE pool_id = ? AND user_id = ?').run(r.id, person.id);
+    if (pledge) log('pledge_withdrawn', { cents: had ?? 0 });
+    else log('opted_out');
+    return true;
+  }
+  let cents: number | null;
+  if (pledge) {
+    if (want.cents === undefined || want.cents === null) {
+      throw badRequest('Enter the pledge.', 'cents');
+    }
+    cents = want.cents;
+  } else {
+    cents = want.cents === undefined ? had : want.cents;
+  }
+  if (member && had === cents) return false;
+  if (!pledge && cents !== null) checkOptInRoom(ps, person.id, cents);
+  if (member) {
+    s.db
+      .prepare(
+        'UPDATE pool_members SET pledge_cents = ?, updated_at = ? WHERE pool_id = ? AND user_id = ?',
+      )
+      .run(cents, now, r.id, person.id);
+    log(pledge ? 'pledge_changed' : 'amount_set', { from: had, to: cents });
+  } else {
+    s.db
+      .prepare(
+        `INSERT INTO pool_members (pool_id, user_id, pledge_cents, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(r.id, person.id, cents, now, now);
+    if (pledge) log('pledged', { cents });
+    else log('opted_in', cents === null ? {} : { cents });
+  }
+  return true;
+}
+
+/** Pledging and opting in: people going, while the pool is open. Bought comes first (409), then going (403). */
 function checkJoin(state: MoneyState, ps: PoolState, user: UserRow, kind: 'pledge' | 'optin') {
   const r = ps.row;
   if (r.mode !== kind) {
@@ -166,8 +253,7 @@ function checkJoin(state: MoneyState, ps: PoolState, user: UserRow, kind: 'pledg
       kind === 'pledge' ? 'This pool doesn’t take pledges.' : 'This pool isn’t an opt-in split.',
     );
   }
-  const open = r.status === 'open' || (kind === 'optin' && startedBought(r));
-  if (!open) {
+  if (r.status !== 'open') {
     throw conflict(
       kind === 'pledge'
         ? 'Pledges are locked: this pool was bought.'
@@ -238,7 +324,7 @@ function cancelWaitingParts(
       s.db
         .prepare('DELETE FROM payment_parts WHERE payment_id = ? AND pool_id = ?')
         .run(payment.id, pool.id);
-      // Its status stays, and so does updated_at: the Got it nudge and the "Didn't get it"
+      // Its status stays, and so does updated_at: the Received nudge and the "Not received"
       // reminder count from the last change of status.
       s.db.prepare('UPDATE payments SET cents = cents - ? WHERE id = ?').run(cents, payment.id);
     }
@@ -318,7 +404,6 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     }
     const collector = checkCollector(s, trip, input.collectorId ?? user.id, 'collectorId');
     const id = newId();
-    const bought = input.bought;
     // Pledge pools have no goal: their total is whatever gets pledged.
     const goalCents = input.mode === 'pledge' ? 0 : input.goalCents!;
     const row: PoolRow = {
@@ -326,15 +411,14 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       trip_id: trip.id,
       name: input.name,
       mode: input.mode,
-      status: bought ? 'bought' : 'open',
+      status: 'open',
       goal_cents: goalCents,
-      // "Already bought": what was paid is the final cost, recorded as bought when it's made.
-      final_cents: bought ? goalCents : null,
-      bought_at: bought ? now : null,
-      bought_by: bought ? user.id : null,
+      final_cents: null,
+      bought_at: null,
+      bought_by: null,
       pay_by: input.payBy ?? null,
       // A buy date only means something for pools still collecting pledges or opt-ins.
-      buy_on: !bought && input.mode !== 'even' ? (input.buyOn ?? null) : null,
+      buy_on: input.mode !== 'even' ? (input.buyOn ?? null) : null,
       notes: input.notes ?? '',
       link: input.link ?? null,
       items: JSON.stringify(input.items ?? []),
@@ -381,7 +465,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
           pool: { id, name: row.name },
           actorId: user.id,
           type: 'pool_created',
-          data: { mode: row.mode, bought, goalCents: row.goal_cents },
+          data: { mode: row.mode, goalCents: row.goal_cents },
         },
         now,
       );
@@ -400,7 +484,6 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
           byId: user.id,
           collectorId: collector.id,
           mode: row.mode,
-          bought,
           goalCents: row.goal_cents,
           eachCents: row.mode === 'even' ? evenShare(poolState(state, id)) : null,
           payBy: row.pay_by,
@@ -418,7 +501,6 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     const now = s.now();
     const p = { ...before };
     const changes: TripChange[] = [];
-    let finalChange: { from: number; to: number } | null = null;
     let oldReceipt: string | null = null;
 
     if (input.name !== undefined && input.name !== p.name) {
@@ -432,20 +514,14 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       );
     }
     if (input.goalCents !== undefined && input.goalCents !== p.goal_cents) {
-      if (startedBought(p)) {
-        // An "already bought" pool's goal is what was paid: changing it changes the shares.
-        finalChange = { from: p.final_cents ?? p.goal_cents, to: input.goalCents };
-        p.final_cents = input.goalCents;
-      } else {
-        changes.push({ field: 'Goal', from: amount(p.goal_cents), to: amount(input.goalCents) });
-      }
+      changes.push({ field: 'Goal', from: amount(p.goal_cents), to: amount(input.goalCents) });
       p.goal_cents = input.goalCents;
     }
     if (input.payBy !== undefined && input.payBy !== p.pay_by) {
       changes.push({ field: 'Pay by', from: dateText(p.pay_by), to: dateText(input.payBy) });
       p.pay_by = input.payBy;
     }
-    const buyOn = p.mode === 'even' || startedBought(p) ? null : input.buyOn;
+    const buyOn = p.mode === 'even' ? null : input.buyOn;
     if (buyOn !== undefined && buyOn !== p.buy_on) {
       changes.push({ field: 'Buys on', from: dateText(p.buy_on), to: dateText(buyOn) });
       p.buy_on = buyOn;
@@ -471,20 +547,18 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       oldReceipt = p.receipt_file_id;
       p.receipt_file_id = null;
     }
-    if (!changes.length && !finalChange) return detail(s, user, p.id);
+    if (!changes.length) return detail(s, user, p.id);
 
-    const beforeState = finalChange ? loadMoney(s.db, trip, now) : null;
     tx(s.db, () => {
       s.db
         .prepare(
-          `UPDATE pools SET name = ?, goal_cents = ?, final_cents = ?, pay_by = ?, buy_on = ?,
+          `UPDATE pools SET name = ?, goal_cents = ?, pay_by = ?, buy_on = ?,
              notes = ?, link = ?, items = ?, receipt_file_id = ?, updated_at = ?
            WHERE id = ?`,
         )
         .run(
           p.name,
           p.goal_cents,
-          p.final_cents,
           p.pay_by,
           p.buy_on,
           p.notes,
@@ -494,35 +568,19 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
           now,
           p.id,
         );
-      const ref = { id: p.id, name: p.name };
-      if (changes.length) {
-        logEvent(
-          s.db,
-          { tripId: trip.id, pool: ref, actorId: user.id, type: 'pool_edited', data: { changes } },
-          now,
-        );
-      }
-      if (finalChange) {
-        logEvent(
-          s.db,
-          {
-            tripId: trip.id,
-            pool: ref,
-            actorId: user.id,
-            type: 'final_changed',
-            data: finalChange,
-          },
-          now,
-        );
-      }
+      logEvent(
+        s.db,
+        {
+          tripId: trip.id,
+          pool: { id: p.id, name: p.name },
+          actorId: user.id,
+          type: 'pool_edited',
+          data: { changes },
+        },
+        now,
+      );
       if (oldReceipt) s.files.remove(oldReceipt);
     });
-    if (finalChange && beforeState) {
-      const after = poolState(loadMoney(s.db, trip, now), p.id);
-      tellShares(s, after.row, user, finalChange.to, false, poolState(beforeState, p.id).byUser, [
-        ...after.math.people,
-      ]);
-    }
     changed(trip);
     return detail(s, user, p.id);
   });
@@ -689,32 +747,45 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
       const state = loadMoney(s.db, trip, now);
       const ps = poolState(state, pool.id);
       checkJoin(state, ps, user, 'optin');
-      if (ps.members.has(user.id) === input.in) return false;
-      if (input.in) {
-        s.db
-          .prepare(
-            `INSERT INTO pool_members (pool_id, user_id, pledge_cents, created_at, updated_at)
-             VALUES (?, ?, NULL, ?, ?)`,
-          )
-          .run(pool.id, user.id, now, now);
-      } else {
-        s.db
-          .prepare('DELETE FROM pool_members WHERE pool_id = ? AND user_id = ?')
-          .run(pool.id, user.id);
-      }
-      logEvent(
-        s.db,
-        {
-          tripId: trip.id,
-          pool: { id: pool.id, name: pool.name },
-          actorId: user.id,
-          type: input.in ? 'opted_in' : 'opted_out',
-        },
-        now,
-      );
-      return true;
+      return setMember(s, trip, ps, user, user, input, now);
     });
     if (done) changed(trip);
+    return detail(s, user, pool.id);
+  });
+
+  // ---- Admin tools ----
+
+  /**
+   * Admins set anyone's pledge or opt-in amount (or take them out), even once the pool is bought:
+   * someone who uses more or less pays more or less. The person is told, unless it was their own.
+   */
+  app.put('/api/pools/:id/members/:userId', async (req): Promise<{ pool: PoolDetail }> => {
+    const { user } = requireAdmin(req);
+    const { pool, trip } = seePool(s, user, params(req).id!);
+    const input = parse(memberSchema, req.body);
+    const now = s.now();
+    const done = tx(s.db, () => {
+      const state = loadMoney(s.db, trip, now);
+      const ps = poolState(state, pool.id);
+      if (ps.row.mode === 'even') {
+        throw conflict('Even splits are shared by everyone going: there’s no amount to set.');
+      }
+      const person = state.users.get(params(req).userId!);
+      if (!person) throw notFound('We couldn’t find that person.');
+      if (input.in && !state.going.includes(person.id)) {
+        throw conflict(`${person.nickname} isn’t going on this trip.`);
+      }
+      const before = ps.byUser.get(person.id)?.shareCents ?? 0;
+      if (!setMember(s, trip, ps, user, person, input, now)) return null;
+      return { person, before };
+    });
+    if (done) {
+      if (done.person.id !== user.id) {
+        const after = poolState(loadMoney(s.db, trip, now), pool.id).byUser.get(done.person.id);
+        tellMemberSet(s, pool, user, done.person, input.in, after?.shareCents ?? 0);
+      }
+      changed(trip);
+    }
     return detail(s, user, pool.id);
   });
 
@@ -742,14 +813,12 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     tx(s.db, () => {
       const ref = { id: pool.id, name: pool.name };
       if (firstTime) {
-        // Always later than the creation time, so it's never taken for an "already bought" pool.
-        const at = Math.max(now, pool.created_at + 1);
         s.db
           .prepare(
             `UPDATE pools SET status = 'bought', final_cents = ?, bought_at = ?, bought_by = ?,
                updated_at = ? WHERE id = ?`,
           )
-          .run(finalCents, at, user.id, now, pool.id);
+          .run(finalCents, now, user.id, now, pool.id);
         logEvent(
           s.db,
           {
@@ -762,10 +831,9 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
           now,
         );
       } else {
-        // An "already bought" pool's goal is what was paid, so it follows the final cost.
         s.db
-          .prepare('UPDATE pools SET final_cents = ?, goal_cents = ?, updated_at = ? WHERE id = ?')
-          .run(finalCents, startedBought(pool) ? finalCents : pool.goal_cents, now, pool.id);
+          .prepare('UPDATE pools SET final_cents = ?, updated_at = ? WHERE id = ?')
+          .run(finalCents, now, pool.id);
         logEvent(
           s.db,
           {
@@ -844,7 +912,7 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
   /**
    * Only the collector forgives: all of what someone has left to pay, or part of it. A payment
    * the collector said didn't arrive counts as not sent here (decision D4), so it can be forgiven;
-   * one still waiting for Got it can't.
+   * one still waiting to be confirmed can't.
    */
   app.post('/api/pools/:id/forgive', async (req): Promise<{ pool: PoolDetail }> => {
     const { user } = requireAuth(req);
@@ -962,47 +1030,25 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
             s.db
               .prepare('UPDATE pools SET receipt_file_id = ?, updated_at = ? WHERE id = ?')
               .run(fileId, now, pool.id);
-            // The New pool form sends an expense's receipt right after adding it: then the
-            // "added a $… expense" entry says "receipt attached" instead of a separate edit, as
-            // long as nothing else has happened to the pool since.
-            const withNewExpense =
-              !pool.receipt_file_id &&
-              startedBought(pool) &&
-              pool.created_by === user.id &&
-              now - pool.created_at < WITH_NEW_EXPENSE_MS &&
-              !s.db
-                .prepare(
-                  "SELECT 1 FROM money_events WHERE pool_id = ? AND type != 'pool_created' LIMIT 1",
-                )
-                .get(pool.id);
-            if (withNewExpense) {
-              s.db
-                .prepare(
-                  `UPDATE money_events SET data = json_set(data, '$.receipt', json('true'))
-                   WHERE pool_id = ? AND type = 'pool_created'`,
-                )
-                .run(pool.id);
-            } else {
-              logEvent(
-                s.db,
-                {
-                  tripId: trip.id,
-                  pool: { id: pool.id, name: pool.name },
-                  actorId: user.id,
-                  type: 'pool_edited',
-                  data: {
-                    changes: [
-                      {
-                        field: 'Receipt',
-                        from: pool.receipt_file_id ? 'photo' : 'none',
-                        to: 'new photo',
-                      },
-                    ],
-                  },
+            logEvent(
+              s.db,
+              {
+                tripId: trip.id,
+                pool: { id: pool.id, name: pool.name },
+                actorId: user.id,
+                type: 'pool_edited',
+                data: {
+                  changes: [
+                    {
+                      field: 'Receipt',
+                      from: pool.receipt_file_id ? 'photo' : 'none',
+                      to: 'new photo',
+                    },
+                  ],
                 },
-                now,
-              );
-            }
+              },
+              now,
+            );
             if (pool.receipt_file_id) s.files.remove(pool.receipt_file_id);
           });
         } catch (err) {

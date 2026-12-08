@@ -9,6 +9,7 @@ import {
   payLinks,
   poolMath,
   splitEven,
+  splitOptIn,
   splitProportional,
   toPay,
   toRefund,
@@ -55,6 +56,17 @@ describe('amounts', () => {
     const p = splitProportional(1000, [300, 300, 300]);
     expect(p).toEqual([334, 333, 333]);
     expect(splitProportional(23600, [2500, 3000, 1500]).reduce((a, b) => a + b, 0)).toBe(23600);
+  });
+
+  it('splits opt-ins: amounts set are paid, the rest goes evenly to the others', () => {
+    expect(splitOptIn(10_000, [null, 2000, null])).toEqual([4000, 2000, 4000]);
+    expect(splitOptIn(10_001, [null, 2000, null])).toEqual([4001, 2000, 4000]);
+    expect(splitOptIn(10_000, [null, null, null])).toEqual([3334, 3333, 3333]);
+    // Nobody to take the rest, or more set than it costs: the amounts set scale to fit.
+    expect(splitOptIn(9000, [2000, 4000])).toEqual([3000, 6000]);
+    expect(splitOptIn(3000, [null, 2000, 4000])).toEqual([0, 1000, 2000]);
+    expect(splitOptIn(5000, [null, 5000])).toEqual([0, 5000]);
+    expect(splitOptIn(5000, [])).toEqual([]);
   });
 });
 
@@ -300,7 +312,7 @@ describe('words and checks', () => {
     ).toBe('Chef confirmed Rattler’s $20');
   });
 
-  it('tells taking back “Didn’t get it”, pool deletions and receipts apart', () => {
+  it('tells taking back “Not received”, pool deletions and receipts apart', () => {
     const actor = {
       id: 'm',
       nickname: 'Big Mike',
@@ -313,10 +325,10 @@ describe('words and checks', () => {
     const text = (type: MoneyEventType, data: Record<string, unknown>) =>
       moneyEventText({ type, actor, data });
     expect(text('resent', { cents: 2500, payer: 'Rattler', undo: true })).toBe(
-      'Big Mike took back “Didn’t get it” on Rattler’s $25',
+      'Big Mike took back “Not received” on Rattler’s $25',
     );
     expect(text('resent', { cents: 2500, payer: 'Rattler', undo: true, kind: 'refund' })).toBe(
-      'Big Mike took back “Didn’t get it” on Rattler’s $25 refund',
+      'Big Mike took back “Not received” on Rattler’s $25 refund',
     );
     expect(text('resent', { cents: 2500, payer: 'Rattler' })).toBe(
       'Big Mike says the $25 was sent',
@@ -328,19 +340,19 @@ describe('words and checks', () => {
       text('cancelled', { cents: 2500, payer: 'Chef', kind: 'refund', reason: 'pool_deleted' }),
     ).toBe('Chef’s $25 refund was cancelled when Big Mike deleted the pool');
     expect(text('cancelled', { cents: 2500 })).toBe('Big Mike cancelled a $25 payment');
-    // A "Didn't get it" its payer can't answer anymore.
+    // A "Not received" its payer can't answer anymore.
     expect(text('cancelled', { cents: 3000, payer: 'Theo', reason: 'no_access' })).toBe(
       'Theo’s $30 payment was cancelled · Theo can’t see this trip anymore',
     );
     expect(
       text('cancelled', { cents: 1200, payer: 'Chef', kind: 'refund', reason: 'no_access' }),
     ).toBe('Chef’s $12 refund was cancelled · Chef can’t see this trip anymore');
-    // A count without a Got it, undone by the person paid once they're back.
+    // A count without being confirmed, undone by the person paid once they're back.
     expect(
       text('unconfirmed', { cents: 1200, payer: 'Chef', kind: 'refund', reason: 'no_access' }),
-    ).toBe('Big Mike undid Chef’s $12 refund that counted without a Got it');
+    ).toBe('Big Mike undid Chef’s $12 refund that counted without being confirmed');
     expect(text('unconfirmed', { cents: 1200, payer: 'Chef' })).toBe(
-      'Big Mike undid Got it on Chef’s $12',
+      'Big Mike undid Received on Chef’s $12',
     );
     expect(text('pool_created', { bought: true, goalCents: 18640, receipt: true })).toBe(
       'Big Mike added a $186.40 expense · receipt attached',
@@ -350,7 +362,7 @@ describe('words and checks', () => {
     );
   });
 
-  it('says when a refund counted without a Got it, and why', () => {
+  it('says when a refund counted without being confirmed, and why', () => {
     const actor = {
       id: 'm',
       nickname: 'Big Mike',
@@ -370,7 +382,7 @@ describe('words and checks', () => {
     expect(
       moneyEventText({ type: 'confirmed', actor, data: { ...refund, reason: 'no_access' } }),
     ).toBe(
-      'Big Mike’s $30 refund to Jess counts without a Got it · Jess can’t see this trip anymore',
+      'Big Mike’s $30 refund to Jess counts without being confirmed · Jess can’t see this trip anymore',
     );
     // Tapped by the person it went to, it reads as usual.
     expect(

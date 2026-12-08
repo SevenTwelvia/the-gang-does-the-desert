@@ -60,13 +60,13 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
   const waiting = m.me.toConfirm.filter((p) => p.status === 'waiting');
   const owedTotal = m.me.owedCents + m.me.toConfirm.reduce((a, p) => a + p.cents, 0);
   const owePeople = new Set(owe.map((d) => d.person.id)).size;
-  // Payments nobody can tap Got it on (the person paid can't open the trip anymore) and ones the
+  // Payments nobody can confirm (the person paid can't open the trip anymore) and ones the
   // person paid said didn't arrive are the viewer's to answer, at the top; the rest wait.
   const stuck = m.me.sent.filter(stuckPay);
   const sentWaiting = m.me.sent.filter((p) => p.status === 'waiting' && !stuckPay(p));
   const sentAsk = m.me.sent.filter((p) => p.status === 'disputed' || stuckPay(p));
   const forMe = paidForMe(m.pools, m.me.sent, m.me.forMe, me.id);
-  // Paid for the viewer, but nobody can tap Got it on it: its payer's to cancel.
+  // Paid for the viewer, but nobody can confirm it: its payer's to cancel.
   const forMeStuck = stuckForMe(m.me.forMe);
   const square =
     !owe.length &&
@@ -137,7 +137,7 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
               {owePeople
                 ? `to ${people(owePeople)}`
                 : sentWaiting.length + forMe.length
-                  ? `${sentWaiting.length + forMe.length} waiting for Got it`
+                  ? `${sentWaiting.length + forMe.length} waiting to be confirmed`
                   : stuck.length
                     ? cantConfirm(stuck.length)
                     : forMeStuck.length
@@ -207,7 +207,7 @@ function MoneyScreen({ tripParam }: { tripParam: string | undefined }) {
       ) : null}
 
       {sentWaiting.length || forMe.length || forMeStuck.length ? (
-        <Panel title="Your payments" aside="Waiting for Got it">
+        <Panel title="Your payments" aside="Waiting to be confirmed">
           <SentList payments={sentWaiting} timeZone={m.trip.timeZone} onDone={backToSummary} />
           <PaidForYou items={forMe} stuck={forMeStuck} />
         </Panel>
