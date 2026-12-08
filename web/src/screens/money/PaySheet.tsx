@@ -25,7 +25,7 @@ import { Stepper, amountText, linesText, money } from './parts';
 export interface PayTarget {
   kind: PaymentKind;
   tripId: string;
-  /** Who gets the money and taps Got it. */
+  /** Who gets the money and taps Received. */
   to: PersonLite;
   /** Their payment apps. */
   handles: PayHandles;
@@ -217,7 +217,7 @@ function PayFlow({
   });
 
   if (pay.isSuccess) {
-    // A refund to someone who can't see the trip anymore counts at once: nobody could tap Got it.
+    // A refund to someone who can't see the trip anymore counts at once: nobody could confirm.
     const counts = pay.data.payment.status === 'confirmed';
     return (
       <>
@@ -226,14 +226,15 @@ function PayFlow({
             <CircleCheck size={32} aria-hidden="true" />
           </span>
           <p className="title">
-            Marked as {refund ? 'sent' : 'paid'} · {counts ? 'it counts now' : 'waiting for Got it'}
+            Marked as {refund ? 'sent' : 'paid'} ·{' '}
+            {counts ? 'it counts now' : 'waiting to be confirmed'}
           </p>
           <p className="callout muted">
             {money(cents)} to {to}
             {forPerson ? ` for ${forPerson.nickname}` : ''}.{' '}
             {counts
-              ? `${to} can’t see this trip anymore, so there’s no Got it to wait for.`
-              : `It counts once ${to} taps Got it.`}
+              ? `${to} can’t see this trip anymore, so there’s nothing to confirm.`
+              : `It counts once ${to} taps Received.`}
           </p>
         </div>
         <Button onClick={onDone}>Done</Button>
@@ -376,7 +377,7 @@ function PayFlow({
         The app never moves money — it opens your payment app.{' '}
         {refund && target.countsWhenSent
           ? `${to} can’t see this trip anymore, so it counts as soon as you tap I sent.`
-          : `It counts once ${to} taps Got it.`}
+          : `It counts once ${to} taps Received.`}
       </p>
 
       <Button

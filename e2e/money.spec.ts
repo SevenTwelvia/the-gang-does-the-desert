@@ -17,8 +17,8 @@ import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from 
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
 // Pools and payments on one install, ten days before the trip: a member starts a pledge pool, an
-// expense with its receipt, an opt-in split, paying (the pay sheet, in parts, for someone else),
-// Got it, Didn't get it and Undo, and what a guest can and can't reach.
+// even split marked bought with its receipt, an opt-in split, paying (the pay sheet, in parts, for someone else),
+// Received, Not received and Undo, and what a guest can and can't reach.
 test.describe.configure({ mode: 'serial' });
 
 let app: TestApp;
@@ -203,42 +203,49 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   await expect(changes).toContainText('Sandy withdrew a $45 pledge');
 });
 
-test('an expense that’s already bought, split evenly, with its receipt', async () => {
+test('an even split, marked bought, with its receipt', async () => {
   const { page } = owner;
   await page.goto('/money/new');
-  // The kinds are cards: tap one.
-  await page.getByText('Already bought', { exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'Already bought' })).toBeChecked();
+  // The kinds are cards: tap one. "Already bought" is gone.
+  await expect(page.getByRole('radio', { name: 'Already bought' })).toHaveCount(0);
+  await page.getByText('Even split', { exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Even split' })).toBeChecked();
   await page.getByLabel('Name', { exact: true }).fill('Camp kitchen run');
-  await page.getByLabel('What you paid', { exact: true }).fill('186.35');
-  const back = page.getByRole('group', { name: 'Who pays you back' });
-  await expect(back.getByRole('radio', { name: 'Everyone going' })).toBeChecked();
-  await expect(page.getByText('Even split among the 4 people going')).toBeVisible();
-  // A big photo of the receipt: the phone makes it 2,000 pixels wide before it's sent.
-  const photo = await pngBytes(page, { width: 3000, height: 1500 });
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Attach receipt photo' }).click();
-  await (await chooser).setFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: photo });
-  await expect(page.getByRole('img', { name: 'Receipt photo' })).toBeVisible();
+  await page.getByLabel('Total to split', { exact: true }).fill('186.35');
+  await expect(page.getByText('Split evenly among the 4 people going')).toBeVisible();
   await page.getByRole('button', { name: 'Create pool' }).click();
 
   await expect(page).toHaveURL(/\/money\/pools\/[^/]+$/);
   kitchenId = new URL(page.url()).pathname.split('/').at(-1)!;
   await expect(page.getByRole('heading', { name: 'Camp kitchen run', level: 1 })).toBeVisible();
-  const summary = page.getByRole('region', { name: 'Expense summary' });
-  await expect(summary).toContainText('Already bought');
+  const summary = page.getByRole('region', { name: 'Pool summary' });
   await expect(summary).toContainText('Even split');
   await expect(summary).toContainText('$186.35');
-  await expect(summary).toContainText('You bought it');
   // Exact to the cent: the first three to answer going pay the extra cents.
   await expect(summary).toContainText('$46.58 each, split 4 ways · 3 pay $46.59 so it adds up');
-  await expect(summary).toContainText('0 of 3 paid back');
+  await expect(summary).toContainText('0 of 3 paid');
 
-  // The receipt opens, 2,000 pixels wide.
-  await summary.getByRole('button', { name: 'Receipt photo. Tap to zoom' }).click();
-  const zoom = page.getByRole('dialog', { name: 'Receipt' });
-  const receipt = zoom.getByRole('img', { name: 'Receipt for Camp kitchen run, $186.35' });
-  await expect.poll(() => imageSize(receipt)).toBe('2000x1000');
+  // Dusty already bought it: Mark as bought, for what it cost.
+  await page.getByRole('button', { name: /Collector tools/ }).click();
+  await page.getByRole('button', { name: /Mark as bought/ }).click();
+  const bought = page.getByRole('dialog', { name: 'Mark as bought' });
+  await expect(bought.getByLabel('Final cost')).toHaveValue('186.35');
+  await bought.getByRole('button', { name: 'Mark as bought' }).click();
+  await expect(bought).toBeHidden();
+  await expect(summary).toContainText('$186.35 final cost');
+
+  // A big photo of the receipt, from Edit pool: the phone makes it 2,000 pixels wide first.
+  await page.goto(`/money/pools/${kitchenId}/edit`);
+  const photo = await pngBytes(page, { width: 3000, height: 1500 });
+  await page.getByRole('button', { name: /More details/ }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Attach receipt photo' }).click();
+  await (await chooser).setFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: photo });
+  await expect(page.getByRole('img', { name: 'The receipt' })).toBeVisible();
+  await page.goto(`/money/pools/${kitchenId}`);
+  await page.getByRole('button', { name: /^Receipt/ }).click();
+  const zoom = page.getByRole('dialog', { name: 'Camp kitchen run' });
+  await expect.poll(() => imageSize(zoom.getByRole('img'))).toBe('2000x1000');
   await zoom.getByRole('button', { name: 'Close' }).click();
   await expect(zoom).toBeHidden();
 
@@ -263,9 +270,11 @@ test('an expense that’s already bought, split evenly, with its receipt', async
 
   // The guest opens the receipt too.
   await jess.page.goto(`/money/pools/${kitchenId}`);
-  await jess.page.getByRole('button', { name: 'Receipt photo. Tap to zoom' }).click();
+  await jess.page.getByRole('button', { name: /^Receipt/ }).click();
   await expect
-    .poll(() => imageSize(jess.page.getByRole('dialog', { name: 'Receipt' }).getByRole('img')))
+    .poll(() =>
+      imageSize(jess.page.getByRole('dialog', { name: 'Camp kitchen run' }).getByRole('img')),
+    )
     .toBe('2000x1000');
 });
 
@@ -306,7 +315,7 @@ test('an opt-in split: I’m in and Opt out change everyone’s share', async ()
   const o = owner.page;
   await o.goto(`/money/pools/${canopyId}`);
   const his = o.getByRole('region', { name: 'Your share' });
-  await expect(his).toContainText('People pay you and you tap Got it.');
+  await expect(his).toContainText('People pay you and you tap Received.');
   await expect(his).toContainText(
     'Tap I’m in if you share it too (now $30.00 each, split 2 ways).',
   );
@@ -335,7 +344,7 @@ test('an opt-in split: I’m in and Opt out change everyone’s share', async ()
   await expect(sandyShare).toContainText('You’re in · $60.00');
 });
 
-test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Undo', async () => {
+test('paying: the pay sheet, in full or in parts, Received, Not received and Undo', async () => {
   const { page } = mari;
   await mari.context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/money');
@@ -391,64 +400,64 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
     /amount=50\.00/,
   );
   await sheet.getByRole('button', { name: 'I paid $50.00' }).click();
-  await expect(sheet.getByRole('status')).toContainText('Marked as paid · waiting for Got it');
-  await expect(sheet).toContainText('$50.00 to Dusty. It counts once Dusty taps Got it.');
+  await expect(sheet.getByRole('status')).toContainText('Marked as paid · waiting to be confirmed');
+  await expect(sheet).toContainText('$50.00 to Dusty. It counts once Dusty taps Received.');
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
   await expect(summary).toContainText('$36.59');
   const yours = page.getByRole('region', { name: 'Your payments' });
   await expect(yours).toContainText('You paid Dusty $50.00');
-  await expect(yours).toContainText('Firewood + Camp kitchen run · waiting for Dusty’s Got it');
+  await expect(yours).toContainText('Firewood + Camp kitchen run · waiting for Dusty to confirm');
 
-  // Dusty sees it under To confirm, taps Got it, undoes it and taps it again.
+  // Dusty sees it under To confirm, taps Received, undoes it and taps it again.
   const dusty = owner.page;
   await dusty.goto('/money');
   await expect(moneyTab(dusty)).toHaveAccessibleName('Money, 1 to do');
   const confirm = dusty.getByRole('region', { name: 'To confirm' });
   await expect(confirm).toContainText('Firewood + Camp kitchen run · says paid');
-  await confirm.getByRole('button', { name: 'Got it: Marisol paid you $50.00' }).click();
+  await confirm.getByRole('button', { name: 'Received: Marisol paid you $50.00' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await expect(moneyTab(dusty)).toHaveAccessibleName('Money');
-  await confirm.getByRole('button', { name: 'Undo Got it on Marisol’s $50.00' }).click();
+  await confirm.getByRole('button', { name: 'Undo Received on Marisol’s $50.00' }).click();
   await expect(moneyTab(dusty)).toHaveAccessibleName('Money, 1 to do');
-  await confirm.getByRole('button', { name: 'Got it: Marisol paid you $50.00' }).click();
+  await confirm.getByRole('button', { name: 'Received: Marisol paid you $50.00' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await expect(moneyTab(dusty)).toHaveAccessibleName('Money');
 
   // Once he has left the screen, the change history keeps his Undo, for the whole payment. One
   // pool's history lists only its own $40.00 part, so it says the Undo covers the whole $50.00.
-  const undoGotIt = dusty.getByRole('button', { name: 'Undo Got it on Marisol’s $50.00' });
+  const undoGotIt = dusty.getByRole('button', { name: 'Undo Received on Marisol’s $50.00' });
   const wholePaymentText =
-    'The whole $50.00 payment goes back to waiting for your Got it, on every pool it covers.';
+    'The whole $50.00 payment goes back to waiting for you to confirm, on every pool it covers.';
   const wholePayment = dusty.getByText(wholePaymentText);
   await dusty.goto(`/money/pools/${firewoodId}`);
   await pick(dusty, 'Pool details', 'History');
   const recent = dusty.getByRole('list', { name: 'Recent changes' });
   await expect(recent).toContainText('Dusty confirmed Marisol’s $40');
-  await expect(recent.getByRole('button', { name: /^Undo Got it/ })).toHaveCount(1);
+  await expect(recent.getByRole('button', { name: /^Undo Received/ })).toHaveCount(1);
   await expect(
-    recent.getByRole('button', { name: 'Undo Got it on Marisol’s $50.00' }),
+    recent.getByRole('button', { name: 'Undo Received on Marisol’s $50.00' }),
   ).toBeVisible();
   await expect(recent.getByText(wholePaymentText)).toBeVisible();
   await dusty.getByRole('link', { name: 'See all changes' }).click();
   await expect(dusty).toHaveURL(`/money/history?pool=${firewoodId}`);
   await expect(dusty.getByText('Firewood · visible to everyone')).toBeVisible();
-  await expect(dusty.getByRole('button', { name: /^Undo Got it/ })).toHaveCount(1);
+  await expect(dusty.getByRole('button', { name: /^Undo Received/ })).toHaveCount(1);
   await expect(undoGotIt).toBeVisible();
   await expect(wholePayment).toBeVisible();
   await dusty.goto('/money/history');
   await expect(undoGotIt).toHaveCount(1);
   await expect(wholePayment).toBeVisible();
   await undoGotIt.click();
-  await expect(dusty.getByRole('status').filter({ hasText: 'Got it undone' })).toHaveCount(1);
+  await expect(dusty.getByRole('status').filter({ hasText: 'Received undone' })).toHaveCount(1);
   await expect(undoGotIt).toHaveCount(0);
   await expect(moneyTab(dusty)).toHaveAccessibleName('Money, 1 to do');
   // It waits for his answer again.
   await dusty.goto('/money');
   await expect(
-    confirm.getByRole('button', { name: 'Didn’t get it: ask Marisol to check the $50.00 payment' }),
+    confirm.getByRole('button', { name: 'Not received: ask Marisol to check the $50.00 payment' }),
   ).toBeVisible();
-  await confirm.getByRole('button', { name: 'Got it: Marisol paid you $50.00' }).click();
+  await confirm.getByRole('button', { name: 'Received: Marisol paid you $50.00' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await expect(moneyTab(dusty)).toHaveAccessibleName('Money');
 
@@ -466,10 +475,10 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
   await share.getByRole('button', { name: 'Pay Dusty $36.59', exact: true }).click();
   await sheet.getByRole('button', { name: 'I paid $36.59' }).click();
   await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(share).toContainText('$36.59 waiting for Dusty’s Got it');
+  await expect(share).toContainText('$36.59 waiting for Dusty to confirm');
   await dusty.goto('/money');
   await confirm
-    .getByRole('button', { name: 'Didn’t get it: ask Marisol to check the $36.59 payment' })
+    .getByRole('button', { name: 'Not received: ask Marisol to check the $36.59 payment' })
     .click();
   await expect(confirm.getByRole('status')).toContainText(
     'Asked Marisol to check · only the two of you see this',
@@ -484,8 +493,8 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
   await expect(
     page.getByText('Dusty didn’t get Marisol’s $36.59 · asked them to check'),
   ).toBeVisible();
-  // Only the person paid can undo a Got it.
-  await expect(page.getByRole('button', { name: /^Undo Got it/ })).toHaveCount(0);
+  // Only the person paid can undo a confirmation.
+  await expect(page.getByRole('button', { name: /^Undo Received/ })).toHaveCount(0);
 
   // Sandy doesn't see it: to everyone else the payment is still waiting.
   const s = sandy.page;
@@ -506,13 +515,13 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
     s.getByRole('region', { name: 'Who has paid' }).getByRole('listitem').filter({
       hasText: 'Marisol',
     }),
-  ).toContainText('Waiting for Got it');
+  ).toContainText('Waiting to be confirmed');
 
-  // Her share on the expense's page says so too (not "waiting for Dusty's Got it"), and she can
-  // answer it there. "I did send it": it waits for Got it again, and Dusty confirms it.
+  // Her share on the expense's page says so too (not "waiting for Dusty to confirm"), and she can
+  // answer it there. "I did send it": it waits to be confirmed again, and Dusty confirms it.
   await page.goto(`/money/pools/${kitchenId}`);
   await expect(share).toContainText('$46.59 · Dusty didn’t get your payment');
-  await expect(share).not.toContainText('waiting for Dusty’s Got it');
+  await expect(share).not.toContainText('waiting for Dusty to confirm');
   const askedHere = share.getByText('Dusty didn’t get your $36.59');
   await expect(askedHere).toBeVisible();
   await expect(share).toContainText('Only the two of you see this.');
@@ -521,7 +530,7 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
   ).toBeVisible();
   await share.getByRole('button', { name: 'I did send it' }).click();
   await expect(askedHere).toBeHidden();
-  await expect(share).toContainText('$46.59 · $36.59 waiting for Dusty’s Got it');
+  await expect(share).toContainText('$46.59 · $36.59 waiting for Dusty to confirm');
   await page.goto('/money');
   await expect(page.getByRole('region', { name: 'Your payments' })).toContainText(
     'You paid Dusty $36.59',
@@ -529,7 +538,7 @@ test('paying: the pay sheet, in full or in parts, Got it, Didn’t get it and Un
   await expect(asked).toBeHidden();
   await expect(page.getByRole('button', { name: 'I did send it' })).toHaveCount(0);
   await dusty.goto('/money');
-  await confirm.getByRole('button', { name: 'Got it: Marisol paid you $36.59' }).click();
+  await confirm.getByRole('button', { name: 'Received: Marisol paid you $36.59' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
 
   // Marisol's all paid up.
@@ -588,11 +597,11 @@ test('paying for someone else', async () => {
   );
   expect(notifications.map((n) => n.type)).toContain('money_paid_for_you');
 
-  // Dusty taps Got it, and Jess's share is paid.
+  // Dusty taps Received, and Jess's share is paid.
   await owner.page.goto('/money');
   const confirm = owner.page.getByRole('region', { name: 'To confirm' });
   await expect(confirm).toContainText('Camp kitchen run · for Jess · says paid');
-  await confirm.getByRole('button', { name: 'Got it: Sandy paid you $46.58' }).click();
+  await confirm.getByRole('button', { name: 'Received: Sandy paid you $46.58' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await j.goto(`/money/pools/${kitchenId}`);
   await expect(j.getByRole('region', { name: 'Your share' })).toContainText(
@@ -623,7 +632,7 @@ test('a guest sees this trip’s money, pledges and pays, but starts no pools an
   await sheet.getByRole('button', { name: 'I paid $50.00' }).click();
   await expect(sheet.getByRole('status')).toContainText('Marked as paid');
   await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(pledge).toContainText('$50.00 waiting for Dusty’s Got it');
+  await expect(pledge).toContainText('$50.00 waiting for Dusty to confirm');
   await pick(page, 'Pool details', 'Comments (0)');
   await page.getByLabel('Add a comment').fill('Sent mine on Venmo. Mesquite please!');
   await page.getByRole('button', { name: 'Send comment' }).click();
@@ -681,7 +690,7 @@ test('a guest sees this trip’s money, pledges and pays, but starts no pools an
 });
 
 test('the Money tab and the sidebar count what there is to do', async () => {
-  // Jess's $50 waits for Dusty's Got it; Sandy still owes Dusty; Jess owes nobody.
+  // Jess's $50 waits for Dusty's confirmation; Sandy still owes Dusty; Jess owes nobody.
   await owner.page.goto('/');
   await expect(moneyTab(owner.page)).toHaveAccessibleName('Money, 1 to do');
   await sandy.page.goto('/');
@@ -700,7 +709,7 @@ test('the Money tab and the sidebar count what there is to do', async () => {
   await expect(desk.page.getByRole('complementary', { name: 'App' })).toContainText('Money');
   await desk.page
     .getByRole('region', { name: 'To confirm' })
-    .getByRole('button', { name: 'Got it: Jess paid you $50.00' })
+    .getByRole('button', { name: 'Received: Jess paid you $50.00' })
     .click();
   await expect(link).toHaveAccessibleName('Money');
   await desk.close();

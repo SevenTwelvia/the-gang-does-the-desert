@@ -17,7 +17,7 @@ import {
 // who left the group, a paid pledge withdrawn (its refund kept, or sent and not received), the
 // collector's own pledge, taking a guest off the trip while they collect a deleted pool, a
 // collector removed from the group with a payment waiting for them, a refund that counted while
-// someone was away, a hand-off after money came in, and "Didn't get it" on a payment from someone
+// someone was away, a hand-off after money came in, and "Not received" on a payment from someone
 // who was removed.
 test.describe.configure({ mode: 'serial' });
 
@@ -76,7 +76,7 @@ test.afterEach(async ({}, testInfo) => {
 
 test('a refund to someone who left the group counts as soon as it’s sent', async () => {
   // Ray pledged $30 toward gas and paid it, then left the group before the trip: his pledge
-  // stops counting, so Dusty owes it back. Ray can't open the trip to tap Got it anymore.
+  // stops counting, so Dusty owes it back. Ray can't open the trip to tap Received anymore.
   const gasId = await newPool(owner.page, tripId, {
     name: 'Gas money',
     mode: 'pledge',
@@ -114,7 +114,7 @@ test('a refund to someone who left the group counts as soon as it’s sent', asy
   await expect(fromToDo).toContainText(
     'Ray can’t see this trip anymore, so it counts as soon as you tap I sent.',
   );
-  await expect(fromToDo).not.toContainText('It counts once Ray taps Got it.');
+  await expect(fromToDo).not.toContainText('It counts once Ray taps Received.');
   await fromToDo.getByRole('button', { name: 'Cancel' }).click();
   await expect(fromToDo).toBeHidden();
 
@@ -139,7 +139,7 @@ test('a refund to someone who left the group counts as soon as it’s sent', asy
   await expect(card).toHaveCount(0);
   await expect(sheet.getByRole('status')).toContainText('Marked as sent · it counts now');
   await expect(sheet).toContainText(
-    '$30.00 to Ray. Ray can’t see this trip anymore, so there’s no Got it to wait for.',
+    '$30.00 to Ray. Ray can’t see this trip anymore, so there’s nothing to confirm.',
   );
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
@@ -154,22 +154,22 @@ test('a refund to someone who left the group counts as soon as it’s sent', asy
   await expect(o.getByRole('region', { name: 'Your payments' })).toHaveCount(0);
   await expect(moneyTab(o)).toHaveAccessibleName('Money');
 
-  // The history says why it counted without a Got it. Nobody can take it back: the only Undo is
-  // for Dusty's own Got it on Ray's payment.
+  // The history says why it counted without being confirmed. Nobody can take it back: the only Undo is
+  // for Dusty's own Received on Ray's payment.
   await o.goto('/money/history');
   await expect(
     o.getByText(
-      'Dusty’s $30 refund to Ray counts without a Got it · Ray can’t see this trip anymore',
+      'Dusty’s $30 refund to Ray counts without being confirmed · Ray can’t see this trip anymore',
     ),
   ).toBeVisible();
-  // It's marked as counted, not as a Got it.
+  // It's marked as counted, not as a confirmation.
   const sentLine = o
     .getByRole('listitem')
     .filter({ hasText: 'Dusty says they sent Ray a $30 refund' });
   await expect(sentLine).toContainText('Counted');
-  await expect(sentLine).not.toContainText('Got it');
-  await expect(o.getByRole('button', { name: /^Undo Got it/ })).toHaveCount(1);
-  await expect(o.getByRole('button', { name: 'Undo Got it on Ray’s $30.00' })).toBeVisible();
+  await expect(sentLine).not.toContainText('Received');
+  await expect(o.getByRole('button', { name: /^Undo Received/ })).toHaveCount(1);
+  await expect(o.getByRole('button', { name: 'Undo Received on Ray’s $30.00' })).toBeVisible();
 });
 
 test('a paid pledge withdrawn: its refund can be kept from the card; the collector’s own pledge', async () => {
@@ -206,7 +206,7 @@ test('a paid pledge withdrawn: its refund can be kept from the card; the collect
   const keep = mine.getByRole('button', { name: 'Let Dusty keep your $40.00 refund' });
   await expect(keep).toBeVisible();
   await expect(mine).toContainText(
-    'Dusty sends it back, then you tap Got it. Or let them keep it.',
+    'Dusty sends it back, then you tap Received. Or let them keep it.',
   );
   // It asks first; Cancel goes back to the note, with the refund still owed.
   await keep.click();
@@ -234,7 +234,7 @@ test('a paid pledge withdrawn: its refund can be kept from the card; the collect
   await expect(o.getByText('You’re all square')).toBeVisible();
   await o.goto(`/money/pools/${firewoodId}`);
   const his = o.getByRole('region', { name: 'Your pledge' });
-  await expect(his).toContainText('People pay you and you tap Got it.');
+  await expect(his).toContainText('People pay you and you tap Received.');
   await his.getByLabel('Pledge amount').fill('20');
   await his.getByRole('button', { name: 'Pledge $20', exact: true }).click();
   await expect(his).toContainText('Your own share ($20.00) counts as paid.');
@@ -268,15 +268,15 @@ test('a refund that didn’t arrive says so on the pool, and is answered there',
   const m = mari.page;
   await m.goto(`/money/pools/${iceId}`);
   const mine = m.getByRole('region', { name: 'Your pledge' });
-  await expect(mine).toContainText('your refund is waiting for your Got it');
+  await expect(mine).toContainText('your refund is waiting for you to confirm');
   const confirm = m.getByRole('region', { name: 'To confirm' });
   await confirm
-    .getByRole('button', { name: 'Didn’t get it: ask Dusty to check the $25.00 payment' })
+    .getByRole('button', { name: 'Not received: ask Dusty to check the $25.00 payment' })
     .click();
   await expect(confirm.getByRole('status')).toContainText('Asked Dusty to check');
-  // Her card no longer says it's waiting for her Got it: she told Dusty it didn't arrive.
+  // Her card no longer says it's waiting for her confirmation: she told Dusty it didn't arrive.
   await expect(mine).toContainText('you told Dusty the refund didn’t arrive');
-  await expect(mine).not.toContainText('waiting for your Got it');
+  await expect(mine).not.toContainText('waiting for you to confirm');
   // Her row on the Pledges tab says so too, for her and for Dusty. To anyone else (Jess), it's
   // on its way.
   const herRow = (page: Page) =>
@@ -293,13 +293,13 @@ test('a refund that didn’t arrive says so on the pool, and is answered there',
   const j = jess.page;
   await j.goto(`/money/pools/${iceId}`);
   await pick(j, 'Pool details', 'Pledges (0)');
-  await expect(herRow(j)).toContainText('Refund sent · waiting for Got it');
+  await expect(herRow(j)).toContainText('Refund sent · waiting to be confirmed');
   await expect(herRow(j)).not.toContainText('didn’t arrive');
-  // It turns up after all: she takes back "Didn't get it", and taps Got it.
-  await confirm.getByRole('button', { name: 'Undo Didn’t get it on Dusty’s $25.00' }).click();
-  await expect(mine).toContainText('your refund is waiting for your Got it');
-  await expect(herRow(m)).toContainText('Refund sent · waiting for Got it');
-  await confirm.getByRole('button', { name: 'Got it: Dusty sent you a $25.00 refund' }).click();
+  // It turns up after all: she takes back "Not received", and taps Received.
+  await confirm.getByRole('button', { name: 'Undo Not received on Dusty’s $25.00' }).click();
+  await expect(mine).toContainText('your refund is waiting for you to confirm');
+  await expect(herRow(m)).toContainText('Refund sent · waiting to be confirmed');
+  await confirm.getByRole('button', { name: 'Received: Dusty sent you a $25.00 refund' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await expect(mine).not.toContainText('refund');
   await expect(mine).toContainText('Pledge any amount you like.');
@@ -368,7 +368,7 @@ test('a guest who collects a deleted pool comes off the trip once it’s handed 
 
 test('a collector who was removed: payments to them are cancelled, and debts wait for a hand-off', async () => {
   // Kai collects the water. Marisol pledged $20 and paid him, then he was removed from the group
-  // before he tapped Got it: he can't open the trip, so nobody can tap Got it on her $20.
+  // before he tapped Received: he can't open the trip, so nobody can confirm her $20.
   const kai = await joinWithInvite(cast, await createInvite(owner), { first: 'Kai', last: 'Lund' });
   const kaiId = await myId(kai.page);
   await kai.close();
@@ -403,7 +403,7 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
   await expect(row).toContainText('Cancel it, then pay whoever collects now');
   await row.click();
   await expect(l).toHaveURL(at('/money'));
-  await expect(l.getByText('Kai can’t tap Got it on your $20.00')).toBeVisible();
+  await expect(l.getByText('Kai can’t confirm your $20.00')).toBeVisible();
   await laptop.close();
 
   // The pool says why on her card, with Cancel right there and no "I did send it".
@@ -413,23 +413,23 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
     m.getByText('Kai can’t see this trip anymore, so payments wait until someone else collects.'),
   ).toBeVisible();
   const mine = m.getByRole('region', { name: 'Your pledge' });
-  await expect(mine).toContainText('$20 · Kai can’t tap Got it on your payment');
-  await expect(mine.getByText('Kai can’t tap Got it on your $20.00')).toBeVisible();
+  await expect(mine).toContainText('$20 · Kai can’t confirm your payment');
+  await expect(mine.getByText('Kai can’t confirm your $20.00')).toBeVisible();
   await expect(
     mine.getByRole('button', { name: 'Cancel your $20.00 payment to Kai' }),
   ).toBeVisible();
   await expect(mine.getByRole('button', { name: 'I did send it' })).toHaveCount(0);
 
-  // She cancels it on My to-do, where it isn't listed as waiting for anyone's Got it.
+  // She cancels it on My to-do, where it isn't listed as waiting for anyone's confirmation.
   await m.goto('/money');
   await expect(
     m.getByText(
-      /Kai can’t see this trip anymore, so nobody can tap Got it on it\. Cancel it, then pay whoever collects now\. If you sent it, ask Kai to send it back\./,
+      /Kai can’t see this trip anymore, so nobody can confirm it\. Cancel it, then pay whoever collects now\. If you sent it, ask Kai to send it back\./,
     ),
   ).toBeVisible();
   await expect(m.getByRole('region', { name: 'Your payments' })).toHaveCount(0);
   await m.getByRole('button', { name: 'Cancel your $20.00 payment to Kai' }).click();
-  await expect(m.getByText('Kai can’t tap Got it on your $20.00')).toHaveCount(0);
+  await expect(m.getByText('Kai can’t confirm your $20.00')).toHaveCount(0);
   // The banner went with its button: she's told, and focus goes to the summary, not the top.
   await expect(m.getByRole('status').filter({ hasText: 'Payment cancelled' })).toHaveCount(1);
   await expect(m.getByRole('region', { name: 'Summary' })).toBeFocused();
@@ -451,7 +451,7 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
   await o.getByRole('button', { name: /^Collector tools/ }).click();
   await o.getByRole('button', { name: /^Hand off collecting/ }).click();
   const handOff = o.getByRole('dialog', { name: 'Hand off collecting' });
-  // It says what happens to what's waiting for Kai, who can't tap Got it.
+  // It says what happens to what's waiting for Kai, who can't confirm.
   await expect(handOff).toContainText(
     'payments still waiting for Kai can’t be confirmed: whoever sent them cancels and pays the new collector',
   );
@@ -469,11 +469,11 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
   await owe.getByRole('button', { name: 'Pay Dusty $20.00' }).click();
   const sheet = m.getByRole('dialog', { name: 'Pay Dusty' });
   await sheet.getByRole('button', { name: 'I paid $20.00' }).click();
-  await expect(sheet.getByRole('status')).toContainText('Marked as paid · waiting for Got it');
+  await expect(sheet.getByRole('status')).toContainText('Marked as paid · waiting to be confirmed');
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
   await expect(m.getByRole('region', { name: 'Your payments' })).toContainText(
-    'waiting for Dusty’s Got it',
+    'waiting for Dusty to confirm',
   );
   await expect(moneyTab(m)).toHaveAccessibleName('Money');
 });
@@ -489,22 +489,22 @@ test('a refund that counted while they were away can be undone once they’re ba
   await r.goto('/money/history');
   await r.getByRole('button', { name: 'Undo: Dusty’s $30.00 refund didn’t arrive' }).click();
   await expect(
-    r.getByRole('status').filter({ hasText: 'Back to waiting for your Got it' }),
+    r.getByRole('status').filter({ hasText: 'Back to waiting for you to confirm' }),
   ).toHaveCount(1);
   await expect(
-    r.getByText('Ray undid Dusty’s $30 refund that counted without a Got it'),
+    r.getByText('Ray undid Dusty’s $30 refund that counted without being confirmed'),
   ).toBeVisible();
-  // It waits for his Got it like any refund, and he says it didn't arrive.
+  // It waits to be confirmed like any refund, and he says it didn't arrive.
   await r.goto('/money');
   const confirm = r.getByRole('region', { name: 'To confirm' });
   await confirm
-    .getByRole('button', { name: 'Didn’t get it: ask Dusty to check the $30.00 payment' })
+    .getByRole('button', { name: 'Not received: ask Dusty to check the $30.00 payment' })
     .click();
   await expect(confirm.getByRole('status')).toContainText('Asked Dusty to check');
   await ray.approvePasskeyPrompts(false);
   await ray.close();
 
-  // Ray is removed again. Dusty did send it: nobody can tap Got it now, so it counts at once.
+  // Ray is removed again. Dusty did send it: nobody can confirm now, so it counts at once.
   await callApi(o, 'POST', `/api/admin/members/${rayId}/remove`);
   await o.goto('/money');
   const asked = o.getByText('Ray didn’t get your $30.00', { exact: true });
@@ -534,7 +534,7 @@ test('after a hand-off the old collector’s debt says what they collected; a co
   const m = mari.page;
 
   // Nico collects the shade, $20 each, due in 3 days. Dusty pays Nico for Marisol, then Nico is
-  // removed before tapping Got it: her share is paid, but nobody can confirm it.
+  // removed before tapping Received: her share is paid, but nobody can confirm it.
   const shadeId = await newPool(o, tripId, {
     name: 'Shade',
     mode: 'even',
@@ -555,9 +555,9 @@ test('after a hand-off the old collector’s debt says what they collected; a co
   const yours = m.getByRole('region', { name: 'Your payments' });
   await expect(yours).toContainText('$20.00 paid for you');
   await expect(yours).toContainText(
-    'Shade · Nico can’t tap Got it on it · Dusty cancels it and pays whoever collects now',
+    'Shade · Nico can’t confirm it · Dusty cancels it and pays whoever collects now',
   );
-  await expect(yours).not.toContainText('waiting for Nico’s Got it');
+  await expect(yours).not.toContainText('waiting for Nico to confirm');
   // Nobody can pay Nico, so nothing's due to Nico under Coming up or on Home.
   await expect(m.getByText(/^Shade due/)).toHaveCount(0);
   await m.goto('/');
@@ -620,9 +620,9 @@ test('after a hand-off the old collector’s debt says what they collected; a co
   await expect(m.getByText('Dusty says they paid you $40')).toHaveCount(0);
 });
 
-test('“Didn’t get it” on a payment from someone who was removed cancels it, and focus stays put', async () => {
+test('“Not received” on a payment from someone who was removed cancels it, and focus stays put', async () => {
   // Lena pledged $25 toward a tarp and paid Dusty in two goes, then was removed from the group
-  // before he tapped Got it. She can't answer a "Didn't get it", so each is cancelled at once.
+  // before he tapped Received. She can't answer a "Not received", so each is cancelled at once.
   const lena = await joinWithInvite(cast, await createInvite(owner), {
     first: 'Lena',
     last: 'Holt',
@@ -642,7 +642,7 @@ test('“Didn’t get it” on a payment from someone who was removed cancels it
   await o.goto('/money');
   const confirm = o.getByRole('region', { name: 'To confirm' });
   await confirm
-    .getByRole('button', { name: 'Didn’t get it: ask Lena to check the $15.00 payment' })
+    .getByRole('button', { name: 'Not received: ask Lena to check the $15.00 payment' })
     .click();
   await expect(
     o.getByRole('status').filter({ hasText: 'Cancelled · Lena can’t see this trip anymore' }),
@@ -656,7 +656,7 @@ test('“Didn’t get it” on a payment from someone who was removed cancels it
   await o.goto(`/money/pools/${tarpId}`);
   const onPool = o.getByRole('region', { name: 'To confirm' });
   await onPool
-    .getByRole('button', { name: 'Didn’t get it: ask Lena to check the $10.00 payment' })
+    .getByRole('button', { name: 'Not received: ask Lena to check the $10.00 payment' })
     .click();
   await expect(
     o.getByRole('status').filter({ hasText: 'Cancelled · Lena can’t see this trip anymore' }),

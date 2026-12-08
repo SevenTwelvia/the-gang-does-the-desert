@@ -118,7 +118,6 @@ describe('money posts', () => {
       by: { id: g.id.owner },
       collector: { id: g.id.owner },
       mode: 'even',
-      bought: false,
       goalCents: 9000,
       eachCents: 3000,
       payBy: '2027-01-20',
@@ -130,17 +129,9 @@ describe('money posts', () => {
     expect((await posts()).at(-1)!.system).toMatchObject({ poolName: 'Ice', eachCents: 3333 });
 
     await newPool(owner, { name: 'Quiet one', postInChat: false });
-    await newPool(owner, { name: 'Camp kitchen run', bought: true, goalCents: 18_640 });
-    expect(await lastSentence()).toBe('Dustin added Camp kitchen run (already bought, $186.40)');
     await newPool(owner, { name: 'Tarp', mode: 'pledge', goalCents: 5000 });
     expect((await posts()).at(-1)!.system).toMatchObject({ mode: 'pledge', eachCents: null });
-    expect(await types()).toEqual([
-      'trip_created',
-      'pool_created',
-      'pool_created',
-      'pool_created',
-      'pool_created',
-    ]);
+    expect(await types()).toEqual(['trip_created', 'pool_created', 'pool_created', 'pool_created']);
   });
 
   it('posts a pool bought and a hand-off, but not pledges, opt-ins, edits or deletes', async () => {
@@ -184,7 +175,7 @@ describe('money posts', () => {
     ]);
   });
 
-  it('posts a confirmed payment once, and not "Didn’t get it", undo or forgiving', async () => {
+  it('posts a confirmed payment once, and not "Not received", undo or forgiving', async () => {
     const p = await newPool(owner);
     const count = (await posts()).length;
     const mine = await paid(mari, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
@@ -212,7 +203,7 @@ describe('money posts', () => {
     expect(await lastSentence(mari, g.id.mari)).toBe('Dustin confirmed your $30 payment');
     expect(await lastSentence(theo, g.id.theo)).toBe('Dustin confirmed Marisol’s $30 payment');
 
-    // Undo and Got it again: still the one post.
+    // Undo and Received again: still the one post.
     await ok(owner.post(`/api/payments/${mine.id}/undo`));
     await ok(owner.post(`/api/payments/${mine.id}/confirm`));
     await act(owner.post(`/api/pools/${p.id}/forgive`, { userId: g.id.theo, cents: 500 }));

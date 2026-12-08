@@ -174,7 +174,7 @@ export function splitDebts(debts: Debt[]): DebtGroup[] {
 /**
  * Another trip's row at the bottom of My to-do: "You owe $21.00 · 2 payments to confirm", "A
  * payment didn’t arrive" when one of the viewer's own payments there is waiting for their answer,
- * or "A payment can’t be confirmed" when nobody can tap Got it on one (theirs to cancel).
+ * or "A payment can’t be confirmed" when nobody can confirm one (theirs to cancel).
  */
 export function elsewhereText(
   e: Pick<ElsewhereMoney, 'oweCents' | 'owedCents' | 'toConfirm' | 'toCheck' | 'stuck'>,
@@ -191,20 +191,23 @@ export function elsewhereText(
     .replace(/^./, (c) => c.toUpperCase());
 }
 
-/** "Already bought" pools were made bought: their bought time is their creation time. */
-export const startedBought = (p: { boughtAt: number | null; createdAt: number }) =>
-  p.boughtAt !== null && p.boughtAt === p.createdAt;
-
 // ---- One pool's page ----
 
 /**
  * How a split shares out: "$13.31 each, split 14 ways · 6 pay $13.32 so it adds up", or
  * "$60.00 · 1 person so far" while only one person has a share.
  */
-export function splitText(pool: { people: { shareCents: number }[] }): string | null {
+export function splitText(pool: {
+  people: { shareCents: number; pledgeCents: number | null }[];
+}): string | null {
   const shares = pool.people.filter((p) => p.shareCents > 0).map((p) => p.shareCents);
   if (!shares.length) return null;
   const n = shares.length;
+  // An opt-in split where some set their own amount: the shares differ on purpose.
+  const own = pool.people.filter((p) => p.pledgeCents !== null).length;
+  if (own > 0) {
+    return `Split ${plural(n, 'way')} · ${own} ${own === 1 ? 'person set their' : 'people set their'} own amount`;
+  }
   if (n === 1) return `${money(shares[0]!)} · 1 person so far`;
   const low = Math.min(...shares);
   const high = Math.max(...shares);
@@ -287,7 +290,7 @@ export function heldText(
 
 /**
  * What the collector can forgive: what someone has left to pay, counting a payment the collector
- * said didn't arrive as not sent (one still waiting for Got it might yet arrive).
+ * said didn't arrive as not sent (one still waiting to be confirmed might yet arrive).
  */
 export function forgivable(
   p: Pick<PoolPerson, 'balanceCents' | 'waitingCents' | 'disputedCents'>,
@@ -297,7 +300,7 @@ export function forgivable(
 
 /**
  * Where someone stands on a pool's People tab, beside their pledge or share: "Pledged", "Paid
- * $10 · $20 to go", "Waiting for Got it", "Confirmed", "Owed a $10.00 refund", "Collects".
+ * $10 · $20 to go", "Waiting to be confirmed", "Confirmed", "Owed a $10.00 refund", "Collects".
  */
 export function personState(
   pool: Pick<PoolDetail, 'mode' | 'status' | 'boughtAt' | 'createdAt'>,
@@ -315,7 +318,7 @@ export function personState(
   >,
 ): { text: string; amount: number } {
   const amount = pool.mode === 'pledge' ? (p.pledgeCents ?? p.shareCents) : p.shareCents;
-  if (p.isCollector) return { text: startedBought(pool) ? 'Bought it' : 'Collects', amount };
+  if (p.isCollector) return { text: 'Collects', amount };
   switch (p.state) {
     case 'owes': {
       const unpaid =
@@ -330,12 +333,12 @@ export function personState(
       return { text: unpaid, amount };
     }
     case 'waiting':
-      // Only the people involved see a "Didn't get it"; for them it isn't on its way.
+      // Only the people involved see a "Not received"; for them it isn't on its way.
       return {
         text:
           p.disputedCents > 0 && forgivable(p) > 0
             ? 'Payment didn’t arrive · asked to check'
-            : 'Waiting for Got it',
+            : 'Waiting to be confirmed',
         amount,
       };
     case 'paid':
@@ -343,15 +346,15 @@ export function personState(
     case 'forgiven':
       return { text: 'Forgiven', amount };
     case 'refund': {
-      // What's left to send, once refunds waiting for their Got it are counted.
+      // What's left to send, once refunds waiting for them to confirm are counted.
       const back = toRefund(p.balanceCents, p.waitingCents);
       if (back) return { text: `Owed a ${money(back)} refund`, amount };
-      // Only the people involved see a "Didn't get it" (refunds to them count below zero); for
+      // Only the people involved see a "Not received" (refunds to them count below zero); for
       // them the refund isn't on its way.
       if (p.disputedCents < 0 && toRefund(p.balanceCents, p.waitingCents - p.disputedCents) > 0) {
         return { text: 'Refund didn’t arrive · asked to check', amount };
       }
-      return { text: 'Refund sent · waiting for Got it', amount };
+      return { text: 'Refund sent · waiting to be confirmed', amount };
     }
     default:
       return { text: 'Not in', amount };
@@ -365,8 +368,8 @@ function onlyName(names: string[]): string | null {
 }
 
 /**
- * A payment (not a refund) to someone who can't open the trip anymore, still waiting for Got it
- * or marked "Didn't get it": nobody can tap Got it on it, so its payer cancels it and pays
+ * A payment (not a refund) to someone who can't open the trip anymore, still waiting to be confirmed
+ * or marked "Not received": nobody can confirm it, so its payer cancels it and pays
  * whoever collects now. (A refund to them counts once it's said to be sent.)
  */
 export const stuckPay = (p: Pick<PaymentInfo, 'kind' | 'recipientAway'>): boolean =>
@@ -374,11 +377,11 @@ export const stuckPay = (p: Pick<PaymentInfo, 'kind' | 'recipientAway'>): boolea
 
 /**
  * Where the viewer's own share stands, after the amount on their card: "not paid yet", "$36.59
- * left to pay", "$36.59 waiting for Dusty’s Got it", "paid · confirmed", "Dusty owes you a $20.00
+ * left to pay", "$36.59 waiting for Dusty to confirm", "paid · confirmed", "Dusty owes you a $20.00
  * refund". A payment the person paid said didn't arrive isn't on its way, as the People tab says
  * too: "Dusty didn’t get your payment" (the viewer answers it on the card), or "Dusty didn’t get
  * Theo’s payment for you"; and likewise a refund the viewer said didn't arrive. One to someone
- * who can't open the trip anymore says so: "Jess can’t tap Got it on your payment".
+ * who can't open the trip anymore says so: "Jess can’t confirm your payment".
  */
 export function myShareState(
   pool: Pick<PoolDetail, 'id' | 'collector' | 'mine' | 'people' | 'payments'>,
@@ -408,10 +411,10 @@ export function myShareState(
       if (stuck.length) {
         const to = onlyName(stuck.map((p) => p.recipient.nickname));
         const what = stuck.some((p) => p.payer.id === meId) ? 'your payment' : 'a payment for you';
-        return to ? `${to} can’t tap Got it on ${what}` : `nobody can tap Got it on ${what}`;
+        return to ? `${to} can’t confirm ${what}` : `nobody can confirm ${what}`;
       }
       if (!row || row.disputedCents <= 0 || forgivable(row) <= 0) {
-        return `${money(mine.waitingCents)} waiting for ${collector}’s Got it`;
+        return `${money(mine.waitingCents)} waiting for ${collector} to confirm`;
       }
       const pays = asked.filter((p) => p.kind === 'pay');
       const to = onlyName(pays.map((p) => p.recipient.nickname)) ?? collector;
@@ -438,7 +441,7 @@ export function myShareState(
           collector;
         return `you told ${from} the refund didn’t arrive`;
       }
-      return 'your refund is waiting for your Got it';
+      return 'your refund is waiting for you to confirm';
     }
     default:
       return null;
@@ -486,7 +489,7 @@ export function commentRows(
 
 /**
  * Focus for a part of the screen that changes after a tap: the focused button goes away (a form
- * closes, Got it turns into Undo), so focus would drop to the top of the page and nothing would be
+ * closes, Received turns into Undo), so focus would drop to the top of the page and nothing would be
  * read out. `focusLater(find)` asks for focus on whatever `find` returns, as soon as it's on screen
  * and enabled. It lets go if focus has moved somewhere else outside `within` meanwhile, or after a
  * few seconds.
@@ -550,7 +553,7 @@ function BarPart({ pct, className }: { pct: number; className: string }) {
 }
 
 /**
- * Paid (after Got it) in the accent colour, then what's pledged or owed but not paid yet, out
+ * Paid (once confirmed) in the accent colour, then what's pledged or owed but not paid yet, out
  * of the goal (or whatever's bigger).
  */
 export function MoneyBar({
@@ -1083,7 +1086,7 @@ export function OwedRow({ group }: { group: DebtGroup }) {
           ))}
           {refund ? (
             <li className="footnote muted debt-note">
-              {name} sends it back, then you tap Got it. Or let them keep it.
+              {name} sends it back, then you tap Received. Or let them keep it.
             </li>
           ) : null}
         </ul>
@@ -1106,7 +1109,7 @@ function saysPaid(p: PaymentInfo, timeZone: string, now: number): string {
   return `${pools}${forWhom} · says paid, ${when}`;
 }
 
-/** Who sees a "Didn't get it": the viewer, the payer and whoever it was for. */
+/** Who sees a "Not received": the viewer, the payer and whoever it was for. */
 function askedWho(p: PaymentInfo): string {
   return p.forPerson.id === p.payer.id
     ? 'only the two of you see this'
@@ -1121,7 +1124,7 @@ export interface ConfirmRow {
 
 /**
  * The rows of To confirm. Payments the server lists show as the server has them, so a payment the
- * payer sent again, or a Got it undone on another device, shows as it is now. Payments confirmed on
+ * payer sent again, or a Received undone on another device, shows as it is now. Payments confirmed on
  * this screen leave the server's list, so they're added back as confirmed, with their Undo, until
  * the screen is left; one that's listed again isn't doubled. Oldest first, so answering a payment
  * never moves its row.
@@ -1140,20 +1143,26 @@ export function confirmRows(
 }
 
 /**
- * The "To confirm" panel: payments waiting for the viewer's Got it. Each counts once confirmed;
- * "Didn't get it" privately asks the payer to check. Right after either, Undo stays at hand, even
+ * The "To confirm" panel: payments waiting for the viewer to confirm. Each counts once confirmed;
+ * "Not received" privately asks the payer to check. Right after either, Undo stays at hand, even
  * when that was the last one (the panel stays until the screen is left), and has focus.
  */
 export function ConfirmList({
   payments,
   timeZone,
   onDone,
+  asAdmin,
 }: {
   payments: PaymentInfo[];
+  /**
+   * An admin confirming for whoever was paid: each row says who it was paid to, and there's no
+   * "Not received" (that's for the person paid to say).
+   */
+  asAdmin?: boolean;
   /** The trip's, for the dates. */
   timeZone: string;
   /**
-   * After an answer that took the row away (a "Didn't get it" cancelled at once), once the lists
+   * After an answer that took the row away (a "Not received" cancelled at once), once the lists
    * are fresh: the button that had focus is gone, so the screen puts focus somewhere that stays.
    */
   onDone?: () => void;
@@ -1176,7 +1185,7 @@ export function ConfirmList({
         client.invalidateQueries({ queryKey: keys.moneyAll }),
         client.invalidateQueries({ queryKey: keys.home }),
       ]);
-      // Whoever sent it can't open the trip to answer a "Didn't get it", so it was cancelled.
+      // Whoever sent it can't open the trip to answer a "Not received", so it was cancelled.
       if (r.payment.status === 'cancelled') {
         toast(`Cancelled · ${p.payer.nickname} can’t see this trip anymore`);
         onDone?.();
@@ -1189,7 +1198,7 @@ export function ConfirmList({
           return next;
         });
       }
-      // Undo after an answer, Got it after an Undo: where the next tap would be.
+      // Undo after an answer, Received after an Undo: where the next tap would be.
       focusLater(() => {
         const row = [...(list.current?.children ?? [])].find(
           (li) => li instanceof HTMLElement && li.dataset.payment === p.id,
@@ -1205,7 +1214,14 @@ export function ConfirmList({
   const busy = (p: PaymentInfo, action: Answer) =>
     answer.isPending && answer.variables?.p.id === p.id && answer.variables.action === action;
   return (
-    <Panel title="To confirm" aside="Each payment or part counts after Got it">
+    <Panel
+      title={asAdmin ? 'Waiting for others to confirm' : 'To confirm'}
+      aside={
+        asAdmin
+          ? 'As an admin you can confirm for them'
+          : 'Each payment or part counts once confirmed'
+      }
+    >
       <ul className="confirm-list" ref={list}>
         {rows.map(({ p, status }) => {
           const name = p.payer.nickname;
@@ -1215,7 +1231,9 @@ export function ConfirmList({
               <Avatar person={p.payer} size={28} />
               <div className="confirm-main">
                 <div className="confirm-top">
-                  <span className="row-title">{name}</span>
+                  <span className="row-title">
+                    {asAdmin ? `${name} → ${p.recipient.nickname}` : name}
+                  </span>
                   <span className="amount">{amount}</span>
                 </div>
                 <span className="row-sub">{saysPaid(p, timeZone, now)}</span>
@@ -1229,7 +1247,7 @@ export function ConfirmList({
                       variant="plain"
                       data-focus="undo"
                       busy={busy(p, 'undo')}
-                      aria-label={`Undo Got it on ${name}’s ${amount}`}
+                      aria-label={`Undo Received on ${name}’s ${amount}`}
                       onClick={() => answer.mutate({ p, action: 'undo' })}
                     >
                       Undo
@@ -1245,7 +1263,7 @@ export function ConfirmList({
                       variant="plain"
                       data-focus="undo"
                       busy={busy(p, 'undo')}
-                      aria-label={`Undo Didn’t get it on ${name}’s ${amount}`}
+                      aria-label={`Undo Not received on ${name}’s ${amount}`}
                       onClick={() => answer.mutate({ p, action: 'undo' })}
                     >
                       Undo
@@ -1253,27 +1271,31 @@ export function ConfirmList({
                   </div>
                 ) : (
                   <div className="confirm-actions">
-                    <Button
-                      variant="quiet"
-                      className="btn-pill"
-                      busy={busy(p, 'dispute')}
-                      aria-label={`Didn’t get it: ask ${name} to check the ${amount} payment`}
-                      onClick={() => answer.mutate({ p, action: 'dispute' })}
-                    >
-                      Didn’t get it
-                    </Button>
+                    {asAdmin ? null : (
+                      <Button
+                        variant="quiet"
+                        className="btn-pill"
+                        busy={busy(p, 'dispute')}
+                        aria-label={`Not received: ask ${name} to check the ${amount} payment`}
+                        onClick={() => answer.mutate({ p, action: 'dispute' })}
+                      >
+                        Not received
+                      </Button>
+                    )}
                     <Button
                       className="btn-pill"
                       data-focus="confirm"
                       busy={busy(p, 'confirm')}
                       aria-label={
-                        p.kind === 'refund'
-                          ? `Got it: ${name} sent you a ${amount} refund`
-                          : `Got it: ${name} paid you ${amount}`
+                        asAdmin
+                          ? `Received for ${p.recipient.nickname}: ${name} paid ${amount}`
+                          : p.kind === 'refund'
+                            ? `Received: ${name} sent you a ${amount} refund`
+                            : `Received: ${name} paid you ${amount}`
                       }
                       onClick={() => answer.mutate({ p, action: 'confirm' })}
                     >
-                      Got it
+                      Received
                     </Button>
                   </div>
                 )}
@@ -1288,10 +1310,10 @@ export function ConfirmList({
 }
 
 /**
- * Undo for a Got it, from the change history: the person who tapped it can take it back for as
+ * Undo for a confirmation, from the change history: the person who tapped it can take it back for as
  * long as it stands (To confirm only keeps its Undo until the screen is left). It takes back the
  * whole payment, so it says so wherever only one pool's part is listed. A refund that counted
- * without the viewer's Got it (they couldn't open the trip then) can be taken back the same way,
+ * without being confirmed (they couldn't open the trip then) can be taken back the same way,
  * if it didn't arrive.
  */
 export function UndoGotIt({ undo }: { undo: UndoableConfirm }) {
@@ -1301,7 +1323,13 @@ export function UndoGotIt({ undo }: { undo: UndoableConfirm }) {
     mutationFn: () => api.post(`/api/payments/${encodeURIComponent(undo.paymentId)}/undo`),
     onSuccess: () => {
       moneyChanged(client);
-      toast(undo.counted ? 'Back to waiting for your Got it' : 'Got it undone');
+      toast(
+        undo.recorded
+          ? 'Taken away'
+          : undo.counted
+            ? 'Back to waiting for you to confirm'
+            : 'Received undone',
+      );
     },
   });
   const amount = money(undo.cents);
@@ -1314,15 +1342,21 @@ export function UndoGotIt({ undo }: { undo: UndoableConfirm }) {
           small
           variant="secondary"
           busy={run.isPending}
-          aria-label={undo.counted ? `Undo: ${whose} didn’t arrive` : `Undo Got it on ${whose}`}
+          aria-label={
+            undo.recorded
+              ? `Undo the ${amount} payment recorded for ${undo.payer}`
+              : undo.counted
+                ? `Undo: ${whose} didn’t arrive`
+                : `Undo Received on ${whose}`
+          }
           onClick={() => run.mutate()}
         >
-          {undo.counted ? 'Undo: it didn’t arrive' : 'Undo Got it'}
+          {undo.recorded ? 'Undo' : undo.counted ? 'Undo: it didn’t arrive' : 'Undo Received'}
         </Button>
         <span className="footnote">
-          {undo.severalPools
-            ? `The whole ${amount} ${what} goes back to waiting for your Got it, on every pool it covers.`
-            : `The ${what} goes back to waiting for your Got it.`}
+          {undo.recorded
+            ? 'An admin recorded it: undoing takes it away.'
+            : `${undo.severalPools ? `The whole ${amount} ${what}` : `The ${what}`} goes back to waiting for ${undo.otherRecipient ?? 'you'} to confirm${undo.severalPools ? ', on every pool it covers' : ''}.`}
         </span>
       </div>
       <FormError message={run.error ? errorMessage(run.error) : null} />
@@ -1341,9 +1375,9 @@ function sentText(p: PaymentInfo): string {
 }
 
 /**
- * The viewer's payments still waiting for Got it. One the recipient didn't get asks the payer to
+ * The viewer's payments still waiting to be confirmed. One the recipient didn't get asks the payer to
  * check their payment app, then say it's sent or cancel it. One to someone who can't open the
- * trip anymore can't count, as nobody can tap Got it on it: the payer cancels it and pays whoever
+ * trip anymore can't count, as nobody can confirm it: the payer cancels it and pays whoever
  * collects now. A refund to them counts once it's said to be sent.
  */
 export function SentList({
@@ -1384,7 +1418,7 @@ export function SentList({
           ? 'Payment cancelled'
           : p.recipientAway
             ? 'Refund sent · it counts now'
-            : `Sent · waiting for ${p.recipient.nickname}’s Got it`,
+            : `Sent · waiting for ${p.recipient.nickname} to confirm`,
       );
       onDone?.();
     },
@@ -1413,12 +1447,12 @@ export function SentList({
           <Banner
             key={p.id}
             tone="warning"
-            title={`${to} can’t tap Got it on your ${money(p.cents)}${forWhom}`}
+            title={`${to} can’t confirm your ${money(p.cents)}${forWhom}`}
           >
             <p>
               {partsText(p)} · {campDay(p.createdAt, timeZone, now)}. {to} can’t see this trip
-              anymore, so nobody can tap Got it on it. Cancel it, then pay whoever collects now. If
-              you sent it, ask {to} to send it back.
+              anymore, so nobody can confirm it. Cancel it, then pay whoever collects now. If you
+              sent it, ask {to} to send it back.
             </p>
             <div className="cluster banner-actions">{cancel(p)}</div>
           </Banner>
@@ -1463,8 +1497,8 @@ export function SentList({
                 <span className="row-sub">
                   {partsText(p)} ·{' '}
                   {p.recipientAway
-                    ? `${p.recipient.nickname} can’t see this trip anymore, so it counts soon, without a Got it`
-                    : `waiting for ${p.recipient.nickname}’s Got it`}{' '}
+                    ? `${p.recipient.nickname} can’t see this trip anymore, so it counts soon, without being confirmed`
+                    : `waiting for ${p.recipient.nickname} to confirm`}{' '}
                   · {campDay(p.createdAt, timeZone, now)}
                 </span>
               </span>
@@ -1496,7 +1530,7 @@ export function SentList({
   );
 }
 
-/** Shares someone else paid for the viewer, on one pool, still waiting for a Got it. */
+/** Shares someone else paid for the viewer, on one pool, still waiting to be confirmed. */
 export interface PaidForMe {
   pool: PoolSummary;
   cents: number;
@@ -1505,8 +1539,8 @@ export interface PaidForMe {
 }
 
 /**
- * Shares someone else paid for the viewer, still waiting for a Got it: what's left waiting on
- * each pool once the viewer's own payments, and payments nobody can tap Got it on (those are
+ * Shares someone else paid for the viewer, still waiting to be confirmed: what's left waiting on
+ * each pool once the viewer's own payments, and payments nobody can confirm (those are
  * listed on their own, `stuckForMe`), are taken out.
  */
 export function paidForMe(
@@ -1540,14 +1574,14 @@ export function paidForMe(
 }
 
 /**
- * Payments someone else made for the viewer that nobody can tap Got it on (the person paid can't
+ * Payments someone else made for the viewer that nobody can confirm (the person paid can't
  * open the trip anymore): they don't count, and whoever sent them cancels them and pays whoever
  * collects now.
  */
 export const stuckForMe = (forMe: PaymentInfo[]) => forMe.filter(stuckPay);
 
 /**
- * "$20.00 paid for you · Ice · waiting for Dusty's Got it" rows, and "Jess can't tap Got it on
+ * "$20.00 paid for you · Ice · waiting for Dusty to confirm" rows, and "Jess can't confirm
  * it" for one nobody can confirm.
  */
 export function PaidForYou({ items, stuck = [] }: { items: PaidForMe[]; stuck?: PaymentInfo[] }) {
@@ -1562,8 +1596,8 @@ export function PaidForYou({ items, stuck = [] }: { items: PaidForMe[]; stuck?: 
           <span className="row-main">
             <span className="row-title">{money(p.cents)} paid for you</span>
             <span className="row-sub">
-              {partsText(p)} · {p.recipient.nickname} can’t tap Got it on it · {p.payer.nickname}{' '}
-              cancels it and pays whoever collects now
+              {partsText(p)} · {p.recipient.nickname} can’t confirm it · {p.payer.nickname} cancels
+              it and pays whoever collects now
             </span>
           </span>
         </li>
@@ -1576,7 +1610,7 @@ export function PaidForYou({ items, stuck = [] }: { items: PaidForMe[]; stuck?: 
           <span className="row-main">
             <span className="row-title">{money(cents)} paid for you</span>
             <span className="row-sub">
-              {pool.name} · waiting for {to}’s Got it
+              {pool.name} · waiting for {to} to confirm
             </span>
           </span>
         </li>
@@ -1627,7 +1661,7 @@ export function ComingUp({
               : state === 'paid'
                 ? 'Paid'
                 : state === 'waiting'
-                  ? 'Waiting for Got it'
+                  ? 'Waiting to be confirmed'
                   : 'Not paid';
           title = `Your ${d.poolName} pledge`;
           value = shortMoney(d.cents);
@@ -1706,10 +1740,10 @@ export function myLine(p: PoolSummary, meId: string): string {
       if (p.mode === 'optin') return `You’re in · you owe ${shortMoney(mine.toPayCents)}`;
       return `You owe ${p.collector.nickname} ${money(mine.toPayCents)}`;
     case 'waiting':
-      // Nobody can tap Got it on any of it: whoever sent it cancels it.
+      // Nobody can confirm any of it: whoever sent it cancels it.
       if (mine.stuckCents && mine.stuckCents >= mine.waitingCents)
-        return `You paid ${shortMoney(mine.waitingCents)} · nobody can tap Got it on it`;
-      return `You paid ${shortMoney(mine.waitingCents)} · waiting for Got it`;
+        return `You paid ${shortMoney(mine.waitingCents)} · nobody can confirm it`;
+      return `You paid ${shortMoney(mine.waitingCents)} · waiting to be confirmed`;
     case 'paid':
       return `You paid ${shortMoney(mine.shareCents)} · confirmed`;
     case 'refund': {

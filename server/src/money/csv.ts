@@ -11,15 +11,7 @@ import {
 import type { DB } from '../db';
 import { tz, type TripRow } from '../trips/repo';
 import type { UserRow } from '../users/repo';
-import {
-  lite,
-  loadMoney,
-  paymentInfo,
-  startedBought,
-  usersById,
-  type PaymentRow,
-  type PoolRow,
-} from './repo';
+import { lite, loadMoney, paymentInfo, usersById, type PaymentRow, type PoolRow } from './repo';
 
 const HEADER = ['Date', 'Pool', 'Type', 'Who', 'Amount', 'Details'];
 
@@ -42,7 +34,7 @@ export function csvFilename(trip: Pick<TripRow, 'name' | 'start_date'>): string 
  * Everything about a trip's money for admins, as one table (Date, Pool, Type, Who, Amount,
  * Details): every pool (deleted ones too), each person's share, every payment and every change.
  * Times are camp time. Every cell goes through csvCell, which defuses spreadsheet formulas.
- * Private "Didn't get it" entries stay private: they read as waiting, like everyone else sees.
+ * Private "Not received" entries stay private: they read as waiting, like everyone else sees.
  */
 export function moneyCsv(
   db: DB,
@@ -65,8 +57,7 @@ export function moneyCsv(
   const state = loadMoney(db, trip, now);
   for (const p of pools) {
     const details = [POOL_MODE_LABELS[p.mode]];
-    if (startedBought(p)) details.push('already bought');
-    else if (p.status === 'bought') {
+    if (p.status === 'bought') {
       details.push(`bought ${when(p.bought_at ?? p.created_at)}`);
       if (p.mode !== 'pledge') details.push(`goal ${formatMoney(p.goal_cents)}`);
     } else details.push('open');

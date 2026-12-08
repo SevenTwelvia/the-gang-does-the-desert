@@ -62,7 +62,7 @@ export function registerJobs(s: Services): void {
     firstDelayMs: 10_000,
   });
   s.jobs.register({ name: 'trip-reminders', everyMs: HOUR, run: () => sendTripReminders(s) });
-  // Pay-by dates, last calls, unpaid debts and payments waiting for Got it.
+  // Pay-by dates, last calls, unpaid debts and payments waiting to be confirmed.
   s.jobs.register({ name: 'money-reminders', everyMs: HOUR, run: () => sendMoneyReminders(s) });
   // Prizes: voting opens (alert and post), the closing-day post, the closed post; and TV
   // sign-ins that ran out.

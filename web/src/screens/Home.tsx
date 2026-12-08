@@ -90,7 +90,7 @@ function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone
       tone="warning"
       title={title}
       action={
-        <button type="button" className="icon-button" onClick={onDone} aria-label="Got it">
+        <button type="button" className="icon-button" onClick={onDone} aria-label="Dismiss">
           <X size={20} aria-hidden="true" />
         </button>
       }

@@ -5,7 +5,7 @@ import type { PushMessage } from '../notifications/push';
 import type { Services } from '../services';
 import { canSeeTrip, type TripRow } from '../trips/repo';
 import { getUser, type UserRow } from '../users/repo';
-import { startedBought, type MoneyState, type PaymentRow, type PoolRow } from './repo';
+import { type MoneyState, type PaymentRow, type PoolRow } from './repo';
 
 /** Amounts in alerts: "$25", "$13.31". */
 export const amount = (cents: number) => formatMoney(cents, { short: true });
@@ -67,12 +67,7 @@ export function announcePool(s: Services, state: MoneyState, pool: PoolRow, by: 
       (pool.buy_on ? ` Buys ${dayLabel(pool.buy_on)}.` : '') +
       (pool.pay_by ? ` Pay by ${dayLabel(pool.pay_by)}.` : '');
     let body: string;
-    if (startedBought(pool)) {
-      body =
-        pool.mode === 'even'
-          ? `${name} bought it for ${amount(pool.goal_cents)}, split evenly among everyone going.${dates}`
-          : `${name} bought it for ${amount(pool.goal_cents)}. Tap I’m in to share it.${dates}`;
-    } else if (pool.mode === 'pledge') {
+    if (pool.mode === 'pledge') {
       body = `Pledge any amount you like. ${collects}${dates}`;
     } else if (pool.mode === 'even') {
       body = `${amount(pool.goal_cents)}, split evenly among everyone going. ${collects}${dates}`;
@@ -88,7 +83,6 @@ export function announcePool(s: Services, state: MoneyState, pool: PoolRow, by: 
         poolId: pool.id,
         name: pool.name,
         mode: pool.mode,
-        bought: startedBought(pool),
         goalCents: pool.goal_cents,
         collector: collector?.nickname ?? null,
         by: by.nickname,
@@ -150,16 +144,16 @@ function paymentData(p: PaymentStory): Record<string, unknown> {
 
 const poolList = (p: PaymentStory) => p.pools.join(' + ') || 'Money';
 
-/** "I paid": the recipient is asked to tap Got it; someone paid for is told. */
+/** "I paid": the recipient is asked to tap Received; someone paid for is told. */
 export function tellPaid(s: Services, p: PaymentStory, opts: { resent?: boolean } = {}): void {
   const amt = amount(p.payment.cents);
   const url = moneyUrl(p.payment.trip_id);
   const forOther = p.payment.kind === 'pay' && p.forUser.id !== p.payer.id;
   let title: string;
-  let body = `${poolList(p)}. Tap Got it once it arrives.`;
+  let body = `${poolList(p)}. Tap Received once it arrives.`;
   if (opts.resent) {
     title = `${p.payer.nickname} says the ${amt} was sent`;
-    body = `${poolList(p)}. Check again, then tap Got it.`;
+    body = `${poolList(p)}. Check again, then tap Received.`;
   } else if (p.payment.kind === 'refund') {
     title = `${p.payer.nickname} says they sent you a ${amt} refund`;
   } else {
@@ -175,7 +169,7 @@ export function tellPaid(s: Services, p: PaymentStory, opts: { resent?: boolean 
   if (forOther && !opts.resent) {
     notifyMoney(s, p.forUser.id, 'money_paid_for_you', paymentData(p), {
       title: `${p.payer.nickname} paid ${p.recipient.nickname} ${amt} for you`,
-      body: `${poolList(p)}. It counts once ${p.recipient.nickname} taps Got it.`,
+      body: `${poolList(p)}. It counts once ${p.recipient.nickname} taps Received.`,
       url,
       tag: `payment-${p.payment.id}`,
       name: p.payer.nickname,
@@ -183,7 +177,7 @@ export function tellPaid(s: Services, p: PaymentStory, opts: { resent?: boolean 
   }
 }
 
-/** Got it: the payer hears, and so does the person it was for. */
+/** Received: the payer hears, and so does the person it was for. */
 export function tellConfirmed(s: Services, p: PaymentStory): void {
   const amt = amount(p.payment.cents);
   const url = moneyUrl(p.payment.trip_id);
@@ -209,7 +203,7 @@ export function tellConfirmed(s: Services, p: PaymentStory): void {
   }
 }
 
-/** "Didn't get it": only the payer is asked to check. */
+/** "Not received": only the payer is asked to check. */
 export function tellDisputed(s: Services, p: PaymentStory): void {
   const amt = amount(p.payment.cents);
   notifyMoney(s, p.payer.id, 'money_disputed', paymentData(p), {
@@ -221,7 +215,7 @@ export function tellDisputed(s: Services, p: PaymentStory): void {
   });
 }
 
-/** A "Didn't get it" the payer hasn't answered yet: the weekly follow-up. */
+/** A "Not received" the payer hasn't answered yet: the weekly follow-up. */
 export function tellStillDisputed(s: Services, p: PaymentStory): void {
   const amt = amount(p.payment.cents);
   notifyMoney(
@@ -240,7 +234,7 @@ export function tellStillDisputed(s: Services, p: PaymentStory): void {
 }
 
 /**
- * A refund that counts without a Got it: the person refunded can't open the trip anymore. The
+ * A refund that counts without being confirmed: the person refunded can't open the trip anymore. The
  * collector who sent it hears (if they can still open the trip).
  */
 export function tellCounted(s: Services, p: PaymentStory, trip: TripRow, now: number): void {
@@ -253,7 +247,7 @@ export function tellCounted(s: Services, p: PaymentStory, trip: TripRow, now: nu
     { ...paymentData(p), reason: 'no_access' },
     {
       title: `Your ${amount(p.payment.cents)} refund to ${to} counts now`,
-      body: `${to} can’t see this trip anymore, so there’s no Got it to wait for.`,
+      body: `${to} can’t see this trip anymore, so there’s nothing to confirm.`,
       url: moneyUrl(p.payment.trip_id),
       tag: `payment-${p.payment.id}`,
       name: to,
@@ -262,7 +256,7 @@ export function tellCounted(s: Services, p: PaymentStory, trip: TripRow, now: nu
 }
 
 /**
- * A "Didn't get it" cancelled because its payer can't open the trip anymore, so nobody could
+ * A "Not received" cancelled because its payer can't open the trip anymore, so nobody could
  * answer it: the person paid hears, and so does the person it was for (whatever is left on their
  * share is owed again). Not `except` (whoever cancelled it just saw it), nor anyone who can't
  * open the trip.
@@ -313,7 +307,7 @@ export function tellCancelledAway(
 }
 
 /**
- * A payment waiting for someone who can't open the trip anymore, so nobody can tap Got it on it:
+ * A payment waiting for someone who can't open the trip anymore, so nobody can confirm it:
  * the payer is asked to cancel it and pay whoever collects now (weekly, until they do).
  */
 export function tellStuck(s: Services, p: PaymentStory): void {
@@ -325,7 +319,7 @@ export function tellStuck(s: Services, p: PaymentStory): void {
     'money_disputed',
     { ...paymentData(p), reason: 'no_access' },
     {
-      title: `${to} can’t tap Got it on your ${amount(p.payment.cents)}${forOther}`,
+      title: `${to} can’t confirm your ${amount(p.payment.cents)}${forOther}`,
       body: `${to} can’t see this trip anymore. Cancel it in Money, then pay whoever collects now.`,
       url: moneyUrl(p.payment.trip_id),
       tag: `payment-${p.payment.id}`,
@@ -535,4 +529,64 @@ export function tellForgiven(
       name: collector.nickname,
     },
   );
+}
+
+/** An admin set someone's pledge or opt-in amount, or took them out: they hear their share now. */
+export function tellMemberSet(
+  s: Services,
+  pool: PoolRow,
+  admin: UserRow,
+  person: UserRow,
+  isIn: boolean,
+  shareCents: number,
+): void {
+  const pledge = pool.mode === 'pledge';
+  notifyMoney(
+    s,
+    person.id,
+    'money_bought',
+    { tripId: pool.trip_id, poolId: pool.id, name: pool.name, shareCents, by: admin.nickname },
+    {
+      title: isIn
+        ? `${admin.nickname} changed your ${pool.name} ${pledge ? 'pledge' : 'share'}`
+        : `${admin.nickname} took you out of ${pool.name}`,
+      body: isIn
+        ? `Your ${pledge ? 'pledge' : 'share'} is ${amount(shareCents)} now.`
+        : 'You don’t owe anything on it now, except what you’d already paid toward it.',
+      url: poolUrl(pool.id),
+      tag: `pool-${pool.id}`,
+      name: admin.nickname,
+    },
+  );
+}
+
+/** An admin recorded that someone paid the collector: both of them hear about it. */
+export function tellRecorded(s: Services, p: PaymentStory, admin: UserRow): void {
+  const amt = amount(p.payment.cents);
+  const url = moneyUrl(p.payment.trip_id);
+  const msg = (title: string) => ({
+    title,
+    body: `${poolList(p)}. It counts as paid now.`,
+    url,
+    tag: `payment-${p.payment.id}`,
+    name: admin.nickname,
+  });
+  if (p.payer.id !== admin.id) {
+    notifyMoney(
+      s,
+      p.payer.id,
+      'money_confirmed',
+      paymentData(p),
+      msg(`${admin.nickname} recorded your ${amt} to ${p.recipient.nickname}`),
+    );
+  }
+  if (p.recipient.id !== admin.id) {
+    notifyMoney(
+      s,
+      p.recipient.id,
+      'money_confirmed',
+      paymentData(p),
+      msg(`${admin.nickname} recorded ${p.payer.nickname}’s ${amt} to you`),
+    );
+  }
 }

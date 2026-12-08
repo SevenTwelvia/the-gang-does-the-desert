@@ -398,7 +398,7 @@ export const migrations: Migration[] = [
       CREATE INDEX pool_comments_pool ON pool_comments(pool_id, created_at);
 
       -- "I paid": a payer sends money to a recipient, counted toward one person's share (pay) or
-      -- a collector pays back an overpayment (refund). It counts once the recipient taps Got it.
+      -- a collector pays back an overpayment (refund). It counts once the recipient taps Received.
       CREATE TABLE payments (
         id TEXT PRIMARY KEY,
         trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
@@ -440,7 +440,7 @@ export const migrations: Migration[] = [
       CREATE INDEX pool_adjustments_pool ON pool_adjustments(pool_id);
 
       -- The change history, visible to everyone on the trip (visible_to, a JSON list of user
-      -- IDs, limits the few private entries such as "Didn't get it").
+      -- IDs, limits the few private entries such as "Not received").
       CREATE TABLE money_events (
         id TEXT PRIMARY KEY,
         trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
@@ -1029,6 +1029,15 @@ export const migrations: Migration[] = [
       INSERT OR IGNORE INTO prize_turnout (trip_id, user_id)
         SELECT c.trip_id, v.user_id FROM prize_votes v
         JOIN prize_categories c ON c.id = v.category_id;
+    `,
+  },
+  {
+    version: 12,
+    name: 'money-recorded',
+    sql: /* sql */ `
+      -- A payment an admin recorded for someone (cash at camp, say): it counted at once, with no
+      -- "I paid" from the payer and no Received from the collector.
+      ALTER TABLE payments ADD COLUMN recorded_by TEXT REFERENCES users(id);
     `,
   },
 ];

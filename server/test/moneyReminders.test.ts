@@ -73,7 +73,7 @@ describe('pay-by reminders', () => {
     expect(titles(g.id.mari, 'money_due')).toEqual(['Firewood is due Wed, Jan 20']);
     expect(titles(g.id.owner, 'money_due')).toEqual([]);
 
-    // Mari sends hers: what's waiting for Got it counts. The day itself counts for Ice too.
+    // Mari sends hers: what's waiting to be confirmed counts. The day itself counts for Ice too.
     await paid(mari, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
     await runAt(at(2027, 1, 20, 9));
     expect(titles(g.id.mari, 'money_due')).toEqual([
@@ -333,7 +333,7 @@ describe('debt reminders', () => {
   });
 });
 
-describe('Got it nudges', () => {
+describe('Received nudges', () => {
   it('go once per payment after 3 days waiting', async () => {
     await newPool(owner);
     await newPool(theo, { name: 'Ice', goalCents: 6000 });
@@ -345,8 +345,8 @@ describe('Got it nudges', () => {
     await runAt(start + 3 * DAY);
     expect(alerts(t, g.id.owner, 'money_confirm_nudge').map((a) => a.data)).toMatchObject([
       {
-        title: '2 payments are waiting for your Got it',
-        body: 'From Marisol, Theo. Tap Got it once each arrives.',
+        title: '2 payments are waiting for you to confirm',
+        body: 'From Marisol, Theo. Tap Received once each arrives.',
         url: `/money?trip=${g.trip.id}`,
         count: 2,
         cents: 6000,
@@ -357,8 +357,8 @@ describe('Got it nudges', () => {
     await runAt(t.clock.t + 3 * DAY);
     expect(alerts(t, g.id.theo, 'money_confirm_nudge').map((a) => a.data)).toMatchObject([
       {
-        title: 'Marisol’s $20 is waiting for your Got it',
-        body: 'Tap Got it once it arrives, or Didn’t get it so they can check.',
+        title: 'Marisol’s $20 is waiting for you to confirm',
+        body: 'Tap Received once it arrives, or Not received so they can check.',
         paymentIds: [ice.id],
       },
     ]);
@@ -383,7 +383,7 @@ describe('Got it nudges', () => {
     await runAt(start + 3 * DAY);
     expect(titles(g.id.owner, 'money_confirm_nudge')).toEqual([]);
 
-    // Day 5: "I did send it", an Undo of Got it and an Undo of "Didn't get it". None of them is
+    // Day 5: "I did send it", an Undo of Received and an Undo of "Not received". None of them is
     // followed by a nudge straight away: Dustin just heard, or just did it himself.
     t.clock.t = start + 5 * DAY;
     await mari.post(`/api/payments/${resent.id}/resend`);
@@ -394,7 +394,7 @@ describe('Got it nudges', () => {
     expect(titles(g.id.owner, 'money_confirm_nudge')).toEqual([]);
     await runAt(start + 8 * DAY);
     expect(alerts(t, g.id.owner, 'money_confirm_nudge').map((a) => a.data)).toMatchObject([
-      { title: '3 payments are waiting for your Got it', count: 3, cents: 8000 },
+      { title: '3 payments are waiting for you to confirm', count: 3, cents: 8000 },
     ]);
   });
 
@@ -408,7 +408,7 @@ describe('Got it nudges', () => {
     expect((await owner.del(`/api/pools/${ice.id}`)).status).toBe(200);
     await runAt(start + 3 * DAY);
     expect(alerts(t, g.id.owner, 'money_confirm_nudge').map((a) => a.data)).toMatchObject([
-      { title: 'Marisol’s $30 is waiting for your Got it', paymentIds: [both.id] },
+      { title: 'Marisol’s $30 is waiting for you to confirm', paymentIds: [both.id] },
     ]);
   });
 });
@@ -419,7 +419,7 @@ describe('at night at camp', () => {
     await newPool(owner, { name: 'Tarp', mode: 'pledge', goalCents: 5000, buyOn: '2027-01-22' });
     const p = await paid(theo, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
     // From 9 PM on Jan 20 to 9 AM on Jan 21: Firewood's pay-by date passes, Tarp buys in 2 days
-    // and Theo's payment has waited for Got it for over 2 weeks.
+    // and Theo's payment has waited for Received for over 2 weeks.
     const night = [
       at(2027, 1, 20, 21),
       at(2027, 1, 20, 23),
@@ -438,12 +438,12 @@ describe('at night at camp', () => {
     expect(titles(g.id.mari, 'money_debt')).toEqual(['You still owe $30 for Golden Hour']);
     expect(titles(g.id.mari, 'money_last_call')).toEqual(['Tarp buys Fri']);
     expect(titles(g.id.owner, 'money_confirm_nudge')).toEqual([
-      'Theo’s $30 is waiting for your Got it',
+      'Theo’s $30 is waiting for you to confirm',
     ]);
   });
 });
 
-describe('“Didn’t get it” reminders', () => {
+describe('“Not received” reminders', () => {
   const again = (userId: string) =>
     alerts(t, userId, 'money_disputed').filter((a) => a.data.again === true);
 
@@ -617,7 +617,7 @@ describe('a collector who can’t take payments anymore', () => {
     const fromMari = await paid(mari, { tripId: g.trip.id, to: kai.me.id, cents: 3000 });
     const fromTheo = await paid(theo, { tripId: g.trip.id, to: kai.me.id, cents: 3000 });
     expect((await kai.client.post(`/api/payments/${fromTheo.id}/dispute`)).status).toBe(200);
-    // Then he's removed from the group, so nobody can tap Got it on them.
+    // Then he's removed from the group, so nobody can confirm them.
     t.clock.t = at(2027, 1, 10, 20);
     expect((await owner.post(`/api/admin/members/${kai.me.id}/remove`)).status).toBe(200);
     const stuck = (userId: string) =>
@@ -631,20 +631,20 @@ describe('a collector who can’t take payments anymore', () => {
     await runAt(at(2027, 1, 11, 9));
     expect(stuck(g.id.mari)).toMatchObject([
       {
-        title: 'Kai can’t tap Got it on your $30',
+        title: 'Kai can’t confirm your $30',
         body: 'Kai can’t see this trip anymore. Cancel it in Money, then pay whoever collects now.',
         url: `/money?trip=${g.trip.id}`,
         paymentId: fromMari.id,
         cents: 3000,
       },
     ]);
-    // Theo's, marked "Didn't get it", gets the same, and not "still hasn't got your $30" a week
+    // Theo's, marked "Not received", gets the same, and not "still hasn't got your $30" a week
     // after it was marked: "I did send it" couldn't help.
     await runAt(at(2027, 1, 15, 12));
     await runAt(at(2027, 1, 17, 20));
     expect(alerts(t, g.id.theo, 'money_disputed').map((a) => a.data.title)).toEqual([
       'Kai didn’t get your $30',
-      'Kai can’t tap Got it on your $30',
+      'Kai can’t confirm your $30',
     ]);
     expect(stuck(g.id.mari)).toHaveLength(1);
     // Weekly, until it's cancelled. Only the payers hear.
