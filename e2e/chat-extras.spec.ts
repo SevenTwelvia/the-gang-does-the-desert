@@ -94,22 +94,22 @@ test('during the trip, Home’s Chat tile counts unread messages; computers get 
   await say(mari.page, 'Ice is in the blue cooler');
   await say(mari.page, 'Sunset hike at 5?');
   const { unread } = await callApi<{ unread: number }>(owner.page, 'GET', '/api/chat/badge');
-  // Mari's two, and the automatic post for the trip being on.
-  expect(unread).toBe(3);
+  // Mari's two, and the automatic posts: the trip being on, and Jess's new nickname.
+  expect(unread).toBe(4);
 
   const { page } = owner;
   await page.goto('/');
   const tile = page
     .getByRole('region', { name: 'Quick actions' })
-    .getByRole('link', { name: 'Chat · 3 unread' });
+    .getByRole('link', { name: 'Chat · 4 unread' });
   await expect(tile).toBeVisible();
-  await expect(tile).toContainText('3 unread');
+  await expect(tile).toContainText('4 unread');
   // A message arriving now updates it live.
   await say(mari.page, 'Bring a headlamp');
   await expect(
     page
       .getByRole('region', { name: 'Quick actions' })
-      .getByRole('link', { name: 'Chat · 4 unread' }),
+      .getByRole('link', { name: 'Chat · 5 unread' }),
   ).toBeVisible();
 
   // On a computer: a Chat card with the newest three and Open.
@@ -120,7 +120,7 @@ test('during the trip, Home’s Chat tile counts unread messages; computers get 
   await desk.page.goto('/');
   const card = desk.page.getByRole('region', { name: 'Chat' });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('4 unread');
+  await expect(card).toContainText('5 unread');
   const items = card.getByRole('listitem');
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText('Ice is in the blue cooler');
@@ -633,8 +633,10 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   const chat = page.getByRole('region', { name: /^Chat/ });
   const money = page.getByRole('region', { name: /^Money/ });
   const people = page.getByRole('region', { name: /^People/ });
-  await expect(chat.getByRole('link')).toHaveCount(1);
+  await expect(chat.getByRole('link')).toHaveCount(2);
   await expect(chat).toContainText('Mesquite smoke smells great tonight');
+  // Long lines show an excerpt around the words found.
+  await expect(chat).toContainText('…changed their nickname to Mesquite');
   await expect(money.getByRole('link')).toHaveCount(1);
   await expect(money).toContainText('Mesquite firewood');
   await expect(people.getByRole('link')).toHaveCount(1);
@@ -643,7 +645,7 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   await expect(chat.locator('mark').first()).toHaveText(/mesquite/i);
 
   const tabs = page.getByRole('group', { name: 'Show results from' });
-  for (const label of ['All 3', 'Chat 1', 'Money 1', 'People 1']) {
+  for (const label of ['All 4', 'Chat 2', 'Money 1', 'People 1']) {
     await expect(tabs.getByRole('radio', { name: label })).toBeVisible();
   }
   await pick(page, 'Show results from', 'People 1');
@@ -653,8 +655,8 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   await pick(page, 'Show results from', 'Money 1');
   await expect(money).toBeVisible();
   await expect(people).toHaveCount(0);
-  await pick(page, 'Show results from', 'Chat 1');
-  await expect(chat.getByRole('link')).toHaveCount(1);
+  await pick(page, 'Show results from', 'Chat 2');
+  await expect(chat.getByRole('link')).toHaveCount(2);
   await expect(money).toHaveCount(0);
 
   // A chat result opens the chat at that message.

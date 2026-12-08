@@ -104,7 +104,7 @@ function EditProfileSheet({ open, onClose }: { open: boolean; onClose: () => voi
       return { renamed, ...(await api.patch<{ me: Me }>('/api/me', { firstName, lastName })) };
     },
     onSuccess: (r) => {
-      if (r.renamed) toast(`${me.nickname} is now ${r.me.nickname}.`);
+      if (r.renamed) toast(`${me.nickname} is now ${r.me.nickname}. Posted in chat.`);
       setMe(client, r.me);
       void client.invalidateQueries({ queryKey: keys.people });
       onClose();

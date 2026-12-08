@@ -67,12 +67,13 @@ export function postSystemOnce(
 }
 
 /**
- * The only automatic posts the chat still gets: a new trip and the ceremony starting. The rest
- * (nicknames, money, countdowns, trip edits and reminders, voting open/closing/closed, results)
- * were too much noise in the chat; each already sends its own alert, so nothing is lost.
+ * The only automatic posts the chat still gets: a new trip, nickname changes and the ceremony
+ * starting. The rest (money, countdowns, trip edits and reminders, voting open/closing/closed,
+ * results) were too much noise in the chat; each already sends its own alert, so nothing is lost.
  */
 export const CHAT_POST_TYPES: ReadonlySet<StoredSystemPost['type']> = new Set([
   'trip_created',
+  'nickname',
   'prizes_ceremony',
 ]);
 

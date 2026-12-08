@@ -5,9 +5,9 @@ import { messages, ok, type Gang } from './chatKit';
 import { MIN, type Client, type TestApp } from './helpers';
 import { act, at, createTrip, gang, going, joinAsGuest, newPool, paid } from './moneyKit';
 
-// Automatic chat posts: only a new trip (and the ceremony starting, in prizesCeremony.test.ts)
-// still reaches the chat. Nickname changes, money, trip edits, "starts soon" and the countdown
-// send their own alerts and stay out of the chat. Also who sees trip posts.
+// Automatic chat posts: only a new trip, nickname changes (and the ceremony starting, in
+// prizesCeremony.test.ts) still reach the chat. Money, trip edits, "starts soon" and the
+// countdown send their own alerts and stay out of the chat. Also who sees trip posts.
 
 let g: Gang;
 let t: TestApp;
@@ -61,11 +61,33 @@ describe('trip posts', () => {
   });
 });
 
+describe('nickname posts', () => {
+  it('posts each change with who made it', async () => {
+    await ok(mari.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smokey' }));
+    expect((await posts()).at(-1)!.system).toMatchObject({
+      type: 'nickname',
+      person: { id: g.id.theo, nickname: 'Smokey' },
+      by: { id: g.id.mari },
+      oldNickname: 'Theo',
+      newNickname: 'Smokey',
+    });
+    expect(await lastSentence()).toBe('Marisol changed Theo’s nickname to Smokey');
+    // Theo, still signing up, picks a nickname: a first one, not a change, so nothing's posted.
+    await ok(theo.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smoke' }));
+    expect(await types()).toEqual(['trip_created', 'nickname']);
+    g.t.db.prepare("UPDATE users SET onboarding_step = 'done' WHERE id = ?").run(g.id.theo);
+    await ok(theo.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smokey the Bear' }));
+    expect(await lastSentence()).toBe('Smoke changed their nickname to Smokey the Bear');
+    // The same name again isn't a change.
+    await ok(theo.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smokey the Bear' }));
+    expect(await types()).toEqual(['trip_created', 'nickname', 'nickname']);
+  });
+});
+
 describe('posts that stay out of the chat', () => {
-  it('posts nothing for trip edits, nicknames, money, the countdown or "starts soon"', async () => {
+  it('posts nothing for trip edits, money, the countdown or "starts soon"', async () => {
     await going(t, g.trip.id, owner, mari, theo);
     await ok(owner.patch(`/api/trips/${g.trip.id}`, { name: 'Golden Hour II' }));
-    await ok(mari.put(`/api/people/${g.id.theo}/nickname`, { nickname: 'Smokey' }));
     const pool = await newPool(owner, { payBy: '2027-01-20' });
     const pledge = await newPool(owner, { name: 'Tarp', mode: 'pledge', goalCents: 5000 });
     await act(mari.put(`/api/pools/${pledge.id}/pledge`, { cents: 2000 }));

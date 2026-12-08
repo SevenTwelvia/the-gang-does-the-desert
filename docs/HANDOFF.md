@@ -243,7 +243,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **Workflows share one checkout.** Give each agent its own files, and have only the orchestrator commit.
 - Building (learned in milestone 4):
   - **Two agents building or running e2e at once break each other** (one build deletes the other's `dist`). Take a lock: `flock -x <lock> npm run build`, then `E2E_SKIP_BUILD=1 flock -s <lock> npx playwright test …`. Playwright also empties `test-results` at the start, so give parallel runs their own `--output`.
-  - **Automatic posts change counts in tests.** Creating a trip (and starting a ceremony) posts in chat; nothing else does since `CHAT_POST_TYPES` in `chat/posts.ts` cut the rest, so unread counts and "the newest message" in tests include them. `chatKit.ts`'s gang starts from an empty chat.
+  - **Automatic posts change counts in tests.** Creating a trip, renaming someone (and starting a ceremony) posts in chat; nothing else does since `CHAT_POST_TYPES` in `chat/posts.ts` cut the rest, so unread counts and "the newest message" in tests include them. `chatKit.ts`'s gang starts from an empty chat.
   - **Post to chat after the change commits**, with `postSystemSafely`, so a chat problem never undoes or fails the change. Use `postSystemOnce` with a key for anything a job could repeat.
   - **Every new kind of change needs a live event**, or open apps miss it: messages bump `rev` (inside the same transaction); emoji, stickers and house GIFs send `chat-assets`.
   - **Chat order is written time, then arrival** (`compareMessages`); unread counts and receipts use arrival (`seq`). Never sort by id.

@@ -81,7 +81,7 @@ export function WelcomeProfile() {
           onChange={(e) => setNickname(e.target.value)}
           autoComplete="nickname"
           error={nicknameError}
-          hint="Anyone in the group can change it later — it’s tradition. The history is kept."
+          hint="Anyone in the group can change it later — it’s tradition. Each change is posted in chat, and the history is kept."
         />
         <div className="card stack">
           <button

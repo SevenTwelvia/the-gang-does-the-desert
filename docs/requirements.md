@@ -169,7 +169,7 @@ The app must look modern, be easy to use, and put data security first.
 - **GIFs:** **GIPHY search** (with GIPHY's required attribution) plus a **house GIF library** stored on the NAS. The rating allows **everything up to R**.
 - **Voice notes:** up to **5 minutes**, with **listen before sending** and **private transcripts made on the NAS** (Whisper).
 - **Mute tools:** mute for a while (1 h, 8 h, until tomorrow, or for good), **mentions-only mode**, and **@mentions and @everyone break through mutes** (owner, Dec 3). There are no in-app quiet hours.
-- **Automatic chat posts:** kept to a minimum (owner, Dec 8, 2026: too much noise): only **a new trip** and **the ceremony starting.** Everything else (money, nicknames, trip edits, reminders, the countdown, voting and results) reaches people by alert only.
+- **Automatic chat posts:** kept to a minimum (owner, Dec 8, 2026: too much noise): only **a new trip**, **nickname changes** and **the ceremony starting.** Everything else (money, trip edits, reminders, the countdown, voting and results) reaches people by alert only.
 
 ## 9. Prizes — Desert Olympics
 
@@ -346,7 +346,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Read receipts:** "Seen by 9" under your own newest message. The app marks the chat read while it's open on screen.
 - **Typing:** "Sandy is typing…", "Sandy and Chef are typing…", "Several people are typing…".
 - **Notifications:** chat messages are pushed (not stored as alerts, since the chat is their list). No push while the chat is open on your screen. Thread replies notify only the thread's first writer, people who replied in it and anyone @mentioned by name (@everyone in a thread stays in the thread). Edits, reactions, pins and votes notify nobody. A mention reads "Chef mentioned you". "Until tomorrow" ends at 8 AM the next morning, the phone's time.
-- **Automatic posts:** only a new trip and the ceremony starting (owner, Dec 8, 2026: the rest were too much noise; each still sends its own alert). They don't push (the alert behind them already did) and count as unread.
+- **Automatic posts:** only a new trip, nickname changes (not a nickname picked while signing up) and the ceremony starting (owner, Dec 8, 2026: the rest were too much noise; each still sends its own alert). They don't push (the alert behind them already did) and count as unread.
 - **Photos** in chat are resized on the phone to 2,000 pixels (which drops their location), up to 8 MB. Full-quality photos go in Media.
 - **Videos** in chat: up to 2 GB, uploaded resumably, converted on the NAS to a phone-friendly MP4 (up to 1080p, all metadata including location dropped) with a poster frame; the original upload isn't kept. Bigger or full-quality videos go in Media.
 - **"Also add to Media"** is remembered with each photo and video; Media picks them up when it's built.
