@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   EMOJI_MAX_BYTES,
   EMOJI_NAME_PATTERN,
+  HOUSE_GIF_IMAGE_MAX_BYTES,
   HOUSE_GIF_MAX_BYTES,
   STICKER_MAX_BYTES,
   assetQuerySchema,
@@ -133,6 +134,9 @@ export function registerAssetRoutes(app: FastifyInstance, s: Services): void {
         }
         const mime = sniffAsset(bytes);
         if (!mime || !rule.types.includes(mime)) throw badRequest(`${rule.label}.`);
+        if (q.kind === 'gif' && mime !== 'video/mp4' && bytes.length > HOUSE_GIF_IMAGE_MAX_BYTES) {
+          throw new HttpError(413, 'bad_request', 'That’s too big to send.');
+        }
         if (s.limits.hit(`asset:${v.user.id}`, 3_600_000) > ADDS_PER_HOUR) {
           throw tooMany('That’s a lot of new ones. Try again later.', 600);
         }

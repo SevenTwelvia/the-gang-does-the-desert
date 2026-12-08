@@ -10,6 +10,7 @@ import {
   EMOJI_MAX_BYTES,
   EMOJI_MAX_PX,
   EMOJI_NAME_PATTERN,
+  HOUSE_GIF_IMAGE_MAX_BYTES,
   HOUSE_GIF_MAX_BYTES,
   STICKER_MAX_BYTES,
   STICKER_MAX_PX,
@@ -103,7 +104,9 @@ export async function prepareAsset(kind: AssetKind, file: File): Promise<Prepare
     if (!['image/gif', 'image/webp', 'video/mp4'].includes(type)) {
       throw new Error('House GIFs must be GIF, WebP or MP4.');
     }
-    return asIs(file, type, HOUSE_GIF_MAX_BYTES, 'House GIFs');
+    return type === 'video/mp4'
+      ? asIs(file, type, HOUSE_GIF_MAX_BYTES, 'MP4 House GIFs')
+      : asIs(file, type, HOUSE_GIF_IMAGE_MAX_BYTES, 'GIF and WebP House GIFs');
   }
   if (kind === 'sticker') {
     if (type === 'image/gif') return asIs(file, type, STICKER_MAX_BYTES, 'GIF stickers');

@@ -40,7 +40,10 @@ export const EMOJI_MAX_PX = 128;
 export const STICKER_MAX_PX = 512;
 export const EMOJI_MAX_BYTES = 256 * 1024;
 export const STICKER_MAX_BYTES = 1024 * 1024;
-export const HOUSE_GIF_MAX_BYTES = 10 * 1024 * 1024;
+/** House GIFs as MP4, which phones stream. */
+export const HOUSE_GIF_MAX_BYTES = 100 * 1024 * 1024;
+/** House GIFs as GIF or WebP: phones unpack every frame into memory, so these stay smaller. */
+export const HOUSE_GIF_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 
 /** A message that reached the server this long after it was written shows "arrived …". */
 export const LATE_MS = 2 * 60_000;
