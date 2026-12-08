@@ -376,7 +376,7 @@ test('the change history: entries, the Show filter, and restoring a deleted pool
   const deleted = entry('Dusty deleted the pool');
   for (const e of [pledge, payment, forgave, edit, deleted]) await expect(e).toBeVisible();
   await expect(entry('Sandy pledged $60')).toBeVisible();
-  await expect(entry('Dusty added a $30 expense')).toBeVisible();
+  await expect(entry('Dusty marked it bought for $30')).toBeVisible();
 
   await pick(o, 'Show', 'Pledges');
   await expect(entry('Sandy pledged $60')).toBeVisible();
@@ -392,7 +392,7 @@ test('the change history: entries, the Show filter, and restoring a deleted pool
   await pick(o, 'Show', 'Edits');
   await expect(edit).toBeVisible();
   await expect(deleted).toBeVisible();
-  await expect(entry('Dusty added a $30 expense')).toBeVisible();
+  await expect(entry('Dusty marked it bought for $30')).toBeVisible();
   for (const e of [pledge, payment, forgave]) await expect(e).toHaveCount(0);
 
   // Sandy sees the deletion, but only the pool's managers can restore it.
@@ -417,9 +417,9 @@ test('the change history: entries, the Show filter, and restoring a deleted pool
   await expect(o).toHaveURL(`/money/history?pool=${iceRunId}`);
   await expect(o.getByText('Ice run · visible to everyone')).toBeVisible();
   await expect(edit).toBeVisible();
-  await expect(entry('Dusty added a $30 expense')).toHaveCount(0);
+  await expect(entry('Dusty marked it bought for $30')).toHaveCount(0);
   await o.getByRole('link', { name: 'Show all pools' }).click();
-  await expect(entry('Dusty added a $30 expense')).toBeVisible();
+  await expect(entry('Dusty marked it bought for $30')).toBeVisible();
 });
 
 test('paying a collector whose PayPal is an email: Copy, not a link', async () => {

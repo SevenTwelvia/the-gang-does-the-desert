@@ -237,6 +237,7 @@ test('an even split, marked bought, with its receipt', async () => {
   // A big photo of the receipt, from Edit pool: the phone makes it 2,000 pixels wide first.
   await page.goto(`/money/pools/${kitchenId}/edit`);
   const photo = await pngBytes(page, { width: 3000, height: 1500 });
+  await page.getByRole('button', { name: /More details/ }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Attach receipt photo' }).click();
   await (await chooser).setFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: photo });
