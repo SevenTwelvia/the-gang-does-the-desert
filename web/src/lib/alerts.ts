@@ -31,7 +31,7 @@ export function isMoneyAlert(n: AppNotification): boolean {
 
 /**
  * What a money alert is about, so repeats show as one card: a payment (its "paid", "didn't
- * arrive" and weekly "can't tap Got it" alerts), a trip's weekly debt reminder, or one kind of
+ * arrive" and weekly "can't confirm" alerts), a trip's weekly debt reminder, or one kind of
  * alert about one pool. Anything else stands alone.
  */
 export function moneyAlertKey(n: Pick<AppNotification, 'id' | 'type' | 'data'>): string {
@@ -229,7 +229,7 @@ function moneyText(n: AppNotification): { title: string; body: string } {
   const pool = str(n.data.name, 'A pool');
   const fallback: Record<string, { title: string; body: string }> = {
     pool_created: { title: `New pool: ${pool}`, body: 'Open Money to see how to chip in.' },
-    money_paid: { title: 'Someone says they paid you', body: 'Tap Got it once it arrives.' },
+    money_paid: { title: 'Someone says they paid you', body: 'Tap Received once it arrives.' },
     money_confirmed: { title: 'Your payment was confirmed', body: 'It counts as paid now.' },
     money_disputed: {
       title: 'A payment didn’t arrive',
@@ -237,7 +237,7 @@ function moneyText(n: AppNotification): { title: string; body: string } {
     },
     money_paid_for_you: {
       title: 'Someone paid for you',
-      body: 'It counts once the collector taps Got it.',
+      body: 'It counts once the collector taps Received.',
     },
     money_collector: { title: `You collect ${pool} now`, body: 'Payments for it come to you.' },
     money_bought: { title: `${pool} was bought`, body: 'Open it to see your share.' },
@@ -246,8 +246,8 @@ function moneyText(n: AppNotification): { title: string; body: string } {
     money_last_call: { title: `${pool} buys soon`, body: 'Chip in by then if you want in.' },
     money_debt: { title: 'You still owe money', body: 'Open Money to pay.' },
     money_confirm_nudge: {
-      title: 'A payment is waiting for your Got it',
-      body: 'Check your payment app, then tap Got it or Didn’t get it.',
+      title: 'A payment is waiting for you to confirm',
+      body: 'Check your payment app, then tap Received or Not received.',
     },
   };
   const f = fallback[n.type] ?? { title: 'Money', body: 'Open Money for the details.' };

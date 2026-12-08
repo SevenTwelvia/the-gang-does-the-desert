@@ -32,9 +32,9 @@ const FILTERS = [
 
 const STATE_CHIP: Record<PaymentState, { text: string; tone: 'warning' | 'success' | 'plain' }> = {
   waiting: { text: 'Waiting', tone: 'warning' },
-  confirmed: { text: 'Got it', tone: 'success' },
+  confirmed: { text: 'Received', tone: 'success' },
   counted: { text: 'Counted', tone: 'success' },
-  disputed: { text: 'Didn’t get it', tone: 'warning' },
+  disputed: { text: 'Not received', tone: 'warning' },
   cancelled: { text: 'Cancelled', tone: 'plain' },
 };
 
@@ -48,7 +48,7 @@ function EventRow({
   e: MoneyEvent;
   timeZone: string;
   states: Map<string, PaymentState>;
-  /** The viewer's Got its that still stand, by the entry that offers Undo. */
+  /** The viewer's confirmations that still stand, by the entry that offers Undo. */
   undoable: Map<string, UndoableConfirm>;
   tripParam?: string;
 }) {
@@ -180,7 +180,7 @@ export function MoneyHistory() {
   const trip = pages[0]?.trip;
   const events = pages.flatMap((p) => p.events);
   const states = paymentStates(events);
-  const undoable = undoableConfirms(events, me.id);
+  const undoable = undoableConfirms(events, me.id, me.isAdmin);
   const timeZone = trip?.timeZone ?? 'UTC';
   const poolName = poolParam ? events.find((e) => e.pool?.id === poolParam)?.pool?.name : null;
   const days = historyDays(events, timeZone, now);

@@ -51,7 +51,7 @@ function reachable(s: Services, state: MoneyState, userId: string, now: number):
 }
 
 /**
- * Whether a pool's collector can still take payments: they can open the trip, so can tap Got it.
+ * Whether a pool's collector can still take payments: they can open the trip, so can confirm.
  * Nobody is reminded to pay one who can't (the payment would be refused); whoever can hand off
  * collecting is told instead, and the reminders come back once someone else collects.
  */
@@ -66,11 +66,11 @@ const collecting = (s: Services, state: MoneyState, r: PoolRow, now: number) =>
  *   joined it;
  * - a weekly reminder of what's still owed on a trip: on pools past their pay-by date, and on
  *   pools without one once the trip is over, until it's paid or forgiven;
- * - a nudge to the person paid when a payment has waited 3 days for their Got it;
- * - a weekly reminder to the payer while a payment they sent is marked "Didn't get it" and they
+ * - a nudge to the person paid when a payment has waited 3 days to be confirmed;
+ * - a weekly reminder to the payer while a payment they sent is marked "Not received" and they
  *   haven't answered (I did send it, or cancel it);
  * - a weekly reminder to the payer while a payment they sent waits for someone who can't open the
- *   trip anymore, so nobody can tap Got it on it (they cancel it and pay whoever collects now).
+ *   trip anymore, so nobody can confirm it (they cancel it and pay whoever collects now).
  * Pools whose collector can't open the trip anymore get no reminders to pay them: whoever can
  * hand off collecting hears once instead. Refunds waiting for someone who can't open the trip
  * anymore count from the first run that sees them, as one sent to them now would. A "Didn't get
@@ -242,9 +242,9 @@ function remindDebts(s: Services, state: MoneyState, now: number): void {
 }
 
 /**
- * One nudge per payment, grouped per person and trip, once it has waited 3 days for Got it:
+ * One nudge per payment, grouped per person and trip, once it has waited 3 days to be confirmed:
  * counted from when it last went back to waiting (sent, "I did send it", or an Undo), so a
- * payment back from "Didn't get it" isn't nudged straight away. In the daytime at camp only; a
+ * payment back from "Not received" isn't nudged straight away. In the daytime at camp only; a
  * nudge that falls due at night isn't marked sent, so it goes out in the morning.
  */
 function nudgeConfirms(s: Services, now: number): void {
@@ -287,12 +287,12 @@ function nudgeConfirms(s: Services, now: number): void {
       {
         title:
           list.length === 1
-            ? `${payers[0]}’s ${amount(first.cents)} is waiting for your Got it`
-            : `${list.length} payments are waiting for your Got it`,
+            ? `${payers[0]}’s ${amount(first.cents)} is waiting for you to confirm`
+            : `${list.length} payments are waiting for you to confirm`,
         body:
           list.length === 1
-            ? 'Tap Got it once it arrives, or Didn’t get it so they can check.'
-            : `From ${payers.join(', ')}. Tap Got it once each arrives.`,
+            ? 'Tap Received once it arrives, or Not received so they can check.'
+            : `From ${payers.join(', ')}. Tap Received once each arrives.`,
         url: moneyUrl(trip.id),
         tag: `confirm-${trip.id}`,
       },
@@ -301,7 +301,7 @@ function nudgeConfirms(s: Services, now: number): void {
 }
 
 /**
- * A weekly reminder to the payer while a payment they sent stays marked "Didn't get it" without
+ * A weekly reminder to the payer while a payment they sent stays marked "Not received" without
  * an answer (I did send it, or cancel it), starting a week after it was marked (requirements §6,
  * decision D4). Only in the daytime at camp: one that falls due at night isn't marked sent, so it
  * goes out in the morning.
@@ -327,7 +327,7 @@ function remindDisputes(s: Services, now: number): void {
     const payer = users.get(p.payer_id);
     if (!trip || !payer || payer.status !== 'active') continue;
     if (!canSeeTrip(s.db, payer, trip, now) || !daytimeAt(trip, now)) continue;
-    // Nobody can tap Got it on a payment to someone who can't open the trip anymore: "I did send
+    // Nobody can confirm a payment to someone who can't open the trip anymore: "I did send
     // it" wouldn't help, so it gets the reminder to cancel it instead (remindStuck).
     if (p.kind === 'pay' && recipientAway(s.db, users, p, trip, now)) continue;
     const key = `disputed:${p.id}`;
@@ -340,7 +340,7 @@ function remindDisputes(s: Services, now: number): void {
 
 /**
  * A payment (not a refund) waiting for someone who can't open the trip anymore, or marked
- * "Didn't get it" by them before that: nobody can tap Got it on it, so its payer is asked to
+ * "Not received" by them before that: nobody can confirm it, so its payer is asked to
  * cancel it and pay whoever collects now. Once the first run sees it (nothing else told them),
  * then weekly until it's cancelled; in the daytime at camp only, like every money reminder.
  */

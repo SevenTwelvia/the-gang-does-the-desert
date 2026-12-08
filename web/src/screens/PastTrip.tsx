@@ -110,7 +110,7 @@ function TripMoneyTab({ trip }: { trip: Trip }) {
   }
   const year = tripYear(trip);
   const t = m.totals;
-  // To confirm: payments waiting for the viewer's Got it (one they said didn't arrive is with
+  // To confirm: payments waiting for the viewer to confirm (one they said didn't arrive is with
   // the payer). To check: the viewer's own payments the person paid said didn't arrive. Stuck:
   // the viewer's own payments to someone who can't open the trip anymore, theirs to cancel.
   const toConfirm = m.me.toConfirm.filter((p) => p.status === 'waiting').length;

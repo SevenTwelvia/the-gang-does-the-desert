@@ -32,7 +32,7 @@ export const DUE_REMINDER_DAYS = [2, 0] as const;
 export const LAST_CALL_DAYS = 2;
 /** Unpaid debts (past the pay-by date, or after the trip) are re-sent this often. */
 export const DEBT_REMINDER_DAYS = 7;
-/** Collectors hear about payments still waiting for their Got it after this many days. */
+/** Collectors hear about payments still waiting for them to confirm after this many days. */
 export const CONFIRM_NUDGE_DAYS = 3;
 /**
  * Money reminders and nudges go out only in the daytime at camp: from this hour (9 AM) until
@@ -42,9 +42,12 @@ export const REMINDER_HOURS = { from: 9, until: 21 } as const;
 
 // ---- Kinds and states ----
 
-/** How people chip in: pledge any amount, an even split among everyone going, or an opt-in split. */
+/**
+ * How people chip in: pledge any amount, an even split among everyone going, or an opt-in split
+ * (each person who opts in can set their own amount; the rest is split evenly among the others).
+ */
 export type PoolMode = 'pledge' | 'even' | 'optin';
-/** Open until the collector marks it bought (an "already bought" pool starts bought). */
+/** Open until the collector marks it bought. */
 export type PoolStatus = 'open' | 'bought';
 
 export const POOL_MODE_LABELS: Record<PoolMode, string> = {
@@ -54,13 +57,13 @@ export const POOL_MODE_LABELS: Record<PoolMode, string> = {
 };
 
 export type PaymentKind = 'pay' | 'refund';
-/** Waiting for Got it, confirmed, "Didn't get it" (only the two people see that), or cancelled. */
+/** Waiting to be confirmed, confirmed, "Not received" (only the two people see that), or cancelled. */
 export type PaymentStatus = 'waiting' | 'confirmed' | 'disputed' | 'cancelled';
 
 /**
  * Where someone stands in a pool:
  * collector (their own share counts as paid), owes, waiting (all of what they owe is waiting for
- * Got it), paid, refund (they paid more than their share now is), forgiven, or none (pledged
+ * Received), paid, refund (they paid more than their share now is), forgiven, or none (pledged
  * nothing and owes nothing).
  */
 export type ShareState = 'collector' | 'owes' | 'waiting' | 'paid' | 'refund' | 'forgiven' | 'none';
@@ -79,7 +82,10 @@ export interface PoolFile {
 /** One person in a pool: what they pledged, their share, and what's paid. */
 export interface PoolPerson {
   person: PersonLite;
-  /** Pledge pools: what they pledged (null if they haven't, or withdrew). */
+  /**
+   * Pledge pools: what they pledged (null if they haven't, or withdrew). Opt-in splits: the
+   * amount they set for themselves (null for an even part of the rest).
+   */
   pledgeCents: number | null;
   /** What they're expected to pay, after any recalculation. */
   shareCents: number;
@@ -93,10 +99,10 @@ export interface PoolPerson {
    * current collector yet (0 for nearly everyone). It's part of what they owe (their balance).
    */
   heldCents: number;
-  /** Payments for them waiting for Got it (refunds to them: negative). */
+  /** Payments for them waiting to be confirmed (refunds to them: negative). */
   waitingCents: number;
   /**
-   * The part of waitingCents the person paid said didn't arrive ("Didn't get it"). Only the
+   * The part of waitingCents the person paid said didn't arrive ("Not received"). Only the
    * people involved in those payments (the payer, the person paid and the person it was for)
    * see it; for everyone else it's 0, since a disputed payment shows to them as waiting.
    */
@@ -115,7 +121,7 @@ export interface PoolPerson {
   state: ShareState;
   /**
    * Owed a refund, and can't open the trip anymore (they left the group, or a guest whose trip is
-   * over without them): nobody can tap Got it on it, so a refund to them counts once it's sent.
+   * over without them): nobody can confirm it, so a refund to them counts once it's sent.
    */
   countsWhenSent?: boolean;
 }
@@ -143,6 +149,7 @@ export interface PoolTotals {
 export interface MyPoolState {
   /** Pledged (pledge pools), opted in (opt-in), going (even split), or has a balance. */
   inPool: boolean;
+  /** Their pledge, or the amount they set on an opt-in split (null: an even part of the rest). */
   pledgeCents: number | null;
   shareCents: number;
   balanceCents: number;
@@ -151,7 +158,7 @@ export interface MyPoolState {
   toPayCents: number;
   state: ShareState;
   /**
-   * Of waitingCents, payments nobody can tap Got it on (the person paid can't open the trip
+   * Of waitingCents, payments nobody can confirm (the person paid can't open the trip
    * anymore, see PaymentInfo.recipientAway): their payer cancels them. Only when there are some.
    */
   stuckCents?: number;
@@ -170,7 +177,7 @@ export interface PoolSummary {
   buyOn: string | null;
   totals: PoolTotals;
   mine: MyPoolState;
-  /** Payments for this pool waiting for the viewer's Got it (when they collect). */
+  /** Payments for this pool waiting for the viewer to confirm (when they collect). */
   toConfirmCount: number;
   hasReceipt: boolean;
   createdAt: number;
@@ -191,6 +198,11 @@ export interface PoolPermissions {
   join: boolean;
   /** Only the collector forgives. */
   forgive: boolean;
+  /**
+   * Admins: set anyone's pledge or opt-in amount (even once it's bought), and record that someone
+   * paid the collector.
+   */
+  admin: boolean;
   comment: boolean;
 }
 
@@ -231,20 +243,22 @@ export interface PaymentInfo {
   kind: PaymentKind;
   /** Who sent the money. */
   payer: PersonLite;
-  /** Who taps Got it. */
+  /** Who taps Received. */
   recipient: PersonLite;
   /** Whose share (or refund) it counts toward. */
   forPerson: PersonLite;
   cents: number;
-  /** "Didn't get it" shows only to the payer and the recipient; others see it as waiting. */
+  /** "Not received" shows only to the payer and the recipient; others see it as waiting. */
   status: PaymentStatus;
   app: PayApp | null;
   parts: PaymentPart[];
   createdAt: number;
   confirmedAt: number | null;
+  /** An admin recorded it for the payer (cash at camp, say): it counted at once. */
+  recordedBy?: PersonLite;
   /**
-   * Waiting (or marked "Didn't get it"), and the person paid can't open the trip anymore (they
-   * left the group, or a guest whose trip is over without them), so nobody can tap Got it on it.
+   * Waiting (or marked "Not received"), and the person paid can't open the trip anymore (they
+   * left the group, or a guest whose trip is over without them), so nobody can confirm it.
    * A payment like that is the payer's to cancel (then they pay whoever collects now); a refund
    * like that counts once the collector says it was sent.
    */
@@ -275,12 +289,12 @@ export interface Debt {
   payHandles: PayHandles;
   /**
    * A refund to someone who can't open the trip anymore (they left the group, or a guest whose
-   * trip is over without them): nobody can tap Got it on it, so it counts once it's sent.
+   * trip is over without them): nobody can confirm it, so it counts once it's sent.
    */
   countsWhenSent?: boolean;
   /**
    * A share owed to a collector who can't open the trip anymore: they can't be paid (nobody could
-   * tap Got it), so it waits until whoever manages the pool hands off collecting. It isn't on the
+   * tap Received), so it waits until whoever manages the pool hands off collecting. It isn't on the
    * viewer's to-do count meanwhile.
    */
   collectorAway?: boolean;
@@ -305,13 +319,13 @@ export interface MyMoney {
   /** People who owe the viewer. */
   owed: Debt[];
   owedCents: number;
-  /** Payments waiting for the viewer's Got it. */
+  /** Payments waiting for the viewer to confirm. */
   toConfirm: PaymentInfo[];
   /** The viewer's own payments that are waiting or that the recipient didn't get. */
   sent: PaymentInfo[];
   /**
    * Payments someone else made toward the viewer's share that haven't counted yet (waiting, or
-   * marked "Didn't get it"), with recipientAway set on those nobody can tap Got it on.
+   * marked "Not received"), with recipientAway set on those nobody can confirm.
    */
   forMe: PaymentInfo[];
   comingUp: Deadline[];
@@ -331,13 +345,13 @@ export interface ElsewhereMoney {
   trip: TripSummary;
   oweCents: number;
   owedCents: number;
-  /** Payments on that trip waiting for the viewer's Got it. */
+  /** Payments on that trip waiting for the viewer to confirm. */
   toConfirm: number;
   /** The viewer's own payments on that trip that the person paid said didn't arrive. */
   toCheck: number;
   /**
    * The viewer's own payments on that trip waiting for someone who can't open it anymore, so
-   * nobody can tap Got it on them (see PaymentInfo.recipientAway): theirs to cancel.
+   * nobody can confirm them (see PaymentInfo.recipientAway): theirs to cancel.
    */
   stuck: number;
 }
@@ -368,13 +382,13 @@ export interface HomeMoney {
   owedCents: number;
   toConfirm: number;
   /**
-   * The viewer's payments on the current trip that the person paid marked "Didn't get it",
+   * The viewer's payments on the current trip that the person paid marked "Not received",
    * waiting for the viewer's answer (I did send it, or cancel it).
    */
   asked: number;
   /**
    * The viewer's payments on the current trip waiting for someone who can't open it anymore, so
-   * nobody can tap Got it on them (see PaymentInfo.recipientAway): theirs to cancel, then they
+   * nobody can confirm them (see PaymentInfo.recipientAway): theirs to cancel, then they
    * pay whoever collects now.
    */
   stuck: number;
@@ -385,7 +399,7 @@ export interface HomeMoney {
   /**
    * The tab badge, on every trip: the people the viewer owes (except collectors who can't open
    * the trip anymore, who can't be paid until someone else collects), the payments waiting for
-   * their Got it, and their own payments marked "Didn't get it" or waiting for someone who can't
+   * their confirmation, and their own payments marked "Not received" or waiting for someone who can't
    * open the trip anymore.
    */
   badge: number;
@@ -406,6 +420,7 @@ export type MoneyEventType =
   | 'pledge_withdrawn'
   | 'opted_in'
   | 'opted_out'
+  | 'amount_set'
   | 'paid'
   | 'confirmed'
   | 'disputed'
@@ -418,7 +433,7 @@ export type MoneyEventType =
 export type MoneyFilter = 'all' | 'pledges' | 'payments' | 'edits';
 
 export const MONEY_FILTERS: Record<Exclude<MoneyFilter, 'all'>, readonly MoneyEventType[]> = {
-  pledges: ['pledged', 'pledge_changed', 'pledge_withdrawn', 'opted_in', 'opted_out'],
+  pledges: ['pledged', 'pledge_changed', 'pledge_withdrawn', 'opted_in', 'opted_out', 'amount_set'],
   payments: [
     'paid',
     'confirmed',
@@ -442,24 +457,30 @@ export const MONEY_FILTERS: Record<Exclude<MoneyFilter, 'all'>, readonly MoneyEv
 
 /**
  * Event details, by type (all optional; cents are whole cents):
- * - pool_created: mode, bought (boolean), goalCents, receipt (true when a receipt was attached
- *   as the expense was added)
+ * - pool_created: mode, goalCents (older entries may also have bought and receipt, from when a
+ *   pool could start out bought)
  * - pool_edited: changes ({ field, from, to }[])
  * - pool_bought: cents (the final cost)
  * - final_changed, pledge_changed: from, to
  * - collector_changed: from, to (nicknames)
  * - pledged, pledge_withdrawn: cents
+ * - opted_in: cents (the amount they set, if they set one)
+ * - amount_set: from, to (an opt-in split's own amount; null for an even part of the rest)
+ * - pledged, pledge_changed, pledge_withdrawn, opted_in, opted_out, amount_set: who (the person's
+ *   nickname, when an admin did it for them)
  * - paid, confirmed, disputed, resent, unconfirmed, cancelled: cents (this pool's part), total
  *   (the whole payment, over every pool it covers), kind, payer, recipient, forName (nicknames;
  *   forName only when paying for someone else)
- *   - confirmed: reason ('no_access' when it counted without a Got it: a refund to someone who
+ *   - confirmed: reason ('no_access' when it counted without being confirmed: a refund to someone who
  *     can't see the trip anymore, logged by the collector who sent it)
- *   - resent: undo (true when the person paid took back their "Didn't get it")
+ *   - resent: undo (true when the person paid took back their "Not received")
  *   - cancelled: reason ('pool_deleted' when deleting the pool cancelled it; 'no_access' when
- *     it was marked "Didn't get it" and its payer can't open the trip anymore, so nobody could
+ *     it was marked "Not received" and its payer can't open the trip anymore, so nobody could
  *     answer it: logged by the person paid)
- *   - unconfirmed: reason ('no_access' when what was undone had counted without a Got it)
- *   - recipientId: the person paid's id (whose Got it it is)
+ *   - unconfirmed: reason ('no_access' when what was undone had counted without being confirmed)
+ *   - confirmed, cancelled: recorded (true when an admin recorded the payment, or undid one
+ *     that was recorded: undoing one takes it away)
+ *   - recipientId: the person paid's id (whose Received it is)
  * - forgiven, waived: cents, who (nickname)
  */
 export interface MoneyEvent {
@@ -470,7 +491,7 @@ export interface MoneyEvent {
   pool: { id: string; name: string } | null;
   paymentId: string | null;
   data: Record<string, unknown>;
-  /** Seen only by the people involved (a "Didn't get it" and its answer). */
+  /** Seen only by the people involved (a "Not received" and its answer). */
   private: boolean;
   /** Deleted pools can be restored from their "deleted" entry, within 30 days. */
   canRestore: boolean;
@@ -531,6 +552,26 @@ export function splitEven(totalCents: number, count: number): number[] {
 }
 
 /**
+ * An opt-in split: people who set their own amount pay it, and the rest of the total is split
+ * evenly among the others (null amounts), the extra cents to the first of them. When nobody is
+ * left to take the rest, or the amounts set come to more than the total, the amounts set are
+ * scaled to fit the total instead (and anyone without one pays nothing).
+ */
+export function splitOptIn(totalCents: number, amounts: (number | null)[]): number[] {
+  const fixed = amounts.reduce<number>((a, c) => a + (c ?? 0), 0);
+  const blanks = amounts.filter((c) => c === null).length;
+  if (blanks > 0 && fixed <= totalCents) {
+    const rest = splitEven(totalCents - fixed, blanks);
+    let k = 0;
+    return amounts.map((c) => c ?? rest[k++]!);
+  }
+  return splitProportional(
+    totalCents,
+    amounts.map((c) => c ?? 0),
+  );
+}
+
+/**
  * Splits a total in proportion to weights (pledges), exact to the cent: each gets the floor of
  * their exact part, and the leftover cents go to the largest remainders (earlier people first on
  * ties).
@@ -562,9 +603,10 @@ export interface PoolMathInput {
   collectorId: string;
   /**
    * Who shares the cost, in RSVP order (first answered first): everyone going (even split), the
-   * people who opted in (opt-in), or the people who pledged, with their pledges (pledge pools).
+   * people who opted in with any amount they set (opt-in: null for an even part of the rest), or
+   * the people who pledged, with their pledges (pledge pools).
    */
-  participants: { userId: string; pledgeCents?: number }[];
+  participants: { userId: string; pledgeCents?: number | null }[];
   /** Per person: confirmed payments for them less confirmed refunds to them. */
   paid: Record<string, number>;
   /** Per person: waiting payments for them, less waiting refunds to them. */
@@ -607,8 +649,9 @@ export interface PoolMath {
 
 /**
  * The shares and balances for one pool (requirements §6):
- * - Even and opt-in splits share the final cost (or the goal until it's bought) exactly to the
- *   cent; the first to RSVP pay the extra cents.
+ * - Even splits share the final cost (or the goal until it's bought) exactly to the cent; the
+ *   first to RSVP pay the extra cents. Opt-in splits do the same, except that anyone who set
+ *   their own amount pays that (see splitOptIn).
  * - Pledge pools have no goal: each owes their pledge, and the pool's total is what everyone
  *   pledged (pledges lock once it's bought).
  * - The collector's own share counts as paid: they hold the money.
@@ -632,7 +675,13 @@ export function poolMath(input: PoolMathInput): PoolMath {
   } else {
     target =
       input.status === 'bought' && input.finalCents !== null ? input.finalCents : input.goalCents;
-    shares = splitEven(target, parts.length);
+    shares =
+      input.mode === 'optin'
+        ? splitOptIn(
+            target,
+            parts.map((p) => p.pledgeCents ?? null),
+          )
+        : splitEven(target, parts.length);
     pledged = shares.reduce((a, b) => a + b, 0);
   }
 
@@ -656,7 +705,7 @@ export function poolMath(input: PoolMathInput): PoolMath {
     const share = isParticipant ? (shares[i] ?? 0) : 0;
     const isCollector = userId === input.collectorId;
     const pledgeCents =
-      input.mode === 'pledge' && isParticipant ? (parts[i]!.pledgeCents ?? null) : null;
+      input.mode !== 'even' && isParticipant ? (parts[i]!.pledgeCents ?? null) : null;
     if (isCollector) {
       return {
         userId,
@@ -724,12 +773,12 @@ export function poolMath(input: PoolMathInput): PoolMath {
   };
 }
 
-/** Left to pay on a balance once what's waiting for Got it is counted. */
+/** Left to pay on a balance once what's waiting to be confirmed is counted. */
 export function toPay(balanceCents: number, waitingCents: number): number {
   return Math.max(0, balanceCents - Math.max(0, waitingCents));
 }
 
-/** Left to refund (a negative balance) once refunds waiting for Got it are counted. */
+/** Left to refund (a negative balance) once refunds waiting to be confirmed are counted. */
 export function toRefund(balanceCents: number, waitingCents: number): number {
   return Math.max(0, -balanceCents - Math.max(0, -waitingCents));
 }
@@ -840,6 +889,8 @@ export function moneyEventText(e: Pick<MoneyEvent, 'type' | 'data' | 'actor'>): 
   const cents = num(d.cents);
   const m = (c: number) => formatMoney(c, { short: true });
   const refund = d.kind === 'refund' ? ' refund' : '';
+  // An admin pledging or opting in for someone else.
+  const forWhom = typeof d.who === 'string' && d.who ? ` for ${d.who}` : '';
   switch (e.type) {
     case 'pool_created':
       return `${
@@ -870,15 +921,21 @@ export function moneyEventText(e: Pick<MoneyEvent, 'type' | 'data' | 'actor'>): 
     case 'pool_restored':
       return `${who} restored the pool`;
     case 'pledged':
-      return `${who} pledged ${m(cents)}`;
+      return `${who} pledged ${m(cents)}${forWhom}`;
     case 'pledge_changed':
-      return `${who} changed a pledge ${m(num(d.from))} → ${m(num(d.to))}`;
+      return `${who} changed ${forWhom ? `${possessive(str(d.who))} pledge` : 'a pledge'} ${m(num(d.from))} → ${m(num(d.to))}`;
     case 'pledge_withdrawn':
-      return `${who} withdrew a ${m(cents)} pledge`;
+      return forWhom
+        ? `${who} withdrew ${possessive(str(d.who))} ${m(cents)} pledge`
+        : `${who} withdrew a ${m(cents)} pledge`;
     case 'opted_in':
-      return `${who} opted in`;
+      return `${who} opted ${forWhom ? `${str(d.who)} ` : ''}in${cents ? ` · ${m(cents)}` : ''}`;
     case 'opted_out':
-      return `${who} opted out`;
+      return `${who} opted ${forWhom ? `${str(d.who)} ` : ''}out`;
+    case 'amount_set': {
+      const part = (v: unknown) => (typeof v === 'number' ? m(v) : 'an even part');
+      return `${who} changed ${forWhom ? possessive(str(d.who)) : 'their'} amount ${part(d.from)} → ${part(d.to)}`;
+    }
     case 'paid': {
       const forName = str(d.forName);
       if (d.kind === 'refund')
@@ -888,10 +945,13 @@ export function moneyEventText(e: Pick<MoneyEvent, 'type' | 'data' | 'actor'>): 
         : `${who} says they paid ${str(d.recipient, 'the collector')} ${m(cents)}`;
     }
     case 'confirmed': {
+      if (d.recorded === true) {
+        return `${who} recorded ${possessive(str(d.payer, 'someone'))} ${m(cents)} payment to ${str(d.recipient, 'the collector')}`;
+      }
       if (d.reason === 'no_access') {
-        // Nobody tapped Got it: the person paid can't open the trip anymore.
+        // Nobody tapped Received: the person paid can't open the trip anymore.
         const to = str(d.recipient, 'They');
-        return `${possessive(str(d.payer, who))} ${m(cents)}${refund || ' payment'} to ${to} counts without a Got it · ${to} can’t see this trip anymore`;
+        return `${possessive(str(d.payer, who))} ${m(cents)}${refund || ' payment'} to ${to} counts without being confirmed · ${to} can’t see this trip anymore`;
       }
       return d.kind === 'refund'
         ? `${who} confirmed a ${m(cents)} refund from ${str(d.payer, 'the collector')}`
@@ -900,19 +960,22 @@ export function moneyEventText(e: Pick<MoneyEvent, 'type' | 'data' | 'actor'>): 
     case 'disputed':
       return `${who} didn’t get ${possessive(str(d.payer, 'a'))} ${m(cents)} · asked them to check`;
     case 'resent':
-      // The person paid taking back their "Didn't get it" isn't them saying it was sent.
+      // The person paid taking back their "Not received" isn't them saying it was sent.
       return d.undo === true
-        ? `${who} took back “Didn’t get it” on ${possessive(str(d.payer, 'someone'))} ${m(cents)}${refund}`
+        ? `${who} took back “Not received” on ${possessive(str(d.payer, 'someone'))} ${m(cents)}${refund}`
         : `${who} says the ${m(cents)} was sent`;
     case 'unconfirmed':
       return d.reason === 'no_access'
-        ? `${who} undid ${possessive(str(d.payer, 'someone'))} ${m(cents)}${refund || ' payment'} that counted without a Got it`
-        : `${who} undid Got it on ${possessive(str(d.payer, 'a'))} ${m(cents)}`;
+        ? `${who} undid ${possessive(str(d.payer, 'someone'))} ${m(cents)}${refund || ' payment'} that counted without being confirmed`
+        : `${who} undid Received on ${possessive(str(d.payer, 'a'))} ${m(cents)}`;
     case 'cancelled':
       if (d.reason === 'no_access') {
-        // Marked "Didn't get it", and the payer can't open the trip to answer it.
+        // Marked "Not received", and the payer can't open the trip to answer it.
         const from = str(d.payer, 'Someone');
         return `${possessive(from)} ${m(cents)}${refund || ' payment'} was cancelled · ${str(d.payer, 'They')} can’t see this trip anymore`;
+      }
+      if (d.recorded === true) {
+        return `${who} undid the ${m(cents)} payment recorded for ${str(d.payer, 'someone')}`;
       }
       return d.reason === 'pool_deleted'
         ? `${possessive(str(d.payer, 'Someone'))} ${m(cents)}${refund || ' payment'} was cancelled when ${who} deleted the pool`

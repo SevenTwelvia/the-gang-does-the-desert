@@ -282,7 +282,7 @@ interface TabBadge {
 }
 
 /**
- * Counts on the tabs: Money shows who the viewer owes plus payments waiting for their Got it;
+ * Counts on the tabs: Money shows who the viewer owes plus payments waiting for them to confirm;
  * Chat shows unread messages (kept fresh by live updates); Media new items; Prizes a dot.
  */
 function useTabBadges(): Record<string, TabBadge> {

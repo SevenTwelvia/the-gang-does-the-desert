@@ -135,7 +135,7 @@ iPhone people should open the link in Safari, sign up, then add the app to their
 
 ## 10. Money
 
-Money needs no settings, and the app never moves money itself: it keeps track of who owes what, and people pay each other in their own apps. Before the first pool, ask whoever usually collects to add their payment handles in **Settings**, **Payment handles**. The pay buttons open Venmo, Cash App or PayPal with the amount filled in (Zelle and Apple Cash are copy-only), and a payment counts once the person paid taps **Got it**. These open on people's phones, so the NAS doesn't need to reach those apps.
+Money needs no settings, and the app never moves money itself: it keeps track of who owes what, and people pay each other in their own apps. Before the first pool, ask whoever usually collects to add their payment handles in **Settings**, **Payment handles**. The pay buttons open Venmo, Cash App or PayPal with the amount filled in (Zelle and Apple Cash are copy-only), and a payment counts once the person paid taps **Received**. These open on people's phones, so the NAS doesn't need to reach those apps.
 
 Admins can download a trip's money as a spreadsheet (CSV) from **Money**, **All pools**.
 

@@ -88,6 +88,7 @@ describe('even splits', () => {
       manage: false,
       join: false,
       forgive: false,
+      admin: false,
       comment: true,
     });
   });
@@ -217,6 +218,42 @@ describe('opt-in splits', () => {
     expect(late.status).toBe(409);
     expect(late.text).toContain('too late to opt in or out');
   });
+
+  it('let each person set their own amount; the rest is split among the others', async () => {
+    await going(t, g.trip.id, owner, mari, theo);
+    const gas = await newPool(mari, { name: 'Gas', mode: 'optin', goalCents: 10_000 });
+    await act(owner.put(`/api/pools/${gas.id}/optin`, { in: true }));
+    await act(mari.put(`/api/pools/${gas.id}/optin`, { in: true }));
+    // Theo drives less, so he pays $20; the other $80 is split between the others.
+    let p = await act(theo.put(`/api/pools/${gas.id}/optin`, { in: true, cents: 2000 }));
+    expect(shares(p)).toEqual({ Dustin: 4000, Marisol: 4000, Theo: 2000 });
+    expect(p.mine).toMatchObject({ pledgeCents: 2000, shareCents: 2000 });
+    expect(person(p, 'Dustin').pledgeCents).toBeNull();
+    // Opting in again without an amount keeps the one set; null goes back to an even part.
+    p = await act(theo.put(`/api/pools/${gas.id}/optin`, { in: true }));
+    expect(shares(p)).toEqual({ Dustin: 4000, Marisol: 4000, Theo: 2000 });
+    p = await act(owner.put(`/api/pools/${gas.id}/optin`, { in: true, cents: 5000 }));
+    expect(shares(p)).toEqual({ Dustin: 5000, Marisol: 3000, Theo: 2000 });
+    // An amount has to fit in what isn't spoken for.
+    const tooMuch = await mari.put(`/api/pools/${gas.id}/optin`, { in: true, cents: 3001 });
+    expect(tooMuch.status).toBe(400);
+    expect(tooMuch.body).toMatchObject({
+      error: {
+        field: 'cents',
+        message: 'That’s more than is left: $30 of the $100 isn’t spoken for.',
+      },
+    });
+    p = await act(theo.put(`/api/pools/${gas.id}/optin`, { in: true, cents: null }));
+    expect(shares(p)).toEqual({ Dustin: 5000, Marisol: 2500, Theo: 2500 });
+    // A final cost under the amounts set: the others pay nothing, and the amounts scale.
+    p = await act(mari.post(`/api/pools/${gas.id}/bought`, { finalCents: 12_000 }));
+    expect(shares(p)).toEqual({ Dustin: 5000, Marisol: 3500, Theo: 3500 });
+    p = await act(mari.post(`/api/pools/${gas.id}/bought`, { finalCents: 4000 }));
+    expect(shares(p)).toEqual({ Dustin: 4000, Marisol: 0, Theo: 0 });
+    expect(
+      (await history(mari, `pool=${gas.id}&filter=pledges`)).events.map((e) => e.data),
+    ).toEqual([{ from: 2000, to: null }, { from: null, to: 5000 }, { cents: 2000 }, {}, {}]);
+  });
 });
 
 describe('pledge pools', () => {
@@ -301,67 +338,17 @@ describe('pledge pools', () => {
   });
 });
 
-describe('already-bought pools', () => {
-  it('start bought, and people pay the buyer back', async () => {
+describe('starting bought', () => {
+  it('is gone: every pool starts open, and old clients asking for it get an open pool', async () => {
     await going(t, g.trip.id, owner, mari, theo);
-    const ice = await newPool(mari, {
-      name: 'Ice',
-      bought: true,
-      goalCents: 4500,
-      payBy: '2027-01-20',
-      buyOn: '2027-01-19',
-    });
-    expect(ice).toMatchObject({ status: 'bought', goalCents: 4500, finalCents: 4500, buyOn: null });
-    expect(shares(ice)).toEqual({ Dustin: 1500, Marisol: 1500, Theo: 1500 });
+    const ice = await act(
+      mari.post('/api/pools', { name: 'Ice', mode: 'even', bought: true, goalCents: 4500 }),
+    );
+    expect(ice).toMatchObject({ status: 'open', finalCents: null, boughtAt: null });
     expect(ice.history).toMatchObject([
-      { type: 'pool_created', data: { mode: 'even', bought: true, goalCents: 4500 } },
+      { type: 'pool_created', data: { mode: 'even', goalCents: 4500 } },
     ]);
-    // Everyone going hears about it, except whoever added it.
-    expect(alerts(t, g.id.theo, 'pool_created').map((a) => a.data)).toMatchObject([
-      {
-        title: 'New pool: Ice',
-        body: 'Marisol bought it for $45, split evenly among everyone going. Pay by Wed, Jan 20.',
-        url: `/money/pools/${ice.id}`,
-      },
-    ]);
-    expect(alerts(t, g.id.mari, 'pool_created')).toEqual([]);
-
-    // Pledge pools can't start bought.
-    const pledge = await owner.post('/api/pools', {
-      name: 'Flag',
-      mode: 'pledge',
-      bought: true,
-      goalCents: 100,
-    });
-    expect(pledge.status).toBe(400);
-    expect(pledge.body).toMatchObject({ error: { field: 'mode' } });
-  });
-
-  it('that are opt-in stay open to opt-ins, and follow what was paid', async () => {
-    await going(t, g.trip.id, owner, mari, theo);
-    const gas = await newPool(owner, {
-      name: 'Gas',
-      mode: 'optin',
-      bought: true,
-      goalCents: 9000,
-    });
-    expect(gas.can.join).toBe(true);
-    await act(mari.put(`/api/pools/${gas.id}/optin`, { in: true }));
-    let p = await act(theo.put(`/api/pools/${gas.id}/optin`, { in: true }));
-    expect(shares(p)).toEqual({ Marisol: 4500, Theo: 4500 });
-    // Editing what was paid changes the final cost, and the shares.
-    p = await act(owner.patch(`/api/pools/${gas.id}`, { goalCents: 8000 }));
-    expect(p).toMatchObject({ goalCents: 8000, finalCents: 8000, status: 'bought' });
-    expect(shares(p)).toEqual({ Marisol: 4000, Theo: 4000 });
-    expect(p.history[0]).toMatchObject({ type: 'final_changed', data: { from: 9000, to: 8000 } });
-    expect(alerts(t, g.id.mari, 'money_bought').map((a) => a.data)).toMatchObject([
-      { title: 'Gas now costs $80', body: 'Your share is now $40.' },
-    ]);
-    // So does "mark bought" with a new cost.
-    p = await act(owner.post(`/api/pools/${gas.id}/bought`, { finalCents: 7000 }));
-    expect(p).toMatchObject({ goalCents: 7000, finalCents: 7000 });
-    expect(shares(p)).toEqual({ Marisol: 3500, Theo: 3500 });
-    expect((await pool(owner, gas.id)).can.join).toBe(true);
+    expect(ice.history[0]!.data).not.toHaveProperty('bought');
   });
 });
 
@@ -522,6 +509,7 @@ describe('managing pools', () => {
       manage: false,
       join: false,
       forgive: false,
+      admin: false,
       comment: true,
     });
     const tries = [
@@ -630,9 +618,9 @@ describe('managing pools', () => {
     expect(alerts(t, g.id.owner, 'money_bought')).toEqual([]);
     expect(alerts(t, g.id.mari, 'money_bought')).toEqual([]);
 
-    // The same when the cost of an "already bought" pool is edited.
+    // The same when the final cost changes.
     const kitchen = await newPool(mari, { name: 'Kitchen', goalCents: 6000, bought: true });
-    await act(owner.patch(`/api/pools/${kitchen.id}`, { goalCents: 9000 }));
+    await act(owner.post(`/api/pools/${kitchen.id}/bought`, { finalCents: 9000 }));
     expect(alerts(t, g.id.theo, 'money_bought').map((a) => a.data.title)).toEqual([
       'Ice was bought for $120',
       'Kitchen now costs $90',
@@ -817,7 +805,7 @@ describe('guests', () => {
     const fw = await newPool(owner, { goalCents: 12_000 });
     const remove = () => owner.del(`/api/trips/${g.trip.id}/guests/${me.id}`);
     const settleFirst = 'Jess has money on this trip. Settle up first.';
-    // A payment waiting for Got it, then confirmed.
+    // A payment waiting to be confirmed, then confirmed.
     const p = await paid(jess, { tripId: g.trip.id, to: g.id.owner, cents: 3000 });
     let res = await remove();
     expect(res.status).toBe(409);

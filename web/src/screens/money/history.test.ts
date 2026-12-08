@@ -118,7 +118,7 @@ describe('the change history', () => {
     const states = paymentStates(events);
     expect(states.get(paymentPart(events[1]!))).toBe('waiting');
     expect(states.get(paymentPart(events[0]!))).toBe('cancelled');
-    // Then Got it, for what's left: it can be undone.
+    // Then Received, for what's left: it can be undone.
     const got = ev('confirmed', NOW + HOUR, {
       paymentId: 'a',
       by: 'Big Mike',
@@ -157,7 +157,7 @@ describe('the change history', () => {
   });
 });
 
-describe('undoing a Got it from the history', () => {
+describe('undoing a confirmation from the history', () => {
   const MIKE = 'big mike';
   const gotIt = (at: number, over: Partial<MoneyEvent> & { by?: string } = {}) =>
     ev('confirmed', at, {
@@ -167,7 +167,7 @@ describe('undoing a Got it from the history', () => {
       ...over,
     });
 
-  it('offers it on the viewer’s own Got it that still stands', () => {
+  it('offers it on the viewer’s own Received that still stands', () => {
     const got = gotIt(NOW);
     const undo = undoableConfirms([got, ev('paid', NOW - HOUR, { paymentId: 'a' })], MIKE);
     expect([...undo.entries()]).toEqual([
@@ -187,12 +187,12 @@ describe('undoing a Got it from the history', () => {
     expect(undoableConfirms([got], 'sandy').size).toBe(0);
   });
 
-  it('doesn’t offer it once the Got it was undone', () => {
+  it('doesn’t offer it once the Received was undone', () => {
     const events = [ev('unconfirmed', NOW, { by: 'Big Mike', paymentId: 'a' }), gotIt(NOW - HOUR)];
     expect(undoableConfirms(events, MIKE).size).toBe(0);
   });
 
-  it('offers it on the newest Got it after confirming again', () => {
+  it('offers it on the newest Received after confirming again', () => {
     const again = gotIt(NOW);
     const events = [
       again,
@@ -262,7 +262,7 @@ describe('undoing a Got it from the history', () => {
     });
   });
 
-  it('is offered to the person paid on a refund that counted without their Got it', () => {
+  it('is offered to the person paid on a refund that counted without being confirmed', () => {
     // Logged by the collector who sent it while Jess couldn't open the trip; she can again.
     const JESS = 'jess';
     const counted = gotIt(NOW, {
@@ -290,7 +290,7 @@ describe('undoing a Got it from the history', () => {
     ]);
     // Not to the collector who sent it.
     expect(undoableConfirms(events, MIKE).size).toBe(0);
-    // An ordinary Got it logged with whose it is works the same as one without.
+    // An ordinary Received logged with whose it is works the same as one without.
     const got = gotIt(NOW, {
       data: { cents: 500, total: 500, kind: 'pay', payer: 'Sandy', recipientId: MIKE },
     });
@@ -298,8 +298,8 @@ describe('undoing a Got it from the history', () => {
     expect(undoableConfirms([got], 'sandy').size).toBe(0);
   });
 
-  it('isn’t offered on a refund that counted without a Got it, logged without whose it is', () => {
-    // Logged by the collector who sent it: only the person it went to could undo a Got it.
+  it('isn’t offered on a refund that counted without being confirmed, logged without whose it is', () => {
+    // Logged by the collector who sent it: only the person it went to could undo a confirmation.
     const counted = gotIt(NOW, {
       by: 'Big Mike',
       data: {
@@ -314,7 +314,7 @@ describe('undoing a Got it from the history', () => {
     expect(
       undoableConfirms([counted, ev('paid', NOW, { by: 'Big Mike', paymentId: 'a' })], MIKE).size,
     ).toBe(0);
-    // It shows as counted, not as a Got it.
+    // It shows as counted, not as a confirmation.
     const states = paymentStates([counted, ev('paid', NOW, { by: 'Big Mike', paymentId: 'a' })]);
     expect(states.get(paymentPart(counted))).toBe('counted');
     expect(confirmedState(counted)).toBe('counted');

@@ -84,7 +84,7 @@ test.beforeAll(async ({ browser }) => {
     });
     await answer(owner.page, paid, 'confirm');
   }
-  // Gas, already bought: $10 each.
+  // Gas, bought straight away: $10 each.
   gasId = await newPool(owner.page, tripId, {
     name: 'Gas',
     mode: 'even',
@@ -146,12 +146,12 @@ test('a past trip keeps its money: a debt on My to-do, and the trip page’s Mon
   await expect(
     pools.getByRole('link', { name: /^Ice, even split, bought, you collect/ }),
   ).toBeVisible();
-  // Dusty taps Got it from there, and the trip is settled.
+  // Dusty taps Received from there, and the trip is settled.
   await o.getByRole('link', { name: /1 payment to confirm/ }).click();
   await expect(o).toHaveURL(`/money?trip=${pastId}`);
   await o
     .getByRole('region', { name: 'To confirm' })
-    .getByRole('button', { name: 'Got it: Marisol paid you $21.00' })
+    .getByRole('button', { name: 'Received: Marisol paid you $21.00' })
     .click();
   await expect(o.getByRole('region', { name: 'To confirm' }).getByRole('status')).toContainText(
     'Confirmed',
@@ -209,7 +209,7 @@ test('pledges lowered after paying: overpayers get refunds or let it go', async 
     'Dusty owes you a refund',
   );
 
-  // Dusty sends it ("I sent"), and Marisol taps Got it.
+  // Dusty sends it ("I sent"), and Marisol taps Received.
   await o.goto('/money');
   const owe = o.getByRole('region', { name: 'You owe' });
   await expect(owe).toContainText('Marisol · refund');
@@ -217,14 +217,14 @@ test('pledges lowered after paying: overpayers get refunds or let it go', async 
   await owe.getByRole('button', { name: 'Send Marisol a $20.00 refund' }).click();
   const sheet = o.getByRole('dialog', { name: 'Refund Marisol' });
   await expect(sheet).toContainText('Marisol hasn’t added a payment app');
-  await expect(sheet).toContainText('It counts once Marisol taps Got it.');
+  await expect(sheet).toContainText('It counts once Marisol taps Received.');
   await sheet.getByRole('button', { name: 'I sent $20.00' }).click();
-  await expect(sheet.getByRole('status')).toContainText('Marked as sent · waiting for Got it');
+  await expect(sheet.getByRole('status')).toContainText('Marked as sent · waiting to be confirmed');
   await sheet.getByRole('button', { name: 'Done' }).click();
   await m.goto('/money');
   const confirm = m.getByRole('region', { name: 'To confirm' });
   await expect(confirm).toContainText('Refund · Ice run · says sent');
-  await confirm.getByRole('button', { name: 'Got it: Dusty sent you a $20.00 refund' }).click();
+  await confirm.getByRole('button', { name: 'Received: Dusty sent you a $20.00 refund' }).click();
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await m.goto(`/money/pools/${iceRunId}`);
   await expect(mine).toContainText('$20 · paid · confirmed');
@@ -453,7 +453,7 @@ test('paying a collector whose PayPal is an email: Copy, not a link', async () =
   await m.goto('/money');
   const confirm = m.getByRole('region', { name: 'To confirm' });
   await confirm
-    .getByRole('button', { name: 'Didn’t get it: ask Sandy to check the $5.00 payment' })
+    .getByRole('button', { name: 'Not received: ask Sandy to check the $5.00 payment' })
     .click();
   await expect(confirm.getByRole('status')).toContainText('Asked Sandy to check');
 });
@@ -522,7 +522,7 @@ test('admins export the trip’s money as CSV; members can’t', async () => {
   // total is what's pledged: nothing yet.)
   expect(rows.some((r) => r.includes(",'+1 cooler,Pool,Dusty,0.00,"))).toBe(true);
   expect(rows.some((r) => /(^|,)\+1 cooler/.test(r))).toBe(false);
-  // Someone else's "Didn't get it" reads as waiting, as it does in the app.
+  // Someone else's "Not received" reads as waiting, as it does in the app.
   expect(rows.find((r) => r.includes(',Snacks,Payment,Sandy → Marisol,5.00,'))).toMatch(
     /,waiting$/,
   );
@@ -552,7 +552,7 @@ test('admins export the trip’s money as CSV; members can’t', async () => {
   await m.goto('/money');
   await m
     .getByRole('region', { name: 'To confirm' })
-    .getByRole('button', { name: 'Got it: Sandy paid you $5.00' })
+    .getByRole('button', { name: 'Received: Sandy paid you $5.00' })
     .click();
   await expect(m.getByRole('region', { name: 'To confirm' }).getByRole('status')).toContainText(
     'Confirmed',
@@ -595,7 +595,7 @@ test('Home’s money card: before the trip and after it, not during; then all sq
   await expect(d.getByRole('heading', { name: 'Day 2 of 4' })).toBeVisible();
   await expect(deskCard).toHaveCount(0);
 
-  // After the trip it's back. Marisol pays from Home, and Dusty taps Got it.
+  // After the trip it's back. Marisol pays from Home, and Dusty taps Received.
   await callApi(owner.page, 'PATCH', `/api/trips/${tripId}`, {
     startDate: addDays(today, -6),
     endDate: addDays(today, -3),
@@ -632,7 +632,7 @@ test('Home’s money card: before the trip and after it, not during; then all sq
   await expect(o).toHaveURL(at('/money'));
   await o
     .getByRole('region', { name: 'To confirm' })
-    .getByRole('button', { name: 'Got it: Marisol paid you $6.00' })
+    .getByRole('button', { name: 'Received: Marisol paid you $6.00' })
     .click();
   await expect(o.getByRole('region', { name: 'To confirm' }).getByRole('status')).toContainText(
     'Confirmed',

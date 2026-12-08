@@ -99,6 +99,8 @@ export interface PaymentRow {
   updated_at: number;
   confirmed_at: number | null;
   nudged_at: number | null;
+  /** The admin who recorded it, when one did (it counted at once). */
+  recorded_by: string | null;
 }
 
 export interface PartRow {
@@ -172,15 +174,6 @@ export function parseItems(json: string): PoolItem[] {
 }
 
 export const fileOf = (id: string): PoolFile => ({ id, url: `/api/files/${id}` });
-
-/**
- * "Already bought" pools are created bought: their bought time is their creation time (marking
- * a pool bought later always records a later moment). Their goal is what was paid, so the goal
- * and the final cost move together, and people can still opt in to an opt-in one.
- */
-export function startedBought(row: Pick<PoolRow, 'bought_at' | 'created_at'>): boolean {
-  return row.bought_at !== null && row.bought_at === row.created_at;
-}
 
 // ---- Who may do what ----
 
@@ -360,11 +353,11 @@ export function loadMoney(db: DB, trip: TripRow, now: number): MoneyState {
         ? going.map((userId) => ({ userId }))
         : going
             .filter((id) => poolMembers.has(id))
-            .map((userId) =>
-              row.mode === 'pledge'
-                ? { userId, pledgeCents: poolMembers.get(userId)!.pledge_cents ?? 0 }
-                : { userId },
-            );
+            .map((userId) => {
+              const cents = poolMembers.get(userId)!.pledge_cents;
+              // Opt-in: an amount they set, or null for an even part of the rest.
+              return { userId, pledgeCents: row.mode === 'pledge' ? (cents ?? 0) : cents };
+            });
     const math = poolMath({
       mode: row.mode,
       status: row.status,
@@ -418,8 +411,7 @@ export function disputedOn(
 export function canJoin(state: MoneyState, ps: PoolState, userId: string): boolean {
   const r = ps.row;
   if (r.mode === 'even') return false;
-  const open = r.status === 'open' || (r.mode === 'optin' && startedBought(r));
-  return open && state.going.includes(userId);
+  return r.status === 'open' && state.going.includes(userId);
 }
 
 // ---- Debts ----
@@ -435,7 +427,7 @@ export interface Line {
 
 /**
  * What one person owes a collector, pool by pool (kind pay), or what a collector owes them back
- * (kind refund), net of what's waiting for Got it. Only pools that collector collects now.
+ * (kind refund), net of what's waiting to be confirmed. Only pools that collector collects now.
  */
 export function debtLines(
   state: MoneyState,
@@ -471,7 +463,7 @@ export function byPayBy(
 }
 
 /**
- * Whether someone can still open the trip, and so tap Got it on a payment to them. Someone who
+ * Whether someone can still open the trip, and so tap Received on a payment to them. Someone who
  * left the group (or was removed) can't, nor can a guest once the trip is over without them.
  */
 export function canTapGotIt(db: DB, u: UserRow, trip: TripRow, now: number): boolean {
@@ -479,7 +471,7 @@ export function canTapGotIt(db: DB, u: UserRow, trip: TripRow, now: number): boo
 }
 
 /**
- * Marks what the viewer owes people who can't tap Got it (they can't open the trip anymore): a
+ * Marks what the viewer owes people who can't confirm (they can't open the trip anymore): a
  * refund to them counts once it's sent; a share owed to them as collector can't be paid until
  * someone else collects.
  */
@@ -660,7 +652,7 @@ export function comingUp(db: DB, state: MoneyState, me: string, now: number): De
 export const moneyOwed = (ps: PoolState): boolean =>
   ps.math.people.some((p) => !p.isCollector && p.balanceCents !== 0);
 
-/** Nobody owes anybody anything, and no payment is waiting for Got it. */
+/** Nobody owes anybody anything, and no payment is waiting to be confirmed. */
 export function isSettled(state: MoneyState): boolean {
   return (
     state.payments.every((p) => p.status === 'confirmed') &&
@@ -713,7 +705,7 @@ export function myPoolState(ps: PoolState, me: string): MyPoolState {
 }
 
 /**
- * The part of what's waiting on a pool for this person that nobody can tap Got it on: payments
+ * The part of what's waiting on a pool for this person that nobody can confirm: payments
  * toward their share whose person paid can't open the trip anymore.
  */
 function stuckOn(db: DB, state: MoneyState, poolId: string, me: string, now: number): number {
@@ -758,9 +750,9 @@ export function poolSummary(
 }
 
 /**
- * A payment as the viewer sees it. "Didn't get it" is between the payer, the recipient and the
+ * A payment as the viewer sees it. "Not received" is between the payer, the recipient and the
  * person it's for: everyone else sees it as still waiting. Given the trip and the moment, one
- * nobody can tap Got it on anymore (the person paid can't open the trip) says so.
+ * nobody can confirm anymore (the person paid can't open the trip) says so.
  */
 export function paymentInfo(
   db: DB,
@@ -788,13 +780,14 @@ export function paymentInfo(
     parts: parts.map((x) => ({ poolId: x.pool_id, poolName: x.name, cents: x.cents })),
     createdAt: p.created_at,
     confirmedAt: p.confirmed_at,
+    ...(p.recorded_by ? { recordedBy: lite(users, p.recorded_by) } : {}),
     ...(at && recipientAway(db, users, p, at.trip, at.now) ? { recipientAway: true } : {}),
   };
 }
 
 /**
- * A payment waiting for Got it (or marked "Didn't get it") whose person paid can't open the trip
- * anymore: nobody can tap Got it on it.
+ * A payment waiting to be confirmed (or marked "Not received") whose person paid can't open the trip
+ * anymore: nobody can confirm it.
  */
 export function recipientAway(
   db: DB,
@@ -817,7 +810,7 @@ export function myMoney(db: DB, state: MoneyState, viewer: UserRow, now: number)
     oweCents: owe.reduce((a, d) => a + d.cents, 0),
     owed,
     owedCents: owed.reduce((a, d) => a + d.cents, 0),
-    // Waiting for the viewer's Got it, and the ones they didn't get (so they can undo that).
+    // Waiting for the viewer's confirmation, and the ones they didn't get (so they can undo that).
     toConfirm: state.payments
       .filter(
         (p) => p.recipient_id === viewer.id && (p.status === 'waiting' || p.status === 'disputed'),
@@ -913,6 +906,7 @@ export function poolDetail(
       manage,
       join: canJoin(state, ps, viewer.id),
       forgive: r.collector_id === viewer.id,
+      admin: viewer.is_admin === 1 && viewer.status === 'active',
       comment: viewer.status === 'active',
     },
     trip: toSummary(db, state.trip, now),
@@ -932,7 +926,7 @@ export interface NewEvent {
   actorId: string | null;
   type: MoneyEventType;
   data?: Record<string, unknown>;
-  /** Only these people see it (a "Didn't get it" and what follows it). */
+  /** Only these people see it (a "Not received" and what follows it). */
   visibleTo?: string[];
 }
 
@@ -1087,11 +1081,11 @@ export function poolFileIds(db: DB, where: { poolId: string } | { tripId: string
 const total = (debts: Debt[]) => debts.reduce((a, d) => a + d.cents, 0);
 
 /**
- * The viewer's payment to-dos on a trip: payments waiting for their Got it; their own payments
+ * The viewer's payment to-dos on a trip: payments waiting for them to confirm; their own payments
  * the person paid said didn't arrive (waiting for "I did send it" or a cancel); and their own
  * payments (not refunds) waiting for someone who can't open the trip anymore, which nobody can
- * tap Got it on (theirs to cancel, then they pay whoever collects now). A refund like that counts
- * once it's said to be sent, so one marked "Didn't get it" is answered like any other.
+ * tap Received on (theirs to cancel, then they pay whoever collects now). A refund like that counts
+ * once it's said to be sent, so one marked "Not received" is answered like any other.
  */
 export function paymentTodos(
   db: DB,
@@ -1114,7 +1108,7 @@ export function paymentTodos(
 /**
  * The Money tab for one trip, with what's left for the viewer on their other trips: what they
  * owe or are owed, payments to confirm, and their payments that didn't arrive or that nobody can
- * tap Got it on anymore.
+ * tap Received on anymore.
  */
 export function tripMoney(db: DB, trip: TripRow, viewer: UserRow, now: number): TripMoney {
   const state = loadMoney(db, trip, now);
@@ -1149,7 +1143,7 @@ export function tripMoney(db: DB, trip: TripRow, viewer: UserRow, now: number): 
 
 /**
  * Home's money card (the current trip) and the Money tab's badge: the people the viewer owes,
- * the payments waiting for their Got it, and their own payments marked "Didn't get it" (waiting
+ * the payments waiting for them to confirm, and their own payments marked "Not received" (waiting
  * for their answer) or waiting for someone who can't open the trip anymore, on every trip they
  * can see.
  */

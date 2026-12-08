@@ -195,7 +195,8 @@ export type SystemPost =
       by: PersonLite;
       collector: PersonLite;
       mode: 'pledge' | 'even' | 'optin';
-      bought: boolean;
+      /** Old posts only: pools can no longer start out bought. */
+      bought?: boolean;
       goalCents: number;
       /** An even split's share when it was posted ("$25 each"). */
       eachCents?: number | null;
@@ -220,7 +221,7 @@ export type SystemPost =
   | {
       type: 'payment_confirmed';
       tripId: string;
-      /** Who tapped Got it. */
+      /** Who tapped Received. */
       recipient: PersonLite;
       payer: PersonLite;
       /** Paid for someone else. */

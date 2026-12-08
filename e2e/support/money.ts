@@ -5,7 +5,7 @@ import { callApi } from './trips';
 export interface PoolInput {
   name: string;
   mode: 'pledge' | 'even' | 'optin';
-  /** "Already bought": the goal is what was paid. */
+  /** Marked bought for the goal straight after it's made. */
   bought?: boolean;
   goalCents: number;
   payBy?: string;
@@ -18,10 +18,16 @@ export interface PoolInput {
 
 /** Starts a pool through the API (for tests about other things) and returns its id. */
 export async function newPool(page: Page, tripId: string, input: PoolInput): Promise<string> {
+  const { bought, ...rest } = input;
   const { pool } = await callApi<{ pool: { id: string } }>(page, 'POST', '/api/pools', {
     tripId,
-    ...input,
+    ...rest,
   });
+  if (bought) {
+    await callApi(page, 'POST', `/api/pools/${pool.id}/bought`, {
+      ...(input.mode === 'pledge' ? {} : { finalCents: input.goalCents }),
+    });
+  }
   return pool.id;
 }
 
