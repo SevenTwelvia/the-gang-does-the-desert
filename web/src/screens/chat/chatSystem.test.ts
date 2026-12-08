@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemPost } from '@dg/shared/client';
-import { nicknamePostText } from '../PersonScreen';
 import { systemLink, systemText } from './system';
 import { DUSTY, MIKE, SANDY, person } from './testMessages';
 
@@ -19,34 +18,6 @@ describe('automatic posts', () => {
     expect(systemText(post, SMOKEY.id)).toBe('Dusty changed your nickname to Smokey the Bear');
     expect(systemText({ ...post, by: SMOKEY }, MIKE.id)).toBe(
       'Smokey changed their nickname to Smokey the Bear',
-    );
-  });
-
-  it('previews a nickname change in the nickname sheet as the chat words it', () => {
-    for (const who of [SMOKEY, person('p-jess', 'Jess')]) {
-      const post: SystemPost = {
-        type: 'nickname',
-        person: who,
-        by: DUSTY,
-        oldNickname: who.nickname,
-        newNickname: 'Sparky',
-      };
-      expect(nicknamePostText(DUSTY, who, 'Sparky')).toBe(systemText(post, DUSTY.id));
-    }
-    expect(nicknamePostText(DUSTY, person('p-jess', 'Jess'), 'Sparky')).toBe(
-      'Dusty changed Jess’ nickname to Sparky',
-    );
-    expect(nicknamePostText(DUSTY, DUSTY, 'Dust Devil')).toBe(
-      systemText(
-        {
-          type: 'nickname',
-          person: DUSTY,
-          by: DUSTY,
-          oldNickname: 'Dusty',
-          newNickname: 'Dust Devil',
-        },
-        DUSTY.id,
-      ),
     );
   });
 

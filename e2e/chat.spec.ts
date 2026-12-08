@@ -707,36 +707,19 @@ test('on a desktop: Thread, Pins and Members beside the chat, the hover toolbar,
   await expect(message(jess.page, 'ice, limes')).toBeVisible();
 });
 
-test('a nickname change is posted in the chat', async () => {
+test('a nickname change stays out of the chat', async () => {
   const { page } = owner;
   await page.goto(`/people/${mariId}`);
   await page.getByRole('button', { name: 'Change nickname' }).click();
   const sheet = page.getByRole('dialog', { name: 'Change nickname' });
   await sheet.getByLabel('New nickname').fill('Mojave Mari');
-  await expect(sheet.getByText('Dusty changed Marisol’s nickname to Mojave Mari')).toBeVisible();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Marisol is now Mojave Mari. Posted in chat.' }),
+    page.getByRole('status').filter({ hasText: 'Marisol is now Mojave Mari.' }),
   ).toBeVisible();
 
+  // Her messages carry the new name; no post says so.
   await openChatAtLatest(sandy.page);
-  await expect(
-    chatLog(sandy.page).getByRole('link', {
-      name: 'Dusty changed Marisol’s nickname to Mojave Mari',
-    }),
-  ).toBeVisible();
-  // Mari reads it as hers.
-  await openChatAtLatest(mari.page);
-  await expect(
-    chatLog(mari.page).getByRole('link', { name: 'Dusty changed your nickname to Mojave Mari' }),
-  ).toBeVisible();
-  // Her messages carry the new name.
   await expect(message(sandy.page, 'Trail report 10')).toHaveAccessibleName(/^Mojave Mari, /);
-  // The guest sees it too: it was posted inside her window and isn't about a trip.
-  await openChatAtLatest(jess.page);
-  await expect(
-    chatLog(jess.page).getByRole('link', {
-      name: 'Dusty changed Marisol’s nickname to Mojave Mari',
-    }),
-  ).toBeVisible();
+  await expect(chatLog(sandy.page)).not.toContainText('nickname to Mojave Mari');
 });

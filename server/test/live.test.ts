@@ -71,8 +71,6 @@ describe('live channel', () => {
     expect(await live.next()).toMatchObject({ type: 'hello' });
     await owner.put(`/api/people/${me.id}/nickname`, { nickname: 'Mars' });
     expect(await live.next()).toEqual({ type: 'people-changed' });
-    // The change is posted in chat too.
-    expect(await live.next()).toMatchObject({ type: 'chat' });
 
     await owner.post(`/api/admin/members/${me.id}/recovery-code`);
     expect(await live.next()).toMatchObject({ type: 'notification' });
