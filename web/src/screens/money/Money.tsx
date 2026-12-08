@@ -27,7 +27,7 @@ import {
   useTripParam,
   withTrip,
 } from './parts';
-import { cantConfirm } from './HomeCard';
+import { cantConfirm } from './words';
 import { PaySheet, type PayTarget } from './PaySheet';
 
 /** Money · My to-do: who the viewer owes, payments to confirm, and what's coming up. */

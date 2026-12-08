@@ -118,16 +118,16 @@ test('a refund to someone who left the group counts as soon as it’s sent', asy
   await fromToDo.getByRole('button', { name: 'Cancel' }).click();
   await expect(fromToDo).toBeHidden();
 
-  // He sends it from Home on his laptop. It's the last thing open on the trip, so Home reloads
-  // as all square behind the sheet; the sheet stays to say it counts now.
+  // He sends it from Money on his laptop. It's the last thing open on the trip, so Money
+  // reloads as all square behind the sheet; the sheet stays to say it counts now.
   const laptop = await cast.add('Dusty on a laptop', {
     viewport: { width: 1280, height: 800 },
     signedInLike: owner,
   });
   const d = laptop.page;
-  await d.goto('/');
-  const card = d.getByRole('region', { name: 'Money to-do' });
-  await expect(card).toContainText('You owe Ray a refund');
+  await d.goto('/money');
+  const card = d.getByRole('region', { name: 'You owe' });
+  await expect(card).toContainText('Ray · refund');
   await card.getByRole('button', { name: 'Send Ray a $30.00 refund' }).click();
   const sheet = d.getByRole('dialog', { name: 'Refund Ray' });
   await expect(sheet).toContainText(
@@ -143,8 +143,6 @@ test('a refund to someone who left the group counts as soon as it’s sent', asy
   );
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toBeHidden();
-  // The Send button went with the to-do, so focus goes to the card, not the top of the page.
-  await expect(d.getByRole('link', { name: /^You’re all square/ })).toBeFocused();
   await laptop.close();
 
   // Off his to-do and the tab, with nothing left waiting: he's all square.
@@ -382,29 +380,12 @@ test('a collector who was removed: payments to them are cancelled, and debts wai
   await payApi(mari.page, { tripId, to: kaiId, cents: 2000 });
   await callApi(owner.page, 'POST', `/api/admin/members/${kaiId}/remove`);
 
-  // It's hers to cancel: her Home card says so, and the tab counts it.
+  // It's hers to cancel: the tab counts it, and Money says so.
   const m = mari.page;
   await m.goto('/');
-  const card = m.getByRole('region', { name: 'Money to-do' });
-  await expect(card).toContainText('A payment can’t be confirmed');
-  await expect(card).not.toContainText('Nothing for you to do');
   await expect(moneyTab(m)).toHaveAccessibleName('Money, 1 to do');
-
-  // On a laptop, the card has a row for it, which opens Money.
-  const laptop = await cast.add('Marisol on a laptop', {
-    viewport: { width: 1280, height: 800 },
-    signedInLike: mari,
-  });
-  const l = laptop.page;
-  await l.goto('/');
-  const row = l
-    .getByRole('region', { name: 'Money to-do' })
-    .getByRole('link', { name: /^A payment can’t be confirmed/ });
-  await expect(row).toContainText('Cancel it, then pay whoever collects now');
-  await row.click();
-  await expect(l).toHaveURL(at('/money'));
-  await expect(l.getByText('Kai can’t confirm your $20.00')).toBeVisible();
-  await laptop.close();
+  await m.goto('/money');
+  await expect(m.getByText('Kai can’t confirm your $20.00')).toBeVisible();
 
   // The pool says why on her card, with Cancel right there and no "I did send it".
   await m.goto(`/money/pools/${waterId}`);
@@ -558,11 +539,8 @@ test('after a hand-off the old collector’s debt says what they collected; a co
     'Shade · Nico can’t confirm it · Dusty cancels it and pays whoever collects now',
   );
   await expect(yours).not.toContainText('waiting for Nico to confirm');
-  // Nobody can pay Nico, so nothing's due to Nico under Coming up or on Home.
+  // Nobody can pay Nico, so nothing's due to Nico under Coming up.
   await expect(m.getByText(/^Shade due/)).toHaveCount(0);
-  await m.goto('/');
-  await expect(m.getByRole('region', { name: 'Money to-do' })).toBeVisible();
-  await expect(m.getByText('Shade is due', { exact: false })).toHaveCount(0);
 
   // Water: $20 each for Dusty and Marisol. She pays Dusty, then Marisol takes over collecting:
   // Dusty owes her his share and the $20 he took in.
@@ -586,15 +564,6 @@ test('after a hand-off the old collector’s debt says what they collected; a co
   await expect(o.getByRole('region', { name: 'You owe' })).toContainText(
     'Drinking water · your share + $20.00 you collected',
   );
-  const laptop = await cast.add('Dusty on a laptop', {
-    viewport: { width: 1280, height: 800 },
-    signedInLike: owner,
-  });
-  await laptop.page.goto('/');
-  await expect(laptop.page.getByRole('region', { name: 'Money to-do' })).toContainText(
-    'Drinking water $40.00 (your share + $20.00 you collected)',
-  );
-  await laptop.close();
 
   // He passes it on; she says it didn't arrive, and he says it was sent. Her Home shows one
   // alert for that payment, the newest, and dismissing it clears both.
@@ -615,7 +584,7 @@ test('after a hand-off the old collector’s debt says what they collected; a co
   await dismiss.click();
   expect((await read).ok()).toBe(true);
   await m.reload();
-  await expect(m.getByRole('region', { name: 'Money to-do' })).toBeVisible();
+  await expect(m.getByRole('heading', { name: 'The gang' })).toBeVisible();
   await expect(m.getByText('Dusty says the $40 was sent')).toHaveCount(0);
   await expect(m.getByText('Dusty says they paid you $40')).toHaveCount(0);
 });

@@ -413,7 +413,7 @@ test('a file the phone couldn’t keep asks to be picked again after a restart, 
   expect(offlineProblems(cast.takeProblems())).toEqual([]);
 });
 
-test('on a computer: drag files onto Media, change their trip, and use Home’s upload card', async () => {
+test('on a computer: drag files onto Media, change their trip, and drop more on Upload', async () => {
   test.setTimeout(120_000);
   const desk = await cast.add('desk', {
     viewport: { width: 1440, height: 900 },
@@ -472,24 +472,11 @@ test('on a computer: drag files onto Media, change their trip, and use Home’s 
   await expect.poll(() => readyOf(pastId), { timeout: 60_000 }).toBe(pastBefore + 2);
   expect(await readyOf(tripId)).toBe(tripBefore);
 
-  // Desktop Home: the drag-and-drop card, for another trip, then Choose files.
+  // Home has no upload card: computers upload here and on the Upload screen.
   await page.goto('/');
-  const card = page.getByRole('region', {
-    name: 'Drag photos and videos here to upload — great for camera and drone files',
-  });
-  await expect(card).toContainText(`They go to ${GOLDEN}`);
-  await card.getByRole('button', { name: 'change trip' }).click();
-  await page
-    .getByRole('dialog', { name: 'Upload to' })
-    .getByRole('button', { name: /^Mirage/ })
-    .click();
-  await expect(card).toContainText(`They go to ${MIRAGE}`);
-  await dragFiles(card, [await png(page, 'card-drop.png', '#ffb703')]);
-  await expect(note).toContainText(`1 added to the upload queue for ${MIRAGE}`);
-  await chooseFiles(page, card.getByRole('button', { name: 'Choose files' }), [
-    await png(page, 'card-pick.png', '#fb8500'),
-  ]);
-  await expect(page).toHaveURL(new RegExp(`/media/upload\\?trip=${pastId}`));
+  await expect(page.getByRole('heading', { name: 'The gang' })).toBeVisible();
+  await expect(page.getByText(/^Drag photos and videos here to upload/)).toHaveCount(0);
+  await page.goto(`/media/upload?trip=${pastId}`);
   await expect(page.getByText('Uploading to')).toContainText(MIRAGE);
   // More dropped on the Upload screen join the queue too.
   await dragFiles(page.getByRole('heading', { name: 'Upload', level: 1 }), [
@@ -499,7 +486,7 @@ test('on a computer: drag files onto Media, change their trip, and use Home’s 
   // A file dropped beside the drop zones (on the sidebar) doesn't open in the tab.
   expect(await strayDrop(page.getByRole('navigation', { name: 'Main' }))).toBe(true);
   await expect(queueHeading(page)).toHaveText('All uploaded', { timeout: 60_000 });
-  await expect.poll(() => readyOf(pastId), { timeout: 60_000 }).toBe(pastBefore + 5);
+  await expect.poll(() => readyOf(pastId), { timeout: 60_000 }).toBe(pastBefore + 3);
   await desk.close();
   cast.people.splice(cast.people.indexOf(desk), 1);
 });

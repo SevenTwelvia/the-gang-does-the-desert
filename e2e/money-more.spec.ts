@@ -458,7 +458,7 @@ test('paying a collector whose PayPal is an email: Copy, not a link', async () =
   await expect(confirm.getByRole('status')).toContainText('Asked Sandy to check');
 });
 
-test('a payment that didn’t arrive is on Home: the alert, the card’s to-do and the tab', async () => {
+test('a payment that didn’t arrive is on Home as an alert, and on the tab', async () => {
   // Sandy has no push, so Home shows her the alert, newest first, as it was sent.
   const s = sandy.page;
   await s.goto('/');
@@ -469,10 +469,8 @@ test('a payment that didn’t arrive is on Home: the alert, the card’s to-do a
   await expect(alerts).toContainText(
     'Check your payment app, then tell them it’s sent or cancel it.',
   );
-  // It's hers to answer: the card says so, and the tab counts it.
-  const card = s.getByRole('region', { name: 'Money to-do' });
-  await expect(card).toContainText('A payment didn’t arrive');
-  await expect(card).not.toContainText('Nothing for you to do');
+  // It's hers to answer: the tab counts it. Home has no money card; that's the Money page's job.
+  await expect(s.getByRole('region', { name: 'Money to-do' })).toHaveCount(0);
   await expect(moneyTab(s)).toHaveAccessibleName('Money, 1 to do');
 
   // Opening the alert goes to her Money to-do, and marks it read.
@@ -481,25 +479,10 @@ test('a payment that didn’t arrive is on Home: the alert, the card’s to-do a
   expect((await read).ok()).toBe(true);
   await expect(s).toHaveURL(`/money?trip=${tripId}`);
   await expect(s.getByText('Marisol didn’t get your $5.00')).toBeVisible();
+  await expect(s.getByRole('button', { name: 'I did send it' })).toBeVisible();
   await s.goto('/');
-  await expect(card).toContainText('A payment didn’t arrive');
   await expect(alerts.getByText('Marisol didn’t get your $5', { exact: true })).toHaveCount(0);
-
-  // On a desktop, the card has a row for it, which opens Money.
-  const desk = await cast.add('Sandy on a desktop', {
-    viewport: { width: 1280, height: 800 },
-    signedInLike: sandy,
-  });
-  const d = desk.page;
-  await d.goto('/');
-  const row = d
-    .getByRole('region', { name: 'Money to-do' })
-    .getByRole('link', { name: /^A payment didn’t arrive/ });
-  await expect(row).toContainText('Check your payment app, then say it’s sent or cancel it');
-  await row.click();
-  await expect(d).toHaveURL(at('/money'));
-  await expect(d.getByRole('button', { name: 'I did send it' })).toBeVisible();
-  await desk.close();
+  await expect(moneyTab(s)).toHaveAccessibleName('Money, 1 to do');
 });
 
 test('admins export the trip’s money as CSV; members can’t', async () => {
@@ -559,77 +542,43 @@ test('admins export the trip’s money as CSV; members can’t', async () => {
   );
 });
 
-test('Home’s money card: before the trip and after it, not during; then all square', async () => {
+test('Home has no money card; Money pays, confirms and shows all square', async () => {
   const m = mari.page;
-  // Before the trip: on a phone, the card sums up what Marisol owes and opens Money.
+  // Before the trip: nothing about money on Home, while the tab counts what's to do.
   await m.goto('/');
-  const card = m.getByRole('region', { name: 'Money to-do' });
-  await expect(card).toContainText('$6.00');
-  await expect(card).toContainText('you owe 1 person');
-  await card.getByRole('link', { name: 'Open Money' }).click();
-  await expect(m).toHaveURL(at('/money'));
-  await expect(m.getByRole('button', { name: 'Pay Dusty $6.00', exact: true })).toBeVisible();
-  // On a desktop it lists who she owes, each with a Pay button.
+  await expect(m.getByRole('heading', { name: 'The gang' })).toBeVisible();
+  await expect(m.getByRole('region', { name: 'Money to-do' })).toHaveCount(0);
+  await expect(moneyTab(m)).toHaveAccessibleName('Money, 1 to do');
+  // Not on a desktop either.
   const desk = await cast.add('Marisol on a desktop', {
     viewport: { width: 1280, height: 800 },
     signedInLike: mari,
   });
   const d = desk.page;
   await d.goto('/');
-  const deskCard = d.getByRole('region', { name: 'Money to-do' });
-  await expect(deskCard).toContainText('You owe Dusty');
-  await expect(deskCard).toContainText('Gas $6.00');
-  await expect(deskCard.getByRole('button', { name: 'Pay Dusty $6.00' })).toBeVisible();
+  await expect(d.getByRole('heading', { name: 'The gang' })).toBeVisible();
+  await expect(d.getByRole('region', { name: 'Money to-do' })).toHaveCount(0);
 
-  // During the trip, Home leads with camp; the card steps aside and the tab keeps count.
-  await callApi(owner.page, 'PATCH', `/api/trips/${tripId}`, {
-    startDate: addDays(today, -1),
-    endDate: addDays(today, 2),
-  });
-  await m.goto('/');
-  await expect(m.getByRole('heading', { name: 'Day 2 of 4' })).toBeVisible();
-  await expect(card).toHaveCount(0);
-  await expect(m.getByText('You’re all square')).toHaveCount(0);
-  await expect(moneyTab(m)).toHaveAccessibleName('Money, 1 to do');
-  await d.goto('/');
-  await expect(d.getByRole('heading', { name: 'Day 2 of 4' })).toBeVisible();
-  await expect(deskCard).toHaveCount(0);
-
-  // After the trip it's back. Marisol pays from Home, and Dusty taps Received.
+  // After the trip, still not on Home. Marisol pays from Money, and Dusty taps Received.
   await callApi(owner.page, 'PATCH', `/api/trips/${tripId}`, {
     startDate: addDays(today, -6),
     endDate: addDays(today, -3),
   });
-  await m.goto('/');
-  await expect(m.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
-  await expect(card).toContainText('you owe 1 person');
   await d.goto('/');
   await expect(d.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
-  const payDusty = deskCard.getByRole('button', { name: 'Pay Dusty $6.00' });
+  await expect(d.getByRole('region', { name: 'Money to-do' })).toHaveCount(0);
+  await d.goto('/money');
+  const payDusty = d.getByRole('button', { name: 'Pay Dusty $6.00', exact: true });
   await payDusty.click();
   const sheet = d.getByRole('dialog', { name: 'Pay Dusty' });
-  await expect(sheet).toContainText('Gas $6.00');
-  // Not yet: Escape puts her back on Pay, and Enter opens it again straight away.
-  await d.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
-  await expect(payDusty).toBeFocused();
-  await d.keyboard.press('Enter');
   await expect(sheet).toContainText('Gas $6.00');
   await sheet.getByRole('button', { name: 'I paid $6.00' }).click();
   await expect(sheet.getByRole('status')).toContainText('Marked as paid');
   await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(deskCard).toContainText('Nothing for you to do');
   await desk.close();
-  await m.goto('/');
-  await expect(card).toContainText('Nothing for you to do');
-  await expect(m.getByText('You’re all square')).toHaveCount(0);
 
   const o = owner.page;
-  await o.goto('/');
-  const ownerCard = o.getByRole('region', { name: 'Money to-do' });
-  await expect(ownerCard).toContainText('1 payment to confirm');
-  await ownerCard.getByRole('link', { name: 'Open Money' }).click();
-  await expect(o).toHaveURL(at('/money'));
+  await o.goto('/money');
   await o
     .getByRole('region', { name: 'To confirm' })
     .getByRole('button', { name: 'Received: Marisol paid you $6.00' })
@@ -638,12 +587,10 @@ test('Home’s money card: before the trip and after it, not during; then all sq
     'Confirmed',
   );
 
-  // Everything's settled: all square, for both of them, and nothing on the tab.
+  // Everything's settled: all square on Money, for both of them, and nothing on the tab.
   for (const page of [m, o]) {
-    await page.goto('/');
-    const square = page.getByRole('link', { name: /You’re all square/ });
-    await expect(square).toBeVisible();
-    await expect(square).toContainText('across 4 pools · all settled');
+    await page.goto('/money');
+    await expect(page.getByText('You’re all square')).toBeVisible();
     await expect(moneyTab(page)).toHaveAccessibleName('Money');
   }
 });
