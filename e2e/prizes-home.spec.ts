@@ -64,7 +64,7 @@ test('Home keeps the last trip’s prizes while counting down to the next one', 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
   const recapVote = page.getByRole('link', { name: /^Vote · 1 left · closes / });
-  await expect(recapVote).toHaveAttribute('href', `/prizes?trip=${last}`);
+  await expect(recapVote).toHaveAttribute('href', `/games?trip=${last}`);
   await expect(page.getByRole('link', { name: /^Winners revealed at the ceremony/ })).toContainText(
     'Voting closes',
   );
@@ -80,10 +80,10 @@ test('Home keeps the last trip’s prizes while counting down to the next one', 
   await expect(page.getByRole('heading', { name: 'Starfall' })).toBeVisible();
   await expect(page.getByText('20 days to go')).toBeVisible();
   const voteTile = page.getByRole('link', { name: /^Vote · 1 left · closes / });
-  await expect(voteTile).toHaveAttribute('href', `/prizes?trip=${last}`);
+  await expect(voteTile).toHaveAttribute('href', `/games?trip=${last}`);
   const wait = page.getByRole('link', { name: /^Winners revealed at the ceremony/ });
   await expect(wait).toContainText('Voting closes');
-  await expect(wait).toHaveAttribute('href', `/prizes?trip=${last}`);
+  await expect(wait).toHaveAttribute('href', `/games?trip=${last}`);
 
   // Closed: no Vote tile, the results are a secret until the ceremony.
   await closeVoting(page, last);
@@ -113,7 +113,7 @@ test('Home keeps the last trip’s prizes while counting down to the next one', 
   await page.goto('/');
   const live = page.getByRole('link', { name: /The ceremony is live/ });
   await expect(live).toContainText('Follow along');
-  await expect(live).toHaveAttribute('href', `/prizes/live?trip=${last}`);
+  await expect(live).toHaveAttribute('href', `/games/live?trip=${last}`);
   await expect(page.getByText('20 days to go')).toBeVisible();
 
   // Revealed: Home is all about the next trip again.

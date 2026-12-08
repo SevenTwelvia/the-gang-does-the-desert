@@ -67,7 +67,7 @@ function PrizesScreen({
     if (currentId && query.isPending) {
       return (
         <div className="page page-top">
-          <Spinner label="Loading Prizes" />
+          <Spinner label="Loading Games" />
         </div>
       );
     }
@@ -189,11 +189,11 @@ function BallotBody({
   const tz = view.trip.timeZone;
   const going = view.progress !== null;
   const readOnly = !view.can.vote;
-  const link = (id: string) => withTrip(`/prizes/c/${id}`, asked);
+  const link = (id: string) => withTrip(`/games/c/${id}`, asked);
   return (
     <>
       {view.phase === 'live' ? (
-        <Link to={withTrip('/prizes/live', view.trip.id)} className="pz-live">
+        <Link to={withTrip('/games/live', view.trip.id)} className="pz-live">
           <PartyPopper size={22} aria-hidden="true" />
           <span className="pz-live-text">
             <span className="pz-live-title">The ceremony is live</span>
@@ -206,7 +206,7 @@ function BallotBody({
           results={view.results}
           link={link}
           year={view.trip.year}
-          hall={withTrip('/prizes/hall', view.trip.id)}
+          hall={withTrip('/games/hall', view.trip.id)}
         />
       ) : null}
       {view.phase === 'voting' && !going ? (
@@ -246,7 +246,7 @@ function BallotBody({
       <HowVoting closes={closeLabel(view.closesAt, tz)} />
       <section className="pz-card pz-links" aria-label="Hall of Fame">
         <RowLink
-          to="/prizes/hall"
+          to="/games/hall"
           icon={<Trophy size={18} aria-hidden="true" />}
           title="Hall of Fame"
           sub="Past winners · all-time leaderboard"

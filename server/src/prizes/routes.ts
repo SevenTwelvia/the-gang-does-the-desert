@@ -13,7 +13,6 @@ import {
   evidenceSchema,
   finalizeSchema,
   isPartOf,
-  kindAllowed,
   nomineeSchema,
   nomineeTitle,
   plusOneSchema,
@@ -23,7 +22,6 @@ import {
   prizesQuerySchema,
   suggestionSchema,
   votingCloseSchema,
-  type CategoryKinds,
   type HallOfFame,
   type NomineeKind,
   type PrizeCategoryView,
@@ -95,12 +93,6 @@ function phaseRefusal(pt: PrizeTrip): string {
   return 'Voting has closed.';
 }
 
-function kindsRefusal(kinds: CategoryKinds): string {
-  if (kinds === 'media') return 'This category takes only photos and videos.';
-  if (kinds === 'message') return 'This category takes only chat messages.';
-  return 'This category takes people, teams and write-ins.';
-}
-
 /** People going who are still in the group: who can be nominated. */
 function goingActive(s: Services, tripId: string): UserRow[] {
   return s.db
@@ -138,7 +130,7 @@ function usableMessage(
   if (!row || !canSeeMessage(v, row)) throw notFound('We couldn’t find that message.');
   if (row.deleted || row.erased_at) throw conflict('That message was deleted.');
   if (row.kind === 'system' || !row.author_id) {
-    throw conflict('Automatic posts can’t be used in Prizes.');
+    throw conflict('Automatic posts can’t be used in Games.');
   }
   if (row.written_at < pt.opensAt || row.written_at >= pt.closesAt) {
     throw conflict('Only messages from the trip’s first day until voting closes count.');
@@ -252,7 +244,7 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       s.db
         .prepare(
           `INSERT INTO prize_categories (id, trip_id, position, name, description, emoji, loser,
-             kinds, crown, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             crown, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -262,7 +254,6 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
           input.description,
           input.emoji,
           input.loser ? 1 : 0,
-          input.kinds,
           input.crown ? 1 : 0,
           v.user.id,
           now,
@@ -289,15 +280,14 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       description: input.description ?? cat.description,
       emoji: input.emoji ?? cat.emoji,
       loser: input.loser === undefined ? cat.loser : input.loser ? 1 : 0,
-      kinds: input.kinds ?? cat.kinds,
       crown: input.crown === undefined ? cat.crown : input.crown ? 1 : 0,
     };
     s.db
       .prepare(
-        `UPDATE prize_categories SET name = ?, description = ?, emoji = ?, loser = ?, kinds = ?,
+        `UPDATE prize_categories SET name = ?, description = ?, emoji = ?, loser = ?,
            crown = ? WHERE id = ?`,
       )
-      .run(next.name, next.description, next.emoji, next.loser, next.kinds, next.crown, cat.id);
+      .run(next.name, next.description, next.emoji, next.loser, next.crown, cat.id);
     prizesChanged(s, trip.id);
     return view(v, trip);
   });
@@ -606,7 +596,6 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
       const { cat, trip } = requireCategory(s, v, idParam(req));
       const { pt } = voter(v, trip, 'nominate');
       const input = parse(nomineeSchema, req.body);
-      if (!kindAllowed(cat.kinds, input.kind)) throw conflict(kindsRefusal(cat.kinds));
       limit(v);
       const me = v.user.id;
       let people: string[] = [];
@@ -965,12 +954,11 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     }
     const users = peopleById(s.db);
     const out: PrizeTargets = { tripId: trip.id, nominate: [], evidence: [] };
-    const kind = item.kind;
     // Nominating is one item at a time, never the viewer's own.
     const single = item.ids.length === 1 ? item.ids[0]! : null;
     const mineItem = item.owner === v.user.id;
     for (const c of cats as CategoryRow[]) {
-      if (single && !mineItem && kindAllowed(c.kinds, kind)) {
+      if (single && !mineItem) {
         out.nominate.push({
           categoryId: c.id,
           name: c.name,

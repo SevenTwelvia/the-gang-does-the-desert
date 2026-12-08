@@ -23,7 +23,7 @@ const NAMES: Record<string, string> = {
   chat: 'Chat',
   money: 'Money',
   media: 'Media',
-  prizes: 'Prizes',
+  games: 'Games',
   settings: 'Settings',
   people: 'Person',
   trips: 'Trip',

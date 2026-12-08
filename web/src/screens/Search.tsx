@@ -376,7 +376,7 @@ export function Search() {
           {prizes ? (
             <Group
               icon={<Trophy size={16} aria-hidden="true" />}
-              title="Prizes"
+              title="Games"
               count={`${prizes.total} · evidence and nominees`}
               onSeeAll={prizes.seeAll ? () => setTab('prizes') : null}
             >

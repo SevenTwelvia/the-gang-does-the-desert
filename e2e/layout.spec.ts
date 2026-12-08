@@ -764,13 +764,12 @@ test('Prizes before voting: the category list, suggestions and organizer tools f
       emoji: '🏕️',
       description: 'The thing that made camp better: a build, a gadget, a hammock tower, a hot tub',
     },
-    { name: 'Photo of the Trip', emoji: '📸', kinds: 'media' as const },
-    { name: 'Quote of the Trip', emoji: '💬', kinds: 'message' as const },
-    { name: 'Drunk King', emoji: '👑', kinds: 'people' as const, crown: true },
+    { name: 'Photo of the Trip', emoji: '📸' },
+    { name: 'Quote of the Trip', emoji: '💬' },
+    { name: 'Drunk King', emoji: '👑', crown: true },
     {
       name: 'Most Likely to Get Lost on the Way Back',
       emoji: '🧭',
-      kinds: 'people' as const,
       loser: true,
     },
   ]) {
@@ -785,7 +784,7 @@ test('Prizes before voting: the category list, suggestions and organizer tools f
 
   const problems: string[] = [];
   for (const v of await viewers()) {
-    await open(v.page, `/prizes?trip=${tripId}`);
+    await open(v.page, `/games?trip=${tripId}`);
     await expect(v.page.getByText('Supercalifragilistic sunset photographer')).toBeVisible();
     problems.push(...(await prizeProblems(v, 'the category list')));
     await openOrganizerTools(v.page);
@@ -802,8 +801,8 @@ test('Prizes before voting: the category list, suggestions and organizer tools f
         v.page.getByRole('button', { name: /^Move close time/ }).click(),
       )),
     );
-    await open(v.page, `/prizes/categories?trip=${tripId}`);
-    problems.push(...(await prizeProblems(v, '/prizes/categories')));
+    await open(v.page, `/games/categories?trip=${tripId}`);
+    problems.push(...(await prizeProblems(v, '/games/categories')));
   }
   expect(problems).toEqual([]);
 });
@@ -891,7 +890,7 @@ test('Prizes during voting: the ballot, each category and every sheet fit', asyn
     }
 
     // The ballot, and each category.
-    await open(p, `/prizes?trip=${tripId}`);
+    await open(p, `/games?trip=${tripId}`);
     await expect(p.getByRole('link', { name: /^Best Camp Addition/ }).first()).toBeVisible();
     problems.push(...(await prizeProblems(v, 'the ballot')));
     await openOrganizerTools(p);
@@ -902,11 +901,11 @@ test('Prizes during voting: the ballot, each category and every sheet fit', asyn
       )),
     );
     for (const [name, id] of Object.entries(prizeCats)) {
-      await open(p, `/prizes/c/${id}?trip=${tripId}`);
+      await open(p, `/games/c/${id}?trip=${tripId}`);
       problems.push(...(await prizeProblems(v, `the category ${name}`)));
     }
     // The nominate sheet in each kind, and the evidence sheet in each kind.
-    await open(p, `/prizes/c/${prizeCats['Best Camp Addition']}?trip=${tripId}`);
+    await open(p, `/games/c/${prizeCats['Best Camp Addition']}?trip=${tripId}`);
     await p
       .getByRole('button', { name: /^Add a nominee/ })
       .first()
@@ -955,7 +954,7 @@ test('the ceremony, presenter mode, the TV and the Hall of Fame fit', async () =
   await closeVoting(page, tripId);
   const problems: string[] = [];
   for (const v of await viewers()) {
-    await open(v.page, `/prizes?trip=${tripId}`);
+    await open(v.page, `/games?trip=${tripId}`);
     await openOrganizerTools(v.page);
     problems.push(
       ...(await prizeSheet(
@@ -997,9 +996,9 @@ test('the ceremony, presenter mode, the TV and the Hall of Fame fit', async () =
   for (const stage of ['drum', 'winner', 'ballots']) {
     expect((await ceremonyView(page, tripId)).stage).toBe(stage);
     for (const v of await viewers()) {
-      await open(v.page, `/prizes/live?trip=${tripId}`);
+      await open(v.page, `/games/live?trip=${tripId}`);
       problems.push(...(await prizeProblems(v, `the follow-along screen (${stage})`)));
-      await open(v.page, `/prizes/present?trip=${tripId}`);
+      await open(v.page, `/games/present?trip=${tripId}`);
       problems.push(...(await prizeProblems(v, `presenter mode (${stage})`)));
     }
     await expect(tvDark.page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -1010,7 +1009,7 @@ test('the ceremony, presenter mode, the TV and the Hall of Fame fit', async () =
   }
   // On the phone, the follow-along screen's own TV sheet.
   const phone = (await viewers())[0]!;
-  await open(phone.page, `/prizes/live?trip=${tripId}`);
+  await open(phone.page, `/games/live?trip=${tripId}`);
   const tvButton = phone.page.getByRole('button', { name: /Present on TV/ });
   if (await tvButton.count()) {
     problems.push(
@@ -1022,11 +1021,11 @@ test('the ceremony, presenter mode, the TV and the Hall of Fame fit', async () =
   await ceremonyStep(page, tripId, 'finish');
   expect((await prizesView(page, tripId)).phase).toBe('done');
   for (const v of await viewers()) {
-    await open(v.page, `/prizes/live?trip=${tripId}`);
+    await open(v.page, `/games/live?trip=${tripId}`);
     problems.push(...(await prizeProblems(v, 'the follow-along screen (done)')));
-    await open(v.page, `/prizes?trip=${tripId}`);
+    await open(v.page, `/games?trip=${tripId}`);
     problems.push(...(await prizeProblems(v, 'Prizes with the winners')));
-    await open(v.page, `/prizes/hall?trip=${tripId}`);
+    await open(v.page, `/games/hall?trip=${tripId}`);
     problems.push(...(await prizeProblems(v, 'the Hall of Fame')));
     const rows = v.page.locator('button.cer-hall-toggle[aria-expanded="false"]');
     for (let i = await rows.count(); i > 0; i--) await rows.first().click();

@@ -192,7 +192,7 @@ export function PersonScreen() {
       <Section
         title="Trophies"
         aside={
-          <Link to="/prizes/hall" className="card-link">
+          <Link to="/games/hall" className="card-link">
             Hall of Fame <ChevronRight size={16} aria-hidden="true" />
           </Link>
         }
@@ -204,7 +204,7 @@ export function PersonScreen() {
               return (
                 <Link
                   key={`${t.tripId}:${t.categoryId}`}
-                  to={withTrip('/prizes/hall', t.tripId)}
+                  to={withTrip('/games/hall', t.tripId)}
                   className="pzx-trophy"
                   aria-label={text.label}
                 >

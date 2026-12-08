@@ -89,7 +89,7 @@ export function systemText(post: SystemPost, viewerId: string | null): string {
     case 'prizes_closed':
       return `Voting for the Desert Olympics ${post.year} is closed. Results at the ceremony`;
     case 'prizes_ceremony':
-      return `The ${post.year} ceremony is starting. ${post.host.id === viewerId ? 'You’re' : `${post.host.nickname} is`} hosting: follow along in Prizes`;
+      return `The ${post.year} ceremony is starting. ${post.host.id === viewerId ? 'You’re' : `${post.host.nickname} is`} hosting: follow along in Games`;
     case 'prizes_done':
       return `The ${post.year} winners are in: ${count(post.awards, 'award')} in the Hall of Fame`;
     default:

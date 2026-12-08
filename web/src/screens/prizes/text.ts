@@ -8,7 +8,6 @@ import {
   weekdayShort,
   zonedParts,
   zonedTime,
-  type CategoryKinds,
   type PrizeCategorySummary,
   type PrizeNominee,
   type PrizePhase,
@@ -52,22 +51,14 @@ export function inDays(ms: number, timeZone: string, now: number): string {
 }
 
 /** The ballot's line for one category. */
-export function myVoteText(
-  c: Pick<PrizeCategorySummary, 'myVote' | 'kinds'> & { nomineeCount?: number },
-): {
+export function myVoteText(c: Pick<PrizeCategorySummary, 'myVote'> & { nomineeCount?: number }): {
   text: string;
   pick: string | null;
 } {
   if (c.myVote === 'skipped') return { text: 'Skipped · you can still vote', pick: null };
   if (c.myVote) return { text: 'Your pick: ', pick: c.myVote.title };
-  const only =
-    c.kinds === 'message'
-      ? ' · chat messages only'
-      : c.kinds === 'media'
-        ? ' · photos and videos only'
-        : '';
-  if (c.nomineeCount === 0) return { text: `No nominees yet${only}`, pick: null };
-  return { text: `Not voted${only}`, pick: null };
+  if (c.nomineeCount === 0) return { text: 'No nominees yet', pick: null };
+  return { text: 'Not voted', pick: null };
 }
 
 /** The same line for a ballot that can't change (voting closed, or not going). */
@@ -140,14 +131,6 @@ export function mineText(kind: PrizeNominee['kind']): { strong: string; rest: st
     return { strong: 'It’s your message,', rest: 'so you can’t vote for it.' };
   return { strong: 'That’s you,', rest: 'so you can’t vote for yourself.' };
 }
-
-/** "Nominees are photos and videos." in the list; the kinds' names in the organizer's picker. */
-export const KINDS_OPTIONS: ReadonlyArray<{ value: CategoryKinds; label: string }> = [
-  { value: 'any', label: 'Anything' },
-  { value: 'people', label: 'People' },
-  { value: 'media', label: 'Photos' },
-  { value: 'message', label: 'Quotes' },
-];
 
 /** The list with one id moved up (-1) or down (+1); unchanged at the ends. */
 export function moveId(ids: string[], id: string, by: -1 | 1): string[] {

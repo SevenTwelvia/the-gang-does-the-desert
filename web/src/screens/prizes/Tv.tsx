@@ -138,7 +138,7 @@ function CodeForm({ onJoined }: { onJoined: (v: CeremonyView) => void }) {
         ) : (
           <p id="tv-code-hint" className="cer-code-hint">
             <TvIcon aria-hidden="true" />
-            The host gets it from Prizes: Present on TV.
+            The host gets it from Games: Present on TV.
           </p>
         )}
         <button type="submit" className="cer-tv-start" disabled={join.isPending}>

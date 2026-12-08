@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDown,
   ArrowUp,
+  ChevronUp,
   Clock,
   Copy,
   Crown,
@@ -26,8 +27,6 @@ import {
   checkCategoryDescription,
   checkCategoryEmoji,
   checkCategoryName,
-  kindsNote,
-  type CategoryKinds,
   type PrizeCategorySummary,
   type PrizeSuggestion,
   type PrizesView,
@@ -35,15 +34,7 @@ import {
 import { errorMessage } from '../../api/client';
 import { prizesApi, usePrizes, viewChanged, type CategoryInput } from '../../api/prizes';
 import { Sheet } from '../../components/Sheet';
-import {
-  Button,
-  FormError,
-  NavBar,
-  RowButton,
-  Segmented,
-  SwitchRow,
-  cx,
-} from '../../components/ui';
+import { Button, FormError, NavBar, RowButton, SwitchRow, cx } from '../../components/ui';
 import { useNow, useToast } from '../../session';
 import { EmojiPicker } from '../chat/EmojiPicker';
 import { CloseSheet } from './CloseSheet';
@@ -60,14 +51,14 @@ import {
   useTripParam,
   withTrip,
 } from './parts';
-import { KINDS_OPTIONS, campDay, closeLabel, inDays, moveId } from './text';
+import { campDay, closeLabel, inDays, moveId } from './text';
 
 /** /prizes/categories: the list on its own (organizer tools' "Category list"). */
 export function CategoryList() {
   const tripParam = useTripParam();
   const query = usePrizes(tripParam);
   useRefetchAt([query.data?.opensAt]);
-  const back = { to: withTrip('/prizes', tripParam), label: 'Prizes' };
+  const back = { to: withTrip('/games', tripParam), label: 'Games' };
   if (!query.data) return <PrizesFallback error={query.error} tripParam={tripParam} back={back} />;
   return <Categories view={query.data} asked={tripParam} standalone />;
 }
@@ -118,13 +109,13 @@ export function Categories({
       <div className="pz-col pz-col-solo">
         {standalone ? (
           <div className="pz-bar">
-            <NavBar back={{ to: withTrip('/prizes', asked), label: 'Prizes' }} title="Categories" />
+            <NavBar back={{ to: withTrip('/games', asked), label: 'Games' }} title="Categories" />
           </div>
         ) : (
           <PrizesHero
             view={view}
             aside={
-              <Link to="/prizes/hall" className="pz-hero-link">
+              <Link to="/games/hall" className="pz-hero-link">
                 <Trophy size={16} aria-hidden="true" />
                 Hall of Fame
               </Link>
@@ -185,11 +176,7 @@ export function Categories({
                           </span>
                         ) : null}
                       </span>
-                      {c.description || kindsNote(c.kinds) ? (
-                        <span className="pz-row-sub">
-                          {[c.description, kindsNote(c.kinds)].filter(Boolean).join(' ')}
-                        </span>
-                      ) : null}
+                      {c.description ? <span className="pz-row-sub">{c.description}</span> : null}
                       {c.crown && c.reigning.length ? <Reigns people={c.reigning} /> : null}
                     </span>
                     {view.can.editList ? (
@@ -452,10 +439,17 @@ function Suggestions({
                   aria-pressed={s.plussed}
                   aria-label={`+1 ${s.name}, ${s.plusOnes} so far`}
                   disabled={busy || s.mine || !view.can.suggest}
-                  title={s.mine ? 'Your own suggestion' : undefined}
+                  title={
+                    s.mine
+                      ? 'Your own suggestion'
+                      : s.plussed
+                        ? 'You +1’d this. Tap to take it back.'
+                        : '+1 this'
+                  }
                   onClick={() => run(() => prizesApi.plusOne(s.id, !s.plussed))}
                 >
-                  +1 <span className="pz-plus-n">{s.plusOnes}</span>
+                  <ChevronUp size={18} strokeWidth={2.75} aria-hidden="true" />
+                  <span className="pz-plus-n">{s.plusOnes}</span>
                 </button>
               </span>
             </li>
@@ -475,7 +469,6 @@ export function categoryInput(f: {
   name: string;
   emoji: string;
   description: string;
-  kinds: CategoryKinds;
   loser: boolean;
   crown: boolean;
 }): { ok: true; body: CategoryInput } | { ok: false; error: string } {
@@ -491,7 +484,6 @@ export function categoryInput(f: {
       name: name.value,
       emoji: emoji.value,
       description: description.value,
-      kinds: f.kinds,
       loser: f.loser,
       crown: f.crown,
     },
@@ -543,14 +535,12 @@ function CategoryForm({
           name: editing.from?.name ?? '',
           emoji: editing.from?.emoji ?? '',
           description: editing.from?.description ?? '',
-          kinds: 'any' as CategoryKinds,
           loser: false,
           crown: false,
         };
   const [name, setName] = useState(start.name);
   const [emoji, setEmoji] = useState(start.emoji);
   const [description, setDescription] = useState(start.description);
-  const [kinds, setKinds] = useState<CategoryKinds>(start.kinds);
   const [loser, setLoser] = useState(start.loser);
   const [crown, setCrown] = useState(start.crown);
   const [error, setError] = useState<string | null>(null);
@@ -566,7 +556,7 @@ function CategoryForm({
   });
 
   const save = async () => {
-    const checked = categoryInput({ name, emoji, description, kinds, loser, crown });
+    const checked = categoryInput({ name, emoji, description, loser, crown });
     if (!checked.ok) return setError(checked.error);
     setBusy(true);
     setError(null);
@@ -607,14 +597,6 @@ function CategoryForm({
         description={description}
         setDescription={setDescription}
       />
-      <Segmented label="Nominees" value={kinds} onChange={setKinds} options={KINDS_OPTIONS} />
-      <p className="hint">
-        {kinds === 'any'
-          ? 'Nominees can be people, teams, write-ins, photos or chat messages.'
-          : kinds === 'people'
-            ? 'Nominees are people, teams and write-ins.'
-            : kindsNote(kinds)}
-      </p>
       <div className="list">
         <SwitchRow
           title="Loser award"
@@ -798,7 +780,6 @@ function SuggestForm({
       name,
       emoji,
       description,
-      kinds: 'any',
       loser: false,
       crown: false,
     });

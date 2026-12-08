@@ -210,8 +210,8 @@ export function alertText(n: AppNotification, now: number): { title: string; bod
     case 'prize_results':
     case 'prize_won':
       return {
-        title: str(n.data.title, 'Prizes'),
-        body: str(n.data.body, 'Open Prizes for the details.'),
+        title: str(n.data.title, 'Games'),
+        body: str(n.data.body, 'Open Games for the details.'),
       };
     default:
       return {

@@ -1,4 +1,4 @@
-// Presenter mode (/prizes/present?trip=; mockup Ceremony-TV): the ceremony full screen on this
+// Presenter mode (/games/present?trip=; mockup Ceremony-TV): the ceremony full screen on this
 // device, for a laptop on a projector or a TV's browser that's signed in. The host drives it with
 // → / Space / Page Down (next) and ← / Page Up (back), or the buttons; anyone else just watches.
 // Phones follow along through the live event, like this screen.
@@ -33,7 +33,7 @@ export function Present() {
   const query = useCeremony(tripParam);
   const view = query.data;
   const moves = useCeremonyMoves(view, tripParam);
-  const exitTo = withTrip('/prizes', tripParam);
+  const exitTo = withTrip('/games', tripParam);
   const isHost = !!view?.isHost && view.status === 'live';
   // Outside the tab bar, so this watches the close itself: that's when organizers can start it.
   useRefetchAt([view?.status === 'none' ? view.closesAt : null]);

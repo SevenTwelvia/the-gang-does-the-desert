@@ -96,7 +96,6 @@ function result(over: Partial<PrizeResult> = {}): PrizeResult {
     name: 'Best Camp Addition',
     emoji: '🏕️',
     loser: false,
-    kinds: 'any',
     crown: false,
     winners: [nominee()],
     rows: [{ nominee: nominee(), votes: 7, voters: [] }],

@@ -1,4 +1,4 @@
-// The ceremony on a phone (/prizes/live?trip=; mockup Prizes-Live): everyone follows along as the
+// The ceremony on a phone (/games/live?trip=; mockup Prizes-Live): everyone follows along as the
 // host reveals each award (the live 'prizes-changed' event refetches the step). Dark whatever the
 // theme. The host gets the step button and Back; another organizer or admin can take over
 // hosting; organizers can put it on a TV. Before it starts, organizers see Start ceremony; once
@@ -34,7 +34,7 @@ export function Live() {
   // This screen sits outside the tab bar, so it watches the close itself: that's when organizers
   // get Start ceremony.
   useRefetchAt([view?.status === 'none' ? view.closesAt : null]);
-  const leaveTo = withTrip('/prizes', tripParam);
+  const leaveTo = withTrip('/games', tripParam);
   const live = view?.status === 'live';
   return (
     <div className="cer-dark cer-live">
@@ -65,7 +65,7 @@ export function Live() {
                 : 'Check your connection, then try again.'}
             </p>
             <Link to={leaveTo} className="cer-link">
-              Back to Prizes
+              Back to Games
             </Link>
           </div>
         ) : (
@@ -105,12 +105,12 @@ function LiveBody({ view, asked }: { view: CeremonyView; asked?: string }) {
         <p className="cer-muted">
           The {view.trip.year} winners are in, and every ballot is revealed.
         </p>
-        <Link to={withTrip('/prizes/hall', trip)} className="cer-live-cta">
+        <Link to={withTrip('/games/hall', trip)} className="cer-live-cta">
           <Trophy aria-hidden="true" />
           Open the Hall of Fame
         </Link>
-        <Link to={withTrip('/prizes', asked)} className="cer-link">
-          Back to Prizes
+        <Link to={withTrip('/games', asked)} className="cer-link">
+          Back to Games
         </Link>
       </div>
     );
@@ -122,8 +122,8 @@ function LiveBody({ view, asked }: { view: CeremonyView; asked?: string }) {
         <Trophy className="cer-live-rest-icon" aria-hidden="true" />
         <h1 className="cer-live-rest-title">No nominees this time, so no ceremony</h1>
         <p className="cer-muted">Voting has closed, and nobody added a nominee.</p>
-        <Link to={withTrip('/prizes', asked)} className="cer-link">
-          Back to Prizes
+        <Link to={withTrip('/games', asked)} className="cer-link">
+          Back to Games
         </Link>
       </div>
     );

@@ -34,7 +34,7 @@ export function OrganizerTools({ view, asked }: { view: PrizesView; asked?: stri
   const [sheet, setSheet] = useState<'close' | 'start' | 'tv' | 'reveal' | null>(null);
   const tz = view.trip.timeZone;
   const trip = view.trip.id;
-  const liveTo = withTrip('/prizes/live', trip);
+  const liveTo = withTrip('/games/live', trip);
 
   const start = useMutation({
     mutationFn: () => prizesApi.startCeremony(trip),
@@ -138,7 +138,7 @@ export function OrganizerTools({ view, asked }: { view: PrizesView; asked?: stri
         ) : null}
         <li>
           <RowLink
-            to={withTrip('/prizes/categories', trip)}
+            to={withTrip('/games/categories', trip)}
             icon={<ListOrdered size={18} aria-hidden="true" />}
             title="Category list"
             sub={`Locked ${campDay(view.opensAt, tz)}`}
@@ -251,7 +251,7 @@ function TvCode({ tripId }: { tripId: string }) {
         Stop showing on TVs
       </Button>
       <RowLink
-        to={withTrip('/prizes/present', tripId)}
+        to={withTrip('/games/present', tripId)}
         icon={<Tv size={18} aria-hidden="true" />}
         title="Presenter mode on this screen"
         sub="Full screen; you drive it with the arrow keys"

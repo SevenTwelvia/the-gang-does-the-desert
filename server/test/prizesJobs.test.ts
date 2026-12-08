@@ -100,7 +100,7 @@ describe('prize reminders', () => {
         expect.objectContaining({
           title: 'The Desert Olympics are open',
           body: '2 categories · vote by Fri 10 PM',
-          url: `/prizes?trip=${encodeURIComponent(g.trip.id)}`,
+          url: `/games?trip=${encodeURIComponent(g.trip.id)}`,
         }),
       ]);
     }
@@ -388,7 +388,6 @@ describe('a chat photo in Prizes, removed and erased', () => {
     const pic = await addCategory(g.owner, g.trip.id, {
       name: 'Photo of the Trip',
       emoji: '📸',
-      kinds: 'media',
     });
     const funny = await addCategory(g.owner, g.trip.id);
     setClock(g.t, pt(1, 28, 10));
@@ -442,7 +441,6 @@ describe('a chat photo in Prizes, removed and erased', () => {
     const quote = await addCategory(g.owner, g.trip.id, {
       name: 'Quote of the Trip',
       emoji: '💬',
-      kinds: 'message',
     });
     const funny = await addCategory(g.owner, g.trip.id);
     setClock(g.t, pt(1, 28, 10));

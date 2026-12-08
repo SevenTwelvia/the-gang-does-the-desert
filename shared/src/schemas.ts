@@ -663,7 +663,6 @@ export const coverFromMediaSchema = z.object({
 
 // ---- Prizes (design/briefs/PRIZES-BUILD.md) ----
 
-const categoryKinds = z.enum(['any', 'people', 'media', 'message']);
 export const prizesQuerySchema = z.object({ trip: id.optional() });
 export const categorySchema = z.object({
   tripId: id,
@@ -671,7 +670,6 @@ export const categorySchema = z.object({
   description: fromCheck(checkCategoryDescription).default(''),
   emoji: fromCheck(checkCategoryEmoji),
   loser: z.boolean().default(false),
-  kinds: categoryKinds.default('any'),
   crown: z.boolean().default(false),
   /** Added from a member's suggestion (it leaves the suggestions). */
   suggestionId: id.optional(),
@@ -681,7 +679,6 @@ export const editCategorySchema = z.object({
   description: fromCheck(checkCategoryDescription).optional(),
   emoji: fromCheck(checkCategoryEmoji).optional(),
   loser: z.boolean().optional(),
-  kinds: categoryKinds.optional(),
   crown: z.boolean().optional(),
 });
 export const categoryOrderSchema = z.object({

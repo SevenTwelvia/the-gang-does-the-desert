@@ -340,7 +340,6 @@ describe('secrecy', () => {
     const pic = await addCategory(g.owner, g.trip.id, {
       name: 'Photo of the Trip',
       emoji: '📸',
-      kinds: 'media',
     });
     openVoting(g);
     // Dustin's photo, nominated by Marisol, then hidden by Dustin (an admin, hosting).
@@ -516,7 +515,7 @@ describe('after the ceremony', () => {
       .prepare(`SELECT body FROM messages WHERE data LIKE '%prizes_ceremony%'`)
       .get() as { body: string };
     expect(body.body).toBe(
-      'The 2027 ceremony is starting. Dustin is hosting: follow along in Prizes',
+      'The 2027 ceremony is starting. Dustin is hosting: follow along in Games',
     );
     for (const id of [g.id.mari, g.jessId, g.id.theo]) {
       expect(prizeAlerts(g.t, id, 'prize_ceremony')).toEqual([

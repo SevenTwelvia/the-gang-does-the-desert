@@ -13,7 +13,6 @@ const skipped: PrizeCategorySummary = {
   description: '',
   emoji: '💬',
   loser: false,
-  kinds: 'message',
   crown: false,
   nomineeCount: 3,
   myVote: 'skipped',
@@ -24,7 +23,7 @@ function row(readOnly: boolean) {
   render(
     <MemoryRouter>
       <ul>
-        <BallotRow c={skipped} to="/prizes/c1" readOnly={readOnly} />
+        <BallotRow c={skipped} to="/games/c1" readOnly={readOnly} />
       </ul>
     </MemoryRouter>,
   );

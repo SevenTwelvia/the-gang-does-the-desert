@@ -33,7 +33,7 @@ export function searchTabs(r: SearchResults): TabOption[] {
     { value: 'chat', label: `Chat ${chat}` },
     { value: 'media', label: `Media ${media}` },
     { value: 'money', label: `Money ${money}` },
-    { value: 'prizes', label: `Prizes ${prizes}` },
+    { value: 'prizes', label: `Games ${prizes}` },
     { value: 'people', label: `People ${people}` },
   ];
 }
@@ -244,7 +244,7 @@ export function prizeResultLines(
     title: hit.title,
     quote: hit.text ? `“${hit.text}”` : '',
     sub: [`${hit.emoji} ${hit.categoryName}`, hit.detail, trip].filter(Boolean).join(' · '),
-    to: `/prizes/c/${encodeURIComponent(hit.categoryId)}?trip=${encodeURIComponent(hit.tripId)}`,
+    to: `/games/c/${encodeURIComponent(hit.categoryId)}?trip=${encodeURIComponent(hit.tripId)}`,
   };
 }
 

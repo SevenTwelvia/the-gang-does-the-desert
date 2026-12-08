@@ -7,7 +7,7 @@ const TABS = {
     text: 'Everyone’s photos and videos, by day, are on the way.',
   },
   prizes: {
-    title: 'Prizes',
+    title: 'Games',
     icon: Trophy,
     text: 'The Desert Olympics, voting and the ceremony are on the way.',
   },

@@ -46,26 +46,10 @@ export const TV_POLL_MS = 1500;
 // ---- Kinds ----
 
 /**
- * What a category accepts (requirements §14a: a per-category setting). 'people': people,
- * teams and write-ins; 'media': photos and videos from the trip's Media ("Photo of the Trip");
- * 'message': chat messages ("Quote of the Trip"); 'any': everything.
+ * What a nominee is. Every category takes every kind (people, teams, write-ins, photos and
+ * videos from the trip's Media, chat messages); evidence can be reasons, photos or messages.
  */
-export type CategoryKinds = 'any' | 'people' | 'media' | 'message';
 export type NomineeKind = 'person' | 'team' | 'writein' | 'media' | 'message';
-
-export function kindAllowed(kinds: CategoryKinds, kind: NomineeKind): boolean {
-  if (kinds === 'any') return true;
-  if (kinds === 'media') return kind === 'media';
-  if (kinds === 'message') return kind === 'message';
-  return kind === 'person' || kind === 'team' || kind === 'writein';
-}
-
-/** "Nominees are chat messages." under a category's name ('any' and 'people': null). */
-export function kindsNote(kinds: CategoryKinds): string | null {
-  if (kinds === 'media') return 'Nominees are photos and videos.';
-  if (kinds === 'message') return 'Nominees are chat messages.';
-  return null;
-}
 
 /**
  * Where a trip's Desert Olympics are:
@@ -279,7 +263,6 @@ export interface PrizeCategorySummary {
   description: string;
   emoji: string;
   loser: boolean;
-  kinds: CategoryKinds;
   /** Winners wear the crown until the next ceremony (Drunk King). */
   crown: boolean;
   nomineeCount: number;
@@ -385,8 +368,6 @@ export interface PrizeResult {
   emoji: string;
   loser: boolean;
   crown: boolean;
-  /** What the category takes ('media': a Photo of the Trip, which Best of marks). */
-  kinds: CategoryKinds;
   /** Co-winners when tied; empty with no votes or no nominees. */
   winners: PrizeNominee[];
   /** Each nominee's votes and who cast them, most first. */

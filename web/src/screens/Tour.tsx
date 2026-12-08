@@ -23,7 +23,7 @@ export const TOUR_STEPS = [
     text: 'One group chat with GIFs, voice notes, polls and pins. Mute it anytime.',
   },
   {
-    title: 'Prizes',
+    title: 'Games',
     text: 'Vote in the Desert Olympics during the trip. The winners are revealed at the ceremony.',
   },
 ] as const;

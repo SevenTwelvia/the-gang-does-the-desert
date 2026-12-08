@@ -1,4 +1,4 @@
-// "Add a nominee" (mockup Prizes-Nominate): what kind (only the kinds the category takes), then
+// "Add a nominee" (mockup Prizes-Nominate): what kind (every category takes every kind), then
 // who or what (people going, a team, a write-in, a photo or video from this trip's Media, or a
 // chat message), an optional "for" line and optional evidence. Yourself, a team you're on, and
 // your own photos and messages can't be picked (requirements §9). The same nominee twice is
@@ -17,7 +17,6 @@ import {
   checkNomineeFor,
   checkReason,
   checkWriteIn,
-  kindAllowed,
   type NomineeKind,
   type PrizeCategorySummary,
 } from '@dg/shared/client';
@@ -118,7 +117,7 @@ function NominateForm({
 }) {
   const client = useQueryClient();
   const toast = useToast();
-  const kinds = KINDS.filter((k) => kindAllowed(category.kinds, k.kind));
+  const kinds = KINDS;
   const [kind, setKind] = useState<NomineeKind>(kinds[0]?.kind ?? 'person');
   const [people, setPeople] = useState<string[]>([]);
   const [writeIn, setWriteIn] = useState('');

@@ -1,4 +1,4 @@
-// The ceremony on a big screen (mockup Ceremony-TV, 1920×1080): presenter mode (/prizes/present)
+// The ceremony on a big screen (mockup Ceremony-TV, 1920×1080): presenter mode (/games/present)
 // and the TV (/tv) both show it; only presenter mode's host gets the controls. Dark whatever the
 // theme, huge type that scales with the screen (1280×720 to 1920×1080 and beyond), and a plain
 // column on a phone. Pieces the phone's follow-along (Live.tsx) shares live here too: faces, the

@@ -232,7 +232,7 @@ function announceStart(s: Services, trip: TripRow, host: UserRow): void {
       { year },
       {
         title: `The ${year} ceremony is starting`,
-        body: `${host.nickname} is hosting. Follow along in Prizes.`,
+        body: `${host.nickname} is hosting. Follow along in Games.`,
         tag: `prize-ceremony-${trip.id}`,
       },
     );
@@ -279,7 +279,7 @@ function announceDone(s: Services, trip: TripRow): void {
         { year },
         {
           title: `The ${year} winners are in`,
-          body: 'See who won in Prizes.',
+          body: 'See who won in Games.',
           tag: `prize-results-${trip.id}`,
         },
       );
@@ -298,7 +298,7 @@ function announceDone(s: Services, trip: TripRow): void {
           title: `${who} won ${result.name} ${year}!`,
           body: `${result.emoji} ${trip.name} · Desert Olympics`,
           tag: `prize-won-${result.categoryId}`,
-          url: '/prizes/hall',
+          url: '/games/hall',
         },
       );
     }

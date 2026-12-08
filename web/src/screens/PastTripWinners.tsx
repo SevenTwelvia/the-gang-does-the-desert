@@ -17,11 +17,11 @@ export function awardsCount(view: PrizesView | undefined): number {
 }
 
 export function TripWinners({ view }: { view: PrizesView }) {
-  const hall = withTrip('/prizes/hall', view.trip.id);
+  const hall = withTrip('/games/hall', view.trip.id);
   if (view.phase !== 'done' || !view.results) {
     return (
       <div className="list">
-        <Link to={withTrip('/prizes', view.trip.id)} className="row">
+        <Link to={withTrip('/games', view.trip.id)} className="row">
           <span className="row-icon">
             <Trophy size={18} aria-hidden="true" />
           </span>
@@ -29,13 +29,13 @@ export function TripWinners({ view }: { view: PrizesView }) {
             {noCeremony(view) ? (
               <>
                 <span className="row-title">No nominees this time</span>
-                <span className="row-sub">So no ceremony · Open Prizes</span>
+                <span className="row-sub">So no ceremony · Open Games</span>
               </>
             ) : (
               <>
                 <span className="row-title">Winners revealed at the ceremony</span>
                 <span className="row-sub">
-                  {view.phase === 'live' ? 'The ceremony is live · Follow along' : 'Open Prizes'}
+                  {view.phase === 'live' ? 'The ceremony is live · Follow along' : 'Open Games'}
                 </span>
               </>
             )}

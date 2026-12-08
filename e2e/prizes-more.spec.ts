@@ -65,22 +65,18 @@ test.beforeAll(async ({ browser }) => {
     funniest: await addCategory(dusty.page, tripId, {
       name: 'Funniest',
       emoji: '😂',
-      kinds: 'people',
     }),
     photo: await addCategory(dusty.page, tripId, {
       name: 'Photo of the Trip',
       emoji: '📸',
-      kinds: 'media',
     }),
     quote: await addCategory(dusty.page, tripId, {
       name: 'Quote of the Trip',
       emoji: '💬',
-      kinds: 'message',
     }),
     king: await addCategory(dusty.page, tripId, {
       name: 'Drunk King',
       emoji: '👑',
-      kinds: 'people',
       crown: true,
     }),
   };
@@ -115,21 +111,21 @@ test('a nomination alerts the nominee at the top of Prizes, and nobody else', as
   };
 
   const { page } = mari;
-  await page.goto('/prizes');
+  await page.goto('/games');
   const alerts = prizeAlerts(page);
   await expect(alerts.getByText('Sam nominated you for Funniest')).toBeVisible();
   await expect(alerts.getByText('For the sock puppet show')).toBeVisible();
   // Only the people a nominee is about hear of it.
   await expect(alerts).not.toContainText('Drunk King');
-  await dusty.page.goto('/prizes');
+  await dusty.page.goto('/games');
   await expect(prizeAlerts(dusty.page).getByText('Sam nominated you for Drunk King')).toBeVisible();
   await expect(prizeAlerts(dusty.page)).not.toContainText('Funniest');
-  await sam.page.goto('/prizes');
+  await sam.page.goto('/games');
   await expect(prizeAlerts(sam.page).getByText('Dusty nominated you for Funniest')).toBeVisible();
 
   // Opening it marks it read: it's gone next time.
   await alerts.getByRole('link', { name: 'Open: Sam nominated you for Funniest' }).click();
-  await expect(page).toHaveURL(/\/prizes\?trip=/);
+  await expect(page).toHaveURL(/\/games\?trip=/);
   await expect(prizeAlerts(page)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible();
@@ -161,7 +157,7 @@ test('during the trip, Home’s Vote quick action counts what’s left', async (
   await page.reload();
   await expect(tile).toHaveAccessibleName(/^Vote · 1 left · 1 skipped · closes \w{3} 10 PM$/);
   await tile.click();
-  await expect(page).toHaveURL(at('/prizes'));
+  await expect(page).toHaveURL(at('/games'));
   await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible();
 
   // Someone not going sees no Vote action.
@@ -174,10 +170,10 @@ test('during the trip, Home’s Vote quick action counts what’s left', async (
   await openPrizes(sam.page);
   const cheer = sam.page.getByText('Only people going vote. You can still cheer.');
   await expect(cheer).toBeVisible();
-  await expect(prizesTab(sam.page)).toHaveAccessibleName('Prizes');
+  await expect(prizesTab(sam.page)).toHaveAccessibleName('Games');
   await rsvp(dusty.page, tripId, 'going', ids.sam);
   await expect(cheer).toHaveCount(0);
-  await expect(prizesTab(sam.page)).toHaveAccessibleName('Prizes, vote waiting');
+  await expect(prizesTab(sam.page)).toHaveAccessibleName('Games, vote waiting');
   await expect(sam.page.locator('.pz-progress')).toBeVisible();
 });
 
@@ -204,7 +200,7 @@ test('Trip setup moves the close time half an hour at a time, and back to the de
   await expect(log.getByText(/^Voting closes: .* at 10:30 PM$/).first()).toBeVisible();
 
   // Prizes shows the new time too.
-  await mari.page.goto('/prizes');
+  await mari.page.goto('/games');
   await expect(mari.page.getByText(/^Voting closes \w{3} 10:30 PM · /)).toBeVisible();
 
   await voting.getByRole('button', { name: 'Back to 10 PM the night before' }).click();
@@ -231,8 +227,9 @@ test('a chat message nominated for Quote of the Trip can’t be edited or unsent
   // Dusty nominates it from the message's actions.
   await openChat(dusty.page);
   sheet = await openActions(chatMessage(dusty.page, text));
-  const nominate = sheet.getByRole('button', { name: /^Nominate for Quote of the Trip/ });
-  await expect(nominate).toContainText('Sends it to Prizes');
+  // Every category takes chat messages, so it's a choice of categories.
+  const nominate = sheet.getByRole('button', { name: /^Nominate for a prize/ });
+  await expect(nominate).toContainText('Sends it to Games');
   await nominate.click();
   const target = dusty.page.getByRole('dialog', { name: 'Nominate for a prize' });
   await target
@@ -246,10 +243,17 @@ test('a chat message nominated for Quote of the Trip can’t be edited or unsent
   expect(nominee?.message?.text).toBe(text);
   expect(nominee?.people.map((p) => p.id)).toEqual([ids.sam]);
 
-  // Already nominated: it isn't offered again.
+  // Already nominated there: that category is marked, the others are still offered.
   sheet = await openActions(chatMessage(dusty.page, text));
-  await expect(sheet.getByRole('button', { name: /^Nominate for/ })).toHaveCount(0);
+  await sheet.getByRole('button', { name: /^Nominate for a prize/ }).click();
+  await expect(
+    target
+      .getByRole('group', { name: 'Categories' })
+      .getByRole('button', { name: /^Quote of the Trip/ }),
+  ).toBeDisabled();
+  await expect(target.getByText('Already nominated there')).toBeVisible();
   await dusty.page.keyboard.press('Escape');
+  await expect(target).toHaveCount(0);
 
   // Sam's message is locked now: no Edit or Unsend, and the API refuses both.
   await sam.page.reload();
@@ -281,15 +285,16 @@ test('Media: nominate someone else’s video, use it as evidence, and it can’t
     caption: 'Dust devil at dusk',
   });
 
-  // Dusty sees "Nominate for Photo of the Trip" under Marisol's video.
+  // Dusty sees "Nominate for a prize" under Marisol's video (every category takes photos).
   const { page } = dusty;
   await page.goto(`/media/item/${theirs.id}`);
-  const nominate = page.getByRole('button', { name: 'Nominate for Photo of the Trip' });
+  const nominate = page.getByRole('button', { name: 'Nominate for a prize' });
   await nominate.click();
   const sheet = page.getByRole('dialog', { name: 'Nominate for a prize' });
   await sheet.getByRole('button', { name: /^Photo of the Trip/ }).click();
   await expect(toast(page, 'Nominated for Photo of the Trip')).toBeVisible();
-  await expect(nominate).toHaveCount(0);
+  // Still offered for the other categories.
+  await expect(nominate).toBeVisible();
   const photo = await categoryView(page, cat.photo);
   expect(photo.nominees.map((n) => n.media?.id)).toEqual([theirs.id]);
 
@@ -420,7 +425,7 @@ test('Search finds a prize reason and opens its category', async () => {
   await expect(hit).toBeVisible();
   await expect(hit).toContainText('Drunk King');
   await hit.click();
-  await expect(page).toHaveURL(new RegExp(`/prizes/c/${cat.king}`));
+  await expect(page).toHaveURL(new RegExp(`/games/c/${cat.king}`));
   await expect(page.getByText('Built the hot tub out of a stock tank at 2 AM')).toBeVisible();
 });
 
@@ -445,8 +450,8 @@ test('an organizer reveals every winner without a ceremony', async () => {
   // close is set only once they show it.
   const { page } = dusty;
   const present = await page.context().newPage();
-  await page.goto(`/prizes/live?trip=${tripId}`);
-  await present.goto(`/prizes/present?trip=${tripId}`);
+  await page.goto(`/games/live?trip=${tripId}`);
+  await present.goto(`/games/present?trip=${tripId}`);
   await expect(
     page.getByText(
       'An organizer starts it once voting closes. You’ll get an alert, then follow along here.',
@@ -462,7 +467,7 @@ test('an organizer reveals every winner without a ceremony', async () => {
   }
   await present.close();
 
-  await page.goto('/prizes');
+  await page.goto('/games');
   await expect(page.getByText(/^Voting closed /)).toBeVisible();
   // Secret until revealed.
   expect((await prizesView(mari.page, tripId)).results).toBeNull();
@@ -499,7 +504,7 @@ test('an organizer reveals every winner without a ceremony', async () => {
     chatLog(mari.page).getByRole('article').filter({ hasText: 'winners are in' }),
   ).toHaveCount(0);
   await done.click();
-  await expect(mari.page).toHaveURL(new RegExp(`/prizes\\?trip=${tripId}$`));
+  await expect(mari.page).toHaveURL(new RegExp(`/games\\?trip=${tripId}$`));
   // …and the winners hear about it at the top of Prizes.
   await expect(prizeAlerts(mari.page).getByText(`You won Funniest ${year}!`)).toBeVisible();
   await expect(
@@ -539,12 +544,12 @@ test('after the trip: Home’s winners strip, Past trip’s Winners tab, and tro
   await expect(strip.getByRole('link', { name: /^Funniest: Marisol/ })).toBeVisible();
   await expect(strip.getByRole('link', { name: /^Drunk King: Dusty/ })).toBeVisible();
   await strip.getByRole('link', { name: /^Funniest: Marisol/ }).click();
-  await expect(page).toHaveURL(at('/prizes/hall'));
+  await expect(page).toHaveURL(at('/games/hall'));
   await expect(page.getByRole('heading', { name: 'Hall of Fame' })).toBeVisible();
   await expect(page.getByText('Golden Hour').first()).toBeVisible();
   await page.goBack();
   await strip.getByRole('link', { name: 'Hall of Fame' }).click();
-  await expect(page).toHaveURL(at('/prizes/hall'));
+  await expect(page).toHaveURL(at('/games/hall'));
 
   // Past trip: Best of marks the winner too, then the Winners tab.
   await page.goto(`/trips/${tripId}`);
@@ -560,7 +565,7 @@ test('after the trip: Home’s winners strip, Past trip’s Winners tab, and tro
   const tab = page.getByRole('region', { name: '4 awards' });
   await expect(tab.getByRole('link', { name: /Photo of the Trip/ })).toContainText('Marisol');
   await tab.getByRole('link', { name: 'Hall of Fame' }).click();
-  await expect(page).toHaveURL(at('/prizes/hall'));
+  await expect(page).toHaveURL(at('/games/hall'));
 
   // Profiles: trophies, the crown and votes cast.
   await page.goto(`/people/${ids.mari}`);
@@ -586,7 +591,7 @@ test('after the trip: Home’s winners strip, Past trip’s Winners tab, and tro
     .getByRole('link', { name: new RegExp(`^Trophy: Drunk King ${year}, Golden Hour\\.`) });
   await expect(kingTrophy).toContainText('Reigning');
   await kingTrophy.click();
-  await expect(page).toHaveURL(at('/prizes/hall'));
+  await expect(page).toHaveURL(at('/games/hall'));
   // Sam: one trophy, and no trophies for nobody.
   await page.goto(`/people/${ids.sam}`);
   await expect(page.getByRole('group', { name: 'Trophy case' }).getByRole('link')).toHaveCount(1);

@@ -1,4 +1,4 @@
-// The Hall of Fame (/prizes/hall?trip=; mockup Hall-of-Fame): every revealed year (newest first,
+// The Hall of Fame (/games/hall?trip=; mockup Hall-of-Fame): every revealed year (newest first,
 // or the trip asked for), its winners in ceremony order with co-winners together, loser awards
 // tagged, the winning photo (opening Media's viewer) and quote; each row opens to its ballots.
 // Then the all-time leaderboard: the top five, "Show all", the reigning crown, each row opening
@@ -31,7 +31,7 @@ export function HallOfFame() {
   const query = useHallOfFame();
   const hall = query.data;
   const [picked, setPicked] = useState<string | null>(null);
-  const back = { to: withTrip('/prizes', asked), label: 'Prizes' };
+  const back = { to: withTrip('/games', asked), label: 'Games' };
 
   if (!hall) {
     return (
