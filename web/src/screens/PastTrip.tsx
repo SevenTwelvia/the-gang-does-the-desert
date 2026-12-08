@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { shortRange, tripDates, weekdayShort, type PrizesView, type Trip } from '@dg/shared/client';
+import { shortRange, tripDates, type PrizesView, type Trip } from '@dg/shared/client';
 import { CircleCheck, Download, History, Images, Pencil } from 'lucide-react';
 import { errorMessage } from '../api/client';
 import { useBestOf } from '../api/media';
@@ -9,6 +9,8 @@ import { useMoney, useTrip, useWeather } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
+import { tripDays, tripPhase } from '../lib/weatherWords';
+import { useNow } from '../session';
 import { MediaTileLink, tileLabel } from './media/Tile';
 import { TripWinners, awardsCount } from './PastTripWinners';
 import { bestOfList } from './media/timeline';
@@ -18,16 +20,18 @@ import { Chip, PoolRow, money, shortMoney, stuckPay, withTrip } from './money/pa
 import {
   Faces,
   OfflineNote,
+  PAST_WEATHER_CREDIT,
   RsvpCard,
   TripCover,
   WEATHER_CREDIT,
   tripYear,
-  weatherLine,
 } from './trip/parts';
+import { WeatherView } from './weather/parts';
 
 type Tab = 'people' | 'winners' | 'weather' | 'money';
 
 function TripWeather({ trip }: { trip: Trip }) {
+  const now = useNow();
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
   if (!trip.offRamp) {
     return <p className="callout muted">This trip has no off-ramp location, so no weather.</p>;
@@ -42,55 +46,16 @@ function TripWeather({ trip }: { trip: Trip }) {
       </Banner>
     );
   }
-  const past = trip.status === 'past';
+  const over = tripPhase(trip, now) === 'after';
   return (
     <div className="stack-sm">
-      <div className="section-header">
-        <h2 className="section-title">
-          Weather at camp, {shortRange(trip.startDate, trip.endDate)}
-        </h2>
-      </div>
-      <p className="footnote muted">
-        {past ? 'What actually happened, from the weather archive' : 'The forecast so far'}
-      </p>
-      <div className="list wx-table">
-        <div className="wx-row wx-labels" aria-hidden="true">
-          <span className="wx-name" />
-          <span className="wx-low">Low</span>
-          <span className="wx-high">High</span>
-          <span className="wx-gust">Wind</span>
-          <span className="wx-rain">Rain</span>
-        </div>
-        <ul>
-          {r.days.map((d) => (
-            <li key={d.date} className="wx-row">
-              <span className="wx-name">
-                {weekdayShort(d.date)} {Number(d.date.slice(8))}
-              </span>
-              <span className="wx-low">{deg(d.low)}</span>
-              <span className="wx-high">{deg(d.high)}</span>
-              <span className="wx-gust">
-                {d.gust !== null && d.gust >= 30
-                  ? `gusts ${Math.round(d.gust)}`
-                  : d.wind === null
-                    ? '–'
-                    : `${Math.round(d.wind)} mph`}
-              </span>
-              <span className="wx-rain">
-                {d.rain === null
-                  ? '–'
-                  : d.rain >= 0.01
-                    ? `${Math.round(d.rain * 100) / 100} in`
-                    : 'Dry'}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className="callout">{weatherLine(r)}</p>
-      <p className="footnote muted">
-        <Link to={`/trips/${trip.id}/weather`}>More weather details</Link> · {WEATHER_CREDIT}
-      </p>
+      <WeatherView
+        trip={trip}
+        report={r}
+        now={now}
+        heading={`Weather at camp, ${shortRange(trip.startDate, trip.endDate)}`}
+      />
+      <p className="footnote wx-credit">{over ? PAST_WEATHER_CREDIT : WEATHER_CREDIT}</p>
     </div>
   );
 }
@@ -311,7 +276,9 @@ function TripPage({ trip }: { trip: Trip }) {
   const pools = useMoney(trip.id).data?.totals;
   const prizes = usePrizes(trip.id).data;
   const awards = awardsCount(prizes);
-  const highs = weather.data?.days.map((d) => d.high).filter((n): n is number => n !== null) ?? [];
+  const highs = tripDays(weather.data?.days ?? [], trip)
+    .map((d) => d.high)
+    .filter((n): n is number => n !== null);
   const past = trip.status === 'past';
   return (
     <>

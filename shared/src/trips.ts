@@ -153,8 +153,6 @@ export const COVER_MAX_PX = 2000;
 export const COVER_MAX_BYTES = 4 * 1024 * 1024;
 /** Weather warnings are pushed from this many days before a trip through its end. */
 export const ALERT_PUSH_DAYS_BEFORE = 14;
-/** The date picker on Weather looks at up to this many days at once. */
-export const WEATHER_RANGE_MAX = 14;
 
 /** Upcoming, during or past, by camp's calendar. */
 export function tripStatus(

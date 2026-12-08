@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { WEATHER_RANGE_MAX, daysBetween, weatherRangeSchema, type WeatherReport } from '@dg/shared';
+import type { WeatherReport } from '@dg/shared';
 import { requireAuth } from '../auth/guards';
-import { HttpError, badRequest, notFound, parse, tooMany } from '../http/errors';
+import { HttpError, notFound, tooMany } from '../http/errors';
 import { requestOrigin } from '../http/origin';
 import type { Services } from '../services';
 import { canSeeTrip, getTrip, type TripRow } from '../trips/repo';
@@ -31,23 +31,14 @@ const PASS_TYPES =
   /^(application\/(json|x-protobuf|vnd\.mapbox-vector-tile|octet-stream)|image\/(png|webp|jpeg))\b/;
 
 export function registerWeatherRoutes(app: FastifyInstance, s: Services): void {
+  // The trip's days and a travel day on each side; there's no asking about other dates.
   app.get('/api/trips/:id/weather', async (req): Promise<{ weather: WeatherReport }> => {
     const { user } = requireAuth(req);
     const trip = seeTrip(s, user, (req.params as { id: string }).id);
-    const q = parse(weatherRangeSchema, req.query);
-    const from = q.from ?? trip.start_date;
-    const to = q.to ?? (q.from ? q.from : trip.end_date);
-    if (to < from) throw badRequest('Pick an end date after the start date.', 'to');
-    if (daysBetween(from, to) + 1 > WEATHER_RANGE_MAX) {
-      throw badRequest(`Check up to ${WEATHER_RANGE_MAX} days at a time.`, 'to');
-    }
     if (trip.offramp_lat === null) {
       throw new HttpError(409, 'conflict', 'Weather shows once the trip has an off-ramp location.');
     }
-    if (q.from || q.to) {
-      limit(s, `weather:${user.id}`, 60, HOUR, 'That’s a lot of weather checks. Try again soon.');
-    }
-    return { weather: await s.weather.report(trip, from, to) };
+    return { weather: await s.weather.report(trip) };
   });
 
   // ---- Hiding a warning banner (it comes back if the warning is upgraded) ----

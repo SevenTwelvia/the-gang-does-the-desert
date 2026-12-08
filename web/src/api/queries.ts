@@ -52,8 +52,7 @@ export const keys = {
   trips: ['trips'] as const,
   trip: (id: string) => ['trips', id] as const,
   tripSetup: (id: string) => ['trips', id, 'setup'] as const,
-  weather: (id: string, from?: string, to?: string) =>
-    ['trips', id, 'weather', from ?? '', to ?? ''] as const,
+  weather: (id: string) => ['trips', id, 'weather'] as const,
   /** Everything in Money starts with 'money', so one invalidation refreshes all of it. */
   moneyAll: ['money'] as const,
   /** A trip's money; no trip means the current one. */
@@ -235,23 +234,19 @@ export function useTripSetup(id: string | undefined) {
   });
 }
 
-/** A trip's weather: its own dates, or other dates from the date picker (not saved). */
-export function useWeather(id: string | undefined, range?: { from: string; to: string }) {
+/** A trip's weather: its days and a travel day on each side, saved for the drive. */
+export function useWeather(id: string | undefined) {
   return useQuery({
-    queryKey: keys.weather(id ?? '', range?.from, range?.to),
+    queryKey: keys.weather(id ?? ''),
     enabled: Boolean(id),
     staleTime: 10 * 60_000,
     retry: (count, err) => isApiError(err, 'network') && count < 2,
-    queryFn: () => {
-      const path = `/api/trips/${encodeURIComponent(id!)}/weather`;
-      if (range) {
-        const q = new URLSearchParams(range).toString();
-        return api.get<{ weather: WeatherReport }>(`${path}?${q}`).then((r) => r.weather);
-      }
-      return withSaved(`weather:${id}`, () =>
-        api.get<{ weather: WeatherReport }>(path).then((r) => r.weather),
-      );
-    },
+    queryFn: () =>
+      withSaved(`weather:${id}`, () =>
+        api
+          .get<{ weather: WeatherReport }>(`/api/trips/${encodeURIComponent(id!)}/weather`)
+          .then((r) => r.weather),
+      ),
   });
 }
 

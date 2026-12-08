@@ -78,8 +78,9 @@ test('Home counts down, with the forecast, the way there and the warning', async
   await expect(page.getByRole('heading', { name: 'Golden Hour' })).toBeVisible();
   await expect(page.getByText('10 days to go')).toBeVisible();
   await expect(page.getByText(/organized by Dusty/)).toBeVisible();
-  const forecast = page.getByRole('link', { name: 'Trip forecast, open weather details' });
+  const forecast = page.getByRole('link', { name: /^Trip forecast/ });
   await expect(forecast).toBeVisible();
+  // A tile for each of the trip's days (not the travel days).
   await expect(forecast.locator('.forecast-day')).toHaveCount(4);
   await expect(page.getByRole('link', { name: 'Getting there' })).toContainText(OFF_RAMP.name);
 
@@ -134,36 +135,30 @@ test('each person can hide a warning, and undo that', async () => {
   await expect(owner.page.getByText(/NWS Wind Advisory/)).toBeVisible();
 });
 
-test('Weather shows each day, typical weather and other dates', async () => {
+test('Weather shows what stands out, every day with the travel days, and other years', async () => {
   const { page } = owner;
   await page.goto('/');
-  await page.getByRole('link', { name: 'Trip forecast, open weather details' }).click();
+  await page.getByRole('link', { name: /^Trip forecast/ }).click();
   await expect(page).toHaveURL(at(`/trips/${tripId}/weather`));
   await expect(page.getByRole('heading', { name: 'Weather' })).toBeVisible();
+  // The warning for camp shows here too.
+  await expect(page.getByText(/NWS Wind Advisory/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What stands out' })).toBeVisible();
+  // The trip's 4 days and a travel day on each side.
   const days = page.locator('.wx-day');
-  await expect(days).toHaveCount(4);
-  // Tap a day for its details.
-  await days.first().getByRole('button').click();
-  await expect(days.first().getByText('Sunrise', { exact: true })).toBeVisible();
-  await expect(days.first().getByText('Moon', { exact: true })).toBeVisible();
-  await expect(days.first().getByRole('button')).toHaveAttribute('aria-expanded', 'true');
-
-  await pick(page, 'Forecast or typical weather', 'Typical weather');
-  await expect(page.getByText(/Typical for .* last 10 years/)).toBeVisible();
-  await pick(page, 'Forecast or typical weather', 'Forecast');
-
-  // Other dates: a week from today.
-  await page.getByRole('button', { name: 'Check other dates' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Check other dates' });
-  await sheet.getByLabel('From').fill(addDays(today, 1));
-  await sheet.getByLabel('To').fill(addDays(today, 30));
-  await sheet.getByRole('button', { name: 'Show the weather' }).click();
-  await expect(sheet.getByText('Check up to 14 days at a time.')).toBeVisible();
-  await sheet.getByLabel('To').fill(addDays(today, 7));
-  await sheet.getByRole('button', { name: 'Show the weather' }).click();
-  await expect(days).toHaveCount(7);
-  await page.getByRole('button', { name: 'Back to the trip’s dates' }).click();
-  await expect(days).toHaveCount(4);
+  await expect(days).toHaveCount(6);
+  await expect(days.first()).toContainText('Day before');
+  await expect(days.last()).toContainText('Day after');
+  // Tap a day for its hours, sunrise and sunset, and the stars.
+  const first = days.nth(1);
+  await first.getByRole('button').click();
+  await expect(first.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  await expect(first.getByRole('list', { name: 'Through the day' })).toBeVisible();
+  await expect(first.getByText(/^Sunrise .* · sunset /)).toBeVisible();
+  await expect(first.getByText(/^Stars from|moon/)).toBeVisible();
+  // The same dates in other years; no picking other dates.
+  await expect(page.getByRole('region', { name: /^Other years/ })).toContainText('Usual high');
+  await expect(page.getByRole('button', { name: 'Check other dates' })).toHaveCount(0);
   await expect(page.getByText(/Open-Meteo \(CC BY 4.0\)/)).toBeVisible();
 });
 
@@ -292,9 +287,11 @@ test('a past trip shows as a card, with what the weather actually did', async ()
   await expect(page).toHaveURL(at(`/trips/${pastId}`));
   await expect(page.getByRole('heading', { name: 'Mirage' })).toBeVisible();
   await pick(page, 'Trip details', 'Weather');
-  await expect(page.getByText('What actually happened, from the weather archive')).toBeVisible();
-  await expect(page.locator('li.wx-row')).toHaveCount(4);
-  await expect(page.getByText(/^Highs \d+/)).toBeVisible();
+  await expect(page.getByText('What actually happened', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What stood out' })).toContainText(/Highs \d+/);
+  // Just the trip's days once it's over.
+  await expect(page.locator('.wx-day')).toHaveCount(4);
+  await expect(page.getByText(/^This trip ran about/)).toBeVisible();
   expect(app.fake.count('archive')).toBeGreaterThan(0);
 });
 
@@ -311,6 +308,16 @@ test('during the trip, Home leads with conditions at camp', async () => {
   await expect(page.getByText(/Right now at camp/)).toBeVisible();
   await expect(page.getByRole('link', { name: /Tonight/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Tomorrow/ })).toBeVisible();
+
+  // The weather leads with right now and tonight; today starts open.
+  await page.getByRole('link', { name: /Right now at camp/ }).click();
+  await expect(page).toHaveURL(at(`/trips/${tripId}/weather`));
+  await expect(page.getByRole('region', { name: 'Right now at camp' })).toContainText('Tonight');
+  // The drive out is over: the list starts with the trip's first day.
+  const days = page.locator('.wx-day');
+  await expect(days).toHaveCount(5);
+  await expect(days.nth(1)).toContainText('Today');
+  await expect(days.nth(1).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('the trip info, weather and directions stay readable with no signal', async () => {

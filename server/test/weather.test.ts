@@ -35,6 +35,10 @@ afterEach(async () => {
 
 const weather = (c: Client, query = '') =>
   c.get<{ weather: WeatherReport }>(`/api/trips/${trip.id}/weather${query}`);
+const on = (w: WeatherReport, date: string) => w.days.find((d) => d.date === date)!;
+/** The same date in each of the 10 years before 2027. */
+const pastYears = (monthDay: string) =>
+  Array.from({ length: 10 }, (_, i) => fakeDay(`${2017 + i}-${monthDay}`));
 const notes = (userId: string, type: string) =>
   (
     t.db
@@ -47,16 +51,27 @@ describe('trip weather', () => {
     const res = await weather(mari);
     expect(res.status).toBe(200);
     const w = res.body.weather;
-    expect(w.days.map((d) => d.source)).toEqual(['typical', 'typical', 'typical', 'typical']);
+    expect(w.days.every((d) => d.source === 'typical')).toBe(true);
     expect(w.typical).toMatchObject({ years: 10, firstYear: 2017, lastYear: 2026 });
     expect(t.fake.calls.find((c) => c.startsWith('archive'))).toContain(
-      'start_date=2017-01-27&end_date=2026-01-30',
+      'start_date=2017-01-26&end_date=2026-01-31',
     );
-    // Each typical day averages the same date over the 10 years.
-    const highs = Array.from({ length: 10 }, (_, i) => fakeDay(`${2017 + i}-01-27`).high);
-    expect(w.days[0]!.high).toBe(Math.round(highs.reduce((a, b) => a + b) / 10));
-    expect(w.days[0]!.moon.name).toBeTruthy();
-    expect(w.days[0]!.sun.sunset).toBeGreaterThan(w.days[0]!.sun.sunrise!);
+    // Each typical day averages the same date over the 10 years, and says how it varied.
+    const years = pastYears('01-27');
+    const highs = years.map((d) => d.high);
+    const lows = years.map((d) => d.low);
+    const day = on(w, '2027-01-27');
+    expect(day.high).toBe(Math.round(highs.reduce((a, b) => a + b) / 10));
+    expect(day.pastYears).toEqual({
+      years: 10,
+      highRange: [Math.min(...highs), Math.max(...highs)],
+      lowRange: [Math.min(...lows), Math.max(...lows)],
+      windyYears: years.filter((d) => d.gust >= 30).length,
+      rainYears: years.filter((d) => d.rain >= 0.01).length,
+    });
+    expect(day.summary).toMatch(/^(Often windy|Rain some years|Usually dry)$/);
+    expect(day.moon.name).toBeTruthy();
+    expect(day.sun.sunset).toBeGreaterThan(day.sun.sunrise!);
     // Asking again uses the saved answer.
     await weather(mari);
     expect(t.fake.count('archive')).toBe(1);
@@ -68,19 +83,28 @@ describe('trip weather', () => {
     const w = (await weather(mari)).body.weather;
     expect(w.timeZone).toBe('America/Los_Angeles');
     expect(w.days.every((d) => d.source === 'forecast')).toBe(true);
-    const day = w.days[0]!;
+    const day = on(w, '2027-01-27');
     const f = fakeDay('2027-01-27');
     expect(day).toMatchObject({ high: f.high, low: f.low, gust: f.gust, uv: 4, aqi: f.aqi });
+    expect(day.pastYears).toBeNull();
     expect(day.hours.map((h) => new Date(h.time).getUTCHours())).toEqual([17, 20, 23, 2, 5, 8]);
     expect(w.updatedAt).toBe(t.clock.t);
     expect(w.stale).toBe(false);
+    // Today is the drive out, not a trip day: no "right now at camp" yet.
     expect(w.current).toBeNull();
   });
 
   it('shows right now at camp during the trip, and what already happened', async () => {
     t.clock.t = at(2027, 1, 28, 14);
     const w = (await weather(mari)).body.weather;
-    expect(w.days.map((d) => d.source)).toEqual(['actual', 'forecast', 'forecast', 'forecast']);
+    expect(w.days.map((d) => d.source)).toEqual([
+      'actual',
+      'actual',
+      'forecast',
+      'forecast',
+      'forecast',
+      'forecast',
+    ]);
     expect(w.current).toMatchObject({ temp: fakeDay('2027-01-28').high - 1 });
   });
 
@@ -96,6 +120,13 @@ describe('trip weather', () => {
     ).body.trip;
     const past = (await mari.get<{ weather: WeatherReport }>(`/api/trips/${mirage.id}/weather`))
       .body.weather;
+    // Once a trip is over, just its own days.
+    expect(past.days.map((d) => d.date)).toEqual([
+      '2026-01-28',
+      '2026-01-29',
+      '2026-01-30',
+      '2026-01-31',
+    ]);
     expect(past.days.every((d) => d.source === 'actual')).toBe(true);
     expect(past.days[0]!.hours.length).toBe(6);
     const w = (await weather(mari)).body.weather;
@@ -112,17 +143,37 @@ describe('trip weather', () => {
     expect(w.stale).toBe(true);
     expect(w.days[0]!.source).toBe('forecast');
     // Dates never loaded fall back to typical weather.
-    const other = (await weather(mari, '?from=2027-01-21&to=2027-01-22')).body.weather;
-    expect(other.stale).toBe(true);
-    expect(other.days[0]!.source).toBe('typical');
+    await owner.patch(`/api/trips/${trip.id}`, { startDate: '2027-02-01', endDate: '2027-02-04' });
+    const moved = (await weather(mari)).body.weather;
+    expect(moved.stale).toBe(true);
+    expect(moved.days.every((d) => d.source === 'typical')).toBe(true);
   });
 
-  it('checks other dates, up to 14 days at a time', async () => {
-    const w = (await weather(mari, '?from=2027-02-10&to=2027-02-12')).body.weather;
-    expect(w.days.map((d) => d.date)).toEqual(['2027-02-10', '2027-02-11', '2027-02-12']);
-    expect((await weather(mari, '?from=2027-02-10&to=2027-02-24')).status).toBe(400);
-    expect((await weather(mari, '?from=2027-02-10&to=2027-02-09')).status).toBe(400);
-    expect((await weather(mari, '?from=2027-02-31')).status).toBe(400);
+  it('covers the drive out and the drive home, and sums up only the trip’s own days', async () => {
+    const w = (await weather(mari)).body.weather;
+    expect([w.from, w.to]).toEqual(['2027-01-26', '2027-01-31']);
+    expect(w.days.map((d) => d.date)).toEqual([
+      '2027-01-26',
+      '2027-01-27',
+      '2027-01-28',
+      '2027-01-29',
+      '2027-01-30',
+      '2027-01-31',
+    ]);
+    const tripDays = ['01-27', '01-28', '01-29', '01-30'].flatMap(pastYears);
+    expect(w.typical).toMatchObject({
+      dayCount: 40,
+      windyDays: tripDays.filter((d) => d.gust >= 30).length,
+      rainDays: tripDays.filter((d) => d.rain >= 0.01).length,
+      highRange: [
+        Math.min(...tripDays.map((d) => d.high)),
+        Math.max(...tripDays.map((d) => d.high)),
+      ],
+    });
+    // Other dates aren't offered: a date range in the address changes nothing.
+    expect((await weather(mari, '?from=2027-02-10&to=2027-02-12')).body.weather.from).toBe(
+      '2027-01-26',
+    );
     await owner.patch(`/api/trips/${trip.id}`, { offRamp: null });
     expect((await weather(mari)).status).toBe(409);
   });

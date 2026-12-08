@@ -19,6 +19,14 @@
   --on-accent: #ffffff;
   --warning-bg: #fdf0d5;
   --warning: #8a4b08;
+  /* Weather: sky icons, and the bar from a day's low to its high. */
+  --sky-sun: #b45309;
+  --sky-cloud: #475569;
+  --sky-rain: #2f6db5;
+  --sky-night: #4b5ba8;
+  --bar-cold: #7fa6d6;
+  --bar-quiet: #d6cec4;
+  --bar-average: #c9c0b5;
   --danger-bg: #fde8e8;
   --danger: #b42318;
   --success-bg: #e6f4ea;
@@ -73,6 +81,13 @@
     --accent-soft: var(--trip-soft-dark, #402619);
     --warning-bg: #3a2a10;
     --warning: #f7c77a;
+    --sky-sun: #f5a524;
+    --sky-cloud: #a3afbf;
+    --sky-rain: #7fb0ec;
+    --sky-night: #a9b4f5;
+    --bar-cold: #5b84b8;
+    --bar-quiet: #57504a;
+    --bar-average: #6b625b;
     --danger-bg: #3a1714;
     --danger: #f97066;
     --success-bg: #10301b;
@@ -102,6 +117,13 @@
   --accent-soft: var(--trip-soft-dark, #402619);
   --warning-bg: #3a2a10;
   --warning: #f7c77a;
+  --sky-sun: #f5a524;
+  --sky-cloud: #a3afbf;
+  --sky-rain: #7fb0ec;
+  --sky-night: #a9b4f5;
+  --bar-cold: #5b84b8;
+  --bar-quiet: #57504a;
+  --bar-average: #6b625b;
   --danger-bg: #3a1714;
   --danger: #f97066;
   --success-bg: #10301b;
