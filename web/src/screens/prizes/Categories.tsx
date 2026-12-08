@@ -15,6 +15,7 @@ import {
   ListChecks,
   Pencil,
   Plus,
+  Smile,
   Trash2,
   Trophy,
   Wrench,
@@ -44,6 +45,7 @@ import {
   cx,
 } from '../../components/ui';
 import { useNow, useToast } from '../../session';
+import { EmojiPicker } from '../chat/EmojiPicker';
 import { CloseSheet } from './CloseSheet';
 import {
   CategoryEmoji,
@@ -683,6 +685,7 @@ function CategoryFields({
   const emojiId = useId();
   const emojiHint = useId();
   const descId = useId();
+  const [picking, setPicking] = useState(false);
   return (
     <>
       <div className="pz-name-row">
@@ -690,16 +693,27 @@ function CategoryFields({
           <label className="label" htmlFor={emojiId}>
             Emoji
           </label>
-          <input
-            id={emojiId}
-            className="input pz-emoji-input"
-            value={emoji}
-            maxLength={16}
-            placeholder="🏆"
-            aria-describedby={emojiHint}
-            autoComplete="off"
-            onChange={(e) => setEmoji(e.target.value)}
-          />
+          <div className="input-wrap">
+            <input
+              id={emojiId}
+              className="input pz-emoji-input"
+              value={emoji}
+              maxLength={16}
+              placeholder="🏆"
+              aria-describedby={emojiHint}
+              autoComplete="off"
+              onChange={(e) => setEmoji(e.target.value)}
+            />
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Choose an emoji"
+              title="Choose an emoji"
+              onClick={() => setPicking(true)}
+            >
+              <Smile size={22} aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <div className="field pz-name-field">
           <label className="label" htmlFor={nameId}>
@@ -716,8 +730,18 @@ function CategoryFields({
         </div>
       </div>
       <p className="hint" id={emojiHint}>
-        One emoji, from your keyboard’s emoji picker.
+        One emoji: tap the smiley to choose, or type one from your keyboard.
       </p>
+      <EmojiPicker
+        open={picking}
+        title="Category emoji"
+        custom={false}
+        onClose={() => setPicking(false)}
+        onPick={(e) => {
+          setEmoji(e);
+          setPicking(false);
+        }}
+      />
       <div className="field">
         <label className="label" htmlFor={descId}>
           Description <span className="muted">(optional)</span>

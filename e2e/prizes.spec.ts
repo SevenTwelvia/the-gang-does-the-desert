@@ -113,7 +113,7 @@ async function addCategoryUi(
   await fold.getByRole('button', { name: /^Add a category/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a category' });
   await expect(sheet).toBeVisible();
-  await sheet.getByLabel('Emoji').fill(c.emoji);
+  await sheet.getByLabel('Emoji', { exact: true }).fill(c.emoji);
   await sheet.getByLabel('Name', { exact: true }).fill(c.name);
   if (c.description) await sheet.getByLabel(/^Description/).fill(c.description);
   if (c.kinds) await pick(page, 'Nominees', c.kinds);
@@ -163,7 +163,14 @@ test('before voting: organizers make the list, members suggest and +1, then it�
   await expect(sandy.page.getByRole('button', { name: `Edit ${CHEF}` })).toHaveCount(0);
   await sandy.page.getByRole('button', { name: 'Suggest a category' }).click();
   const suggest = sandy.page.getByRole('dialog', { name: 'Suggest a category' });
-  await suggest.getByLabel('Emoji').fill('⛺');
+  // The emoji comes from the picker (desktop keyboards have none); no custom emoji there.
+  await suggest.getByRole('button', { name: 'Choose an emoji' }).click();
+  const picker = sandy.page.getByRole('dialog', { name: 'Category emoji' });
+  await expect(picker.getByRole('heading', { name: 'Ours' })).toHaveCount(0);
+  await picker.getByRole('searchbox', { name: 'Search emoji' }).fill('tent');
+  await picker.getByRole('button', { name: 'tent', exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(suggest.getByLabel('Emoji', { exact: true })).toHaveValue('⛺');
   await suggest.getByLabel('Name', { exact: true }).fill(TENT);
   await suggest.getByLabel(/^Description/).fill('Collapsed before sunset.');
   await suggest.getByRole('button', { name: 'Suggest', exact: true }).click();

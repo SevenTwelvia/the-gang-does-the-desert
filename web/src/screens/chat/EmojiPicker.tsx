@@ -154,6 +154,7 @@ export function EmojiPicker({
   onClose,
   onPick,
   stickers,
+  custom: withCustom = true,
 }: {
   open: boolean;
   title: string;
@@ -162,15 +163,17 @@ export function EmojiPicker({
   onPick: (emoji: string) => void;
   /** Wave 2's Stickers tab (only for the message box). */
   stickers?: ((done: () => void) => ReactNode) | null;
+  /** Offer the group's custom emoji (off where only a real emoji will do: Prizes categories). */
+  custom?: boolean;
 }) {
-  const assets = useChatAssets();
+  const assets = useChatAssets(withCustom);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'emoji' | 'stickers'>('emoji');
   const [more, setMore] = useState<ChatAsset | null>(null);
   // Adding and removing custom emoji happens in the message box's picker, not when reacting.
   const tools = !!stickers;
   const searchId = useId();
-  const custom = assets.data?.emoji ?? [];
+  const custom = withCustom ? (assets.data?.emoji ?? []) : [];
   const q = query.trim().toLowerCase();
   const found = useMemo(() => searchEmoji(q), [q]);
   const foundCustom = q ? custom.filter((a) => a.name.includes(q.replace(/\s+/g, '_'))) : [];
