@@ -31,8 +31,8 @@ import {
   type PrizeGang,
 } from './prizesKit';
 
-// Nominees, evidence and votes while voting is open: the self rules, duplicates, kinds per
-// category, secrecy, removing nominees, and Media items and chat messages in use.
+// Nominees, evidence and votes while voting is open: the self rules, duplicates, any kind in
+// any category, secrecy, removing nominees, and Media items and chat messages in use.
 
 let g: PrizeGang;
 afterEach(async () => {
@@ -223,7 +223,9 @@ describe('nominees', () => {
     const targets = await ok(g.mari.get<PrizeTargets>(`/api/prizes/targets?messageId=${line.id}`));
     expect(targets.nominate).toEqual([
       expect.objectContaining({ name: 'Funniest', already: false }),
+      expect.objectContaining({ name: 'Photo of the Trip', already: false }),
       expect.objectContaining({ name: 'Quote of the Trip', already: true }),
+      expect.objectContaining({ name: 'Camp Chef', already: false }),
     ]);
     const own = await ok(g.mari.get<PrizeTargets>(`/api/prizes/targets?messageId=${mine.id}`));
     expect(own.nominate).toEqual([]);
@@ -327,7 +329,7 @@ describe('nominees', () => {
       expect.objectContaining({
         title: 'Jess nominated you for Funniest',
         nomineeId: team.id,
-        url: `/prizes?trip=${g.trip.id}`,
+        url: `/games?trip=${g.trip.id}`,
       }),
     ]);
     expect(prizeAlerts(g.t, g.id.owner, 'prize_nominated')).toHaveLength(1);

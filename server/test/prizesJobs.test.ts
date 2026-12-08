@@ -100,7 +100,7 @@ describe('prize reminders', () => {
         expect.objectContaining({
           title: 'The Desert Olympics are open',
           body: '2 categories · vote by Fri 10 PM',
-          url: `/prizes?trip=${encodeURIComponent(g.trip.id)}`,
+          url: `/games?trip=${encodeURIComponent(g.trip.id)}`,
         }),
       ]);
     }
