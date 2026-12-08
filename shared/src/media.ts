@@ -258,7 +258,7 @@ export interface MediaTimeline {
   taggable: PersonLite[];
   canUpload: boolean;
   totals: { photos: number; videos: number; originalBytes: number };
-  /** Items in the trash the viewer can restore (their own; admins: all). */
+  /** Items in the trash (Recently deleted): admins only, 0 for everyone else. */
   trashCount: number;
 }
 

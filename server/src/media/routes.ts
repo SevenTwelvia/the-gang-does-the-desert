@@ -57,6 +57,7 @@ import { newId } from '../util/crypto';
 import {
   canManage,
   canSeeItem,
+  canSeeTripMedia,
   canUploadTo,
   getMediaItem,
   mediaViewer,
@@ -67,7 +68,7 @@ import {
   type MediaRow,
   type MediaViewer,
 } from './access';
-import { mediaRefsChanged } from './chatLink';
+import { manyMediaRefsChanged, mediaRefsChanged } from './chatLink';
 import { mediaChanged } from './events';
 import { MEDIA_PHOTOS_JOB, MEDIA_VIDEOS_JOB } from './jobs';
 import {
@@ -77,7 +78,15 @@ import {
   notifyTakedown,
   notifyTakedownDone,
 } from './notify';
-import { bestOfRows, inUseOf, peopleById, readyCounts, toItem, toTiles } from './repo';
+import {
+  bestOfRows,
+  eraseMediaItems,
+  inUseOf,
+  peopleById,
+  readyCounts,
+  toItem,
+  toTiles,
+} from './repo';
 import { indexMedia } from './search';
 
 const MINUTE = 60_000;
@@ -219,17 +228,18 @@ export function timeline(s: Services, v: MediaViewer, trip: TripRow): MediaTimel
 }
 
 /**
- * Items in the trash a viewer sees (alias `m`): their own, and for admins everyone's ready ones
- * (someone else's processing or failed item stays the uploader's alone, as before it was
- * deleted); a chat item only while its message is there. Params: trashParams.
+ * Items in the trash ("Recently deleted") a viewer sees (alias `m`): admins only, everyone's
+ * ready ones and their own (someone else's processing or failed item isn't shown, as before it
+ * was deleted); a chat item only while its message is there. Params: trashParams.
  */
 function trashSql(v: MediaViewer): string {
+  if (!v.admin) return '0';
   return `m.deleted_at IS NOT NULL
-    AND (m.uploader_id = ? ${v.admin ? "OR m.status = 'ready'" : ''})
+    AND (m.uploader_id = ? OR m.status = 'ready')
     AND (m.source = 'upload' OR EXISTS (SELECT 1 FROM messages x WHERE x.id = m.message_id
       AND x.deleted IS NULL AND x.erased_at IS NULL))`;
 }
-const trashParams = (v: MediaViewer) => [v.user.id];
+const trashParams = (v: MediaViewer) => (v.admin ? [v.user.id] : []);
 
 /** Home's Media for the current trip: how many the viewer sees, and the top of Best of. */
 export function homeMedia(s: Services, user: UserRow, trip: TripRow | undefined) {
@@ -317,6 +327,7 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
 
   app.get('/api/media/trash', async (req): Promise<{ items: MediaTile[] }> => {
     const v = viewerOf(s, req);
+    if (!v.admin) throw forbidden('Only admins can open Recently deleted.');
     const { trip } = parse(mediaQuerySchema, req.query);
     const t = tripFor(s, v, trip);
     const rows = s.db
@@ -719,7 +730,10 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
     const id = idParam(req);
     const existing = getMediaItem(s, id);
     if (existing?.deleted_at != null && canManage(v, existing)) {
-      return toItem(s, v, requireItem(s, v, id, { trash: true }));
+      // Deleting again answers the same (only admins can still open it in the trash).
+      if (v.admin) return toItem(s, v, requireItem(s, v, id, { trash: true }));
+      if (!canSeeTripMedia(v, existing.trip_id)) throw notFound(ITEM_GONE);
+      return toItem(s, v, existing);
     }
     const row = manageItem(v, id);
     const inUse = inUseOf(s.db, row.id);
@@ -780,6 +794,49 @@ export function registerMediaRoutes(app: FastifyInstance, s: Services): void {
       );
     }
     return item(v, row.id);
+  });
+
+  /**
+   * Admins erase items in the trash now, without waiting out the 30 days: one, or every one of a
+   * trip's ("Erase all"). Erased for good, with their own files.
+   */
+  const erase = (rows: MediaRow[]): void => {
+    if (!rows.length) return;
+    const before = new Map(rows.map((r) => [r.trip_id, fallbackId(s, r.trip_id)]));
+    eraseMediaItems(
+      s,
+      rows.map((r) => r.id),
+    );
+    manyMediaRefsChanged(
+      s,
+      rows.map((r) => ({ id: r.id, message_id: r.message_id })),
+    );
+    prizeItemsChanged(s, { mediaIds: rows.map((r) => r.id) });
+    for (const [tripId, cover] of before) {
+      mediaChanged(s, tripId);
+      coverMaybeChanged(s, tripId, cover);
+    }
+  };
+
+  app.post('/api/media/items/:id/erase', async (req): Promise<{ erased: string[] }> => {
+    const v = viewerOf(s, req);
+    if (!v.admin) throw forbidden('Only admins can erase things for good.');
+    const row = requireItem(s, v, idParam(req), { trash: true });
+    if (row.deleted_at === null) throw conflict('Delete it first, then erase it.');
+    erase([row]);
+    return { erased: [row.id] };
+  });
+
+  app.post('/api/media/trash/erase', async (req): Promise<{ erased: string[] }> => {
+    const v = viewerOf(s, req);
+    if (!v.admin) throw forbidden('Only admins can erase things for good.');
+    const { trip } = parse(mediaQuerySchema, req.query);
+    const t = tripFor(s, v, trip);
+    const rows = s.db
+      .prepare(`SELECT m.* FROM media_items m WHERE m.trip_id = ? AND ${trashSql(v)}`)
+      .all(t.id, ...trashParams(v)) as MediaRow[];
+    erase(rows);
+    return { erased: rows.map((r) => r.id) };
   });
 
   // ---- Take-down requests (private: the requester, the uploader and admins) ----

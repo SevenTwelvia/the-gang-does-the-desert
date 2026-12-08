@@ -138,7 +138,7 @@ describe('Also add to Media', () => {
     // Deleting the Media item takes it out of Media only.
     await ok(mari.del(`/api/media/items/${row!.id}`));
     expect((await chatMessage(theo, m.id)).attachments[0]!.file).not.toBeNull();
-    await ok(mari.post(`/api/media/items/${row!.id}/restore`));
+    await ok(owner.post(`/api/media/items/${row!.id}/restore`));
 
     // Erased with the message after 30 days in the chat's trash, the chat's files and its own.
     await ok(mari.del(`/api/chat/messages/${m.id}`));

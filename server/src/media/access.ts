@@ -7,7 +7,7 @@ import type { UserRow } from '../users/repo';
  * Who sees what in Media (requirements §3, §7; design/briefs/MEDIA-BUILD.md). Everyone who can
  * see a trip (members: every trip; guests: their trips, `canSeeTrip`) sees its ready items.
  * Hidden items: only the uploader and admins. Items still processing, failed or dropped as
- * duplicates: only the uploader. Deleted items (the 30-day trash): only the uploader and admins,
+ * duplicates: only the uploader. Deleted items (the 30-day trash, "Recently deleted"): only admins,
  * in the trash. A chat photo or video added to Media disappears from Media while its message is
  * unsent or removed, and for good once the message is erased. Anything a viewer can't see
  * answers 404.
@@ -128,11 +128,11 @@ export function canSeeItem(s: Pick<Services, 'db'>, v: MediaViewer, row: MediaRo
 }
 
 /**
- * Items in the trash: the uploader and admins, while the trip is visible to them. Someone else's
- * item that never became ready (processing or failed) stays the uploader's alone.
+ * Items in the trash ("Recently deleted"): admins only, while the trip is visible to them.
+ * Someone else's item that never became ready (processing or failed) isn't shown to them.
  */
 export function canSeeInTrash(s: Pick<Services, 'db'>, v: MediaViewer, row: MediaRow): boolean {
-  if (row.deleted_at === null || !canManage(v, row)) return false;
+  if (row.deleted_at === null || !v.admin) return false;
   if (row.status !== 'ready' && row.uploader_id !== v.user.id) return false;
   if (!canSeeTripMedia(v, row.trip_id)) return false;
   return chatSourceAlive(s, row);

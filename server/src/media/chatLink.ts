@@ -4,7 +4,7 @@ import type { Services } from '../services';
 import { currentTrip, fallbackCover, getTrip } from '../trips/repo';
 import { getUser } from '../users/repo';
 import { newId } from '../util/crypto';
-import { canSeeInTrash, canUploadTo, getMediaItem, mediaViewer } from './access';
+import { canSeeTripMedia, canUploadTo, getMediaItem, mediaViewer } from './access';
 import { mediaChanged } from './events';
 import { MEDIA_PHOTOS_JOB } from './jobs';
 import { notifyPendingTags } from './notify';
@@ -144,7 +144,8 @@ export function restoreChatItems(s: Services, messageId: string, userId: string)
       .all(messageId, userId, now - MEDIA_TRASH_DAYS * 24 * 3_600_000) as { id: string }[]
   )
     .map((r) => getMediaItem(s, r.id)!)
-    .filter((row) => canSeeInTrash(s, v, row));
+    // Their own, so not limited to admins like Recently deleted: it's adding them again.
+    .filter((row) => canSeeTripMedia(v, row.trip_id));
   if (!rows.length) return 0;
   const trips = new Map<string, string | null>();
   for (const row of rows) {
