@@ -296,11 +296,6 @@ export const rsvpSchema = z.object({
 
 export const addTripGuestSchema = z.object({ userId: id });
 
-export const weatherRangeSchema = z.object({
-  from: dateSchema.optional(),
-  to: dateSchema.optional(),
-});
-
 export const coverQuerySchema = z.object({
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
 });

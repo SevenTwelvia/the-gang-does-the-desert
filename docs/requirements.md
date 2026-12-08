@@ -107,7 +107,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Getting there:** a hand-off to **Google Maps / Apple Maps / Waze** for turn-by-turn, miles and drive time. The app doesn't ask for your location.
 - **Weather** (Open-Meteo plus the US National Weather Service):
   - Highs and lows, wind and gusts, **rain chance and rainfall amounts**, **dust and air quality**, **UV and heat**, **sunrise/sunset/twilight**, and **moon phase for stargazing**.
-  - A real forecast within about 16 days; typical weather for the same dates in past years before that. Past trips show the weather that actually happened.
+  - A real forecast within about 16 days; beyond that, 10-year averages for the same dates, marked as averages in the same day list. Until the trip ends, the travel days (the day before and the day after) are shown too. Past trips show the weather that actually happened on the trip's days.
 - **NWS warnings:** a **banner on Home and a push alert** to attendees.
 - **Home modes:**
   - **Before:** countdown and planning.
@@ -240,8 +240,8 @@ The app must look modern, be easy to use, and put data security first.
   - **File types:** phone photos and videos, screenshots, and big camera/drone/GoPro video are accepted. RAW files are not. Live Photos are stored as stills until the native app.
   - **Trip cover:** organizers pick it from Media or upload one. The fallback is the most-favorited photo.
 - **Home:**
-  - "Typical weather" uses the last 10 years.
-  - A date picker can check other dates.
+  - "Typical weather" (the averages) uses the last 10 years.
+  - The weather shows the trip's days and the day before and after (travel days), dimmed and never flagged. There's no date picker (owner, Dec 8: travel days instead).
   - Past trips are shown as cards, newest first.
   - Units are °F, mph and miles.
   - Warnings are pushed from 2 weeks before the trip through its end.
@@ -287,13 +287,12 @@ The app must look modern, be easy to use, and put data security first.
 - **Guests** see the trips they're invited to until those end, and keep only the ones they went to. A guest's RSVP isn't filled in for them. Guests don't see "Create the next trip", and hear only about their own trip. Admins can add a guest from one trip to another in Trip setup.
 - **Trip alerts:** a new trip goes to members (an RSVP request). A new name, new dates or a new off-ramp go to everyone going ("details changed"); description and cover edits don't alert anyone. RSVP reminders go to people who haven't answered 21 and 7 days before (only once a trip is at least 2 days old), and a "starts soon: check the forecast and grab directions" reminder goes to everyone going 2 days before. Each is sent once.
 - **Weather** is taken at the off-ramp, the only place stored. The camp time zone comes from the weather service for that spot (Pacific until it's known).
-- **Weather words:** heat risk uses the NWS heat-index bands on the day's highest "feels like"; air quality uses the EPA categories, with dust shown alongside; a day with gusts of 30 mph or more is "windy"; rain is in inches; "dark by" is the end of civil twilight and "dark skies" the end of astronomical twilight. Sun and moon times are worked out in the app for any date.
+- **Weather words:** heat risk uses the NWS heat-index bands on the day's highest "feels like"; air quality uses the EPA categories, with dust shown alongside; a day with gusts of 30 mph or more is "windy"; rain is in inches; the star window starts at full dark, the end of astronomical twilight (until Dec 8 the weather showed "dark by", the end of civil twilight, and "dark skies"). Sun and moon times are worked out in the app for any date.
 - **NWS warnings:** a hidden warning comes back only if it gets more serious (warning > watch > advisory, then severity). Changing the off-ramp clears warnings for the old spot.
 - **Weather refresh:** the server checks the current trip's forecast and warnings every 15 minutes (soon after a trip is created or its dates or off-ramp change), and keeps forecasts for up to 60 days. If a weather service is down, the last numbers are shown and marked as not refreshed.
 - **Map tiles** are cached in the browser for a day.
 - **Covers:** resized on the phone to 2,000 pixels on the long side (which also removes the photo's location), up to 4 MB, stored encrypted. The app's accent colour comes from the cover, adjusted where needed so text on it is easy to read (WCAG AA). Until Media exists, a trip without a cover uses the sunset art.
 - **Offline:** only trip info, the last-loaded weather and the last route are kept on the phone, and they're cleared on sign-out. The map itself needs signal.
-- **Weather date picker:** up to 14 days at a time.
 - **Trip limits:** names up to 60 characters, descriptions up to 5,000, trips up to 21 days, 1–3 organizers.
 - **Updates:** TrueNAS installs follow the newest release. The private test install can follow `edge` instead, to get each change as it's merged.
 - **The container** runs as TrueNAS's `apps` user (568), read-only and with no extra privileges.
@@ -464,6 +463,20 @@ The owner's answers (Dec 6): the TV joins with a short code; crowns are a per-ca
 - **Elsewhere:** a photo or video that wins any category (not a loser award) gets a trophy chip with the category's name in Best of strips (Home after the trip, Past trip); Home's past-trip cards add "· 10 awards"; Profile shows "Trophies" (years attended aren't tracked).
 - **Search** covers write-in names, "for" lines and written reasons, on trips the searcher can see.
 - **Look:** Prizes uses heavier headings for its playful parts but the system font (no outside fonts, so not the mockups' Nunito). The ceremony screens are dark whatever the theme. On a computer the ballot and one category sit side by side.
+
+**Set while redesigning the weather (Dec 8):**
+
+The owner's answers (Dec 8): a takeaway line first; what bites is wind and gusts, cold nights, rain, and dust and air quality; one day list with averaged days clearly marked (no separate Typical tab); the mockup's day rows; the travel days instead of a date picker; plain, short words; "camp" for where the weather is (the off-ramp is close to camp and the weather is alike).
+
+- **What stands out** comes first: a few short lines, each saying what and when: "Windy Monday, gusts to 34 mph." "40% chance of rain Friday." "Below freezing Sunday morning: 31°." "Dusty Saturday, air quality 112, unhealthy for sensitive groups." Days with the same thing are grouped ("Windy Thursday and Friday", "Windy on 9 days"). With nothing flagged it says "Nothing stands out." and gives the highs and lows. Days beyond the forecast get one line on what those dates are usually like ("No forecast for Thursday yet. That date is rainy some years: highs around 64°, lows around 37°."; "Too far out for a forecast." when that's every day). After the trip it reads "What stood out", notes any rain that fell, and ends with the highs and lows ("Dry all trip: …" when none did). Travel days aren't in it.
+- **Flags** (worth knowing, not alarms): gusts of 30 mph or more; a low of 32° or below; a 30% chance of rain or more (on a past day, 0.1 in or more fell); air quality over 100. Travel days, averaged days and days already past during the trip are never flagged.
+- **One day list:** each row has the day, a sky icon, the low, a bar from low to high, the high, the top gust in mph, and the rain chance (on past days the rain that fell: "dry" or inches). Travel days say "Day before" and "Day after" and are dimmed. Averaged days come after a "No forecast yet · 10-year averages" line (when every day is an average, the heading says so instead), with a dashed bar and "Average": the high and low are the 10-year means for that date, the gust the mean of each year's top gust, and the rain the share of years with rain. During the trip the list starts on the first day, days already past are dimmed, and today starts open.
+- **An open day:** one line on the sky ("Windy, worst mid-afternoon: gusts to 34 mph."), the hours through the day (temperature and wind), then short lines: blowing dust or poor air, strong sun or heat, sunrise and sunset, and the star window. An averaged day says how often it was windy (gusts of 30+ mph) or rainy on that date in the last 10 years, with the range of highs and lows.
+- **The star window** runs from full dark until first light. A moon up to 30% lit is mentioned but doesn't change it; a brighter one moves it to when the moon sets, or ends it when the moon rises. Under an hour of dark sky, or a bright moon all night, reads "so few stars". "If it clears" is added when clouds or rain are forecast.
+- **Other years** (before and after the trip, not during): the usual high and low for the trip's dates over the last 10 years, how often it was windy and how often it rained ("1 in 4" days), and a line on the last trip, or after the trip, how this one compared with usual.
+- **Home before the trip:** a "Trip forecast" card with the takeaway lines and a small tile for each trip day (sky, high and low, and its flag, like "gusts 34"). It opens the weather.
+- **During the trip:** "Right now at camp" comes first (temperature, sky, feels like and today's high), then tonight (the low and the star window); Home lists tonight and tomorrow under it. Right now shows only on the trip's own days.
+- **The heading line** says when the forecast was updated and how far it reaches ("it reaches Wed, Dec 23"), "No forecast yet: 10-year averages", "What actually happened" (past trips) or that it couldn't refresh. With no warnings out, a line says "No weather warnings for camp." (more than 2 weeks before the trip: that they show from then).
 
 ---
 

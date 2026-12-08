@@ -11,8 +11,10 @@ import {
   sunTimes,
   todayIn,
   tripStatus,
+  usualDay,
   zonedTime,
   type CurrentWeather,
+  type DayInPastYears,
   type HourSample,
   type PastTripWeather,
   type TypicalSummary,
@@ -57,6 +59,15 @@ function placeOf(trip: TripRow): Place | null {
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const r = (n: number) => Math.round(n);
+
+/**
+ * The dates a trip's weather covers: its own days plus a travel day on each side (the drive
+ * out and the drive home), or just its own days once it's over.
+ */
+export function weatherDates(trip: TripRow, now: number): { from: string; to: string } {
+  if (tripStatus(dates(trip), now) === 'past') return { from: trip.start_date, to: trip.end_date };
+  return { from: addDays(trip.start_date, -1), to: addDays(trip.end_date, 1) };
+}
 
 interface DayNumbers {
   code: number | null;
@@ -103,18 +114,19 @@ export class WeatherService {
 
   // ---- The report ----
 
-  /** Weather at the off-ramp for a range of dates (the trip's own dates by default). */
+  /** Weather at the off-ramp, for the trip's days and travel days (see weatherDates). */
   async report(
     trip: TripRow,
-    from = trip.start_date,
-    to = trip.end_date,
-    opts: { extras?: boolean } = {},
+    opts: { from?: string; to?: string; extras?: boolean } = {},
   ): Promise<WeatherReport> {
     const extras = opts.extras ?? true;
     const place = placeOf(trip);
     if (!place) throw new Error('The trip has no off-ramp yet.');
     let timeZone = tz(trip);
     const now = this.now();
+    const covers = weatherDates(trip, now);
+    const from = opts.from ?? covers.from;
+    const to = opts.to ?? covers.to;
     const today = todayIn(timeZone, now);
     const forecastFrom = addDays(today, -ARCHIVE_LAG_DAYS);
     const forecastTo = addDays(today, FORECAST_DAYS_AHEAD);
@@ -188,7 +200,7 @@ export class WeatherService {
 
     const needTypical = extras || to > forecastTo;
     const climate = needTypical
-      ? await this.climate(place, from, to, timeZone, now).catch(() => null)
+      ? await this.climate(place, { from, to }, trip, timeZone, now).catch(() => null)
       : null;
 
     const days: WeatherDay[] = dateRange(from, to).map((date) => {
@@ -215,6 +227,7 @@ export class WeatherService {
           aqi: airDay.aqi,
           dust: airDay.dust,
           hours: this.hoursFor(source!, date, timeZone),
+          pastYears: null,
         };
       }
       const typical = climate?.byDate.get(date);
@@ -222,13 +235,7 @@ export class WeatherService {
         ...base,
         source: 'typical',
         code: null,
-        summary: typical
-          ? typical.gust !== null && typical.gust >= WINDY_GUST_MPH
-            ? 'Often windy'
-            : (typical.rainChance ?? 0) >= 30
-              ? 'Rain some years'
-              : 'Usually dry'
-          : 'No data',
+        summary: typical?.pastYears ? usualDay(typical.pastYears) : 'No data',
         high: typical?.high ?? null,
         low: typical?.low ?? null,
         wind: typical?.wind ?? null,
@@ -241,8 +248,10 @@ export class WeatherService {
         aqi: null,
         dust: null,
         hours: [],
+        pastYears: typical?.pastYears ?? null,
       };
     });
+    const onTrip = trip.start_date <= today && today <= trip.end_date;
 
     return {
       tripId: trip.id,
@@ -252,7 +261,7 @@ export class WeatherService {
       place,
       days,
       typical: climate?.summary ?? null,
-      current: from <= today && today <= to ? this.currentFrom(forecast, air, timeZone) : null,
+      current: onTrip ? this.currentFrom(forecast, air, timeZone) : null,
       previousTrip: extras ? await this.previousTrip(trip).catch(() => null) : null,
       updatedAt,
       stale,
@@ -340,7 +349,17 @@ export class WeatherService {
 
   // ---- Typical weather: the same dates over the last 10 years ----
 
-  private async climate(place: Place, from: string, to: string, timeZone: string, now: number) {
+  /**
+   * Each date in the range averaged over the last 10 years, with how it varied; and a summary of
+   * the trip's own dates (not the travel days).
+   */
+  private async climate(
+    place: Place,
+    { from, to }: { from: string; to: string },
+    trip: TripRow,
+    timeZone: string,
+    now: number,
+  ) {
     // The latest 10 years whose dates are fully in the archive.
     const lastDone = addDays(todayIn(timeZone, now), -ARCHIVE_LAG_DAYS - 1);
     const spanDays = dateRange(from, to).length;
@@ -372,12 +391,14 @@ export class WeatherService {
         gust: number | null;
         rain: number | null;
         rainChance: number | null;
+        pastYears: DayInPastYears | null;
       }
     >();
     const highs: number[] = [];
     const lows: number[] = [];
     const winds: number[] = [];
     let rainDays = 0;
+    let windyDays = 0;
     let dayCount = 0;
     dateRange(from, to).forEach((date, k) => {
       const hs: number[] = [];
@@ -400,18 +421,33 @@ export class WeatherService {
         if (w !== null) ws.push(w);
         if (rain !== null) rs.push(rain);
       }
-      highs.push(...hs);
-      lows.push(...ls);
-      winds.push(...ws);
-      rainDays += rs.filter((x) => x >= 0.01).length;
-      dayCount += rs.length;
+      const windyYears = gs.filter((g) => g >= WINDY_GUST_MPH).length;
+      const rainYears = rs.filter((x) => x >= 0.01).length;
+      if (date >= trip.start_date && date <= trip.end_date) {
+        highs.push(...hs);
+        lows.push(...ls);
+        winds.push(...ws);
+        rainDays += rainYears;
+        windyDays += windyYears;
+        dayCount += rs.length;
+      }
       byDate.set(date, {
         high: hs.length ? r(avg(hs)) : null,
         low: ls.length ? r(avg(ls)) : null,
         wind: ws.length ? r(avg(ws)) : null,
         gust: gs.length ? r(avg(gs)) : null,
         rain: rs.length ? Math.round(avg(rs) * 100) / 100 : null,
-        rainChance: rs.length ? r((rs.filter((x) => x >= 0.01).length / rs.length) * 100) : null,
+        rainChance: rs.length ? r((rainYears / rs.length) * 100) : null,
+        pastYears:
+          hs.length && ls.length
+            ? {
+                years: hs.length,
+                highRange: [r(Math.min(...hs)), r(Math.max(...hs))],
+                lowRange: [r(Math.min(...ls)), r(Math.max(...ls))],
+                windyYears,
+                rainYears,
+              }
+            : null,
       });
     });
     if (!highs.length || !lows.length) return { byDate, summary: null };
@@ -424,6 +460,7 @@ export class WeatherService {
       highRange: [r(Math.min(...highs)), r(Math.max(...highs))],
       lowRange: [r(Math.min(...lows)), r(Math.max(...lows))],
       rainDays,
+      windyDays,
       dayCount,
       wind: winds.length ? r(avg(winds)) : 0,
     };
@@ -453,7 +490,11 @@ export class WeatherService {
   /** A finished trip's actual weather (from the archive, or the forecast for the last few days). */
   async actual(trip: TripRow): Promise<WeatherDay[] | null> {
     if (!placeOf(trip)) return null;
-    const rep = await this.report(trip, trip.start_date, trip.end_date, { extras: false });
+    const rep = await this.report(trip, {
+      from: trip.start_date,
+      to: trip.end_date,
+      extras: false,
+    });
     return rep.days.every((d) => d.high !== null) ? rep.days : null;
   }
 

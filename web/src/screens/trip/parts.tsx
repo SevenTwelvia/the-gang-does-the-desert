@@ -10,7 +10,7 @@ import {
   type Trip,
   type TripSummary,
   type WeatherAlert,
-  type WeatherReport,
+  type WeatherDay,
 } from '@dg/shared/client';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { api, errorMessage } from '../../api/client';
@@ -18,7 +18,7 @@ import { keys, tripsChanged } from '../../api/queries';
 import { Avatar, CoverArt } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
 import { Banner, Button, FormError, Row, Segmented } from '../../components/ui';
-import { campTime, deg, formatDate, plural } from '../../lib/format';
+import { campTime, formatDate, plural } from '../../lib/format';
 import { useOfflineSince } from '../../lib/saved';
 import { useMe, useNow } from '../../session';
 
@@ -27,6 +27,8 @@ export const tripYear = (t: Pick<TripSummary, 'startDate'>) => t.startDate.slice
 
 export const WEATHER_CREDIT =
   'Weather: Open-Meteo (CC BY 4.0) · Warnings: National Weather Service';
+/** Once a trip is over there are no warnings to credit. */
+export const PAST_WEATHER_CREDIT = 'Weather: Open-Meteo (CC BY 4.0)';
 
 /** Each cover photo's width over height, once loaded, so a revisit doesn't jump. */
 const coverRatios = new Map<string, number>();
@@ -340,59 +342,6 @@ export function AlertBanners({ home }: { home: HomeData }) {
   );
 }
 
-// ---- Weather bits ----
-
-/** The forecast for the trip's days, on one card. */
-export function ForecastStrip({ report, to }: { report: WeatherReport; to: string }) {
-  const typical = report.days.every((d) => d.source === 'typical');
-  return (
-    <Link to={to} className="card forecast-card" aria-label="Trip forecast, open weather details">
-      <span className="card-head">
-        <strong>{typical ? 'Typical weather' : 'Trip forecast'}</strong>
-        <span className="card-link">
-          Details <ChevronRight size={16} aria-hidden="true" />
-        </span>
-      </span>
-      <span className="forecast-days">
-        {report.days.map((d) => (
-          <span key={d.date} className="forecast-day">
-            <span className="forecast-name">{dayShort(d.date)}</span>
-            <span className="forecast-temps">
-              <strong>{deg(d.high)}</strong> <span className="muted">{deg(d.low)}</span>
-            </span>
-            {d.gust !== null && d.gust >= 30 ? (
-              <span className="forecast-note">gusts {Math.round(d.gust)}</span>
-            ) : d.rainChance ? (
-              <span className="forecast-note">rain {Math.round(d.rainChance)}%</span>
-            ) : null}
-          </span>
-        ))}
-      </span>
-      <span className="footnote muted">{forecastFoot(report)}</span>
-    </Link>
-  );
-}
-
-const dayShort = (date: string) =>
-  ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${date}T12:00:00Z`).getUTCDay()];
-
-function forecastFoot(r: WeatherReport): string {
-  const parts: string[] = [];
-  if (r.days.every((d) => d.source === 'typical')) {
-    parts.push('Too far out for a forecast: last 10 years');
-  }
-  const dusty = r.days.find((d) => d.aqi !== null && d.aqi > 50);
-  if (dusty) parts.push(`Dust ${dusty.aqi! > 100 ? 'high' : 'moderate'} ${dayShort(dusty.date)}`);
-  const uv = Math.max(...r.days.map((d) => d.uv ?? 0));
-  if (uv > 0) parts.push(`UV ${Math.round(uv)}`);
-  const lit = r.days.map((d) => Math.round(d.moon.illumination * 100));
-  if (Math.max(...lit) <= 10) parts.push('new moon, dark skies');
-  else if (Math.min(...lit) >= 90) parts.push('full moon, bright nights');
-  else parts.push(`moon ${Math.min(...lit)}–${Math.max(...lit)}% lit`);
-  parts.push('Open-Meteo, NWS');
-  return parts.join(' · ');
-}
-
 /** A past trip, as a card with its cover. */
 export function PastTripCard({ trip }: { trip: TripSummary }) {
   return (
@@ -414,18 +363,18 @@ export function PastTripCard({ trip }: { trip: TripSummary }) {
   );
 }
 
-/** "Highs 59–66° · lows 33–38° · one windy day · 0.01 in of rain" for days that happened. */
-export function weatherLine(r: WeatherReport): string {
-  const highs = r.days.map((d) => d.high).filter((n): n is number => n !== null);
-  const lows = r.days.map((d) => d.low).filter((n): n is number => n !== null);
+/** "Highs 59–66° · lows 33–38° · one windy day · 0.01 in of rain" for a trip's days. */
+export function weatherLine(days: WeatherDay[]): string {
+  const highs = days.map((d) => d.high).filter((n): n is number => n !== null);
+  const lows = days.map((d) => d.low).filter((n): n is number => n !== null);
   if (!highs.length) return '';
   const range = (ns: number[]) => {
     const lo = Math.round(Math.min(...ns));
     const hi = Math.round(Math.max(...ns));
     return lo === hi ? `${lo}°` : `${lo}–${hi}°`;
   };
-  const windy = r.days.filter((d) => d.gust !== null && d.gust >= 30).length;
-  const rain = r.days.reduce((sum, d) => sum + (d.rain ?? 0), 0);
+  const windy = days.filter((d) => d.gust !== null && d.gust >= 30).length;
+  const rain = days.reduce((sum, d) => sum + (d.rain ?? 0), 0);
   const parts = [`Highs ${range(highs)}`, `lows ${range(lows)}`];
   if (windy) parts.push(windy === 1 ? 'one windy day' : `${windy} windy days`);
   parts.push(rain >= 0.01 ? `${Math.round(rain * 100) / 100} in of rain` : 'no rain');

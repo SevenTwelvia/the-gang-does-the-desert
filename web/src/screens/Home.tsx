@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  addDays,
   dateRange,
   dayLabel,
   todayIn,
@@ -14,7 +13,6 @@ import {
   type HomeMedia,
   type HomePrizes,
   type Trip,
-  type WeatherReport,
 } from '@dg/shared/client';
 import {
   BellRing,
@@ -22,7 +20,6 @@ import {
   Car,
   ChevronRight,
   CloudUpload,
-  Moon,
   Pencil,
   ShieldCheck,
   SquarePlus,
@@ -42,8 +39,9 @@ import { LinkAlertCard } from '../components/AlertCard';
 import { Avatar } from '../components/art';
 import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
 import { alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
-import { campTime, deg, formatSpan, listNames, plural } from '../lib/format';
+import { listNames, plural } from '../lib/format';
 import { useMediaQueue } from '../lib/mediaQueue';
+import { tripDays } from '../lib/weatherWords';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
 import { useMe, useNow } from '../session';
 import { useWide } from './chat/ui';
@@ -56,15 +54,14 @@ import { usePushControls } from './pushControls';
 import { roleLine } from './shared';
 import {
   AlertBanners,
-  ForecastStrip,
   OfflineNote,
   PastTripCard,
   RsvpCard,
   TripCover,
-  WEATHER_CREDIT,
   tripYear,
   weatherLine,
 } from './trip/parts';
+import { NowLink, TonightAndTomorrow, TripForecastCard } from './weather/parts';
 
 const INSTALL_DISMISSED = 'dg-install-dismissed';
 // "Turn on notifications?" closed with its X: it stays gone on this device (Settings still has
@@ -216,6 +213,7 @@ function DayStrip({ trip, now }: { trip: Trip; now: number }) {
 
 /** The forecast card, or why there isn't one yet. */
 function TripForecast({ trip }: { trip: Trip }) {
+  const now = useNow();
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
   if (!trip.offRamp) {
     return (
@@ -235,7 +233,7 @@ function TripForecast({ trip }: { trip: Trip }) {
       </Banner>
     );
   }
-  return <ForecastStrip report={weather.data} to={`/trips/${trip.id}/weather`} />;
+  return <TripForecastCard report={weather.data} trip={trip} now={now} />;
 }
 
 /** Getting there: the off-ramp, with directions a tap away. */
@@ -261,7 +259,7 @@ function GettingThere({ trip }: { trip: Trip }) {
   );
 }
 
-/** During the trip: conditions at camp first, then the quick actions (`tiles`). */
+/** During the trip: right now at camp, tonight and tomorrow, then the quick actions (`tiles`). */
 function RightNow({ trip, now, tiles }: { trip: Trip; now: number; tiles: ReactNode }) {
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
   const r = weather.data;
@@ -277,103 +275,19 @@ function RightNow({ trip, now, tiles }: { trip: Trip; now: number; tiles: ReactN
       </>
     );
   }
-  const today = todayIn(trip.timeZone, now);
-  const day = r.days.find((d) => d.date === today);
-  const tomorrow = r.days.find((d) => d.date === addDays(today, 1));
-  const c = r.current;
-  const sunset = day?.sun.sunset;
   return (
     <>
-      <Link to={`/trips/${trip.id}/weather`} className="card now-card">
-        <span className="now-top">
-          <span className="now-temp">{deg(c?.temp ?? day?.high)}</span>
-          <span className="row-main">
-            <span className="footnote muted">
-              Right now at camp{c ? ` · ${campTime(c.time, trip.timeZone)}` : ''}
-            </span>
-            <strong>{c?.summary ?? day?.summary}</strong>
-            <span className="footnote">
-              High {deg(day?.high)} · low tonight {deg(tomorrow?.low ?? day?.low)}
-            </span>
-          </span>
-          <span className="card-link">
-            Details <ChevronRight size={16} aria-hidden="true" />
-          </span>
-        </span>
-        <span className="now-grid">
-          <span>
-            <span className="footnote muted">Wind</span>
-            <span>
-              {c?.wind ?? day?.wind ?? '–'} mph
-              {(c?.gust ?? day?.gust) ? ` gusts ${Math.round((c?.gust ?? day?.gust)!)}` : ''}
-            </span>
-          </span>
-          {(c?.aqi ?? day?.aqi) !== null && (c?.aqi ?? day?.aqi) !== undefined ? (
-            <span>
-              <span className="footnote muted">Dust · AQI</span>
-              <span>{Math.round((c?.aqi ?? day?.aqi)!)}</span>
-            </span>
-          ) : null}
-          {(c?.uv ?? day?.uv) !== null && (c?.uv ?? day?.uv) !== undefined ? (
-            <span>
-              <span className="footnote muted">UV</span>
-              <span>{Math.round((c?.uv ?? day?.uv)!)}</span>
-            </span>
-          ) : null}
-          {sunset ? (
-            <span>
-              <span className="footnote muted">Sunset</span>
-              <span>
-                {campTime(sunset, trip.timeZone)}
-                {sunset > now ? ` in ${formatSpan(sunset - now)}` : ''}
-              </span>
-            </span>
-          ) : null}
-        </span>
-      </Link>
+      <NowLink report={r} trip={trip} now={now} />
+      <TonightAndTomorrow report={r} trip={trip} now={now} />
       {tiles}
-      {day ? (
-        <div className="list" aria-label="Tonight and tomorrow">
-          <RowLink
-            to={`/trips/${trip.id}/weather`}
-            icon={<Moon size={18} aria-hidden="true" />}
-            title="Tonight"
-            sub={tonightText(day, trip.timeZone)}
-            value={deg(tomorrow?.low ?? day.low)}
-          />
-          {tomorrow ? (
-            <RowLink
-              to={`/trips/${trip.id}/weather`}
-              title={`Tomorrow · ${dayLabel(tomorrow.date)}`}
-              sub={tomorrow.summary}
-              value={`${deg(tomorrow.high)} ${deg(tomorrow.low)}`}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      <p className="footnote muted center">{WEATHER_CREDIT}</p>
     </>
   );
-}
-
-function tonightText(day: WeatherReport['days'][number], tz: string): string {
-  const parts = [];
-  if (day.sun.astroDusk) parts.push(`dark sky after ${campTime(day.sun.astroDusk, tz)}`);
-  const moon = `moon ${Math.round(day.moon.illumination * 100)}%`;
-  // Only what the moon does after dark matters for the night sky.
-  const dusk = day.sun.sunset ?? 0;
-  if (day.moon.set && day.moon.set > dusk)
-    parts.push(`${moon}, sets ${campTime(day.moon.set, tz)}`);
-  else if (day.moon.rise && day.moon.rise > dusk)
-    parts.push(`${moon}, rises ${campTime(day.moon.rise, tz)}`);
-  else parts.push(moon);
-  return parts.join(' · ');
 }
 
 /** After the trip: the recap, until the next trip is created. */
 function Recap({ home, trip }: { home: HomeData; trip: Trip }) {
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
-  const line = weather.data ? weatherLine(weather.data) : '';
+  const line = weather.data ? weatherLine(tripDays(weather.data.days, trip)) : '';
   return (
     <>
       <Link to={`/trips/${trip.id}`} className="card stack-sm recap-card">
