@@ -80,7 +80,7 @@ The app must look modern, be easy to use, and put data security first.
 ## 4. Cross-cutting rules
 
 - **Offline (for the drive).** Camp has good signal, so only these work with no signal (owner, Dec 3):
-  - trip info, the last-loaded weather, and directions to the off-ramp (its location, the straight-line distance and the hand-off to your maps app; the in-app map and route preview need signal)
+  - trip info, the last-loaded weather, and directions to the off-ramp (its location and the hand-off to your maps app; the in-app map needs signal)
   - chat messages written without signal, which send automatically later
   - uploads, which pause and pick up where they left off
   - **Dropped:** offline voting, saved photo previews, offline "I paid", and offline chat history and pins. These need signal.
@@ -104,9 +104,8 @@ The app must look modern, be easy to use, and put data security first.
 
 - **Location:** the **same exact camp spot** every year, always in the **US**.
 - **Directions go only to the closest paved-road off-ramp.** No campsite pin is stored; guests find their own way from there.
-- **Getting there:** a hand-off to **Google Maps / Apple Maps / Waze**, plus an **in-app route preview** (route line, miles and drive time).
+- **Getting there:** a hand-off to **Google Maps / Apple Maps / Waze** for turn-by-turn, miles and drive time. The app doesn't ask for your location.
 - **In-app map:** **online only, nothing stored.** Map tiles are loaded through the NAS. The map needs signal.
-- **Distance:** **"You → off-ramp"** only (miles and drive time; straight-line distance works from GPS without signal).
 - **Weather** (Open-Meteo plus the US National Weather Service):
   - Highs and lows, wind and gusts, **rain chance and rainfall amounts**, **dust and air quality**, **UV and heat**, **sunrise/sunset/twilight**, and **moon phase for stargazing**.
   - A real forecast within about 16 days; typical weather for the same dates in past years before that. Past trips show the weather that actually happened.
@@ -292,7 +291,7 @@ The app must look modern, be easy to use, and put data security first.
 - **Weather words:** heat risk uses the NWS heat-index bands on the day's highest "feels like"; air quality uses the EPA categories, with dust shown alongside; a day with gusts of 30 mph or more is "windy"; rain is in inches; "dark by" is the end of civil twilight and "dark skies" the end of astronomical twilight. Sun and moon times are worked out in the app for any date.
 - **NWS warnings:** a hidden warning comes back only if it gets more serious (warning > watch > advisory, then severity). Changing the off-ramp clears warnings for the old spot.
 - **Weather refresh:** the server checks the current trip's forecast and warnings every 15 minutes (soon after a trip is created or its dates or off-ramp change), and keeps forecasts for up to 60 days. If a weather service is down, the last numbers are shown and marked as not refreshed.
-- **Route previews:** your location is rounded to about half a mile before it goes to the route service, through our server. The route is saved on the phone for the drive; your location isn't. Map tiles are cached in the browser for a day.
+- **Map tiles** are cached in the browser for a day.
 - **Covers:** resized on the phone to 2,000 pixels on the long side (which also removes the photo's location), up to 4 MB, stored encrypted. The app's accent colour comes from the cover, adjusted where needed so text on it is easy to read (WCAG AA). Until Media exists, a trip without a cover uses the sunset art.
 - **Offline:** only trip info, the last-loaded weather and the last route are kept on the phone, and they're cleared on sign-out. The map itself needs signal.
 - **Weather date picker:** up to 14 days at a time.
@@ -493,7 +492,6 @@ The owner's answers (Dec 6): the TV joins with a short code; crowns are a per-ca
 | Open-Meteo | forecast, history, air quality |
 | National Weather Service | warnings |
 | OpenFreeMap | map tiles |
-| OpenRouteService | route preview (free account) |
 | GIPHY | GIF search (direct from phones) |
 | Web Push | notifications |
 
@@ -520,7 +518,7 @@ The owner's answers (Dec 6): the TV joins with a short code; crowns are a per-ca
 - **Entered in the app, not up front:** trip dates, the off-ramp pin, the Desert Olympics categories, and who the admins and organizers are.
 - **The owner is the sole admin to start** and the first to create a profile (see "First-run setup" in section 12).
 - **No hostnames** are needed (F3).
-- **GIPHY and OpenRouteService keys** are **environment variables** set in the TrueNAS app settings at install, from free developer accounts; the setup guide walks through them. GIPHY's free key allows about 100 searches an hour for the whole group; apply for production access if that's not enough.
+- **The GIPHY key** is an **environment variable** set in the TrueNAS app settings at install, from free developer accounts; the setup guide walks through it. GIPHY's free key allows about 100 searches an hour for the whole group; apply for production access if that's not enough.
 - Optional, any time: typical pools and amounts, and anything off-limits for the app's jokes and playful copy.
 
 ## 14a. Questions from the mockups (each has a proposed default — veto any)
@@ -625,7 +623,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 - **Snapshots only, and no monitoring:** a dead or stolen NAS loses everything, and outages go unnoticed until someone complains. The key recovery sheet is essential even for snapshots.
 - **GIPHY:** limited free searches; phones contact GIPHY directly, and its GIFs can't be saved on the NAS. A removed GIF shows a placeholder, and the house library is the permanent option.
 - **Always loading everything** (no data-saver mode, the owner's choice) is fine with camp's good signal, but chat can load slowly on spotty stretches of the drive.
-- **No signal, no map:** the map and route preview need signal. Directions should be opened, or the native maps app's offline area downloaded, before losing coverage.
+- **No signal, no map:** the map needs signal. Directions should be opened, or the native maps app's offline area downloaded, before losing coverage.
 - **Future App Store requirements:** Apple requires in-app account deletion, tools for reporting and blocking user content, and 90-day TestFlight rebuilds. Android's developer verification goes worldwide in 2027.
 - **Fireworks on BLM land** are banned year-round in Southern California and Arizona, and under fire orders in Nevada and Utah. FYI only; it depends on where camp is.
 
@@ -638,7 +636,6 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 - [Open-Meteo air quality API](https://open-meteo.com/en/docs/air-quality-api)
 - [NWS API](https://www.weather.gov/documentation/services-web-api)
 - [OpenFreeMap](https://github.com/hyperknot/openfreemap)
-- [OpenRouteService plans](https://openrouteservice.org/plans/)
 - [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
 - [Waze deep links](https://developers.google.com/waze/api)
 - [iOS web push requires a Home Screen install (WebKit)](https://webkit.org/?p=13878)

@@ -43,7 +43,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - Home's modes: none, before (countdown, RSVP, forecast, getting there), during (conditions at camp first, tonight and tomorrow) and after (the recap and "Create the next trip"); past trips as cards; a two-column desktop layout.
   - Weather from the server: forecast, typical weather (10 years) and what actually happened; highs and lows, wind and gusts, rain, dust and air quality, UV and heat, sun, twilight and moon; expandable days and a date picker.
   - NWS warnings: a Home banner each person can hide (back if upgraded) and a push to people going from 2 weeks before through the trip.
-  - Directions: hand-off to Google Maps, Apple Maps and Waze, an OpenRouteService route preview (`ORS_API_KEY`), the straight-line distance, and an OpenFreeMap map loaded through the server.
+  - Directions: hand-off to Google Maps, Apple Maps and Waze, and an OpenFreeMap map of the off-ramp loaded through the server.
   - The cover's colour becomes the app's accent. Trip info, the last weather and the last route stay readable with no signal.
   - A built-in job queue for weather refreshes, warning checks and reminders.
   - Tested: 188 unit and server tests, and 28 end-to-end tests (13 new trip steps, plus the trip screens in the layout checks). Tests never call the real weather, map or routing services.
@@ -114,7 +114,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 
 ## Next steps
 
-1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). At the first trip, turn on Drunk King's Crown switch in Prizes' categories. Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Add a free `ORS_API_KEY` for route previews. Note anything in the guide whose TrueNAS menu names don't match.
+1. **Owner:** try a private test install on the NAS (`docs/SETUP.md`: step 9 is the first trip, step 10 is Money, where collectors add their payment handles, and step 11 is Chat, with the GIPHY key). At the first trip, turn on Drunk King's Crown switch in Prizes' categories. Until the first release, use the `edge` image, which GitHub publishes when work is merged into the default branch. Or tag a release (`v0.1.0`) to publish `latest`. Note anything in the guide whose TrueNAS menu names don't match.
 2. **Build**, in the order from requirements §13:
    1. ~~accounts, invites and passkeys~~ (done)
    2. ~~trips, Home and weather~~ (done)

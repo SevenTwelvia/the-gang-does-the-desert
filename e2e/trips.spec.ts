@@ -167,24 +167,12 @@ test('Weather shows each day, typical weather and other dates', async () => {
   await expect(page.getByText(/Open-Meteo \(CC BY 4.0\)/)).toBeVisible();
 });
 
-test('Directions: the route from you, the straight line and the maps apps', async () => {
-  await owner.context.grantPermissions(['geolocation']);
-  // Downtown Los Angeles.
-  await owner.context.setGeolocation({ latitude: 34.0522, longitude: -118.2437 });
+test('Directions: the off-ramp and the maps apps', async () => {
   const { page } = owner;
   await page.goto('/');
   await page.getByRole('link', { name: 'Getting there' }).click();
   await expect(page).toHaveURL(at(`/trips/${tripId}/directions`));
-  await expect(page.getByRole('region', { name: 'Route preview' })).toBeVisible();
-  await page.getByRole('button', { name: 'Use my location' }).click();
-  const distance = page.getByRole('region', { name: 'Distance and destination' });
-  await expect(distance).toContainText('287 mi');
-  await expect(distance).toContainText('about 4 h 40 min');
-  await expect(distance).toContainText(/12\d mi/);
-  // Only a rough location went to the route service, with the server's key.
-  const route = app.fake.calls.find((c) => c.startsWith('ors '))!;
-  expect(route).toContain('start=-118.24,34.05');
-  expect(app.fake.lastRouteKey).toBe('e2e-ors-key');
+  await expect(page.getByRole('region', { name: 'Map', exact: true })).toBeVisible();
 
   await expect(page.getByRole('link', { name: 'Google Maps, opens the app' })).toHaveAttribute(
     'href',
@@ -201,10 +189,6 @@ test('Directions: the route from you, the straight line and the maps apps', asyn
   await expect(page.getByText('34.8461° N, 116.3209° W')).toBeVisible();
   // The map's style and tiles came through our server.
   await expect.poll(() => app.fake.count('tiles')).toBeGreaterThan(0);
-
-  // Home remembers the drive.
-  await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Getting there' })).toContainText('287 mi');
 });
 
 test('organizers edit the trip; the cover photo colours the app; edits are logged', async () => {

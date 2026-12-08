@@ -11,7 +11,7 @@ import type { Config } from '../config';
  * routes go through the NAS, so providers see the server rather than friends' phones). Nothing
  * personal is sent: no names, no accounts, and people's locations only rounded to about a mile.
  */
-export type Service = 'forecast' | 'archive' | 'air' | 'nws' | 'ors' | 'tiles' | 'preview';
+export type Service = 'forecast' | 'archive' | 'air' | 'nws' | 'tiles' | 'preview';
 
 /**
  * Link previews (`preview`) fetch whatever page someone linked to, so they have no one address:
@@ -23,7 +23,6 @@ const REAL: Record<Service, string> = {
   archive: 'https://archive-api.open-meteo.com',
   air: 'https://air-quality-api.open-meteo.com',
   nws: 'https://api.weather.gov',
-  ors: 'https://api.openrouteservice.org',
   tiles: 'https://tiles.openfreemap.org',
   preview: '',
 };

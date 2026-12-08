@@ -2022,12 +2022,6 @@ li.wx-row {
   color: var(--text-2);
 }
 
-.distance-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
-  gap: 12px 16px;
-}
-
 .maps-links {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));

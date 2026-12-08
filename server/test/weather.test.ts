@@ -200,46 +200,6 @@ describe('NWS warnings', () => {
   });
 });
 
-describe('route preview', () => {
-  it('asks the routing service with a rounded start and the key in a header', async () => {
-    const res = await mari.post<{ route: { miles: number; minutes: number; line: unknown[] } }>(
-      `/api/trips/${trip.id}/route`,
-      { lat: 34.052235, lon: -118.243683 },
-    );
-    expect(res.status).toBe(200);
-    expect(res.body.route).toMatchObject({ miles: 287, minutes: 280 });
-    expect(res.body.route.line.length).toBe(11);
-    const call = t.fake.calls.find((c) => c.startsWith('ors'))!;
-    expect(call).toContain('start=-118.24,34.05');
-    expect(call).not.toContain('test-ors-key');
-    expect(t.fake.lastRouteKey).toBe('test-ors-key');
-    expect(
-      (await new Client(t).post(`/api/trips/${trip.id}/route`, { lat: 1, lon: 1 })).status,
-    ).toBe(401);
-  });
-
-  it('says so when no key is set up', async () => {
-    await t.close();
-    t = await makeApp({ ORS_API_KEY: '' });
-    owner = await setupOwner(t);
-    ownerId = (await owner.me())!.id;
-    const created = await owner.post<{ trip: Trip }>('/api/trips', {
-      name: 'Golden Hour',
-      startDate: '2027-01-27',
-      endDate: '2027-01-30',
-      offRamp: OFFRAMP,
-      organizerIds: [ownerId],
-    });
-    const res = await owner.post(`/api/trips/${created.body.trip.id}/route`, {
-      lat: 34,
-      lon: -118,
-    });
-    expect(res.status).toBe(503);
-    expect(res.body).toMatchObject({ error: { code: 'unavailable' } });
-    expect(t.fake.count('ors')).toBe(0);
-  });
-});
-
 describe('map tiles', () => {
   it('come through the server, with links pointing back at it', async () => {
     const style = await mari.get('/api/map/style.json');

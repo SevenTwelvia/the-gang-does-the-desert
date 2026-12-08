@@ -62,7 +62,6 @@ export async function startApp(): Promise<TestApp> {
       APP_VERSION: 'e2e',
       // Every outside service goes to the fakes; nothing leaves this machine.
       OUTSIDE_SERVICES_URL: fake.url,
-      ORS_API_KEY: 'e2e-ors-key',
       // GIF search goes from the browser to the fake GIPHY (OUTSIDE_SERVICES_URL/giphy).
       GIPHY_API_KEY: 'e2e-giphy-key',
       // Voice notes are transcribed by a stand-in for whisper-cli (its "model" just has to be

@@ -13,7 +13,6 @@ services:
       TZ: America/Los_Angeles
       # Optional keys from free developer accounts (docs/SETUP.md, "Optional settings").
       GIPHY_API_KEY: ''
-      ORS_API_KEY: ''
     volumes:
       # The database and everyone's files: an encrypted dataset with a snapshot schedule.
       - /mnt/tank/desert-gang:/data

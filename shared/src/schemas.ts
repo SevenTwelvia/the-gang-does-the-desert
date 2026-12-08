@@ -301,11 +301,6 @@ export const weatherRangeSchema = z.object({
   to: dateSchema.optional(),
 });
 
-export const routeRequestSchema = z.object({
-  lat: z.number().min(-90).max(90),
-  lon: z.number().min(-180).max(180),
-});
-
 export const coverQuerySchema = z.object({
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
 });

@@ -1,80 +1,22 @@
 import { Suspense, lazy, useState } from 'react';
 import { useParams } from 'react-router';
-import { useMutation } from '@tanstack/react-query';
-import {
-  formatCoordinates,
-  formatDuration,
-  formatMiles,
-  mapLinks,
-  milesBetween,
-  type RoutePreview,
-  type Trip,
-} from '@dg/shared/client';
-import { Copy, LocateFixed, MapPin, Navigation } from 'lucide-react';
-import { api, errorMessage, isApiError } from '../api/client';
+import { formatCoordinates, mapLinks, type Trip } from '@dg/shared/client';
+import { Copy, MapPin, Navigation } from 'lucide-react';
+import { errorMessage } from '../api/client';
 import { useTrip } from '../api/queries';
-import { Banner, Button, FormError, NavBar, Spinner } from '../components/ui';
-import { readSaved, useOfflineSince, withSaved } from '../lib/saved';
+import { Banner, Button, NavBar, Spinner } from '../components/ui';
+import { useOfflineSince } from '../lib/saved';
 import { OfflineNote } from './trip/parts';
 
 const MapView = lazy(() => import('./trip/MapView'));
 
-type Point = { lat: number; lon: number };
-
-function locate(): Promise<Point> {
-  return new Promise((resolve, reject) => {
-    if (!('geolocation' in navigator)) {
-      reject(new Error('This browser can’t share its location.'));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
-      (e) =>
-        reject(
-          new Error(
-            e.code === e.PERMISSION_DENIED
-              ? 'Location is off for this app. Turn it on in your phone’s settings, or use a maps app below.'
-              : 'We couldn’t find where you are. Try again in a moment.',
-          ),
-        ),
-      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 5 * 60_000 },
-    );
-  });
-}
-
 function DirectionsBody({ trip }: { trip: Trip }) {
   const offRamp = trip.offRamp!;
   const offline = useOfflineSince() !== null;
-  const routeKey = `route:${trip.id}`;
-  const [you, setYou] = useState<Point | null>(null);
-  const [route, setRoute] = useState<RoutePreview | null>(
-    () => readSaved<RoutePreview>(routeKey)?.data ?? null,
-  );
   const [copied, setCopied] = useState(false);
   const links = mapLinks(offRamp);
   const coords = formatCoordinates(offRamp.lat, offRamp.lon);
 
-  const find = useMutation({
-    mutationFn: async () => {
-      const here = await locate();
-      setYou(here);
-      try {
-        const r = await withSaved(routeKey, () =>
-          api
-            .post<{ route: RoutePreview }>(`/api/trips/${trip.id}/route`, here)
-            .then((x) => x.route),
-        );
-        setRoute(r);
-        return null;
-      } catch (err) {
-        // The straight-line distance still shows; say why the route didn't.
-        if (isApiError(err)) return errorMessage(err);
-        throw err;
-      }
-    },
-  });
-
-  const straight = you ? milesBetween(you, offRamp) : null;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${offRamp.lat}, ${offRamp.lon}`);
@@ -88,62 +30,18 @@ function DirectionsBody({ trip }: { trip: Trip }) {
   return (
     <>
       <OfflineNote />
-      <section className="card map-card" aria-label="Route preview">
+      <section className="card map-card" aria-label="Map">
         {offline ? (
           <p className="map-offline callout muted">
             The map needs signal. The off-ramp and maps buttons below still work.
           </p>
         ) : (
           <Suspense fallback={<div className="map" />}>
-            <MapView
-              offRamp={offRamp}
-              you={you}
-              route={route?.line ?? null}
-              label={`Map: ${route ? 'the route from where you are' : 'the area'} to ${offRamp.name}`}
-              zoom={9}
-            />
+            <MapView offRamp={offRamp} label={`Map of the area around ${offRamp.name}`} zoom={9} />
           </Suspense>
         )}
         <p className="footnote muted">
           © OpenStreetMap contributors · OpenFreeMap · loads through our server, nothing stored
-        </p>
-      </section>
-
-      <section className="card stack" aria-label="Distance and destination">
-        <div className="distance-grid">
-          <div>
-            <p className="footnote muted">Driving · you → {offRamp.name}</p>
-            <p className="title">{route ? formatMiles(route.miles) : '–'}</p>
-            <p className="footnote">
-              {route ? `about ${formatDuration(route.minutes)}` : 'Tap “Use my location”'}
-            </p>
-          </div>
-          <div>
-            <p className="footnote muted">Straight line</p>
-            <p className="title">{straight === null ? '–' : formatMiles(straight)}</p>
-            <p className="footnote">works without signal</p>
-          </div>
-        </div>
-        <Button
-          variant="secondary"
-          busy={find.isPending}
-          onClick={() => find.mutate()}
-          icon={<LocateFixed size={20} aria-hidden="true" />}
-        >
-          {route ? 'Update from my location' : 'Use my location'}
-        </Button>
-        {find.data ? <p className="footnote muted">{find.data}</p> : null}
-        <FormError
-          message={
-            find.error
-              ? isApiError(find.error)
-                ? errorMessage(find.error)
-                : find.error.message
-              : null
-          }
-        />
-        <p className="footnote muted">
-          Only a rough location (about half a mile) goes to the route service, through our server.
         </p>
       </section>
 

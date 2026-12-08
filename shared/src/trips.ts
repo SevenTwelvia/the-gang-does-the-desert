@@ -142,13 +142,6 @@ export interface HomeData {
   prizes: HomePrizes | null;
 }
 
-export interface RoutePreview {
-  miles: number;
-  minutes: number;
-  /** [lon, lat] points along the way, simplified. */
-  line: [number, number][];
-}
-
 export const TRIP_NAME_MAX = 60;
 export const TRIP_DESCRIPTION_MAX = 5000;
 export const OFFRAMP_NAME_MAX = 80;
@@ -259,19 +252,4 @@ export function mapLinks(p: { lat: number; lon: number }): {
     apple: `https://maps.apple.com/?daddr=${ll}&dirflg=d`,
     waze: `https://waze.com/ul?ll=${ll}&navigate=yes`,
   };
-}
-
-/** "4 h 40 min", "35 min". */
-export function formatDuration(minutes: number): string {
-  const m = Math.round(minutes);
-  if (m < 60) return `${Math.max(1, m)} min`;
-  const h = Math.floor(m / 60);
-  const rest = m % 60;
-  return rest ? `${h} h ${rest} min` : `${h} h`;
-}
-
-/** "287 mi", "12 mi", "0.4 mi". */
-export function formatMiles(miles: number): string {
-  if (miles < 10) return `${Math.round(miles * 10) / 10} mi`;
-  return `${Math.round(miles).toLocaleString('en-US')} mi`;
 }

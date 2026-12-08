@@ -127,7 +127,6 @@ The app fetches weather itself, so the NAS needs to reach these addresses on the
 | `api.open-meteo.com`, `archive-api.open-meteo.com`, `air-quality-api.open-meteo.com` | Forecasts, past weather and air quality. Free, no key. |
 | `api.weather.gov` | National Weather Service warnings. Free, no key. |
 | `tiles.openfreemap.org` | The map on Directions. Free, no key. |
-| `api.openrouteservice.org` | The driving route preview, only with `ORS_API_KEY` (below). |
 
 Phones only ever talk to your app; the app talks to these.
 
@@ -217,7 +216,6 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | `GIPHY_API_KEY` | GIF search in chat ([step 11](#11-chat)). A free key from developers.giphy.com. It allows about 100 searches an hour for the whole group. |
 | `WHISPER_MODEL` | Rarely needed: a different Whisper model file for voice-note transcripts (a `ggml-*.bin` file on the `desert-gang` dataset, given as its path inside the app, like `/data/models/ggml-medium.en.bin`). Bigger models are more accurate and slower. The app comes with English `small.en`. Set it to `off` to turn transcripts off. Whisper runs as the `media` user, so the file must be readable by everyone (`chmod 644`, and `755` on its folder). |
 | `MEDIA_SANDBOX` | Leave it out. The image sets it to its helper (`/opt/sandbox/media-sandbox`), which runs ffmpeg, Whisper and the photo tools as the separate `media` user ([Media tools run as their own user](#media-tools-run-as-their-own-user)). `off` runs them as the app's own user instead: only if the helper can't work on your NAS, and tell the developer. |
-| `ORS_API_KEY` | The driving route preview on **Getting there** (miles and time from you to the off-ramp). A free key from openrouteservice.org (sign up, then **Dashboard**, **Tokens**). Without it, the maps-app buttons and the straight-line distance still work. |
 | `ALLOWED_HOSTS` | Only answer on these addresses, comma-separated, like `desert.yourdomain.com,desert.other.gg`. Empty means any. |
 | `TRUSTED_PROXIES` | Only if NPM runs somewhere other than your home network. By default the app trusts proxies on private addresses. |
 | `SETUP_CODE` | Your own first-run setup code, instead of the one in the logs. |
@@ -233,7 +231,6 @@ Add these under `environment:` in the app's YAML (edit the app, then save):
 | Someone is told they're blocked | **Members & invites**, **Automatic blocking**, then **Unblock**. Or `desert-gang unblock --all` in the Shell. |
 | The logs say `/data is inside the container` | The `volumes` paths in the YAML don't point at your datasets. Fix them, then restart the app. |
 | Weather or the map doesn't load | Check the app's **Logs** for the address it couldn't reach, and that the NAS can reach the addresses in [step 9](#9-create-the-first-trip). The app shows the last weather it got in the meantime. |
-| "Route previews aren't set up on this server yet" | Add `ORS_API_KEY` (Optional settings) and restart the app. |
 | The GIF picker shows only House GIFs | Add `GIPHY_API_KEY` ([step 11](#11-chat)) and restart the app. If it says "Search limit reached", the free key's hourly searches are used up; they come back within the hour. |
 | No link previews | The NAS couldn't reach that website, or the page doesn't offer a preview. Check the app's **Logs**. |
 | Photos, videos or voice notes stay on "Processing…", and the logs say "Media conversion is waiting" | Delete the `no-new-privileges` lines from the app's YAML ([Updating](#updating)) and save. |

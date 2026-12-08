@@ -71,7 +71,6 @@ export async function makeApp(
     SETUP_CODE,
     LOG_LEVEL: 'silent',
     OUTSIDE_SERVICES_URL: 'http://fake.test',
-    ORS_API_KEY: 'test-ors-key',
     ...env,
   });
   if (opts.web) {

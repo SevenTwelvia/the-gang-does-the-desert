@@ -1,6 +1,6 @@
 /**
  * Stand-ins for every outside service (Open-Meteo, the National Weather Service,
- * OpenRouteService, OpenFreeMap, the pages behind link previews and GIPHY), so no test ever
+ * OpenFreeMap, the pages behind link previews and GIPHY), so no test ever
  * calls the real ones. Server tests use
  * `fetch`; the browser tests serve `handle` over HTTP and point OUTSIDE_SERVICES_URL at it.
  *
@@ -170,8 +170,6 @@ export class FakeServices {
   alerts: NwsFeature[] = [];
   /** Services that answer 503 (e.g. 'forecast'). */
   readonly down = new Set<string>();
-  /** The last route request's Authorization header. */
-  lastRouteKey: string | null = null;
   /**
    * Link preview pages by address: HTML (or a whole answer). Addresses not listed get
    * FAKE_PREVIEW_PAGE; https://example.com/plain has nothing to preview, and
@@ -196,16 +194,15 @@ export class FakeServices {
   }
 
   /** As fetch: answers requests to http://fake/<service>/<path>. */
-  fetch = async (url: string, init?: RequestInit): Promise<Response> => {
-    const headers = new Headers(init?.headers);
-    const r = this.handle(url, headers.get('authorization'));
+  fetch = async (url: string): Promise<Response> => {
+    const r = this.handle(url);
     return new Response(r.status === 204 ? null : r.body, {
       status: r.status,
       headers: { 'content-type': r.type, ...r.headers },
     });
   };
 
-  handle(rawUrl: string, authorization: string | null = null): FakeResponse {
+  handle(rawUrl: string): FakeResponse {
     const url = new URL(rawUrl, 'http://fake');
     const [, service = '', ...rest] = url.pathname.split('/');
     const path = `/${rest.join('/')}`;
@@ -292,29 +289,6 @@ export class FakeServices {
         status: 200,
         type: 'application/geo+json',
         body: JSON.stringify({ features: this.alerts }),
-      };
-    }
-
-    if (service === 'ors' && path === '/v2/directions/driving-car') {
-      this.lastRouteKey = authorization;
-      if (!authorization) return json({ error: 'no key' }, 403);
-      const [sLon, sLat] = (q.get('start') ?? '0,0').split(',').map(Number) as [number, number];
-      const [eLon, eLat] = (q.get('end') ?? '0,0').split(',').map(Number) as [number, number];
-      const coordinates = Array.from({ length: 11 }, (_, i) => [
-        sLon + ((eLon - sLon) * i) / 10,
-        sLat + ((eLat - sLat) * i) / 10,
-      ]);
-      return {
-        status: 200,
-        type: 'application/geo+json',
-        body: JSON.stringify({
-          features: [
-            {
-              geometry: { type: 'LineString', coordinates },
-              properties: { summary: { distance: 461_880, duration: 16_800 } },
-            },
-          ],
-        }),
       };
     }
 

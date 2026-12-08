@@ -10,15 +10,14 @@ export interface FakeServer {
 }
 
 /**
- * Serves the made-up weather, warnings, routes, map tiles, link preview pages and GIPHY
+ * Serves the made-up weather, warnings, map tiles, link preview pages and GIPHY
  * (server/test/fakeServices.ts) over HTTP, so the browser tests never reach Open-Meteo, the NWS,
- * OpenRouteService, OpenFreeMap, linked sites or GIPHY.
+ * OpenFreeMap, linked sites or GIPHY.
  */
 export async function startFakeServices(): Promise<FakeServer> {
   const services = new FakeServices();
   const server = http.createServer((req, res) => {
-    const auth = req.headers.authorization ?? null;
-    const r = services.handle(req.url ?? '/', auth);
+    const r = services.handle(req.url ?? '/');
     res.writeHead(r.status, { 'content-type': r.type, ...r.headers });
     res.end(r.status === 204 ? undefined : r.body);
   });
