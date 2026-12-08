@@ -365,7 +365,7 @@ The app must look modern, be easy to use, and put data security first.
 
 - **Who does what:** everyone who can see a trip (members: every trip; guests: their own trips) sees its photos and videos, uploads to it, comments, reacts, favorites, tags people and downloads. Uploads go to the current trip unless another is picked (the Media screen's trip picker, or "Change trip" after a desktop drop). The uploader or an admin edits the caption and hashtags, hides, deletes and restores.
 - **Processing:** a photo or video shows to everyone once its copies are made; until then only the uploader sees it ("Processing…"). A file that can't be read shows "Couldn't read this file" to the uploader, who can delete it.
-- **Hidden and deleted:** hidden items show only to the uploader and admins, marked "Hidden". Deleted items wait 30 days in "Recently deleted" (the uploader's own; admins see all), then they're erased with their copies.
+- **Hidden and deleted:** hidden items show only to the uploader and admins, marked "Hidden". Deleted items wait 30 days in "Recently deleted", then they're erased with their copies. **Recently deleted is for admins only:** for anyone else, deleting is final from where they stand (an admin can still restore it). Admins can also **erase** an item there **now** ("Erase now" on the item, or "Erase all" for the trip's Recently deleted), after a confirmation, instead of waiting out the 30 days.
 - **Take-down requests:** anyone but the uploader can ask once, with an optional reason. The uploader and admins see who asked and why, with Hide, Delete or Keep it; the person who asked is told what happened. Hiding or deleting answers every open request.
 - **Tags:** anyone who can see a photo tags people who can see its trip; tagged people can remove their own tag, and the uploader and admins any tag. Being tagged sends an alert. Hashtags (letters, digits and _, up to 30 characters, 10 per item) are set by the uploader at upload or later, with suggestions from the trip's tags.
 - **Comments** tell the uploader. The writer, the uploader or an admin can delete a comment (with Undo); deleted comments are erased after 30 days. Reactions and favorites notify nobody, and you can favorite your own.
@@ -403,8 +403,8 @@ Finer points of Media, set while building it:
 - **Hidden photos and videos** can't be shared to the chat.
 - **Chat items for guests:** a chat photo added to Media belongs to the trip, so a guest on the trip sees it in Media even when the message itself is outside the part of the chat they can read. They don't get the "From the chat" link.
 - **Clean-up:** deleted comments are erased after 30 days. Items dropped as duplicates are cleared a day later.
-- **Videos in Recently deleted** can still be played by their uploader and admins.
-- **Admins' Recently deleted** shows other people's deleted photos and videos only if they had finished processing; unfinished or unreadable ones are their uploader's alone.
+- **Videos in Recently deleted** can still be played by admins.
+- **Admins' Recently deleted** shows other people's deleted photos and videos only if they had finished processing; unfinished or unreadable ones aren't shown and are simply erased after 30 days.
 - **Zip names:** the trip part has up to 80 characters and the file name up to 150. Repeats get " (2)". Characters Windows can't use are replaced.
 - **Downloads** keep their type only for known photo and video types; anything else downloads as a plain file.
 - **The Media screen:**
@@ -550,7 +550,7 @@ Building the mockups surfaced decisions the interview didn't cover. Each has a p
 | Who can edit a past trip? | That trip's organizers and admins; changes are logged. |
 | How do organizers who aren't admins reach Trip setup? | "Edit trip" on Home (shown in the mockups); admins also from Settings. |
 | When does a trip count toward someone's years-attended badges? | Once it ends with their RSVP at "going". |
-| Who can restore things from the 30-day trash? | Each person restores their own; admins can restore anything. |
+| Who can restore things from the 30-day trash? | Each person restores their own; admins can restore anything. Media's Recently deleted is the exception: admins only, and they can erase things there right away. |
 
 **Chat**
 | Question | Proposed default |

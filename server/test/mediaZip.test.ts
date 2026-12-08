@@ -402,9 +402,9 @@ describe('downloads', () => {
       (await get(theo, `/api/media/items/${id}/original`, { range: 'bytes=999999-' })).status,
     ).toBe(416);
 
-    // In the trash: the uploader (and admins) still can; others can't.
+    // In the trash: only admins still can (Recently deleted is theirs alone).
     t.db.prepare('UPDATE media_items SET deleted_at = ? WHERE id = ?').run(t.clock.now(), id);
-    expect((await get(mari, `/api/media/items/${id}/original`)).status).toBe(200);
+    expect((await get(mari, `/api/media/items/${id}/original`)).status).toBe(404);
     expect((await get(owner, `/api/media/items/${id}/original`)).status).toBe(200);
     expect((await get(theo, `/api/media/items/${id}/original`)).status).toBe(404);
     // Signed out: nothing.

@@ -323,7 +323,8 @@ test('Media: nominate someone else’s video, use it as evidence, and it can’t
   await mari.page.reload();
   await mari.page.getByRole('button', { name: 'More options' }).click();
   const menu = mari.page.getByRole('group', { name: 'More options' });
-  const del = menu.getByRole('button', { name: /^Delete · 30 days in Trash/ });
+  // Marisol isn't an admin: no Recently deleted for her, so it's a plain Delete.
+  const del = menu.getByRole('button', { name: /^Delete/ });
   await expect(del).toBeDisabled();
   await expect(del).toContainText('Nominated for a prize · remove it there before deleting');
   await mari.page.keyboard.press('Escape');

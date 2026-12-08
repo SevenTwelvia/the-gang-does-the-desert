@@ -667,12 +667,13 @@ describe.skipIf(!HAVE_TOOLS)('videos', () => {
     t.db.prepare('UPDATE media_items SET hidden_at = ? WHERE id = ?').run(t.clock.now(), id);
     expect((await get(theo, `/api/media/items/${id}/hls/master.m3u8`)).status).toBe(404);
     expect((await get(mari, `/api/media/items/${id}/hls/master.m3u8`)).status).toBe(200);
-    // In the trash: the uploader can still play it; others can't.
+    // In the trash (Recently deleted): only admins can still play it, not even the uploader.
     t.db
       .prepare('UPDATE media_items SET hidden_at = NULL, deleted_at = ? WHERE id = ?')
       .run(t.clock.now(), id);
     expect((await get(theo, `/api/media/items/${id}/hls/master.m3u8`)).status).toBe(404);
-    expect((await get(mari, `/api/media/items/${id}/hls/360.m3u8`)).status).toBe(200);
+    expect((await get(mari, `/api/media/items/${id}/hls/360.m3u8`)).status).toBe(404);
+    expect((await get(owner, `/api/media/items/${id}/hls/360.m3u8`)).status).toBe(200);
     expect(tmpEntries()).toEqual([]);
   });
 

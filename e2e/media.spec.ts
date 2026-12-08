@@ -28,7 +28,8 @@ import {
   zipEntries,
   type MediaFiles,
 } from './support/media';
-import { apiStatus, dayLabel, imageSize, rsvp } from './support/money';
+import { uploadApi } from './support/mediaExtras';
+import { apiStatus, dayLabel, imageSize, pngBytes, rsvp } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId } from './support/trips';
 
@@ -679,6 +680,37 @@ test('Delete → Recently deleted → Restore', async () => {
   await expect(tileOf(mari.page, id)).toHaveCount(1);
   await page.goto('/media');
   await expect(tileOf(page, id)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Recently deleted/ })).toHaveCount(0);
+
+  // Admins can erase something now instead of after 30 days (a photo of its own: the later
+  // steps still use the ones above).
+  const extra = await uploadApi(page, tripId, {
+    name: 'erase-me.png',
+    mimeType: 'image/png',
+    buffer: await pngBytes(page, { width: 640, height: 480, color: '#e63946' }),
+  });
+  const gone = extra.id;
+  await openItem(page, gone);
+  await fromMoreMenu(page, 'Delete · 30 days in Trash');
+  await expect(said(page, 'Moved to Recently deleted')).toBeVisible();
+  await page.goto(`/media/item/${gone}?trash=1`);
+  await about(page).getByRole('button', { name: 'Erase now' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Erase this photo?' });
+  await sheet.getByRole('button', { name: 'Erase for good' }).click();
+  await expect(said(page, 'Erased for good')).toBeVisible();
+  await expect(page).toHaveURL(`/media/trash?trip=${tripId}`);
+  expect(await apiStatus(page, 'GET', `/api/media/items/${gone}?trash=1`)).toBe(404);
+  await expect(page.locator('a.mtile')).toHaveCount(0);
+  await expect(tileOf(mari.page, gone)).toHaveCount(0);
+  await expect(tileOf(mari.page, id)).toHaveCount(1);
+});
+
+test('Recently deleted is for admins only', async () => {
+  const { page } = mari;
+  // Marisol (not an admin) has no Recently deleted, and can't open it by address.
+  expect(await apiStatus(page, 'GET', `/api/media/trash?trip=${tripId}`)).toBe(403);
+  await page.goto(`/media/trash?trip=${tripId}`);
+  await expect(page).toHaveURL(`/media?trip=${tripId}`);
   await expect(page.getByRole('link', { name: /Recently deleted/ })).toHaveCount(0);
 });
 

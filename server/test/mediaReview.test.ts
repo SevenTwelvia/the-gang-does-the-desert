@@ -65,7 +65,7 @@ describe('tag alerts', () => {
     // Its conversion finishes in the trash.
     markReady(t, a.id);
     expect(alerts(t, g.id.theo, 'media_tagged')).toEqual([]);
-    await ok(mari.post(`/api/media/items/${a.id}/restore`));
+    await ok(owner.post(`/api/media/items/${a.id}/restore`));
     expect(alerts(t, g.id.theo, 'media_tagged')).toMatchObject([{ mediaId: a.id }]);
   });
 
@@ -116,10 +116,10 @@ describe('the trash', () => {
       expect((await owner.get(`/api/media/items/${a.id}/original`)).status).toBe(404);
       expect((await owner.post(`/api/media/items/${a.id}/restore`)).status).toBe(404);
     }
-    // The uploader still has all three.
-    expect(new Set(ids(await trash(mari)))).toEqual(new Set([failed.id, processing.id, ready.id]));
-    expect((await timeline(mari)).trashCount).toBe(3);
-    expect((await mari.get(`/api/media/items/${failed.id}?trash=1`)).status).toBe(200);
+    // Recently deleted is for admins only: the uploader doesn't see it.
+    expect((await mari.get('/api/media/trash')).status).toBe(403);
+    expect((await timeline(mari)).trashCount).toBe(0);
+    expect((await mari.get(`/api/media/items/${failed.id}?trash=1`)).status).toBe(404);
   });
 });
 

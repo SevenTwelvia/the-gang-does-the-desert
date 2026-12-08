@@ -503,32 +503,35 @@ describe('reactions and comments', () => {
 });
 
 describe('the trash', () => {
-  it('deletes to a 30-day trash the uploader and admins can restore, then erases', async () => {
+  it('deletes to a 30-day trash only admins see and restore, then erases', async () => {
     const a = await readyItem(t, mari, tripId);
     const b = await readyItem(t, theo, tripId);
     await ok(owner.put(`/api/media/items/${a.id}/favorite`, { on: true }));
     const gone = await ok(mari.del<MediaItem>(`/api/media/items/${a.id}`));
     expect(gone.deletedAt).toBe(t.clock.now());
+    expect(gone.can.manage).toBe(false);
     // Deleting again answers the same.
     expect((await mari.del(`/api/media/items/${a.id}`)).status).toBe(200);
     expect(ids(await timeline(theo))).toEqual([b.id]);
+    // Recently deleted is for admins only, the uploader included.
     expect((await theo.get(`/api/media/items/${a.id}?trash=1`)).status).toBe(404);
-    expect((await item(mari, a.id, '?trash=1')).deletedAt).not.toBeNull();
-    // Trash lists: the uploader's own; admins all.
+    expect((await mari.get(`/api/media/items/${a.id}?trash=1`)).status).toBe(404);
+    expect((await item(owner, a.id, '?trash=1')).deletedAt).not.toBeNull();
     const trash = async (c: Client) =>
       (await ok(c.get<{ items: MediaTile[] }>(`/api/media/trash?trip=${tripId}`))).items.map(
         (i) => i.id,
       );
     t.clock.advance(MIN);
     await ok(owner.del(`/api/media/items/${b.id}`));
-    expect(await trash(mari)).toEqual([a.id]);
-    expect(await trash(theo)).toEqual([b.id]);
+    expect((await mari.get(`/api/media/trash?trip=${tripId}`)).status).toBe(403);
+    expect((await theo.get(`/api/media/trash?trip=${tripId}`)).status).toBe(403);
     expect(await trash(owner)).toEqual([b.id, a.id]);
-    expect((await timeline(mari)).trashCount).toBe(1);
+    expect((await timeline(mari)).trashCount).toBe(0);
     expect((await timeline(owner)).trashCount).toBe(2);
-    // Restore.
+    // Restore: admins only.
     expect((await theo.post(`/api/media/items/${a.id}/restore`)).status).toBe(404);
-    const back = await ok(mari.post<MediaItem>(`/api/media/items/${a.id}/restore`));
+    expect((await mari.post(`/api/media/items/${a.id}/restore`)).status).toBe(404);
+    const back = await ok(owner.post<MediaItem>(`/api/media/items/${a.id}/restore`));
     expect(back.deletedAt).toBeNull();
     expect(back.favorites).toBe(1);
     expect(ids(await timeline(theo))).toEqual([a.id]);
@@ -550,6 +553,41 @@ describe('the trash', () => {
     expect(t.db.prepare('SELECT count(*) AS n FROM media_items WHERE id = ?').get(b.id)).toEqual({
       n: 0,
     });
+  });
+
+  it('lets admins erase items in the trash right away', async () => {
+    const a = await readyItem(t, mari, tripId);
+    const b = await readyItem(t, mari, tripId);
+    const c = await readyItem(t, theo, tripId);
+    const files = (id: string) =>
+      (
+        t.db.prepare('SELECT file_id FROM media_files WHERE media_id = ?').all(id) as {
+          file_id: string;
+        }[]
+      ).map((f) => f.file_id);
+    const aFiles = files(a.id);
+    const count = (id: string) =>
+      (t.db.prepare('SELECT count(*) AS n FROM media_items WHERE id = ?').get(id) as { n: number })
+        .n;
+    // Not before it's deleted, and not by anyone but an admin.
+    expect((await owner.post(`/api/media/items/${a.id}/erase`)).status).toBe(409);
+    await ok(mari.del(`/api/media/items/${a.id}`));
+    await ok(mari.del(`/api/media/items/${b.id}`));
+    await ok(theo.del(`/api/media/items/${c.id}`));
+    expect((await mari.post(`/api/media/items/${a.id}/erase`)).status).toBe(403);
+    expect((await mari.post(`/api/media/trash/erase?trip=${tripId}`)).status).toBe(403);
+    expect(count(a.id)).toBe(1);
+    // One.
+    expect(await ok(owner.post(`/api/media/items/${a.id}/erase`))).toEqual({ erased: [a.id] });
+    expect(count(a.id)).toBe(0);
+    for (const f of aFiles) expect(t.s.files.row(f)).toBeUndefined();
+    expect((await owner.get(`/api/media/items/${a.id}?trash=1`)).status).toBe(404);
+    expect((await timeline(owner)).trashCount).toBe(2);
+    // All of a trip's.
+    const all = await ok(owner.post<{ erased: string[] }>(`/api/media/trash/erase?trip=${tripId}`));
+    expect(all.erased.sort()).toEqual([b.id, c.id].sort());
+    expect(count(b.id) + count(c.id)).toBe(0);
+    expect((await timeline(owner)).trashCount).toBe(0);
   });
 
   it('won’t delete the trip cover', async () => {

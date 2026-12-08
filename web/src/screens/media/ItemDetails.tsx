@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  MEDIA_TRASH_DAYS,
   checkMediaComment,
   type MediaComment,
   type MediaItem,
@@ -32,10 +33,11 @@ import {
 } from 'lucide-react';
 import { errorMessage } from '../../api/client';
 import { useEmojiMap } from '../../api/chat';
-import { itemChanged, mediaApi, mediaKeys, mediaUrls } from '../../api/media';
+import { itemChanged, itemsErased, mediaApi, mediaKeys, mediaUrls } from '../../api/media';
 import { tripsChanged } from '../../api/queries';
 import { Avatar } from '../../components/art';
-import { cx } from '../../components/ui';
+import { Sheet } from '../../components/Sheet';
+import { Button, cx } from '../../components/ui';
 import { plural } from '../../lib/format';
 import { useMe, useNow, useToast } from '../../session';
 import { EmojiPicker } from '../chat/EmojiPicker';
@@ -87,6 +89,8 @@ export function useItemControls(
 ) {
   const client = useQueryClient();
   const toast = useToast();
+  // Only admins have Recently deleted: for anyone else a delete is final.
+  const admin = useMe().isAdmin;
   const [sheet, setSheet] = useState<SheetName>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -124,13 +128,26 @@ export function useItemControls(
         const next = await run(
           'delete',
           () => mediaApi.remove(item.id),
-          'Moved to Recently deleted',
+          admin ? 'Moved to Recently deleted' : 'Deleted',
         );
         if (next) onGone?.(next);
       },
       restore: async () => {
         const next = await run('restore', () => mediaApi.restore(item.id), 'Restored');
         if (next) onRestored?.(next);
+      },
+      erase: async () => {
+        setBusy('erase');
+        try {
+          await mediaApi.erase(item.id);
+          itemsErased(client, [item.id]);
+          toast('Erased for good');
+          onGone?.(item);
+        } catch (err) {
+          toast(errorMessage(err));
+        } finally {
+          setBusy(null);
+        }
       },
       keep: (takedownId: string) =>
         void run('keep', () => mediaApi.keepAfterTakedown(takedownId), 'Kept it'),
@@ -148,9 +165,9 @@ export function useItemControls(
         }
       },
     };
-  }, [item, run, client, toast, onGone, onRestored]);
+  }, [item, run, client, toast, onGone, onRestored, admin]);
 
-  return { sheet, setSheet, busy, actions, run };
+  return { sheet, setSheet, busy, actions, run, admin };
 }
 
 export type ItemControls = ReturnType<typeof useItemControls>;
@@ -664,28 +681,60 @@ export function CommentForm({ item, autoFocus }: { item: MediaItem; autoFocus?: 
   );
 }
 
-/** Restore from the trash, with the days left. */
+/** Restore from the trash, with the days left (admins can also erase it now). */
 function TrashNote({ item, controls }: { item: MediaItem; controls: ItemControls }) {
   const now = useNow();
+  const [confirm, setConfirm] = useState(false);
   if (!item.deletedAt) return null;
   return (
-    <div className="mnote" role="status">
-      <Trash2 size={18} aria-hidden="true" />
-      <span className="mnote-text">
-        In Recently deleted · {trashLeftLabel(item.deletedAt, now)}
-      </span>
-      {item.can.manage ? (
-        <button
-          type="button"
-          className="media-small-btn"
-          disabled={controls.busy === 'restore'}
-          onClick={() => void controls.actions?.restore()}
-        >
-          <ArchiveRestore size={16} aria-hidden="true" />
-          Restore
-        </button>
-      ) : null}
-    </div>
+    <>
+      <div className="mnote" role="status">
+        <Trash2 size={18} aria-hidden="true" />
+        <span className="mnote-text">
+          In Recently deleted · {trashLeftLabel(item.deletedAt, now)}
+        </span>
+        {item.can.manage ? (
+          <button
+            type="button"
+            className="media-small-btn"
+            disabled={controls.busy === 'restore' || controls.busy === 'erase'}
+            onClick={() => void controls.actions?.restore()}
+          >
+            <ArchiveRestore size={16} aria-hidden="true" />
+            Restore
+          </button>
+        ) : null}
+        {item.can.manage && controls.admin ? (
+          <button
+            type="button"
+            className="media-small-btn is-danger"
+            disabled={controls.busy === 'restore' || controls.busy === 'erase'}
+            onClick={() => setConfirm(true)}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Erase now
+          </button>
+        ) : null}
+      </div>
+      <Sheet open={confirm} onClose={() => setConfirm(false)} title={`Erase this ${item.type}?`}>
+        <div className="stack">
+          <p className="callout">
+            It’s erased for good now, with its comments and copies, instead of after{' '}
+            {MEDIA_TRASH_DAYS} days. This can’t be undone.
+          </p>
+          <Button
+            variant="danger"
+            busy={controls.busy === 'erase'}
+            onClick={() => {
+              setConfirm(false);
+              void controls.actions?.erase();
+            }}
+          >
+            Erase for good
+          </Button>
+        </div>
+      </Sheet>
+    </>
   );
 }
 
@@ -722,7 +771,7 @@ export function manageEntries(item: MediaItem, controls: ItemControls) {
     }
     own.push({
       key: 'delete',
-      label: 'Delete · 30 days in Trash',
+      label: controls.admin ? 'Delete · 30 days in Trash' : 'Delete',
       icon: <Trash2 size={20} aria-hidden="true" />,
       danger: true,
       disabled: !!inUse,
@@ -967,7 +1016,7 @@ export function PanelDetails({
                   <p className="media-manage-note">
                     <span>
                       Hide: only {item.uploader.nickname} &amp; admins see it
-                      {own.some((e) => e.key === 'delete' && !e.disabled)
+                      {controls.admin && own.some((e) => e.key === 'delete' && !e.disabled)
                         ? ' · Delete: 30-day Trash'
                         : ''}
                     </span>

@@ -128,7 +128,7 @@ describe('alerts', () => {
     await ok(mari.put(`/api/media/items/${a.id}/hidden`, { hidden: true }));
     await ok(mari.put(`/api/media/items/${a.id}/hidden`, { hidden: false }));
     await ok(mari.del(`/api/media/items/${a.id}`));
-    await ok(mari.post(`/api/media/items/${a.id}/restore`, {}));
+    await ok(owner.post(`/api/media/items/${a.id}/restore`, {}));
     await ok(mari.put(`/api/media/items/${a.id}/tags`, { userId: g.id.theo, on: false }));
     await ok(owner.put(`/api/media/items/${a.id}/tags`, { userId: g.id.theo, on: true }));
     expect(alerts(t, g.id.theo, 'media_tagged')).toEqual([]);
@@ -325,7 +325,7 @@ describe('search', () => {
     expect((await search(owner, 'ridge')).map((h) => h.item.id)).toEqual([b.id]);
     await ok(theo.del(`/api/media/items/${b.id}`));
     expect(await search(owner, 'ridge')).toEqual([]);
-    await ok(theo.post(`/api/media/items/${b.id}/restore`));
+    await ok(owner.post(`/api/media/items/${b.id}/restore`));
     expect((await search(owner, 'ridge')).map((h) => h.item.id)).toEqual([b.id]);
     // A rename finds the tag by the new name.
     await ok(owner.put(`/api/people/${g.id.mari}/nickname`, { nickname: 'Sandy' }));

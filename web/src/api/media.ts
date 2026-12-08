@@ -105,6 +105,13 @@ export function mediaChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: mediaKeys.alerts });
 }
 
+/** Items were erased for good: forget them and refresh the lists and Home. */
+export function itemsErased(client: QueryClient, ids: string[]): void {
+  for (const id of ids) client.removeQueries({ queryKey: ['media', 'item', id] });
+  void client.invalidateQueries({ queryKey: mediaKeys.all });
+  void client.invalidateQueries({ queryKey: keys.home });
+}
+
 /**
  * The viewer changed an item: store the answer, refresh the lists and Home. The item is cached
  * apart in Media and in the trash; the other copy (now gone there, or back) is refetched.
@@ -157,6 +164,11 @@ export const mediaApi = {
   /** To the trash (409 while it's in use, e.g. the trip's cover). */
   remove: (id: string) => api.del<MediaItem>(itemPath(id)),
   restore: (id: string) => api.post<MediaItem>(`${itemPath(id)}/restore`),
+  /** Admins: erase one in the trash now, for good. */
+  erase: (id: string) => api.post<{ erased: string[] }>(`${itemPath(id)}/erase`),
+  /** Admins: erase everything in a trip's trash now, for good. */
+  eraseTrash: (tripId: string) =>
+    api.post<{ erased: string[] }>(`/api/media/trash/erase?trip=${enc(tripId)}`),
   requestTakedown: (id: string, reason: string) =>
     api.post<MediaItem>(`${itemPath(id)}/takedown`, { reason }),
   keepAfterTakedown: (takedownId: string) =>
