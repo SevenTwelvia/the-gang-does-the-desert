@@ -53,6 +53,32 @@ export function useAspect<T extends HTMLElement>(
   return ref;
 }
 
+/**
+ * A looping GIF video that downloads and plays only while it's on screen (House GIFs can be
+ * up to 100 MB, so a picker or a long chat mustn't fetch them all at once). Phones only
+ * autoplay muted videos, and React doesn't set the muted attribute itself.
+ */
+export function useVisiblePlay(key: unknown): RefObject<HTMLVideoElement | null> {
+  const ref = useRef<HTMLVideoElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.muted = true;
+    el.defaultMuted = true;
+    const play = () => void el.play().catch(() => undefined);
+    if (typeof IntersectionObserver === 'undefined') {
+      play();
+      return;
+    }
+    const seen = new IntersectionObserver(([e]) => (e?.isIntersecting ? play() : el.pause()), {
+      rootMargin: '200px',
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [key]);
+  return ref;
+}
+
 /** A bar's width as a share of its track (poll results). */
 function Fill({ pct, className }: { pct: number; className: string }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -344,15 +370,7 @@ export function GifView({ gif }: { gif: ChatGif }) {
   const [broken, setBroken] = useState(false);
   const shape = useAspect<HTMLDivElement>(gif.width, gif.height);
   const label = `GIF${gif.title ? `: ${gif.title}` : ''}`;
-  const video = useRef<HTMLVideoElement>(null);
-  useLayoutEffect(() => {
-    // Phones only autoplay muted videos, and React doesn't set the muted attribute itself.
-    const el = video.current;
-    if (!el) return;
-    el.muted = true;
-    el.defaultMuted = true;
-    void el.play().catch(() => undefined);
-  }, [gif.mp4]);
+  const video = useVisiblePlay(gif.mp4);
   if (broken) {
     return (
       <div className="bubble gif gif-gone" role="img" aria-label="GIF no longer available">
@@ -366,7 +384,7 @@ export function GifView({ gif }: { gif: ChatGif }) {
         <video
           ref={video}
           src={gif.mp4}
-          autoPlay
+          preload="none"
           loop
           muted
           playsInline
@@ -374,7 +392,7 @@ export function GifView({ gif }: { gif: ChatGif }) {
           onError={() => setBroken(true)}
         />
       ) : (
-        <img src={gif.url} alt={label} onError={() => setBroken(true)} />
+        <img src={gif.url} alt={label} loading="lazy" onError={() => setBroken(true)} />
       )}
       <span className="media-badge" aria-hidden="true">
         {gif.source === 'giphy' ? 'GIF · via GIPHY' : 'GIF'}

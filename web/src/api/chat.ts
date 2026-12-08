@@ -98,9 +98,10 @@ export function useChatMembers(enabled = true) {
 }
 
 /** Custom emoji, stickers and house GIFs. They rarely change. */
-export function useChatAssets() {
+export function useChatAssets(enabled = true) {
   return useQuery({
     queryKey: chatKeys.assets,
+    enabled,
     staleTime: 5 * 60_000,
     queryFn: () => api.get<ChatAssets>('/api/chat/assets'),
   });

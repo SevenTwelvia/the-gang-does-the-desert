@@ -18,7 +18,7 @@ import {
   type GiphyGif,
 } from '../../lib/giphy';
 import { useLongPress } from './Message';
-import { useAspect } from './parts';
+import { useAspect, useVisiblePlay } from './parts';
 import { AddAssetForm, useFreshAssets, useRemoveAsset } from './assets';
 
 export type GifChoice =
@@ -63,13 +63,7 @@ function HouseTile({
 }) {
   const shape = useAspect<HTMLDivElement>(a.width, a.height);
   const hold = useLongPress(onMore);
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = video.current;
-    if (!el) return;
-    el.muted = true;
-    void el.play().catch(() => undefined);
-  }, []);
+  const video = useVisiblePlay(a.url);
   const name = a.name || 'untitled';
   return (
     <div ref={shape} className="gif-tile-wrap">
@@ -81,7 +75,7 @@ function HouseTile({
         {...hold}
       >
         {a.mime === 'video/mp4' ? (
-          <video ref={video} src={a.url} muted loop autoPlay playsInline aria-hidden="true" />
+          <video ref={video} src={a.url} preload="none" muted loop playsInline aria-hidden="true" />
         ) : (
           <img src={a.url} alt="" loading="lazy" />
         )}
