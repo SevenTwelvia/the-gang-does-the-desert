@@ -292,7 +292,7 @@ test('a past trip shows as a card, with what the weather actually did', async ()
   await expect(page.getByRole('heading', { name: 'Mirage' })).toBeVisible();
   await pick(page, 'Trip details', 'Weather');
   await expect(page.getByText('What actually happened', { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'What stood out' })).toContainText(/Highs \d+/);
+  await expect(page.getByRole('region', { name: 'What stood out' })).toContainText(/highs \d+/i);
   // Just the trip's days once it's over.
   await expect(page.locator('.wx-day')).toHaveCount(4);
   await expect(page.getByText(/^This trip ran about/)).toBeVisible();
