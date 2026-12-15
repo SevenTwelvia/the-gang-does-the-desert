@@ -119,7 +119,7 @@ describe('creating trips', () => {
     expect(clash.text).toContain('overlap Golden Hour');
   });
 
-  it('lets the current trip’s organizers create the next one, and appoint its organizers', async () => {
+  it('supports planning multiple upcoming trips and hands off current once the first ends', async () => {
     await createTrip(owner, { organizerIds: [mariId] });
     expect((await home(mari)).canCreateTrip).toBe(true);
     const next = await createTrip(mari, {
@@ -129,9 +129,22 @@ describe('creating trips', () => {
       organizerIds: [ownerId],
     });
     expect(next.status).toBe(200);
+
+    // While both trips are upcoming, the soonest stays current and the later one is in upcoming.
+    const both = await home(mari);
+    expect(both.current?.name).toBe('Golden Hour');
+    expect(both.upcoming.map((u: TripSummary) => u.name)).toEqual(['Blue Hour']);
+    expect(both.past).toEqual([]);
+    expect(both.canCreateTrip).toBe(true);
+
+    // Once Golden Hour ends, Blue Hour becomes current and Golden Hour moves to past.
+    t.clock.t = Date.UTC(2027, 0, 31, 9); // Jan 31, 2027, 1 AM at camp
+    const afterFirst = await home(mari);
+    expect(afterFirst.current?.name).toBe('Blue Hour');
+    expect(afterFirst.upcoming).toEqual([]);
+    expect(afterFirst.past.map((p: TripSummary) => p.name)).toEqual(['Golden Hour']);
     // Mari isn't organizing the new current trip, so the next one isn't theirs to create.
-    expect((await home(mari)).canCreateTrip).toBe(false);
-    expect((await home(mari)).current?.name).toBe('Blue Hour');
+    expect(afterFirst.canCreateTrip).toBe(false);
   });
 });
 

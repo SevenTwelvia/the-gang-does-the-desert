@@ -1,21 +1,131 @@
-// The desktop chat's side panel (design/mockups/Desktop-Chat.dc.html): Thread · Pins · Members.
-// Threads open here instead of on their own screen; pins and bookmarks jump the chat beside it.
+// The desktop chat's side panel (design/mockups/Desktop-Chat.dc.html): Threads · Pins · Members.
+// Threads list every active thread and drill down here; pins and bookmarks jump the chat beside it.
 
 import { useState } from 'react';
-import type { ChatMessage, GuestWindow, PersonLite } from '@dg/shared/client';
-import { useChatMembers, useChatState, useOnlineUsers } from '../../api/chat';
+import type { ChatMessage, GuestWindow, PersonLite, ThreadListItem } from '@dg/shared/client';
+import { ChevronLeft, ChevronRight, Megaphone, MessageSquareText } from 'lucide-react';
+import { useChatMembers, useChatState, useOnlineUsers, useThreads } from '../../api/chat';
 import { useHome, usePeople } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
 import { Segmented, Spinner } from '../../components/ui';
-import { useMe } from '../../session';
-import { memberCountText, windowDates } from './layout';
+import { plural } from '../../lib/format';
+import { useMe, useNow } from '../../session';
+import { memberCountText, messageSummary, whenText, windowDates } from './layout';
 import { PinsAndBookmarks, type PinsTab } from './Pins';
 import { ThreadPane } from './Thread';
 
 export type PanelTab = 'thread' | 'pins' | 'members';
 
 const EMPTY_ONLINE: ReadonlySet<string> = new Set();
+
+function ThreadRow({
+  item,
+  meId,
+  now,
+  onOpen,
+}: {
+  item: ThreadListItem;
+  meId: string;
+  now: number;
+  onOpen: (id: string) => void;
+}) {
+  const { root, rootHidden, count, lastAt, people } = item;
+  const summary = rootHidden ? 'Started before your chat window' : messageSummary(root, meId);
+  const who = rootHidden
+    ? 'Earlier message'
+    : root.author
+      ? root.author.id === meId
+        ? 'You'
+        : root.author.nickname
+      : 'Auto post';
+  return (
+    <li className="row pin-row thread-list-row">
+      <button
+        type="button"
+        className="pin-open"
+        aria-label={`Open thread from ${who}: ${summary}, ${plural(count, 'reply', 'replies')}`}
+        onClick={() => onOpen(root.id)}
+      >
+        {rootHidden ? (
+          <span className="pin-auto" aria-hidden="true">
+            <MessageSquareText size={18} />
+          </span>
+        ) : root.author ? (
+          <Avatar person={root.author} size={36} />
+        ) : (
+          <span className="pin-auto" aria-hidden="true">
+            <Megaphone size={18} />
+          </span>
+        )}
+        <span className="row-main">
+          <span className="row-title pin-text">{summary}</span>
+          <span className="row-sub thread-list-meta">
+            {people.length ? (
+              <span className="thread-list-avatars" aria-hidden="true">
+                {people.slice(0, 3).map((p) => (
+                  <Avatar key={p.id} person={p} size={18} />
+                ))}
+              </span>
+            ) : null}
+            <span>
+              {plural(count, 'reply', 'replies')} · {whenText(lastAt, now)}
+            </span>
+          </span>
+        </span>
+        <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
+      </button>
+    </li>
+  );
+}
+
+/** Browseable list of all chat threads, newest activity first. */
+export function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
+  const me = useMe();
+  const now = useNow(60_000);
+  const threads = useThreads();
+  if (!threads.data) return <Spinner label="Loading threads" />;
+  if (!threads.data.length) {
+    return (
+      <p className="pins-empty muted">
+        No threads yet. Pick “Reply in thread” on a message to start one.
+      </p>
+    );
+  }
+  return (
+    <div className="pins">
+      <p className="pins-intro muted">Most recent activity first.</p>
+      <ul className="list pin-list" aria-label="Threads">
+        {threads.data.map((item) => (
+          <ThreadRow key={item.root.id} item={item} meId={me.id} now={now} onOpen={onOpen} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Mobile threads list sheet opened from the chat header. */
+export function ThreadsSheet({
+  open,
+  onClose,
+  onOpenThread,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpenThread: (id: string) => void;
+}) {
+  if (!open) return null;
+  return (
+    <Sheet open onClose={onClose} title="Threads" closeLabel="Close">
+      <ThreadList
+        onOpen={(id) => {
+          onClose();
+          onOpenThread(id);
+        }}
+      />
+    </Sheet>
+  );
+}
 
 function MemberRow({
   person,
@@ -162,6 +272,8 @@ export function SidePanel({
   onTab,
   threadId,
   threadFocusId = null,
+  onOpenThread,
+  onClearThread,
   pinsTab,
   onPinsTab,
   onOpenMessage,
@@ -172,12 +284,15 @@ export function SidePanel({
   threadId: string | null;
   /** A reply to show (and mark) in the open thread. */
   threadFocusId?: string | null;
+  onOpenThread: (id: string) => void;
+  onClearThread: () => void;
   pinsTab: PinsTab;
   onPinsTab: (tab: PinsTab) => void;
   onOpenMessage: (m: ChatMessage) => void;
   onJumpOut: (id: string) => void;
 }) {
   const state = useChatState();
+  const threads = state.data?.threadCount ?? 0;
   const pins = state.data?.pinCount ?? 0;
   const people = state.data ? state.data.memberCount + state.data.guestCount : 0;
   return (
@@ -187,7 +302,7 @@ export function SidePanel({
           label="Side panel"
           value={tab}
           options={[
-            { value: 'thread', label: 'Thread' },
+            { value: 'thread', label: threads ? `Threads · ${threads}` : 'Threads' },
             { value: 'pins', label: `Pins · ${pins}` },
             { value: 'members', label: `Members · ${people}` },
           ]}
@@ -197,17 +312,23 @@ export function SidePanel({
       <div className="chat-panel-body">
         {tab === 'thread' ? (
           threadId ? (
-            <ThreadPane
-              key={threadId}
-              id={threadId}
-              focusId={threadFocusId}
-              onJumpOut={onJumpOut}
-              panel
-            />
+            <div className="thread-panel-wrap">
+              <div className="thread-panel-head">
+                <button type="button" className="thread-back-btn" onClick={onClearThread}>
+                  <ChevronLeft size={16} aria-hidden="true" />
+                  All threads
+                </button>
+              </div>
+              <ThreadPane
+                key={threadId}
+                id={threadId}
+                focusId={threadFocusId}
+                onJumpOut={onJumpOut}
+                panel
+              />
+            </div>
           ) : (
-            <p className="pins-empty muted">
-              Pick “Reply in thread” on a message, or a message’s replies, to open its thread here.
-            </p>
+            <ThreadList onOpen={onOpenThread} />
           )
         ) : tab === 'pins' ? (
           <PinsAndBookmarks tab={pinsTab} onTab={onPinsTab} onOpen={onOpenMessage} wide />

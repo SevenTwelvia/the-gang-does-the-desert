@@ -47,6 +47,7 @@ import {
   dates,
   fallbackCover,
   getTrip,
+  pickCurrentTrip,
   toLite,
   visibleTrips,
   type TripRow,
@@ -149,11 +150,11 @@ export function taggablePeople(s: Services, trip: TripRow): UserRow[] {
 /** The trip Media opens on: the one asked for, else the current trip (if the viewer sees it). */
 function tripFor(s: Services, v: MediaViewer, tripId: string | undefined): TripRow {
   if (tripId) return requireTrip(s, v, tripId);
-  const current = currentTrip(s.db);
+  const current = currentTrip(s.db, v.now);
   const trip =
     current && canSeeTrip(s.db, v.user, current, v.now)
       ? current
-      : visibleTrips(s.db, v.user, v.now)[0];
+      : pickCurrentTrip(visibleTrips(s.db, v.user, v.now), v.now);
   if (!trip) throw notFound('There’s no trip yet.');
   return requireTrip(s, v, trip.id);
 }

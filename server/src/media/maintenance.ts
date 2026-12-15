@@ -160,7 +160,7 @@ export function sendDigest(s: Services, user: UserRow, zone: string): boolean {
  * hourly light job: each run sends the digests that are due.
  */
 export function sendDigests(s: Services): number {
-  const trip = currentTrip(s.db);
+  const trip = currentTrip(s.db, s.now());
   const zone = trip ? tz(trip) : DEFAULT_TIME_ZONE;
   const users = s.db.prepare("SELECT * FROM users WHERE status = 'active'").all() as UserRow[];
   let sent = 0;

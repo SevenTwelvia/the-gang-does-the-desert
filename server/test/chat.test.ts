@@ -273,9 +273,25 @@ describe('threads', () => {
 
     // Thread-only replies don't count as unread; the one also in the chat does.
     expect((await chatState(mari)).unread).toBe(1);
+    expect((await chatState(mari)).threadCount).toBe(1);
     // Opening a thread-only reply from a push lands on its thread's first message.
     const around = await messages(mari, `around=${r1.id}`);
     expect(around.messages.map((m) => m.id)).toContain(root.id);
+
+    // Listing all threads returns newest active thread first with count and participants.
+    const second = await say(owner, 'Firewood run?');
+    await say(mari, { text: 'I grabbed 4 bundles', threadId: second.id });
+    const list = await ok(
+      mari.get<{ threads: { root: ChatMessage; count: number; people: { nickname: string }[] }[] }>(
+        '/api/chat/threads',
+      ),
+    );
+    expect(list.threads.map((x) => [x.root.id, x.count])).toEqual([
+      [second.id, 1],
+      [root.id, 2],
+    ]);
+    expect(list.threads[0]!.people.map((p) => p.nickname)).toEqual(['Marisol']);
+    expect((await chatState(mari)).threadCount).toBe(2);
   });
 });
 

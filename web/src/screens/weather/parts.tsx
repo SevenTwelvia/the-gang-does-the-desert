@@ -194,6 +194,56 @@ function currentHourTime(hours: HourSample[], now: number | undefined): number |
   return best && bestDiff <= 2.5 * 3_600_000 ? best.time : null;
 }
 
+const TEMP_STOPS: ReadonlyArray<readonly [number, readonly [number, number, number]]> = [
+  [32, [59, 130, 246]], // freezing blue (#3b82f6)
+  [45, [56, 189, 248]], // chilly sky (#38bdf8)
+  [58, [52, 211, 153]], // mild teal-green (#34d399)
+  [70, [245, 158, 11]], // warm amber (#f59e0b)
+  [82, [249, 115, 22]], // hot orange (#f97316)
+  [95, [239, 68, 68]], // scorching red (#ef4444)
+];
+
+/** Maps a Fahrenheit temperature to a color along a cold-to-hot thermal scale. */
+export function tempColor(f: number): string {
+  const first = TEMP_STOPS[0]!;
+  const last = TEMP_STOPS[TEMP_STOPS.length - 1]!;
+  if (f <= first[0]) return `rgb(${first[1].join(', ')})`;
+  if (f >= last[0]) return `rgb(${last[1].join(', ')})`;
+  for (let i = 0; i < TEMP_STOPS.length - 1; i++) {
+    const [t0, c0] = TEMP_STOPS[i]!;
+    const [t1, c1] = TEMP_STOPS[i + 1]!;
+    if (f <= t1) {
+      const u = (f - t0) / (t1 - t0);
+      const r = Math.round(c0[0] + (c1[0] - c0[0]) * u);
+      const g = Math.round(c0[1] + (c1[1] - c0[1]) * u);
+      const b = Math.round(c0[2] + (c1[2] - c0[2]) * u);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+  }
+  return `rgb(${last[1].join(', ')})`;
+}
+
+/** Smooth horizontal thermal gradient from a day's low to its high. */
+export function tempBarGradient(low: number, high: number): string {
+  const lo = Math.min(low, high);
+  const hi = Math.max(low, high);
+  if (hi - lo < 1) return tempColor(lo);
+  const mid = (lo + hi) / 2;
+  return `linear-gradient(90deg, ${tempColor(lo)}, ${tempColor(mid)}, ${tempColor(hi)})`;
+}
+
+/** "12 mph · gusts 24 mph", "12 mph", or "Gusts 24 mph" — or null if neither is known. */
+export function windDetail(day: Pick<WeatherDay, 'wind' | 'gust'>): string | null {
+  const wind = day.wind === null ? null : Math.round(day.wind);
+  const gust = day.gust === null ? null : Math.round(day.gust);
+  if (wind !== null && gust !== null) {
+    return gust > wind ? `${wind} mph · gusts ${gust} mph` : `${wind} mph`;
+  }
+  if (wind !== null) return `${wind} mph`;
+  if (gust !== null) return `Gusts ${gust} mph`;
+  return null;
+}
+
 function DayRow({
   day,
   next,
@@ -265,6 +315,7 @@ function DayRow({
               style={{
                 left: `${at(day.low)}%`,
                 width: `${Math.max(4, at(day.high) - at(day.low))}%`,
+                background: tempBarGradient(day.low, day.high),
               }}
             />
           ) : null}
@@ -294,7 +345,7 @@ function DayRow({
   );
 }
 
-/** An open day: its sky in a line, the hours, then dust, sun and stars. */
+/** An open day: its sky in a line, the hours, then wind, dust, sun and stars. */
 function OpenDay({
   day,
   next,
@@ -309,6 +360,7 @@ function OpenDay({
   const note = airNote(day);
   const heat = sunAndHeatLine(day);
   const sun = sunLine(day, timeZone);
+  const wind = windDetail(day);
   const p = day.pastYears;
   const nowHour = currentHourTime(day.hours, now);
   return (
@@ -355,14 +407,21 @@ function OpenDay({
             </dd>
           </div>
           <div>
-            <dt>Windy</dt>
-            <dd>
-              {p.windyYears} of {p.years}
-            </dd>
+            <dt>Wind</dt>
+            <dd>{wind ?? '–'}</dd>
           </div>
         </dl>
       ) : null}
       <div className="wx-meta-grid">
+        {!p && wind ? (
+          <div className="wx-meta-tile">
+            <span className="wx-meta-label">
+              <Wind size={15} aria-hidden="true" className="sky-wind" />
+              Wind
+            </span>
+            <span className="wx-meta-val">{wind}</span>
+          </div>
+        ) : null}
         {sun ? (
           <div className="wx-meta-tile">
             <span className="wx-meta-label">

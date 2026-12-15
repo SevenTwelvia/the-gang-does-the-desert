@@ -23,6 +23,7 @@ import {
   type MessagePage,
   type PersonLite,
   type SeenBy,
+  type ThreadListItem,
   type ThreadView,
 } from '@dg/shared';
 import { requireAuth } from '../auth/guards';
@@ -205,14 +206,23 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     const now = s.now();
     const member = memberRow(s, v.user.id);
     const open = openGuestWindows(s);
-    const trip = currentTrip(s.db);
+    const trip = currentTrip(s.db, now);
+    const vis = visibleSql(v, 'm');
     const pinCount = (
       s.db
         .prepare(
           `SELECT count(*) AS n FROM message_pins p JOIN messages m ON m.id = p.message_id
-           WHERE ${visibleSql(v, 'm').sql} AND m.deleted IS NULL`,
+           WHERE ${vis.sql} AND m.deleted IS NULL`,
         )
-        .get(...visibleSql(v, 'm').params) as { n: number }
+        .get(...vis.params) as { n: number }
+    ).n;
+    const threadCount = (
+      s.db
+        .prepare(
+          `SELECT count(DISTINCT m.thread_id) AS n FROM messages m
+           WHERE m.thread_id IS NOT NULL AND m.deleted IS NULL AND ${vis.sql}`,
+        )
+        .get(...vis.params) as { n: number }
     ).n;
     return {
       lastReadSeq: lastReadSeq(s.db, v.user.id),
@@ -221,6 +231,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       pins: toMessages(s, v, pinnedRows(s, v, PIN_BANNER_COUNT)),
       pinCount,
       bookmarkCount: bookmarkRows(s, v).length,
+      threadCount,
       mute: muteOf(member, now),
       memberCount: memberList(s).length,
       guestCount: new Set(open.map((w) => w.person.id)).size,
@@ -387,7 +398,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     const m = liveMessage(s, v, msgId(req));
     if (m.author_id !== v.user.id) throw forbidden('Only the writer can add these to Media.');
     if (m.kind !== 'media') throw badRequest('Only photos and videos go to Media.');
-    const trip = currentTrip(s.db);
+    const trip = currentTrip(s.db, v.now);
     if (!trip || !canSeeTrip(s.db, v.user, trip, v.now)) {
       throw conflict('There’s no trip of yours to add them to.');
     }
@@ -569,6 +580,45 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       .map((x) => toLite(x.user))
       .sort((a, b) => a.nickname.localeCompare(b.nickname, 'en', { sensitivity: 'base' }));
     return { people };
+  });
+
+  app.get('/api/chat/threads', async (req): Promise<{ threads: ThreadListItem[] }> => {
+    const v = viewer(req);
+    const vis = visibleSql(v, 'm');
+    const summaryRows = s.db
+      .prepare(
+        `SELECT m.thread_id AS id, max(m.written_at) AS last_at, max(m.seq) AS last_seq
+         FROM messages m
+         WHERE m.thread_id IS NOT NULL AND m.deleted IS NULL AND ${vis.sql}
+         GROUP BY m.thread_id
+         ORDER BY last_at DESC, last_seq DESC
+         LIMIT 100`,
+      )
+      .all(...vis.params) as { id: string; last_at: number; last_seq: number }[];
+    if (!summaryRows.length) return { threads: [] };
+    const ids = summaryRows.map((r) => r.id);
+    const rootRows = s.db
+      .prepare(
+        `SELECT * FROM messages WHERE erased_at IS NULL AND id IN (SELECT value FROM json_each(?))`,
+      )
+      .all(JSON.stringify(ids)) as MessageRow[];
+    const rowById = new Map(rootRows.map((r) => [r.id, r]));
+    const msgById = new Map(toMessages(s, v, rootRows).map((m) => [m.id, m]));
+    const threads: ThreadListItem[] = [];
+    for (const r of summaryRows) {
+      const row = rowById.get(r.id);
+      const msg = msgById.get(r.id);
+      if (!row || !msg || !msg.thread) continue;
+      const rootVisible = canSeeMessage(v, row);
+      threads.push({
+        root: rootVisible ? msg : hiddenRoot(msg),
+        ...(rootVisible ? {} : { rootHidden: true }),
+        count: msg.thread.count,
+        lastAt: msg.thread.lastAt,
+        people: msg.thread.people,
+      });
+    }
+    return { threads };
   });
 
   app.get('/api/chat/threads/:id', async (req): Promise<ThreadView> => {

@@ -182,7 +182,9 @@ describe('Also add to Media', () => {
     t.clock.advance(MIN);
     await sendPhotos(jess.client, true, 1);
     expect(mediaRows().map((r) => r.trip_id)).toEqual([tripId]);
-    // A newer trip Jess isn't on becomes the current one: no Media item for her photos.
+    // Once Golden Hour ends, a newer trip Jess isn't on becomes the current one (while her chat
+    // window is still open for a week after Golden Hour): no Media item for her photos.
+    t.clock.t = Date.UTC(2027, 1, 1, 20);
     await ok(
       owner.post('/api/trips', {
         name: 'Spring Fling',

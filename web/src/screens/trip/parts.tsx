@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,7 +12,7 @@ import {
   type WeatherAlert,
   type WeatherDay,
 } from '@dg/shared/client';
-import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { api, errorMessage } from '../../api/client';
 import { keys, tripsChanged } from '../../api/queries';
 import { Avatar, CoverArt } from '../../components/art';
@@ -30,9 +30,59 @@ export const WEATHER_CREDIT =
 /** Once a trip is over there are no warnings to credit. */
 export const PAST_WEATHER_CREDIT = 'Weather: Open-Meteo (CC BY 4.0)';
 
+/** Each cover photo's width over height, once loaded, so a revisit doesn't jump. */
+const coverRatios = new Map<string, number>();
+
+/** Full-screen lightbox for inspecting the trip's cover photo. */
+function CoverLightbox({
+  url,
+  alt,
+  open,
+  onClose,
+}: {
+  url: string;
+  alt: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  if (!open) return null;
+  return (
+    <dialog
+      ref={ref}
+      className="cover-lightbox"
+      aria-label={alt || 'Cover photo'}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <button
+        type="button"
+        className="cover-lightbox-close"
+        onClick={onClose}
+        aria-label="Close full photo"
+      >
+        <X size={24} aria-hidden="true" />
+      </button>
+      <img className="cover-lightbox-img" src={url} alt={alt} />
+    </dialog>
+  );
+}
+
 /**
- * The photo (or the app's sunset art) at the top of Home and a past trip. Uses clean crop-fill
- * framing so the hero stays compact and key cards remain visible above the fold.
+ * The photo (or the app's sunset art) at the top of Home and a past trip. The cover takes the
+ * photo's own shape up to a compact height cap, so the whole photo shows while keeping cards near
+ * the fold.
  */
 export function TripCover({
   trip,
@@ -45,10 +95,39 @@ export function TripCover({
 }) {
   const me = useMe();
   const url = trip?.cover?.url ?? null;
+  const [loaded, setLoaded] = useState<{ url: string; ratio: number } | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const ratio = url ? (coverRatios.get(url) ?? (loaded?.url === url ? loaded.ratio : null)) : null;
+  const style = ratio ? ({ '--cover-ratio': ratio } as CSSProperties) : undefined;
   return (
-    <div className="cover-frame">
-      <header className="cover">
-        {url ? <img className="cover-photo" src={url} alt="" /> : <CoverArt />}
+    <div className="cover-frame" style={style}>
+      <header
+        className={cx('cover', ratio !== null && 'has-ratio', url && 'has-photo')}
+        onClick={(e) => {
+          if (!url) return;
+          if ((e.target as HTMLElement).closest('a, button')) return;
+          setLightboxOpen(true);
+        }}
+      >
+        {url ? (
+          <>
+            {/* The whole photo shows; a blurred copy fills any spare room its shape leaves. */}
+            <img className="cover-photo-fill" src={url} alt="" aria-hidden="true" />
+            <img
+              className="cover-photo"
+              src={url}
+              alt=""
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                if (!w || !h) return;
+                coverRatios.set(url, w / h);
+                setLoaded({ url, ratio: w / h });
+              }}
+            />
+          </>
+        ) : (
+          <CoverArt />
+        )}
         <div className={cx('cover-bar', !back && 'is-home-bar')}>
           {back ? (
             <Link className="cover-back" to={back.to} aria-label={`Back to ${back.label}`}>
@@ -62,8 +141,26 @@ export function TripCover({
             <Avatar person={me} size={40} />
           </Link>
         </div>
+        {url ? (
+          <button
+            type="button"
+            className="cover-expand"
+            onClick={() => setLightboxOpen(true)}
+            aria-label="View full cover photo"
+          >
+            <Maximize2 size={16} aria-hidden="true" />
+          </button>
+        ) : null}
         <div className="cover-text">{children}</div>
       </header>
+      {url ? (
+        <CoverLightbox
+          url={url}
+          alt={trip?.name ? `${trip.name} cover photo` : 'Trip cover photo'}
+          open={lightboxOpen}
+          onClose={() => setLightboxOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -376,8 +473,16 @@ export function AlertBanners({ home }: { home: HomeData }) {
   );
 }
 
-/** A past trip, as a card with its cover. */
+/** A trip summary card with its cover, used for upcoming and past trips on Home. */
 export function PastTripCard({ trip }: { trip: TripSummary }) {
+  const statusLabel =
+    trip.status === 'upcoming'
+      ? 'Upcoming'
+      : trip.status === 'during'
+        ? 'Happening now'
+        : 'Past trip';
+  const countLabel =
+    trip.status === 'past' ? `${trip.goingCount} went` : `${trip.goingCount} going`;
   return (
     <Link to={`/trips/${trip.id}`} className="card past-card">
       <span className="past-thumb" aria-hidden="true">
@@ -388,7 +493,7 @@ export function PastTripCard({ trip }: { trip: TripSummary }) {
           {tripYear(trip)} · {trip.name}
         </strong>
         <span className="row-sub">
-          Past trip · {shortRange(trip.startDate, trip.endDate)} · {trip.goingCount} went
+          {statusLabel} · {shortRange(trip.startDate, trip.endDate)} · {countLabel}
           {trip.awardsCount ? ` · ${plural(trip.awardsCount, 'award')}` : ''}
         </span>
       </span>

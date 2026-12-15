@@ -662,8 +662,10 @@ describe('opening Media and checking for duplicates', () => {
       startDate: '2026-01-21',
       timeZone: 'America/Los_Angeles',
     });
-    // A newer trip Jess isn't on: her Media still opens on Golden Hour.
+    // A newer trip Jess isn't on: once Golden Hour ends, Spring Fling is current, while Jess's
+    // Media still opens on Golden Hour (she went).
     const jess = await guest(g);
+    t.clock.t = Date.UTC(2027, 1, 1, 20);
     await ok(
       owner.post('/api/trips', {
         name: 'Spring Fling',

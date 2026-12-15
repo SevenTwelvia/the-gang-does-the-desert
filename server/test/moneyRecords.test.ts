@@ -384,6 +384,9 @@ describe('the change history', () => {
       endDate: '2028-01-29',
     });
     expect((await theo.get(`/api/money/history?trip=${other.id}&pool=${fw.id}`)).status).toBe(404);
+    // While Golden Hour is still upcoming, it stays the default trip; once it ends, Blue Hour takes over.
+    expect((await history(theo)).trip.name).toBe('Golden Hour');
+    t.clock.t = Date.UTC(2027, 1, 1, 20);
     expect((await history(theo)).trip.name).toBe('Blue Hour');
   });
 });

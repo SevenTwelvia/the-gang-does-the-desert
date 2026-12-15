@@ -70,10 +70,20 @@ describe('the day list', () => {
     const open = screen.getByRole('button', { name: /^Thursday, .*Showing details$/ });
     expect(open.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Windy, worst mid-afternoon: gusts to 34 mph.')).toBeTruthy();
+    expect(screen.getByText('8 mph · gusts 34 mph')).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Through the day' }).children).toHaveLength(6);
     expect(screen.getByText(/^Sunrise .* · sunset /)).toBeTruthy();
     expect(screen.getByText(/^Stars from /)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Friday, .*Show details$/ }));
     expect(onToggle).toHaveBeenCalledWith('2028-01-28');
+  });
+
+  it('shows wind speeds with gusts and colored temperature bars on averaged days', () => {
+    const avgDay = averaged('2028-01-29', { low: 34, high: 78, wind: 11, gust: 23 });
+    const rows = list([avgDay], { open: '2028-01-29' });
+    const bar = rows[0]!.querySelector<HTMLElement>('.wx-bar-fill');
+    expect(bar?.style.background).toContain('linear-gradient');
+    expect(screen.getByText('11 mph · gusts 23 mph')).toBeTruthy();
+    expect(screen.queryByText(/of 10/)).toBeNull();
   });
 });

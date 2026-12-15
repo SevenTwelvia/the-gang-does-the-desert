@@ -356,6 +356,8 @@ describe('results', () => {
     // A category with nominees but no votes isn't an award.
     g.t.db.prepare('DELETE FROM prize_votes WHERE category_id = ?').run(c.quote);
     expect(await awards()).toBe(3);
+    // Once Golden Hour is over, Starfall becomes current and Golden Hour shows in past trips.
+    g.t.clock.t = Date.UTC(2027, 1, 1, 20);
     const next = await createTrip(g.owner, [g.id.owner], {
       name: 'Starfall',
       startDate: '2028-01-26',

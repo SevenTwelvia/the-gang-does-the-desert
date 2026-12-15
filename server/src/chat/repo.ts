@@ -571,7 +571,7 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
   );
   const offRamp = (() => {
     if (!locations.size) return null;
-    const t = currentTrip(db);
+    const t = currentTrip(db, now);
     return t && t.offramp_lat !== null && t.offramp_lon !== null
       ? { lat: t.offramp_lat, lon: t.offramp_lon }
       : null;

@@ -48,10 +48,10 @@ export function createChatItems(s: Services, messageId: string): number {
     | undefined;
   if (!m || !m.author_id || m.deleted || m.erased_at) return 0;
   const author = getUser(db, m.author_id);
-  const trip = currentTrip(db);
+  const now = s.now();
+  const trip = currentTrip(db, now);
   if (!author || author.status !== 'active' || !trip) return 0;
   if (!canUploadTo(s, mediaViewer(s, author), trip)) return 0;
-  const now = s.now();
   const made = db.transaction(() => {
     const atts = db
       .prepare(

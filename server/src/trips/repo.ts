@@ -73,11 +73,26 @@ export function allTrips(db: DB): TripRow[] {
     .all() as TripRow[];
 }
 
-/** The group's current trip: the latest one, which stays current until the next is created. */
-export function currentTrip(db: DB): TripRow | undefined {
-  return db
-    .prepare('SELECT * FROM trips ORDER BY start_date DESC, created_at DESC LIMIT 1')
-    .get() as TripRow | undefined;
+/**
+ * Picks the primary trip to show on Home and use as default across screens:
+ * 1. A trip currently happening.
+ * 2. Otherwise, the soonest upcoming trip.
+ * 3. Otherwise, the most recent past trip.
+ */
+export function pickCurrentTrip(trips: TripRow[], now: number): TripRow | undefined {
+  if (!trips.length) return undefined;
+  const during = trips.find((t) => tripStatus(dates(t), now) === 'during');
+  if (during) return during;
+  const upcoming = trips
+    .filter((t) => tripStatus(dates(t), now) === 'upcoming')
+    .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.created_at - b.created_at);
+  if (upcoming.length) return upcoming[0];
+  return trips[0];
+}
+
+/** The group's primary trip: active trip, else soonest upcoming, else most recent past. */
+export function currentTrip(db: DB, now = Date.now()): TripRow | undefined {
+  return pickCurrentTrip(allTrips(db), now);
 }
 
 export function isOrganizer(db: DB, tripId: string, userId: string): boolean {
@@ -120,11 +135,11 @@ export function canEditTrip(db: DB, user: UserRow, trip: TripRow): boolean {
   return user.is_admin === 1 || isOrganizer(db, trip.id, user.id);
 }
 
-/** Admins and the current trip's organizers create the next trip (anyone admin if none yet). */
-export function canCreateTrip(db: DB, user: UserRow): boolean {
+/** Admins and the current trip's organizers create new trips (anyone admin if none yet). */
+export function canCreateTrip(db: DB, user: UserRow, now = Date.now()): boolean {
   if (user.kind !== 'member' || user.status !== 'active') return false;
   if (user.is_admin === 1) return true;
-  const current = currentTrip(db);
+  const current = currentTrip(db, now);
   return !!current && isOrganizer(db, current.id, user.id);
 }
 

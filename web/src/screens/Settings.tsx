@@ -16,6 +16,7 @@ import {
 import {
   BellOff,
   BellRing,
+  CalendarPlus,
   DoorOpen,
   KeyRound,
   LogOut,
@@ -392,15 +393,36 @@ export function Settings() {
         </Section>
       ) : null}
 
-      {editable ? (
-        <Section title="Trip">
+      {home.data?.canCreateTrip || editable ? (
+        <Section title="Trips">
           <div className="list">
-            <RowLink
-              to={`/trips/${editable.id}/setup`}
-              icon={<Tent size={18} aria-hidden="true" />}
-              title="Trip setup"
-              sub={`${editable.name} · details, organizers, cover, guests`}
-            />
+            {home.data?.canCreateTrip ? (
+              <RowLink
+                to="/trips/new"
+                icon={<CalendarPlus size={18} aria-hidden="true" />}
+                title="Plan a new trip"
+                sub="Add another upcoming trip to the calendar"
+              />
+            ) : null}
+            {editable ? (
+              <RowLink
+                to={`/trips/${editable.id}/setup`}
+                icon={<Tent size={18} aria-hidden="true" />}
+                title={`Edit ${editable.name}`}
+                sub="Current trip · details, organizers, cover, guests"
+              />
+            ) : null}
+            {me.isAdmin
+              ? (home.data?.upcoming ?? []).map((t) => (
+                  <RowLink
+                    key={t.id}
+                    to={`/trips/${t.id}/setup`}
+                    icon={<Tent size={18} aria-hidden="true" />}
+                    title={`Edit ${t.name}`}
+                    sub={`Upcoming · ${t.startDate.slice(0, 4)} · details, organizers, cover, guests`}
+                  />
+                ))
+              : null}
           </div>
         </Section>
       ) : null}

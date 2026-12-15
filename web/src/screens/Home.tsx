@@ -143,6 +143,11 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
               <Pencil size={15} aria-hidden="true" /> Edit trip
             </Link>
           ) : null}
+          {home.canCreateTrip ? (
+            <Link to="/trips/new" className="cover-chip">
+              <CalendarPlus size={15} aria-hidden="true" /> New trip
+            </Link>
+          ) : null}
         </div>
       </>
     );
@@ -183,10 +188,19 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
         {tripDates(trip.startDate, trip.endDate)}
         {organizedBy(trip) ? ` · ${organizedBy(trip)}` : ''}
       </p>
-      {trip.canEdit ? (
-        <Link to={`/trips/${trip.id}/setup`} className="cover-chip">
-          <Pencil size={15} aria-hidden="true" /> Edit trip
-        </Link>
+      {trip.canEdit || home.canCreateTrip ? (
+        <div className="cover-actions">
+          {trip.canEdit ? (
+            <Link to={`/trips/${trip.id}/setup`} className="cover-chip">
+              <Pencil size={15} aria-hidden="true" /> Edit trip
+            </Link>
+          ) : null}
+          {home.canCreateTrip ? (
+            <Link to="/trips/new" className="cover-chip">
+              <CalendarPlus size={15} aria-hidden="true" /> New trip
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </>
   );
@@ -665,6 +679,25 @@ export function Home() {
           </div>
 
           <div className="home-side">
+            {data?.upcoming?.length ? (
+              <Section
+                title="Upcoming trips"
+                aside={
+                  data.canCreateTrip ? (
+                    <Link to="/trips/new" className="section-action">
+                      <CalendarPlus size={15} aria-hidden="true" /> New trip
+                    </Link>
+                  ) : undefined
+                }
+              >
+                <div className="stack-sm">
+                  {data.upcoming.map((t) => (
+                    <PastTripCard key={t.id} trip={t} />
+                  ))}
+                </div>
+              </Section>
+            ) : null}
+
             {data?.past.length ? (
               <Section title="Past trips">
                 <div className="stack-sm">
