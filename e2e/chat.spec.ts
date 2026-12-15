@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { startApp, type TestApp } from './support/app';
 import {
   act,
@@ -57,6 +57,61 @@ test.afterEach(async ({}, testInfo) => {
   expect(cast.takeProblems(), 'console errors, page errors or server errors').toEqual([]);
 });
 
+/** Asserts that desktop chat and its chrome fit the window and scroll inside .chat-scroll. */
+async function expectDesktopChatFitsViewport(
+  page: Page,
+  { shouldScroll }: { shouldScroll: boolean },
+): Promise<void> {
+  const metrics = await page.evaluate(() => {
+    const rectOf = (selector: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
+    };
+    const scroll = document.querySelector('.chat-scroll');
+    const box = document.querySelector('.chat-main textarea[role="combobox"]');
+    const boxRect = box?.getBoundingClientRect() ?? null;
+    return {
+      innerHeight: window.innerHeight,
+      scrollY: Math.round(window.scrollY),
+      docScrollHeight: Math.round(document.documentElement.scrollHeight),
+      app: rectOf('.app'),
+      sidebar: rectOf('.sidebar'),
+      appMain: rectOf('.app-main'),
+      chatScreen: rectOf('.chat-screen'),
+      scroll: scroll
+        ? {
+            clientHeight: Math.round(scroll.clientHeight),
+            scrollHeight: Math.round(scroll.scrollHeight),
+            scrollTop: Math.round(scroll.scrollTop),
+          }
+        : null,
+      composer: boxRect
+        ? { top: Math.round(boxRect.top), bottom: Math.round(boxRect.bottom) }
+        : null,
+    };
+  });
+
+  expect(metrics.scrollY).toBe(0);
+  expect(metrics.docScrollHeight).toBe(metrics.innerHeight);
+  for (const part of [metrics.app, metrics.sidebar, metrics.appMain, metrics.chatScreen]) {
+    expect(part).toEqual({ top: 0, bottom: metrics.innerHeight, height: metrics.innerHeight });
+  }
+  expect(metrics.composer).not.toBeNull();
+  expect(metrics.composer!.top).toBeGreaterThanOrEqual(0);
+  expect(metrics.composer!.bottom).toBeLessThanOrEqual(metrics.innerHeight);
+  expect(metrics.scroll).not.toBeNull();
+  expect(metrics.scroll!.clientHeight).toBeGreaterThan(0);
+  expect(metrics.scroll!.clientHeight).toBeLessThan(metrics.innerHeight);
+  if (shouldScroll) {
+    expect(metrics.scroll!.scrollHeight).toBeGreaterThan(metrics.scroll!.clientHeight);
+    expect(
+      metrics.scroll!.scrollHeight - metrics.scroll!.scrollTop - metrics.scroll!.clientHeight,
+    ).toBeLessThanOrEqual(2);
+  }
+}
+
 test('a new chat is empty; a message shows for the others at once', async () => {
   const { page } = owner;
   await page.goto('/');
@@ -85,6 +140,15 @@ test('a new chat is empty; a message shows for the others at once', async () => 
   // Sandy had it on screen, so it doesn't count for her.
   await homeTab(sandy.page).click();
   await expect(chatTab(sandy.page)).toHaveAccessibleName('Chat');
+
+  // Even a short chat fills the desktop viewport instead of leaving a blank band below the sidebar.
+  const shortDesk = await cast.add('Dusty on a desktop (short chat)', {
+    viewport: { width: 1440, height: 900 },
+    signedInLike: owner,
+  });
+  await openChatAtLatest(shortDesk.page);
+  await expectDesktopChatFitsViewport(shortDesk.page, { shouldScroll: false });
+  await shortDesk.close();
 });
 
 test('opening the chat goes to the first unread message, with "New messages" and "Jump to latest"', async () => {
@@ -631,6 +695,44 @@ test('on a desktop: Thread, Pins and Members beside the chat, the hover toolbar,
   });
   const { page } = desk;
   await openChatAtLatest(page);
+
+  // With a long history, the chat and sidebar still match the window height and scroll inside
+  // .chat-scroll, keeping the newest message and composer on-screen without scrolling the page.
+  await expectDesktopChatFitsViewport(page, { shouldScroll: true });
+  const latestRect = await message(page, 'Jess here').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+  });
+  expect(latestRect.top).toBeGreaterThanOrEqual(0);
+  expect(latestRect.bottom).toBeLessThanOrEqual(900);
+
+  // Also fits narrower desktop windows above the 1024px breakpoint and keeps narrow viewports working.
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await openChatAtLatest(page);
+  await expectDesktopChatFitsViewport(page, { shouldScroll: true });
+
+  await page.setViewportSize({ width: 800, height: 900 });
+  await openChatAtLatest(page);
+  const narrow = await page.evaluate(() => {
+    const screen = document.querySelector('.chat-screen')?.getBoundingClientRect();
+    const tabbar = document.querySelector('.tabbar')?.getBoundingClientRect();
+    const box = document
+      .querySelector('.chat-main textarea[role="combobox"]')
+      ?.getBoundingClientRect();
+    return {
+      innerHeight: window.innerHeight,
+      screenHeight: screen ? Math.round(screen.height) : 0,
+      screenBottom: screen ? Math.round(screen.bottom) : 0,
+      tabbarTop: tabbar ? Math.round(tabbar.top) : 0,
+      composerBottom: box ? Math.round(box.bottom) : 0,
+    };
+  });
+  expect(narrow.screenHeight).toBeGreaterThan(0);
+  expect(narrow.screenBottom).toBeLessThanOrEqual(narrow.tabbarTop + 1);
+  expect(narrow.composerBottom).toBeLessThanOrEqual(narrow.screenBottom);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openChatAtLatest(page);
   const panel = page.getByRole('complementary', { name: 'Side panel' });
   // Pins first.
   await expect(panel.getByRole('button', { name: /^Go to the message from/ })).toHaveCount(2);
@@ -665,6 +767,17 @@ test('on a desktop: Thread, Pins and Members beside the chat, the hover toolbar,
   await expect(message(thread, 'Jess here')).toBeVisible();
   await expect(panel.getByText('Replies notify Jess and people in this thread')).toBeVisible();
   const replyBox = panel.getByRole('combobox', { name: 'Reply in thread' });
+  const panelRect = await panel.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) };
+  });
+  expect(panelRect).toEqual({ top: 0, bottom: 900, height: 900 });
+  const replyRect = await replyBox.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+  });
+  expect(replyRect.top).toBeGreaterThanOrEqual(0);
+  expect(replyRect.bottom).toBeLessThanOrEqual(900);
   await replyBox.fill('Welcome, Jess!');
   await replyBox.press('Enter');
   await expect(message(thread, 'Welcome, Jess!')).toBeVisible();
