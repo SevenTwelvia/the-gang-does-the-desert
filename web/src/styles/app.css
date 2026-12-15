@@ -1024,8 +1024,19 @@ button.row:active {
   text-decoration: none;
 }
 
+/* The frame measures the cover's width, so the cover can take the photo's shape. */
 .cover-frame {
   width: 100%;
+  container-type: inline-size;
+}
+
+/* As tall as the photo needs at this width, within a compact cap (no cropping; see .cover-photo). */
+.cover.has-ratio {
+  min-height: max(calc(200px + var(--safe-top)), min(calc(100cqw / var(--cover-ratio)), 46svh));
+}
+
+.cover.has-photo {
+  cursor: zoom-in;
 }
 
 @media (min-width: 1024px) {
@@ -1038,6 +1049,10 @@ button.row:active {
   .cover {
     border-radius: 24px;
     min-height: 264px;
+  }
+
+  .cover.has-ratio {
+    min-height: max(264px, min(calc(100cqw / var(--cover-ratio)), 52svh));
   }
 
   .cover-bar {
@@ -1689,14 +1704,25 @@ dialog.sheet::backdrop {
   gap: 12px;
 }
 
-/* Cover on Home and past trips: clean crop-fill framing. */
-.cover-photo {
+/* Cover on Home and past trips: a photo when the trip has one. */
+.cover-photo,
+.cover-photo-fill {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
+}
+
+/* Once the cover has the photo's shape, the whole photo shows (any spare room is the blurred fill). */
+.cover.has-ratio .cover-photo {
+  object-fit: contain;
+}
+
+.cover-photo-fill {
+  filter: blur(24px);
+  transform: scale(1.15);
 }
 
 /* A shade at the bottom keeps white text readable on any photo, and on the sunset art. */
@@ -1710,11 +1736,89 @@ dialog.sheet::backdrop {
     rgba(16, 10, 18, 0.08) 38%,
     rgba(16, 10, 18, 0.78) 100%
   );
+  pointer-events: none;
 }
 
 .cover-bar,
 .cover-text {
   z-index: 1;
+}
+
+.cover-expand {
+  position: absolute;
+  right: calc(var(--safe-right) + 14px);
+  bottom: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 999px;
+  background: rgba(16, 10, 18, 0.48);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.cover-expand:hover {
+  background: rgba(16, 10, 18, 0.68);
+}
+
+@media (min-width: 1024px) {
+  .cover-expand {
+    right: 18px;
+    bottom: 18px;
+  }
+}
+
+dialog.cover-lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
+  border: 0;
+  background: rgba(10, 8, 12, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+dialog.cover-lightbox::backdrop {
+  background: rgba(10, 8, 12, 0.92);
+}
+
+.cover-lightbox-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.cover-lightbox-close {
+  position: fixed;
+  top: calc(var(--safe-top) + 14px);
+  right: calc(var(--safe-right) + 14px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(24, 20, 26, 0.72);
+  color: #fff;
+  cursor: pointer;
+}
+
+.cover-lightbox-close:hover {
+  background: rgba(24, 20, 26, 0.92);
 }
 
 .cover-back {
@@ -2511,16 +2615,16 @@ a.past-card {
 
 .wx-bar {
   position: relative;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--sep);
+  height: 7px;
+  border-radius: 999px;
+  background: var(--track);
 }
 
 .wx-bar-fill {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 3px;
+  border-radius: 999px;
   background: linear-gradient(90deg, var(--bar-cold), var(--bar-warm));
 }
 
@@ -2541,11 +2645,13 @@ a.past-card {
 }
 
 .wx-day.is-quiet .wx-bar-fill {
-  background: var(--bar-quiet);
+  opacity: 0.78;
 }
 
 .wx-day.is-average .wx-bar-fill {
-  background: repeating-linear-gradient(90deg, var(--bar-average) 0 4px, transparent 4px 7px);
+  opacity: 0.88;
+  mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgba(0, 0, 0, 0.45) 6px 9px);
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgba(0, 0, 0, 0.45) 6px 9px);
 }
 
 .wx-day.is-today .wx-name > span:first-child {

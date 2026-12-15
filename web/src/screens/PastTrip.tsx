@@ -294,7 +294,8 @@ function TripPage({ trip }: { trip: Trip }) {
             {trip.description ? <p className="callout pre-line">{trip.description}</p> : null}
             {trip.canEdit ? (
               <Link to={`/trips/${trip.id}/setup`} className="cluster footnote">
-                <Pencil size={14} aria-hidden="true" /> Edit trip details · changes are logged
+                <Pencil size={14} aria-hidden="true" />{' '}
+                {past ? 'Edit trip details · changes are logged' : 'Edit trip'}
               </Link>
             ) : null}
           </div>
@@ -361,9 +362,11 @@ function TripPage({ trip }: { trip: Trip }) {
             />
           </div>
         ) : null}
-        <p className="footnote muted center">
-          Desert Wrapped shows here once that part of the app arrives.
-        </p>
+        {past ? (
+          <p className="footnote muted center">
+            Desert Wrapped shows here once that part of the app arrives.
+          </p>
+        ) : null}
         {trip.organizers.length ? (
           <div className="cluster footnote muted">
             {trip.organizers.map((o) => (

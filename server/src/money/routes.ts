@@ -32,7 +32,14 @@ import { tx } from '../db';
 import { sniffImage } from '../files/store';
 import { badRequest, conflict, forbidden, notFound, parse } from '../http/errors';
 import type { Services } from '../services';
-import { canSeeTrip, getTrip, toSummary, visibleTrips, type TripRow } from '../trips/repo';
+import {
+  canSeeTrip,
+  getTrip,
+  pickCurrentTrip,
+  toSummary,
+  visibleTrips,
+  type TripRow,
+} from '../trips/repo';
 import { getUser, type UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
 import {
@@ -78,7 +85,7 @@ const BAD_COLLECTOR = 'The collector has to be someone in the group who can see 
 /** The trip Money shows: the one asked for, or the viewer's current trip (the one on Home). */
 export function moneyTrip(s: Services, user: UserRow, tripId?: string): TripRow {
   const now = s.now();
-  const trip = tripId ? getTrip(s.db, tripId) : visibleTrips(s.db, user, now)[0];
+  const trip = tripId ? getTrip(s.db, tripId) : pickCurrentTrip(visibleTrips(s.db, user, now), now);
   if (!trip || !canSeeTrip(s.db, user, trip, now)) throw notFound(NO_TRIP);
   return trip;
 }

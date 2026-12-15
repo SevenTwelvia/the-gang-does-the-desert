@@ -973,7 +973,8 @@ describe('an unanswered “Not received”', () => {
       state: 'waiting',
     });
 
-    // The next trip takes over Home and the Money tab; Golden Hour still shows what's to do.
+    // Once Golden Hour ends, the next trip takes over Home and the Money tab; Golden Hour still shows what's to do.
+    t.clock.t = Date.UTC(2027, 1, 1, 20);
     const blue = await createTrip(owner, [g.id.owner], {
       name: 'Blue Hour',
       startDate: '2028-01-26',
@@ -1382,7 +1383,8 @@ describe('Home’s money card', () => {
       badge: 2,
     });
 
-    // The next trip takes over Home; Golden Hour's money still counts in the badge.
+    // Once Golden Hour ends, the next trip takes over Home; Golden Hour's money still counts in the badge.
+    t.clock.t = Date.UTC(2027, 1, 1, 20);
     const blue = await createTrip(owner, [g.id.owner], {
       name: 'Blue Hour',
       startDate: '2028-01-26',

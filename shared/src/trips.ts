@@ -123,10 +123,12 @@ export interface TripSetupData {
 export type HomeMode = 'none' | 'before' | 'during' | 'after';
 
 export interface HomeData {
-  /** The current trip: the latest one, until the next is created. */
+  /** The active trip, else the soonest upcoming trip, else the most recent past trip. */
   current: Trip | null;
   mode: HomeMode;
-  /** Earlier trips, newest first. */
+  /** Other planned upcoming trips besides `current`, soonest first. */
+  upcoming: TripSummary[];
+  /** Past trips (excluding `current` when `mode === 'after'`), newest first. */
   past: TripSummary[];
   /** Admins, and organizers of the current trip. */
   canCreateTrip: boolean;

@@ -107,6 +107,17 @@ function answer(path: string, init?: RequestInit): unknown {
       return { messages: [pinned] };
     case '/api/chat/bookmarks':
       return { messages: [] };
+    case '/api/chat/threads':
+      return {
+        threads: [
+          {
+            root: tacos,
+            count: 1,
+            lastAt: taco.writtenAt,
+            people: [MIKE],
+          },
+        ],
+      };
     case '/api/chat/threads/m2':
     case '/api/chat/threads/r1':
       return {
@@ -126,6 +137,7 @@ function answer(path: string, init?: RequestInit): unknown {
       return {
         current: null,
         mode: 'none',
+        upcoming: [],
         past: [],
         canCreateTrip: false,
         alerts: [],
@@ -300,5 +312,16 @@ describe('the chat screen', () => {
     expect(await screen.findByText('In the chat banner · the newest')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Unpin: Meet at the Exit 42/ })).toBeTruthy();
     expect(screen.getByText('Pins · 1')).toBeTruthy();
+  });
+
+  it('gives mobile users direct header access to Threads and Pins & bookmarks', async () => {
+    renderAt('/chat');
+    const pinsLink = await screen.findByRole('link', { name: 'Pins and bookmarks' });
+    expect(pinsLink.getAttribute('href')).toBe('/chat/pins');
+
+    const threadsBtn = screen.getByRole('button', { name: /^Threads/ });
+    fireEvent.click(threadsBtn);
+    expect(await screen.findByRole('list', { name: 'Threads' })).toBeTruthy();
+    expect(screen.getByText('1 reply', { exact: false })).toBeTruthy();
   });
 });

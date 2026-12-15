@@ -9,7 +9,15 @@ import { chatViewer, type Viewer } from '../chat/access';
 import type { DB } from '../db';
 import { forbidden, notFound } from '../http/errors';
 import type { Services } from '../services';
-import { canEditTrip, canSeeTrip, dates, getTrip, visibleTrips, type TripRow } from '../trips/repo';
+import {
+  canEditTrip,
+  canSeeTrip,
+  dates,
+  getTrip,
+  pickCurrentTrip,
+  visibleTrips,
+  type TripRow,
+} from '../trips/repo';
 import type { UserRow } from '../users/repo';
 
 /**
@@ -193,13 +201,13 @@ export function requireTrip(s: Services, v: PrizeViewer, tripId: string): TripRo
  */
 export function prizesTrip(s: Pick<Services, 'db'>, v: PrizeViewer): TripRow | undefined {
   const list = visibleTrips(s.db, v.user, v.now);
-  const pending = list.slice(0, 2).find((t) => {
+  const pending = list.find((t) => {
     const phase = prizeTrip(s, t, v.now).phase;
     if (phase === 'voting' || phase === 'live') return true;
     // Closed with no nominee anywhere: nothing to reveal, so no ceremony is coming.
     return phase === 'closed' && hasNominees(s.db, t.id);
   });
-  return pending ?? list[0];
+  return pending ?? pickCurrentTrip(list, v.now);
 }
 
 /** Some category of the trip has a nominee (its ceremony has something to reveal). */

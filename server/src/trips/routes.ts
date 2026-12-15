@@ -58,6 +58,7 @@ import {
   guestChatLastDay,
   isTripGuest,
   organizers,
+  pickCurrentTrip,
   rsvpOf,
   toLite,
   toSummary,
@@ -189,13 +190,14 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     const { user } = requireAuth(req);
     const now = s.now();
     const trips = visibleTrips(s.db, user, now);
-    const current = trips[0];
+    const current = pickCurrentTrip(trips, now);
     if (!current) {
       return {
         current: null,
         mode: 'none',
+        upcoming: [],
         past: [],
-        canCreateTrip: canCreateTrip(s.db, user),
+        canCreateTrip: canCreateTrip(s.db, user, now),
         alerts: [],
         hiddenAlerts: [],
         money: null,
@@ -205,11 +207,20 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     }
     const status = tripStatus(dates(current), now);
     const alerts = s.weather.alertsFor(user, current);
+    const others = trips.filter((t) => t.id !== current.id);
+    const upcoming = others
+      .filter((t) => tripStatus(dates(t), now) !== 'past')
+      .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.created_at - b.created_at)
+      .map((t) => toSummary(s.db, t, now));
+    const past = others
+      .filter((t) => tripStatus(dates(t), now) === 'past')
+      .map((t) => toSummary(s.db, t, now));
     return {
       current: toTrip(s.db, current, user, now),
       mode: status === 'upcoming' ? 'before' : status === 'during' ? 'during' : 'after',
-      past: trips.slice(1).map((t) => toSummary(s.db, t, now)),
-      canCreateTrip: canCreateTrip(s.db, user),
+      upcoming,
+      past,
+      canCreateTrip: canCreateTrip(s.db, user, now),
       alerts: alerts.shown,
       hiddenAlerts: alerts.hidden,
       // The card is shown before and after the trip; the Money tab's badge always.
@@ -229,11 +240,11 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
 
   app.post('/api/trips', async (req): Promise<{ trip: Trip }> => {
     const { user } = requireAuth(req);
-    if (!canCreateTrip(s.db, user)) {
+    const now = s.now();
+    if (!canCreateTrip(s.db, user, now)) {
       throw forbidden('Admins and the current trip’s organizers create the next trip.');
     }
     const input = parse(createTripSchema, req.body);
-    const now = s.now();
     const id = newId();
     tx(s.db, () => {
       checkNoOverlap(s, input.startDate, input.endDate);

@@ -40,6 +40,7 @@ import {
   currentTrip,
   dates,
   isOrganizer,
+  pickCurrentTrip,
   toLite,
   toSummary,
   tz,
@@ -197,7 +198,7 @@ export function canManagePool(
 /** Members start pools on the current trip (the one on Home) and on any trip that isn't over. */
 export function canCreatePool(db: DB, user: UserRow, trip: TripRow, now: number): boolean {
   if (user.kind !== 'member' || user.status !== 'active') return false;
-  return currentTrip(db)?.id === trip.id || tripStatus(dates(trip), now) !== 'past';
+  return currentTrip(db, now)?.id === trip.id || tripStatus(dates(trip), now) !== 'past';
 }
 
 // ---- A trip's money, loaded once ----
@@ -1153,7 +1154,7 @@ export function homeMoney(
   trips: TripRow[],
   now: number,
 ): HomeMoney | null {
-  const current = trips[0];
+  const current = pickCurrentTrip(trips, now);
   if (!current) return null;
   let badge = 0;
   let card: Omit<HomeMoney, 'badge'> | null = null;

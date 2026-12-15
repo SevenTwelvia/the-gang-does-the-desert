@@ -40,7 +40,7 @@ export function liveShares(s: Services, v: Viewer): ChatBadge['live'] {
        ORDER BY l.updated_at DESC`,
     )
     .all(...vis.params) as LocationRow[];
-  const trip = currentTrip(s.db);
+  const trip = currentTrip(s.db, s.now());
   const offRamp =
     trip && trip.offramp_lat !== null && trip.offramp_lon !== null
       ? { lat: trip.offramp_lat, lon: trip.offramp_lon }

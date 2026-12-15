@@ -31,9 +31,9 @@ function once(s: Services, trip: TripRow, kind: string, userId: string): boolean
  * trip created inside a window doesn't nudge straight away: its announcement just went out.
  */
 export function sendTripReminders(s: Services): void {
-  const trip = currentTrip(s.db);
-  if (!trip) return;
   const now = s.now();
+  const trip = currentTrip(s.db, now);
+  if (!trip) return;
   const { startDate, timeZone } = dates(trip);
   const daysOut = daysBetween(todayIn(timeZone, now), startDate);
   if (daysOut < 0) return;

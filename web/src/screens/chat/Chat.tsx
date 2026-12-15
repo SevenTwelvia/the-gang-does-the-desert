@@ -10,6 +10,7 @@ import {
   Bell,
   BellOff,
   ImagePlus,
+  MessageSquareText,
   PanelRightClose,
   PanelRightOpen,
   Pin,
@@ -36,7 +37,7 @@ import { MessageList, scrollToMessage } from './MessageList';
 import { isMuted } from './mute';
 import { MuteSheet } from './MuteSheet';
 import { messagePath, type PinsTab } from './Pins';
-import { MembersSheet, SidePanel, type PanelTab } from './SidePanel';
+import { MembersSheet, SidePanel, ThreadsSheet, type PanelTab } from './SidePanel';
 import { ChatUiProvider, useViewingChat } from './ui';
 
 const CHAT_NAME = 'The Gang';
@@ -173,6 +174,7 @@ export function Chat() {
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [muteOpen, setMuteOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [threadsOpen, setThreadsOpen] = useState(false);
   const [panel, setPanel] = useState<{
     tab: PanelTab;
     threadId: string | null;
@@ -328,9 +330,19 @@ export function Chat() {
     </header>
   ) : (
     <header className="chat-header">
-      <Link className="icon-button" to="/search" aria-label="Search">
-        <Search size={22} aria-hidden="true" />
-      </Link>
+      <span className="chat-header-group">
+        <Link className="icon-button" to="/search" aria-label="Search">
+          <Search size={21} aria-hidden="true" />
+        </Link>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={s?.threadCount ? `Threads (${s.threadCount})` : 'Threads'}
+          onClick={() => setThreadsOpen(true)}
+        >
+          <MessageSquareText size={21} aria-hidden="true" />
+        </button>
+      </span>
       <div className="chat-header-title">
         <h1 className="chat-title">{CHAT_NAME}</h1>
         {s ? (
@@ -351,7 +363,12 @@ export function Chat() {
           </button>
         ) : null}
       </div>
-      <MuteButton state={s} onClick={() => setMuteOpen(true)} wide={false} />
+      <span className="chat-header-group">
+        <Link className="icon-button" to="/chat/pins" aria-label="Pins and bookmarks">
+          <Pin size={21} aria-hidden="true" />
+        </Link>
+        <MuteButton state={s} onClick={() => setMuteOpen(true)} wide={false} />
+      </span>
     </header>
   );
 
@@ -407,6 +424,8 @@ export function Chat() {
             onTab={(tab) => setPanel((p) => ({ ...p, tab }))}
             threadId={panel.threadId}
             threadFocusId={panel.focusId}
+            onOpenThread={(id) => openThread(id)}
+            onClearThread={() => setPanel((p) => ({ ...p, threadId: null, focusId: null }))}
             pinsTab={panel.pins}
             onPinsTab={(pins) => setPanel((p) => ({ ...p, pins }))}
             onOpenMessage={openPinned}
@@ -416,6 +435,11 @@ export function Chat() {
       </div>
       <MuteSheet open={muteOpen} onClose={() => setMuteOpen(false)} />
       <MembersSheet open={membersOpen} onClose={() => setMembersOpen(false)} />
+      <ThreadsSheet
+        open={threadsOpen}
+        onClose={() => setThreadsOpen(false)}
+        onOpenThread={(id) => openThread(id)}
+      />
       {sheets}
     </ChatUiProvider>
   );

@@ -389,6 +389,8 @@ export interface ChatState {
   pins: ChatMessage[];
   pinCount: number;
   bookmarkCount: number;
+  /** Number of threads with at least one visible reply. */
+  threadCount?: number;
   mute: ChatMute;
   /** Members plus guests whose window is open now ("16 members + 1 guest"). */
   memberCount: number;
@@ -431,6 +433,15 @@ export interface ChatChanges {
   rev: number;
   /** Too far behind: reload instead. */
   reset: boolean;
+}
+
+export interface ThreadListItem {
+  root: ChatMessage;
+  /** Guest whose window began after the thread started (root is a stand-in). */
+  rootHidden?: boolean;
+  count: number;
+  lastAt: number;
+  people: PersonLite[];
 }
 
 export interface ThreadView {

@@ -19,6 +19,7 @@ import {
   type MessagePage,
   type PersonLite,
   type SeenBy,
+  type ThreadListItem,
   type ThreadView,
 } from '@dg/shared/client';
 import { serverNow } from '../lib/clock';
@@ -31,6 +32,7 @@ export const chatKeys = {
   /** The open chat's messages (see ChatWindow). */
   window: ['chat', 'window'] as const,
   threads: ['chat', 'thread'] as const,
+  threadList: ['chat', 'threads'] as const,
   thread: (id: string) => ['chat', 'thread', id] as const,
   pins: ['chat', 'pins'] as const,
   bookmarks: ['chat', 'bookmarks'] as const,
@@ -66,6 +68,15 @@ export function useThread(id: string) {
   return useQuery({
     queryKey: chatKeys.thread(id),
     queryFn: () => api.get<ThreadView>(`/api/chat/threads/${enc(id)}`),
+  });
+}
+
+export function useThreads(enabled = true) {
+  return useQuery({
+    queryKey: chatKeys.threadList,
+    enabled,
+    queryFn: () =>
+      api.get<{ threads: ThreadListItem[] }>('/api/chat/threads').then((r) => r.threads),
   });
 }
 
@@ -478,6 +489,7 @@ export function chatChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: chatKeys.badge });
   void client.invalidateQueries({ queryKey: chatKeys.pins });
   void client.invalidateQueries({ queryKey: chatKeys.bookmarks });
+  void client.invalidateQueries({ queryKey: chatKeys.threadList });
 }
 
 /** A message the server sent back after a change: it replaces the old copy everywhere. */
@@ -485,6 +497,9 @@ export function putMessage(client: QueryClient, m: ChatMessage): void {
   client.setQueryData<ChatWindow>(chatKeys.window, (w) => (w ? mergeIntoWindow(w, [m]) : w));
   for (const [key, view] of client.getQueriesData<ThreadView>({ queryKey: chatKeys.threads })) {
     if (view) client.setQueryData(key, applyToThread(view, [m]));
+  }
+  if (m.threadId || m.thread) {
+    void client.invalidateQueries({ queryKey: chatKeys.threadList });
   }
   const replaceIn = (list: ChatMessage[] | undefined, keep: boolean) =>
     list?.flatMap((x) => (x.id === m.id ? (keep ? [m] : []) : [x]));
