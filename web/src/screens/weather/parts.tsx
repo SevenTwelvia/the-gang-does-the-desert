@@ -21,6 +21,7 @@ import {
   type WeatherReport,
 } from '@dg/shared/client';
 import {
+  ChevronDown,
   ChevronRight,
   Cloud,
   CloudDrizzle,
@@ -104,6 +105,31 @@ export function DayIcon({ day, size = 20 }: { day: WeatherDay; size?: number }) 
   return <Icon size={size} aria-hidden="true" className={`sky-${tone}`} />;
 }
 
+/** Right now's sky beside the big temperature. */
+function NowIcon({
+  c,
+  day,
+  size = 28,
+}: {
+  c: CurrentWeather | null;
+  day: WeatherDay | undefined;
+  size?: number;
+}) {
+  const sunrise = day?.sun.sunrise ?? null;
+  const sunset = day?.sun.sunset ?? null;
+  const night =
+    c !== null && ((sunrise !== null && c.time < sunrise) || (sunset !== null && c.time > sunset));
+  const [Icon, tone] = skyIcon({
+    code: c?.code ?? day?.code ?? null,
+    windy:
+      (c?.gust !== null && c?.gust !== undefined && c.gust >= WINDY_GUST_MPH) ||
+      (c === null && day?.gust !== null && day !== undefined && day.gust >= WINDY_GUST_MPH),
+    night,
+    average: c === null && day?.source === 'typical',
+  });
+  return <Icon size={size} aria-hidden="true" className={`now-icon sky-${tone}`} />;
+}
+
 function HourIcon({ hour, day }: { hour: HourSample; day: WeatherDay }) {
   const { sunrise, sunset } = day.sun;
   const night =
@@ -153,11 +179,27 @@ export const takeawayText = (lines: Takeaway[]) =>
 
 type ListTrip = Pick<Trip, 'startDate' | 'endDate' | 'timeZone'>;
 
+/** The closest hour sample to `now` (within 2.5 h) on today's row, or null. */
+function currentHourTime(hours: HourSample[], now: number | undefined): number | null {
+  if (now === undefined || !hours.length) return null;
+  let best: HourSample | null = null;
+  let bestDiff = Infinity;
+  for (const h of hours) {
+    const diff = Math.abs(h.time - now);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = h;
+    }
+  }
+  return best && bestDiff <= 2.5 * 3_600_000 ? best.time : null;
+}
+
 function DayRow({
   day,
   next,
   trip,
   today,
+  now,
   phase,
   scale,
   divider,
@@ -168,6 +210,7 @@ function DayRow({
   next: WeatherDay | undefined;
   trip: ListTrip;
   today: string;
+  now?: number;
   phase: TripPhase;
   scale: { min: number; span: number };
   divider: boolean;
@@ -178,15 +221,22 @@ function DayRow({
   const flags = listFlags(day, quiet);
   const tag = dayTag(day, trip, today);
   const rain = rainCell(day, phase === 'after');
+  const zeroRain = day.source !== 'actual' && day.rainChance === 0;
   const average = day.source === 'typical';
+  const travel = day.date < trip.startDate || day.date > trip.endDate;
+  const past = phase === 'during' && day.date < today && !travel;
+  const isToday = day.date === today && phase === 'during';
   const at = (n: number) => ((n - scale.min) / scale.span) * 100;
   return (
     <li
       className={cx(
         'wx-day',
         quiet && 'is-quiet',
+        travel && 'is-travel',
+        past && 'is-past',
         average && 'is-average',
-        day.date === today && phase === 'during' && 'is-today',
+        isToday && 'is-today',
+        open && 'is-open',
         divider && 'has-divider',
       )}
     >
@@ -207,27 +257,39 @@ function DayRow({
         <span className="wx-icon">
           <DayIcon day={day} />
         </span>
-        <span className={cx('wx-low', flags.cold && 'wx-flag')}>{deg(day.low)}</span>
+        <span className={cx('wx-low', flags.cold && 'wx-flag wx-flag-cool')}>{deg(day.low)}</span>
         <span className="wx-bar" aria-hidden="true">
           {day.low !== null && day.high !== null ? (
             <span
               className="wx-bar-fill"
               style={{
                 left: `${at(day.low)}%`,
-                width: `${Math.max(2, at(day.high) - at(day.low))}%`,
+                width: `${Math.max(4, at(day.high) - at(day.low))}%`,
               }}
             />
           ) : null}
         </span>
         <span className="wx-high">{deg(day.high)}</span>
-        <span className={cx('wx-pill wx-gust', flags.windy && 'wx-flag')}>
+        <span className={cx('wx-pill wx-gust', flags.windy && 'wx-flag wx-flag-wind')}>
           {day.gust === null ? '–' : Math.round(day.gust)}
         </span>
-        <span className={cx('wx-pill wx-rain', flags.wet && 'wx-flag', rain === 'dry' && 'is-dry')}>
-          {rain}
+        <span
+          className={cx(
+            'wx-pill wx-rain',
+            flags.wet && 'wx-flag wx-flag-cool',
+            rain === 'dry' && 'is-dry',
+            zeroRain && 'is-zero',
+          )}
+        >
+          {zeroRain ? '–' : rain}
+        </span>
+        <span className="wx-chevron" aria-hidden="true">
+          <ChevronDown size={16} className={cx(open && 'is-rotated')} />
         </span>
       </button>
-      {open ? <OpenDay day={day} next={next} timeZone={trip.timeZone} /> : null}
+      {open ? (
+        <OpenDay day={day} next={next} timeZone={trip.timeZone} now={isToday ? now : undefined} />
+      ) : null}
     </li>
   );
 }
@@ -237,28 +299,45 @@ function OpenDay({
   day,
   next,
   timeZone,
+  now,
 }: {
   day: WeatherDay;
   next: WeatherDay | undefined;
   timeZone: string;
+  now?: number;
 }) {
   const note = airNote(day);
   const heat = sunAndHeatLine(day);
   const sun = sunLine(day, timeZone);
   const p = day.pastYears;
+  const nowHour = currentHourTime(day.hours, now);
   return (
     <div className="wx-open">
       <p className="wx-sky">{skyLine(day, timeZone)}</p>
+      {note ? (
+        <p className="wx-note">
+          <TriangleExclamationPoint size={18} aria-hidden="true" />
+          <span>{note}</span>
+        </p>
+      ) : null}
       {day.hours.length ? (
         <ol className="wx-hours" aria-label="Through the day">
-          {day.hours.map((h) => (
-            <li key={h.time}>
-              <span className="caption">{campHour(h.time, timeZone)}</span>
-              <HourIcon hour={h} day={day} />
-              <strong>{deg(h.temp)}</strong>
-              <span className="caption">{h.wind === null ? '–' : `${Math.round(h.wind)} mph`}</span>
-            </li>
-          ))}
+          {day.hours.map((h) => {
+            const isNow = nowHour !== null && h.time === nowHour;
+            return (
+              <li key={h.time} className={cx(isNow && 'is-now')}>
+                <span className="caption">
+                  {campHour(h.time, timeZone)}
+                  {isNow ? <span className="visually-hidden"> (now)</span> : null}
+                </span>
+                <HourIcon hour={h} day={day} />
+                <strong>{deg(h.temp)}</strong>
+                <span className="caption">
+                  {h.wind === null ? '–' : `${Math.round(h.wind)} mph`}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       ) : null}
       {p ? (
@@ -283,40 +362,47 @@ function OpenDay({
           </div>
         </dl>
       ) : null}
-      {note ? (
-        <p className="wx-note">
-          <TriangleExclamationPoint size={18} aria-hidden="true" />
-          <span>{note}</span>
-        </p>
-      ) : null}
-      {heat ? (
-        <p className="wx-line">
-          <Thermometer size={18} aria-hidden="true" className="sky-sun" />
-          <span>{heat}</span>
-        </p>
-      ) : null}
-      {sun ? (
-        <p className="wx-line">
-          <Sunrise size={18} aria-hidden="true" className="sky-sun" />
-          <span>{sun}</span>
-        </p>
-      ) : null}
-      <p className="wx-line">
-        <Sparkles size={18} aria-hidden="true" className="sky-night" />
-        <span>{starsLine(day, timeZone, next)}</span>
-      </p>
+      <div className="wx-meta-grid">
+        {sun ? (
+          <div className="wx-meta-tile">
+            <span className="wx-meta-label">
+              <Sunrise size={15} aria-hidden="true" className="sky-sun" />
+              Sun
+            </span>
+            <span className="wx-meta-val">{sun}</span>
+          </div>
+        ) : null}
+        <div className="wx-meta-tile">
+          <span className="wx-meta-label">
+            <Sparkles size={15} aria-hidden="true" className="sky-night" />
+            Night sky
+          </span>
+          <span className="wx-meta-val">{starsLine(day, timeZone, next)}</span>
+        </div>
+        {heat ? (
+          <div className="wx-meta-tile wx-meta-wide">
+            <span className="wx-meta-label">
+              <Thermometer size={15} aria-hidden="true" className="sky-sun" />
+              Sun &amp; heat
+            </span>
+            <span className="wx-meta-val">{heat}</span>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 /**
  * Every day in one list: low, a bar from low to high, high, gusts and rain, with what's worth
- * knowing in amber. Travel days, days gone by and averages are quieter and never flagged.
+ * knowing colour-coded (amber for wind, cool blue for freezing or rain). Travel days, days gone by
+ * and averages are quieter and never flagged.
  */
 export function DayList({
   days,
   trip,
   today,
+  now,
   phase,
   open,
   onToggle,
@@ -324,6 +410,7 @@ export function DayList({
   days: WeatherDay[];
   trip: ListTrip;
   today: string;
+  now?: number;
   phase: TripPhase;
   open: string | null;
   onToggle: (date: string) => void;
@@ -355,6 +442,7 @@ export function DayList({
             </>
           ) : null}
         </span>
+        <span />
       </div>
       <ul>
         {days.map((d, i) => (
@@ -364,6 +452,7 @@ export function DayList({
             next={days[i + 1]}
             trip={trip}
             today={today}
+            now={now}
             phase={phase}
             scale={{ min, span }}
             divider={i > 0 && d.date === firstAverage}
@@ -431,7 +520,7 @@ export function OtherYears({
 
 // ---- Right now at camp ----
 
-/** The big temperature and a few words: "52° · Windy · gusts 32 mph · Feels like 47°…". */
+/** The big temperature, sky icon, and a few words: "52° · Windy · gusts 32 mph · Feels like 47°…". */
 function NowTop({
   c,
   day,
@@ -445,7 +534,10 @@ function NowTop({
   const high = day?.high ?? null;
   return (
     <span className="now-top">
-      <span className="now-temp">{deg(c?.temp ?? high)}</span>
+      <span className="now-temp-group">
+        <NowIcon c={c} day={day} size={28} />
+        <span className="now-temp">{deg(c?.temp ?? high)}</span>
+      </span>
       <span className="now-text">
         <span className="footnote">
           Right now at camp{c ? ` · ${campTime(c.time, timeZone)}` : ''}
@@ -468,13 +560,21 @@ function NowTop({
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
+/** Semantic tone matching tileFlag / flagWords precedence: wind & air are amber, rain & cold cool blue. */
+function primaryFlagTone(flags: ReturnType<typeof listFlags>): 'warn' | 'cool' | null {
+  if (flags.windy) return 'warn';
+  if (flags.wet || flags.cold) return 'cool';
+  if (flags.poorAir) return 'warn';
+  return null;
+}
+
 /** On the weather screen during the trip: right now at camp, and tonight. */
 function RightNowCard({ report, today }: { report: WeatherReport; today: string }) {
   const day = report.days.find((d) => d.date === today);
   const tomorrow = report.days.find((d) => d.date === addDays(today, 1));
   if (!report.current && !day) return null;
   return (
-    <section className="card now-card" aria-label="Right now at camp">
+    <section className="card now-card wx-now" aria-label="Right now at camp">
       <NowTop c={report.current} day={day} timeZone={report.timeZone} />
       {day ? (
         <p className="now-tonight">
@@ -489,16 +589,24 @@ function RightNowCard({ report, today }: { report: WeatherReport; today: string 
   );
 }
 
-/** Home during the trip: right now at camp, a tap from the weather. */
+/** Home during the trip: unified weather card with right now, tonight, and tomorrow deep-links. */
 export function NowLink({ report, trip, now }: { report: WeatherReport; trip: Trip; now: number }) {
   const today = todayIn(trip.timeZone, now);
   const day = report.days.find((d) => d.date === today);
+  const tomorrow = report.days.find((d) => d.date === addDays(today, 1));
   const c = report.current;
   const note = airNote({ aqi: c?.aqi ?? day?.aqi ?? null, dust: day?.dust ?? null });
   const wind = c?.wind ?? day?.wind ?? null;
   const uv = c?.uv ?? day?.uv ?? null;
   const sunset = day?.sun.sunset ?? null;
   const temp = c?.temp ?? day?.high ?? null;
+  const phase = tripPhase(trip, now);
+  const tomorrowFlags = tomorrow
+    ? listFlags(tomorrow, isQuiet(tomorrow, trip, phase, today))
+    : null;
+  const tomorrowFlag = tomorrow && tomorrowFlags ? flagWords(tomorrow, tomorrowFlags) : null;
+  const tomorrowTone = tomorrowFlags ? primaryFlagTone(tomorrowFlags) : null;
+  const baseTo = `/trips/${trip.id}/weather`;
   const label = [
     `Right now at camp: ${temp === null ? 'temperature unknown' : `${Math.round(temp)} degrees`}, ${(c
       ? nowSummary(c)
@@ -510,100 +618,91 @@ export function NowLink({ report, trip, now }: { report: WeatherReport; trip: Tr
     .filter(Boolean)
     .join(' ');
   return (
-    <Link to={`/trips/${trip.id}/weather`} className="card now-card" aria-label={label}>
-      <span className="now-head">
-        <NowTop c={c} day={day} timeZone={trip.timeZone} />
-        <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
-      </span>
-      {note ? (
-        <span className="wx-note">
-          <TriangleExclamationPoint size={18} aria-hidden="true" />
-          <span>{note}</span>
+    <section className="card now-card now-unified" aria-label="Weather at camp">
+      <Link to={baseTo} className="now-main-link" aria-label={label}>
+        <span className="now-head">
+          <NowTop c={c} day={day} timeZone={trip.timeZone} />
+          <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
         </span>
-      ) : null}
-      <span className="now-tiles">
-        <span>
-          <span className="caption">Wind</span>
-          <span>{wind === null ? '–' : `${Math.round(wind)} mph`}</span>
-        </span>
-        <span>
-          <span className="caption">UV</span>
-          {uv === null ? (
-            <span>–</span>
-          ) : (
-            <span>
-              {Math.round(uv)} <span className="now-word">{uvLabel(uv).toLowerCase()}</span>
-            </span>
-          )}
-        </span>
-        <span>
-          <span className="caption">Sunset</span>
-          <span>{sunset === null ? '–' : campTime(sunset, trip.timeZone)}</span>
-        </span>
-      </span>
-      <span className="caption">{SHORT_CREDIT}</span>
-    </Link>
-  );
-}
-
-/** Home during the trip: tonight's low and stars, and tomorrow. */
-export function TonightAndTomorrow({
-  report,
-  trip,
-  now,
-}: {
-  report: WeatherReport;
-  trip: Trip;
-  now: number;
-}) {
-  const today = todayIn(trip.timeZone, now);
-  const day = report.days.find((d) => d.date === today);
-  const tomorrow = report.days.find((d) => d.date === addDays(today, 1));
-  if (!day) return null;
-  const to = `/trips/${trip.id}/weather`;
-  const phase = tripPhase(trip, now);
-  const flag = tomorrow
-    ? flagWords(tomorrow, listFlags(tomorrow, isQuiet(tomorrow, trip, phase, today)))
-    : null;
-  return (
-    <div className="list" aria-label="Tonight and tomorrow">
-      <Link to={to} className="row">
-        <span className="row-icon">
-          <Moon size={18} aria-hidden="true" className="sky-night" />
-        </span>
-        <span className="row-main">
-          <span className="row-title">Tonight</span>
-          <span className="row-sub">{starsLine(day, trip.timeZone, tomorrow)}</span>
-        </span>
-        <span className="row-end">
-          <span className="row-value">{deg(tomorrow?.low ?? day.low)}</span>
-          <ChevronRight className="row-chevron" size={18} aria-hidden="true" />
+        {note ? (
+          <span className="wx-note">
+            <TriangleExclamationPoint size={18} aria-hidden="true" />
+            <span>{note}</span>
+          </span>
+        ) : null}
+        <span className="now-tiles">
+          <span>
+            <span className="caption">Wind</span>
+            <span>{wind === null ? '–' : `${Math.round(wind)} mph`}</span>
+          </span>
+          <span>
+            <span className="caption">UV</span>
+            {uv === null ? (
+              <span>–</span>
+            ) : (
+              <span>
+                {Math.round(uv)} <span className="now-word">{uvLabel(uv).toLowerCase()}</span>
+              </span>
+            )}
+          </span>
+          <span>
+            <span className="caption">Sunset</span>
+            <span>{sunset === null ? '–' : campTime(sunset, trip.timeZone)}</span>
+          </span>
         </span>
       </Link>
-      {tomorrow ? (
-        <Link to={to} className="row">
-          <span className="row-icon">
-            <DayIcon day={tomorrow} size={18} />
-          </span>
-          <span className="row-main">
-            <span className="row-title">Tomorrow · {weekdayShort(tomorrow.date)}</span>
-            <span className={cx('row-sub', flag && 'wx-warn')}>{flag ?? tomorrow.summary}</span>
-          </span>
-          <span className="row-end">
-            <span className="row-value">
-              <strong>{deg(tomorrow.high)}</strong> {deg(tomorrow.low)}
+      {day ? (
+        <div className="now-sub-list" aria-label="Tonight and tomorrow">
+          <Link to={`${baseTo}?day=${encodeURIComponent(today)}`} className="row now-sub-row">
+            <span className="row-icon">
+              <Moon size={18} aria-hidden="true" className="sky-night" />
             </span>
-            <ChevronRight className="row-chevron" size={18} aria-hidden="true" />
-          </span>
-        </Link>
+            <span className="row-main">
+              <span className="row-title">Tonight</span>
+              <span className="row-sub">{starsLine(day, trip.timeZone, tomorrow)}</span>
+            </span>
+            <span className="row-end">
+              <span className="row-value">{deg(tomorrow?.low ?? day.low)}</span>
+              <ChevronRight className="row-chevron" size={18} aria-hidden="true" />
+            </span>
+          </Link>
+          {tomorrow ? (
+            <Link
+              to={`${baseTo}?day=${encodeURIComponent(tomorrow.date)}`}
+              className="row now-sub-row"
+            >
+              <span className="row-icon">
+                <DayIcon day={tomorrow} size={18} />
+              </span>
+              <span className="row-main">
+                <span className="row-title">Tomorrow · {weekdayShort(tomorrow.date)}</span>
+                <span
+                  className={cx(
+                    'row-sub',
+                    tomorrowFlag && (tomorrowTone === 'cool' ? 'wx-cool' : 'wx-warn'),
+                  )}
+                >
+                  {tomorrowFlag ?? tomorrow.summary}
+                </span>
+              </span>
+              <span className="row-end">
+                <span className="row-value">
+                  <strong>{deg(tomorrow.high)}</strong> {deg(tomorrow.low)}
+                </span>
+                <ChevronRight className="row-chevron" size={18} aria-hidden="true" />
+              </span>
+            </Link>
+          ) : null}
+        </div>
       ) : null}
-    </div>
+      <span className="caption now-credit">{SHORT_CREDIT}</span>
+    </section>
   );
 }
 
 // ---- Home before the trip ----
 
-/** Home before the trip: what stands out, and a tile for each of the trip's days. */
+/** Home before the trip: what stands out, and deep-linked tiles for each of the trip's days. */
 export function TripForecastCard({
   report,
   trip,
@@ -616,36 +715,48 @@ export function TripForecastCard({
   const today = todayIn(trip.timeZone, now);
   const lines = weatherTakeaways(takeawayDays(report.days, trip, today), today);
   const days = tripDays(report.days, trip);
+  const baseTo = `/trips/${trip.id}/weather`;
   return (
-    <Link
-      to={`/trips/${trip.id}/weather`}
-      className="card forecast-card"
-      aria-label={`Trip forecast. ${takeawayText(lines)} Open the weather.`}
-    >
-      <span className="card-head">
-        <strong>Trip forecast</strong>
-        <span className="card-link">
-          Details <ChevronRight size={16} aria-hidden="true" />
+    <section className="card forecast-card" aria-label="Trip forecast">
+      <Link
+        to={baseTo}
+        className="forecast-head"
+        aria-label={`Trip forecast. ${takeawayText(lines)} Open the weather.`}
+      >
+        <span className="card-head">
+          <strong>Trip forecast</strong>
+          <span className="card-link">
+            Details <ChevronRight size={16} aria-hidden="true" />
+          </span>
         </span>
-      </span>
-      {lines.length ? <TakeawayLines lines={lines} /> : null}
-      <span className="forecast-days">
+        {lines.length ? <TakeawayLines lines={lines} /> : null}
+      </Link>
+      <div className="forecast-days" aria-label="Trip days">
         {days.map((d) => {
-          const flag = tileFlag(d, listFlags(d, d.source === 'typical'));
+          const flags = listFlags(d, d.source === 'typical');
+          const flag = tileFlag(d, flags);
+          const tone = primaryFlagTone(flags);
           return (
-            <span key={d.date} className="forecast-day">
+            <Link
+              key={d.date}
+              to={`${baseTo}?day=${encodeURIComponent(d.date)}`}
+              className="forecast-day"
+              aria-label={`${weekdayShort(d.date)}: high ${deg(d.high)}, low ${deg(d.low)}${flag ? `, ${flag}` : ''}. Open day details`}
+            >
               <span className="forecast-name">{weekdayShort(d.date)}</span>
               <DayIcon day={d} />
               <span className="forecast-temps">
                 <strong>{deg(d.high)}</strong> <span className="muted">{deg(d.low)}</span>
               </span>
-              {flag ? <span className="forecast-flag">{flag}</span> : null}
-            </span>
+              {flag ? (
+                <span className={cx('forecast-flag', tone === 'cool' && 'is-cool')}>{flag}</span>
+              ) : null}
+            </Link>
           );
         })}
-      </span>
+      </div>
       <span className="caption">{SHORT_CREDIT}</span>
-    </Link>
+    </section>
   );
 }
 
@@ -660,19 +771,27 @@ export function WeatherView({
   report,
   now,
   heading,
+  initialDay,
 }: {
   trip: Trip;
   report: WeatherReport;
   now: number;
   heading?: string;
+  initialDay?: string | null;
 }) {
   const today = todayIn(trip.timeZone, now);
   const phase = tripPhase(trip, now);
   const days = listedDays(report.days, trip, phase);
   const lines = weatherTakeaways(takeawayDays(report.days, trip, today), today);
-  // During the trip, today starts open; tapping a day opens it (and tapping again closes it).
+  const defaultOpen =
+    (initialDay && days.some((d) => d.date === initialDay) ? initialDay : null) ??
+    (phase === 'during' && days.some((d) => d.date === today) ? today : null) ??
+    days.find((d) => d.date >= trip.startDate && d.date <= trip.endDate)?.date ??
+    days[0]?.date ??
+    null;
+  // Starts on the deep-linked day, today (during trip), or first trip day; tapping toggles.
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  const open = picked === undefined ? (phase === 'during' ? today : null) : picked;
+  const open = picked === undefined ? defaultOpen : picked;
   const sub = updatedLine(report, days, trip.timeZone, now);
   return (
     <>
@@ -680,24 +799,27 @@ export function WeatherView({
         <h2 className="section-title">{heading ?? tripDates(trip.startDate, trip.endDate)}</h2>
         {sub ? <span className="footnote">{sub}</span> : null}
       </div>
-      {phase === 'during' ? <RightNowCard report={report} today={today} /> : null}
-      {lines.length ? (
-        <section
-          className="card takeaway-card"
-          aria-label={phase === 'after' ? 'What stood out' : 'What stands out'}
-        >
-          <TakeawayLines lines={lines} />
-        </section>
-      ) : null}
-      <DayList
-        days={days}
-        trip={trip}
-        today={today}
-        phase={phase}
-        open={open}
-        onToggle={(date) => setPicked(open === date ? null : date)}
-      />
-      {phase !== 'during' ? <OtherYears report={report} trip={trip} phase={phase} /> : null}
+      <div className="wx-layout">
+        {phase === 'during' ? <RightNowCard report={report} today={today} /> : null}
+        {lines.length ? (
+          <section
+            className="card takeaway-card wx-takeaways"
+            aria-label={phase === 'after' ? 'What stood out' : 'What stands out'}
+          >
+            <TakeawayLines lines={lines} />
+          </section>
+        ) : null}
+        <DayList
+          days={days}
+          trip={trip}
+          today={today}
+          now={now}
+          phase={phase}
+          open={open}
+          onToggle={(date) => setPicked(open === date ? null : date)}
+        />
+        {phase !== 'during' ? <OtherYears report={report} trip={trip} phase={phase} /> : null}
+      </div>
     </>
   );
 }

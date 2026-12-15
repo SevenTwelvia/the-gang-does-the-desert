@@ -513,8 +513,8 @@
 
 .best-strip-head h2 {
   margin: 0;
-  font-size: var(--t-body);
-  line-height: 1.3;
+  font-size: var(--t-section);
+  line-height: 1.25;
   font-weight: 700;
 }
 

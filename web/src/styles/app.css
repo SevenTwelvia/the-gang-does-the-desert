@@ -492,6 +492,7 @@ svg.lucide {
 /* Cards and grouped lists */
 .card {
   background: var(--surface);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
   box-shadow: var(--card-shadow);
   padding: 16px;
@@ -499,6 +500,7 @@ svg.lucide {
 
 .list {
   background: var(--surface);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
   box-shadow: var(--card-shadow);
   overflow: hidden;
@@ -518,6 +520,7 @@ svg.lucide {
   color: inherit;
   text-align: left;
   text-decoration: none;
+  transition: background 0.14s ease;
 }
 
 .row + .row::before {
@@ -527,6 +530,13 @@ svg.lucide {
   left: 16px;
   right: 0;
   border-top: 1px solid var(--sep);
+}
+
+@media (hover: hover) {
+  a.row:hover,
+  button.row:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 
 a.row:active,
@@ -950,9 +960,9 @@ button.row:active {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 40px;
-  min-height: calc(190px + var(--safe-top));
+  justify-content: flex-end;
+  gap: 28px;
+  min-height: calc(220px + var(--safe-top));
   overflow: hidden;
   color: #fff;
   background: #2e3170;
@@ -971,57 +981,59 @@ button.row:active {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 16px) 0
+  margin-bottom: auto;
+  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 16px) 0
     calc(var(--safe-left) + 16px);
 }
 
 .cover-name {
   font-weight: 700;
   letter-spacing: -0.01em;
-  text-shadow: 0 1px 3px rgba(20, 12, 24, 0.45);
+  text-shadow: 0 1px 4px rgba(16, 10, 18, 0.55);
 }
 
 .cover-text {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 0 calc(var(--safe-right) + 16px) 16px calc(var(--safe-left) + 16px);
-  text-shadow: 0 1px 3px rgba(20, 12, 24, 0.5);
+  gap: 3px;
+  padding: 0 calc(var(--safe-right) + 16px) 18px calc(var(--safe-left) + 16px);
+  text-shadow: 0 1px 4px rgba(16, 10, 18, 0.55);
 }
 
 .cover-me {
-  border: 2px solid #fff;
+  border: 2px solid rgba(255, 255, 255, 0.92);
   border-radius: 50%;
   text-decoration: none;
 }
 
-/* The frame measures the cover's width, so the cover can take the photo's shape. */
 .cover-frame {
-  container-type: inline-size;
-}
-
-/* As tall as the photo needs at this width, within a limit (no cropping; see .cover-photo). */
-.cover.has-ratio {
-  min-height: max(calc(190px + var(--safe-top)), min(calc(100cqw / var(--cover-ratio)), 55svh));
+  width: 100%;
 }
 
 @media (min-width: 1024px) {
   .cover-frame {
+    max-width: 1080px;
+    margin: 0 auto;
     padding: 24px 32px 0;
   }
 
   .cover {
     border-radius: 24px;
-    min-height: 220px;
-  }
-
-  .cover.has-ratio {
-    min-height: max(220px, min(calc(100cqw / var(--cover-ratio)), 70svh));
+    min-height: 264px;
   }
 
   .cover-bar {
-    padding-top: 16px;
+    padding: 16px 24px 0;
+  }
+
+  /* On desktop Home, the left sidebar already shows the app name and settings avatar. */
+  .cover-bar.is-home-bar {
+    display: none;
+  }
+
+  .cover-text {
+    padding: 24px 24px 22px;
   }
 }
 
@@ -1468,10 +1480,35 @@ dialog.sheet::backdrop {
   transform: rotate(180deg);
 }
 
-/* "Turn on notifications?" on Home, with its X on the same line as the title. */
-.push-card-head {
-  flex-wrap: nowrap;
+/* Slim system nudges on Home: notifications and install reminders. */
+.push-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 6px 10px 14px;
+}
+
+.push-card-row {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px 10px;
+}
+
+.push-card-row > svg,
+.install-card > svg {
+  flex-shrink: 0;
+}
+
+.push-card-row .row-title {
+  font-size: var(--t-callout);
+}
+
+.push-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
 }
 
 .install-card {
@@ -1491,6 +1528,99 @@ dialog.sheet::backdrop {
   align-items: center;
   gap: 12px;
   padding-top: 8px;
+}
+
+.about-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-eyebrow {
+  font-size: var(--t-caption);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.gang-aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  text-decoration: none;
+  transition: filter 0.14s ease;
+}
+
+@media (hover: hover) {
+  .section-action:hover {
+    filter: brightness(0.95);
+  }
+}
+
+.gang-more {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.gang-more .row-chevron {
+  color: var(--accent-ink);
+  transition: transform 0.18s ease;
+}
+
+.is-rotated {
+  transform: rotate(180deg);
+}
+
+/* Expandable NWS alert details & safety guidance. */
+.alert-instruction {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.alert-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 4px;
+}
+
+.alert-foot .footnote {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.alert-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--t-footnote);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.alert-more svg {
+  transition: transform 0.18s ease;
 }
 
 .page-after-cover {
@@ -1542,24 +1672,14 @@ dialog.sheet::backdrop {
   gap: 12px;
 }
 
-/* Cover on Home and past trips: a photo when the trip has one. */
-.cover-photo,
-.cover-photo-fill {
+/* Cover on Home and past trips: clean crop-fill framing. */
+.cover-photo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/* Once the cover has the photo's shape, the whole photo shows (any spare room is the fill). */
-.cover.has-ratio .cover-photo {
-  object-fit: contain;
-}
-
-.cover-photo-fill {
-  filter: blur(24px);
-  transform: scale(1.15);
+  object-position: center;
 }
 
 /* A shade at the bottom keeps white text readable on any photo, and on the sunset art. */
@@ -1569,9 +1689,9 @@ dialog.sheet::backdrop {
   inset: 0;
   background: linear-gradient(
     to bottom,
-    rgba(20, 12, 24, 0.45) 0%,
-    rgba(20, 12, 24, 0.05) 35%,
-    rgba(20, 12, 24, 0.7) 100%
+    rgba(16, 10, 18, 0.34) 0%,
+    rgba(16, 10, 18, 0.08) 38%,
+    rgba(16, 10, 18, 0.78) 100%
   );
 }
 
@@ -1588,7 +1708,7 @@ dialog.sheet::backdrop {
   color: #fff;
   font-weight: 600;
   text-decoration: none;
-  text-shadow: 0 1px 3px rgba(20, 12, 24, 0.5);
+  text-shadow: 0 1px 3px rgba(16, 10, 18, 0.55);
 }
 
 .cover-eyebrow {
@@ -1599,14 +1719,22 @@ dialog.sheet::backdrop {
   opacity: 0.95;
 }
 
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+
 .cover-chip {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 34px;
   margin-top: 10px;
-  padding: 6px 14px;
+  padding: 5px 13px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
   color: #1c1917;
@@ -1614,29 +1742,44 @@ dialog.sheet::backdrop {
   font-weight: 600;
   text-decoration: none;
   text-shadow: none;
+  transition: background 0.14s ease;
+}
+
+.cover-actions .cover-chip {
+  margin-top: 0;
+}
+
+@media (hover: hover) {
+  .cover-chip:hover {
+    background: #fff;
+  }
 }
 
 .day-strip {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 10px;
 }
 
 .day-strip li {
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(16, 10, 18, 0.44);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
   font-size: var(--t-footnote);
   font-weight: 600;
   text-shadow: none;
 }
 
 .day-strip li.is-done {
-  opacity: 0.7;
+  opacity: 0.78;
 }
 
 .day-strip li.is-today {
+  border-color: #fff;
   background: #fff;
   color: #1c1917;
 }
@@ -1666,6 +1809,16 @@ a.card {
   gap: 10px;
   color: inherit;
   text-decoration: none;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+@media (hover: hover) {
+  a.card:hover {
+    background: var(--hover);
+    border-color: var(--sep-strong);
+  }
 }
 
 a.card:active {
@@ -1709,23 +1862,84 @@ a.card:active {
   gap: 12px;
 }
 
-.rsvp-who {
+.rsvp-card.is-unanswered {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.rsvp-card.is-unanswered .faces .avatar {
+  border-color: var(--accent-soft);
+}
+
+.rsvp-card.is-compact {
+  padding: 12px 14px;
+}
+
+.rsvp-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  width: 100%;
+}
+
+.rsvp-who {
+  flex: 1;
+  min-width: min(100%, 10em);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   min-height: 44px;
-  padding: 0;
+  padding: 4px 6px;
+  margin: -4px -6px;
   border: 0;
+  border-radius: 12px;
   background: none;
   text-align: left;
+  transition: background 0.14s ease;
+}
+
+@media (hover: hover) {
+  .rsvp-who:hover {
+    background: color-mix(in srgb, var(--fill) 75%, transparent);
+  }
+}
+
+.rsvp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--sep-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  margin-left: auto;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+@media (hover: hover) {
+  .rsvp-pill:hover {
+    background: var(--fill);
+    border-color: var(--input-border);
+  }
 }
 
 .rsvp-answer {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.rsvp-prompt {
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  color: var(--accent-ink);
 }
 
 .undo-card {
@@ -1736,22 +1950,66 @@ a.card:active {
   padding: 10px 12px 10px 16px;
 }
 
-/* The trip forecast on Home: what stands out, then a tile per day. */
+/* The trip forecast on Home: what stands out, then a deep-linked tile per day. */
+.forecast-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.forecast-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+  margin: -6px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.14s ease;
+}
+
+@media (hover: hover) {
+  .forecast-head:hover {
+    background: var(--hover);
+  }
+}
+
 .forecast-days {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.2em), 1fr));
+  display: flex;
   gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
 }
 
 .forecast-day {
+  flex: 1 0 4.35rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 8px 2px;
+  padding: 8px 4px;
   border-radius: 12px;
+  border: 1px solid transparent;
   background: var(--surface-2);
+  color: inherit;
   text-align: center;
+  text-decoration: none;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+@media (hover: hover) {
+  .forecast-day:hover {
+    background: var(--fill);
+    border-color: var(--sep-strong);
+  }
+}
+
+.forecast-day:active {
+  background: var(--fill);
 }
 
 .forecast-name {
@@ -1775,6 +2033,11 @@ a.card:active {
   white-space: nowrap;
 }
 
+.forecast-flag.is-cool {
+  background: var(--cool-bg);
+  color: var(--cool);
+}
+
 .getting-there {
   display: flex;
   flex-direction: row;
@@ -1787,12 +2050,38 @@ a.getting-there {
   flex-direction: row;
 }
 
-/* Right now at camp (Home and the weather screen during the trip). */
+/* Right now at camp (Home unified weather card, and Weather screen during the trip). */
 .now-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 14px;
+}
+
+.now-unified {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.now-main-link {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.14s ease;
+}
+
+@media (hover: hover) {
+  .now-main-link:hover {
+    background: var(--hover);
+  }
+}
+
+.now-main-link:active {
+  background: var(--fill);
 }
 
 .now-head {
@@ -1806,14 +2095,25 @@ a.getting-there {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 6px 14px;
   min-width: 0;
 }
 
+.now-temp-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.now-icon {
+  flex-shrink: 0;
+}
+
 .now-temp {
-  font-size: 2.6rem;
+  font-size: 2.5rem;
   font-weight: 800;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .now-text {
@@ -1855,6 +2155,20 @@ a.getting-there {
   font-weight: 400;
 }
 
+.now-sub-list {
+  border-top: 1px solid var(--sep);
+}
+
+.now-sub-row {
+  min-height: 50px;
+}
+
+.now-credit {
+  display: block;
+  padding: 6px 16px 10px;
+  border-top: 1px solid var(--sep);
+}
+
 .now-tonight {
   display: flex;
   gap: 10px;
@@ -1871,6 +2185,11 @@ a.getting-there {
 
 .wx-warn {
   color: var(--warning);
+  font-weight: 600;
+}
+
+.wx-cool {
+  color: var(--cool);
   font-weight: 600;
 }
 
@@ -1904,19 +2223,22 @@ a.past-card {
 
 .home-grid,
 .home-main,
-.home-side {
+.home-side,
+.wx-layout {
   display: flex;
   flex-direction: column;
   gap: 24px;
   min-width: 0;
 }
 
-.home-main {
+.home-main,
+.wx-layout {
   gap: 16px;
 }
 
 @media (min-width: 1024px) {
-  .page-after-cover {
+  .page-after-cover,
+  .page-weather {
     max-width: 1080px;
   }
 
@@ -1924,6 +2246,25 @@ a.past-card {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: start;
+  }
+
+  .page-weather .wx-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto auto auto 1fr;
+    gap: 16px 24px;
+    align-items: start;
+  }
+
+  .page-weather .wx-list {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+
+  .page-weather .wx-now,
+  .page-weather .wx-takeaways,
+  .page-weather .wx-other {
+    grid-column: 2;
   }
 }
 
@@ -1994,25 +2335,32 @@ a.past-card {
 }
 
 /*
- * Day by day: name, sky, low, a bar from low to high, high, gusts, rain. The columns are in em
- * so they grow with the text; when one line no longer fits, each day wraps (see below).
+ * Day by day: name, sky, low, a bar from low to high, high, gusts, rain, and expand chevron.
+ * The columns are in em so they grow with the text; when one line no longer fits, each day wraps.
  */
 .wx-list {
   container-type: inline-size;
-  padding: 4px 14px 2px;
+  padding: 6px 14px 4px;
   font-size: var(--t-callout);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .wx-list ul {
   margin: 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
+}
+
+.wx-day {
+  min-width: 0;
 }
 
 .wx-grid {
   display: grid;
-  grid-template-columns: 4em 1.4em 2.4em minmax(1.5em, 1fr) 2.4em 2.9em 2.9em;
-  gap: 0.33em;
+  grid-template-columns: 4.3em 1.25em 2.2em minmax(2.2em, 1fr) 2.2em 2.25em 2.55em 1.1em;
+  gap: 0.28em;
   align-items: center;
   font-variant-numeric: tabular-nums;
 }
@@ -2038,13 +2386,26 @@ a.past-card {
 }
 
 .wx-row {
-  width: 100%;
+  width: calc(100% + 16px);
   min-height: 52px;
-  padding: 6px 0;
+  margin: 0 -8px;
+  padding: 6px 8px;
   border: 0;
+  border-radius: 12px;
   background: none;
   color: inherit;
   text-align: left;
+  transition: background 0.14s ease;
+}
+
+@media (hover: hover) {
+  .wx-row:hover {
+    background: var(--hover);
+  }
+}
+
+.wx-row:active {
+  background: var(--fill);
 }
 
 .wx-name {
@@ -2095,10 +2456,40 @@ a.past-card {
   color: var(--text-2);
 }
 
+.wx-rain.is-zero {
+  opacity: 0.45;
+  font-weight: 500;
+}
+
 .wx-flag,
+.wx-flag-wind,
 .wx-rain.wx-flag {
   background: var(--warning-bg);
   color: var(--warning);
+}
+
+.wx-flag-cool,
+.wx-rain.wx-flag-cool {
+  background: var(--cool-bg);
+  color: var(--cool);
+}
+
+.wx-chevron {
+  display: inline-flex;
+  justify-self: end;
+  color: var(--text-2);
+  opacity: 0.72;
+}
+
+.wx-chevron svg {
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+
+.wx-day.is-open .wx-chevron {
+  color: var(--accent-ink);
+  opacity: 1;
 }
 
 .wx-bar {
@@ -2113,7 +2504,7 @@ a.past-card {
   top: 0;
   bottom: 0;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--bar-cold), var(--accent));
+  background: linear-gradient(90deg, var(--bar-cold), var(--bar-warm));
 }
 
 .wx-day.is-quiet .wx-row {
@@ -2125,7 +2516,11 @@ a.past-card {
 }
 
 .wx-day.is-quiet:not(.is-average) .wx-icon {
-  opacity: 0.5;
+  opacity: 0.55;
+}
+
+.wx-day.is-past .wx-row {
+  opacity: 0.78;
 }
 
 .wx-day.is-quiet .wx-bar-fill {
@@ -2152,12 +2547,18 @@ a.past-card {
   font-weight: 600;
 }
 
-/* An open day. */
+/* An open day: crisp inset drawer with scrollable hourly strip and stat tiles. */
 .wx-open {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 0 0 14px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 2px 0 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--sep);
+  background: var(--surface-2);
 }
 
 .wx-sky {
@@ -2167,24 +2568,41 @@ a.past-card {
 }
 
 .wx-hours {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   margin: 0;
-  padding: 8px 2px;
+  padding: 8px 4px;
   border-radius: 12px;
-  background: var(--surface-2);
+  border: 1px solid var(--sep);
+  background: var(--surface);
   list-style: none;
   text-align: center;
 }
 
 .wx-hours li {
+  position: relative;
+  flex: 1 0 2.9rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
+  padding: 5px 2px;
+  border-radius: 9px;
   min-width: 0;
+}
+
+.wx-hours li.is-now {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.wx-hours li.is-now .caption:first-child {
+  color: var(--accent-ink);
+  font-weight: 700;
 }
 
 .wx-hours strong {
@@ -2199,11 +2617,12 @@ a.past-card {
 .wx-years {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5em), 1fr));
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   padding: 8px 10px;
   border-radius: 12px;
-  background: var(--surface-2);
+  border: 1px solid var(--sep);
+  background: var(--surface);
 }
 
 .wx-years dt,
@@ -2241,15 +2660,44 @@ a.past-card {
   margin-top: 1px;
 }
 
-.wx-line {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: var(--t-callout);
+.wx-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+  gap: 6px;
 }
 
-/* Large text: each day takes two lines, and the hours three columns. */
-@container (max-width: 19.5em) {
+.wx-meta-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--sep);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.wx-meta-wide {
+  grid-column: 1 / -1;
+}
+
+.wx-meta-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.wx-meta-val {
+  font-size: var(--t-footnote);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+/* Large text: each day takes two lines cleanly with chevron on line 1. */
+@container (max-width: 20.5em) {
   .wx-labels {
     display: none;
   }
@@ -2262,11 +2710,30 @@ a.past-card {
   }
 
   .wx-name {
-    flex-basis: 100%;
+    flex: 1 1 calc(100% - 2em);
     flex-direction: row;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 0.5em;
+    order: 1;
+  }
+
+  .wx-chevron {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .wx-icon,
+  .wx-low,
+  .wx-bar,
+  .wx-high,
+  .wx-gust,
+  .wx-rain {
+    order: 3;
+  }
+
+  .wx-icon {
+    flex-basis: auto;
   }
 
   .wx-bar {
@@ -2288,13 +2755,9 @@ a.past-card {
     text-transform: capitalize;
   }
 
-  .wx-rain.is-dry::before {
+  .wx-rain.is-dry::before,
+  .wx-rain.is-zero::before {
     content: none;
-  }
-
-  .wx-hours {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -3801,7 +4264,7 @@ a.panel-row:active {
 /* ---- Chat on Home ---- */
 .home-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: 8px;
 }
 
@@ -3809,7 +4272,7 @@ a.card.home-tile {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px;
+  padding: 10px 12px;
   color: var(--text);
   text-decoration: none;
 }
@@ -3850,6 +4313,13 @@ a.card.home-tile {
   background: var(--accent-soft);
   color: var(--accent-ink);
   text-decoration: none;
+  transition: filter 0.14s ease;
+}
+
+@media (hover: hover) {
+  .home-live-chip:hover {
+    filter: brightness(0.95);
+  }
 }
 
 .home-live-text {

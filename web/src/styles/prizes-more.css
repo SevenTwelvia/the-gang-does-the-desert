@@ -29,9 +29,20 @@ a.pzx-strip-card {
   gap: 2px;
   padding: 10px;
   border-radius: 16px;
+  border: 1px solid var(--card-border);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+@media (hover: hover) {
+  a.pzx-strip-card:hover {
+    background: var(--hover);
+    border-color: var(--sep-strong);
+  }
 }
 
 .pzx-strip-top {

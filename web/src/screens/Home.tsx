@@ -18,6 +18,7 @@ import {
   BellRing,
   CalendarPlus,
   Car,
+  ChevronDown,
   ChevronRight,
   CloudUpload,
   Pencil,
@@ -61,12 +62,14 @@ import {
   tripYear,
   weatherLine,
 } from './trip/parts';
-import { NowLink, TonightAndTomorrow, TripForecastCard } from './weather/parts';
+import { NowLink, TripForecastCard } from './weather/parts';
 
 const INSTALL_DISMISSED = 'dg-install-dismissed';
 // "Turn on notifications?" closed with its X: it stays gone on this device (Settings still has
 // the switch).
 const PUSH_DISMISSED = 'dg-push-dismissed';
+/** Members shown on Home before the inline "Show all" toggle. */
+const GANG_PREVIEW = 6;
 
 function readDismissed(key: string): boolean {
   try {
@@ -133,7 +136,14 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
         <p className="callout">
           {nights > 0 ? `${plural(nights, 'night')} to go` : 'Last day. Drive safe.'}
         </p>
-        <DayStrip trip={trip} now={now} />
+        <div className="cover-actions">
+          <DayStrip trip={trip} now={now} />
+          {trip.canEdit ? (
+            <Link to={`/trips/${trip.id}/setup`} className="cover-chip">
+              <Pencil size={15} aria-hidden="true" /> Edit trip
+            </Link>
+          ) : null}
+        </div>
       </>
     );
   }
@@ -175,7 +185,7 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
       </p>
       {trip.canEdit ? (
         <Link to={`/trips/${trip.id}/setup`} className="cover-chip">
-          <Pencil size={16} aria-hidden="true" /> Edit trip
+          <Pencil size={15} aria-hidden="true" /> Edit trip
         </Link>
       ) : null}
     </>
@@ -259,7 +269,7 @@ function GettingThere({ trip }: { trip: Trip }) {
   );
 }
 
-/** During the trip: right now at camp, tonight and tomorrow, then the quick actions (`tiles`). */
+/** During the trip: right now at camp (with tonight & tomorrow), then the quick actions (`tiles`). */
 function RightNow({ trip, now, tiles }: { trip: Trip; now: number; tiles: ReactNode }) {
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
   const r = weather.data;
@@ -278,7 +288,6 @@ function RightNow({ trip, now, tiles }: { trip: Trip; now: number; tiles: ReactN
   return (
     <>
       <NowLink report={r} trip={trip} now={now} />
-      <TonightAndTomorrow report={r} trip={trip} now={now} />
       {tiles}
     </>
   );
@@ -454,6 +463,16 @@ function EarlierPrizes({ home, trip }: { home: HomeData; trip: Trip }) {
   );
 }
 
+function AboutTrip({ trip }: { trip: Trip }) {
+  if (!trip.description) return null;
+  return (
+    <div className="card about-card" aria-label="About this trip">
+      <span className="card-eyebrow">About</span>
+      <p className="callout pre-line">{trip.description}</p>
+    </div>
+  );
+}
+
 function TripContent({ home, now }: { home: HomeData; now: number }) {
   const trip = home.current;
   // Phones get an Upload tile; computers upload from the Media page.
@@ -467,7 +486,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
     return (
       <>
         <CeremonyLive prizes={home.prizes} />
-        <RsvpCard trip={trip} />
+        <AboutTrip trip={trip} />
         <RightNow
           trip={trip}
           now={now}
@@ -480,6 +499,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
             ) : null
           }
         />
+        <RsvpCard trip={trip} compact />
         <GettingThere trip={trip} />
         <LiveLocations />
       </>
@@ -489,6 +509,7 @@ function TripContent({ home, now }: { home: HomeData; now: number }) {
   return (
     <>
       <EarlierPrizes home={home} trip={trip} />
+      <AboutTrip trip={trip} />
       <RsvpCard trip={trip} />
       <TripForecast trip={trip} />
       <GettingThere trip={trip} />
@@ -509,6 +530,7 @@ export function Home() {
   const push = usePushControls();
   const [installDismissed, setInstallDismissed] = useState(() => readDismissed(INSTALL_DISMISSED));
   const [pushDismissed, setPushDismissed] = useState(() => readDismissed(PUSH_DISMISSED));
+  const [showAllGang, setShowAllGang] = useState(false);
   const markRead = useMutation({
     mutationFn: ({ ids, kind }: { ids: string[]; kind: 'account' | 'money' }) =>
       api.post<{ notifications: AppNotification[] }>(`/api/notifications/read?kind=${kind}`, {
@@ -534,6 +556,7 @@ export function Home() {
   // thing, unless Money is muted.
   const moneyAlerts = me.notify.money ? moneyAlertCards(moneyList.data ?? []) : [];
   const gang = (people.data ?? []).filter((p) => p.status === 'active');
+  const shownGang = showAllGang ? gang : gang.slice(0, GANG_PREVIEW);
   const showInstall = isPhoneOrTablet() && !isStandalone() && !installDismissed;
   const showPush = !showInstall && !pushDismissed && push.state === 'off';
   const data = home.data;
@@ -570,7 +593,7 @@ export function Home() {
 
         {showInstall ? (
           <div className="card install-card">
-            <SquarePlus size={22} aria-hidden="true" className="accent" />
+            <SquarePlus size={20} aria-hidden="true" className="accent" />
             <Link to="/settings/install" className="row-main install-link">
               <span className="row-title">
                 <strong>Add to Home Screen</strong>
@@ -596,42 +619,35 @@ export function Home() {
         ) : null}
 
         {showPush ? (
-          <div className="card stack-sm">
-            <div className="card-head push-card-head">
-              <div className="cluster">
-                <BellRing size={20} aria-hidden="true" className="accent" />
-                <strong>Turn on notifications?</strong>
+          <div className="card push-card">
+            <div className="push-card-row">
+              <BellRing size={20} aria-hidden="true" className="accent" />
+              <div className="row-main">
+                <strong className="row-title">Turn on notifications?</strong>
+                <span className="row-sub">Trip changes, weather warnings &amp; money</span>
               </div>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Hide this reminder"
-                onClick={() => {
-                  saveDismissed(PUSH_DISMISSED);
-                  setPushDismissed(true);
-                }}
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
+              <div className="push-card-actions">
+                <Button small variant="secondary" busy={push.busy} onClick={push.turnOn}>
+                  Turn on
+                </Button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Hide this reminder"
+                  onClick={() => {
+                    saveDismissed(PUSH_DISMISSED);
+                    setPushDismissed(true);
+                  }}
+                >
+                  <X size={20} aria-hidden="true" />
+                </button>
+              </div>
             </div>
-            <p className="callout muted">
-              So you hear about trip changes, weather warnings and money, and chat later. You can
-              also turn them on in Settings.
-            </p>
-            <Button small variant="secondary" busy={push.busy} onClick={push.turnOn}>
-              Turn on
-            </Button>
             {push.error ? (
               <p className="field-error" role="alert">
                 {push.error}
               </p>
             ) : null}
-          </div>
-        ) : null}
-
-        {(data?.mode === 'before' || data?.mode === 'during') && trip?.description ? (
-          <div className="card" aria-label="About this trip">
-            <p className="callout pre-line">{trip.description}</p>
           </div>
         ) : null}
 
@@ -661,35 +677,57 @@ export function Home() {
 
             <Section
               title="The gang"
-              aside={gang.length ? <span className="footnote">{gang.length} so far</span> : null}
+              aside={
+                <span className="gang-aside">
+                  {gang.length ? <span className="footnote">{gang.length} so far</span> : null}
+                  {me.isAdmin ? (
+                    <Link
+                      to="/admin/members"
+                      className="section-action"
+                      aria-label="Invite someone"
+                    >
+                      <UserPlus size={15} aria-hidden="true" /> Invite
+                    </Link>
+                  ) : null}
+                </span>
+              }
               foot="Tap someone to see their profile or give them a new nickname."
             >
               {people.isPending ? (
                 <Spinner label="Loading the gang" />
               ) : (
                 <div className="list">
-                  {gang.map((p) => (
+                  {shownGang.map((p) => (
                     <RowLink
                       key={p.id}
                       to={`/people/${p.id}`}
-                      leading={<Avatar person={p} size={40} />}
+                      leading={<Avatar person={p} size={36} />}
                       title={p.id === me.id ? `${p.nickname} (you)` : p.nickname}
                       sub={roleLine(p)}
                     />
                   ))}
+                  {gang.length > GANG_PREVIEW ? (
+                    <button
+                      type="button"
+                      className="row gang-more"
+                      aria-expanded={showAllGang}
+                      onClick={() => setShowAllGang((s) => !s)}
+                    >
+                      <span className="row-main">
+                        <span className="row-title">
+                          {showAllGang ? 'Show fewer' : `Show all ${gang.length}`}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        size={18}
+                        aria-hidden="true"
+                        className={cx('row-chevron', showAllGang && 'is-rotated')}
+                      />
+                    </button>
+                  ) : null}
                 </div>
               )}
             </Section>
-
-            {me.isAdmin ? (
-              <ButtonLink
-                to="/admin/members"
-                variant="secondary"
-                icon={<UserPlus size={20} aria-hidden="true" />}
-              >
-                Invite someone
-              </ButtonLink>
-            ) : null}
           </div>
         </div>
 

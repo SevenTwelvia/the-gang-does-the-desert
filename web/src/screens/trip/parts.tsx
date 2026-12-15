@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,12 +12,12 @@ import {
   type WeatherAlert,
   type WeatherDay,
 } from '@dg/shared/client';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { api, errorMessage } from '../../api/client';
 import { keys, tripsChanged } from '../../api/queries';
 import { Avatar, CoverArt } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
-import { Banner, Button, FormError, Row, Segmented } from '../../components/ui';
+import { Banner, Button, FormError, Row, Segmented, cx } from '../../components/ui';
 import { campTime, formatDate, plural } from '../../lib/format';
 import { useOfflineSince } from '../../lib/saved';
 import { useMe, useNow } from '../../session';
@@ -30,12 +30,9 @@ export const WEATHER_CREDIT =
 /** Once a trip is over there are no warnings to credit. */
 export const PAST_WEATHER_CREDIT = 'Weather: Open-Meteo (CC BY 4.0)';
 
-/** Each cover photo's width over height, once loaded, so a revisit doesn't jump. */
-const coverRatios = new Map<string, number>();
-
 /**
- * The photo (or the app's sunset art) at the top of Home and a past trip. The cover takes the
- * photo's own shape (up to a height limit), so the photo isn't cropped on wide screens.
+ * The photo (or the app's sunset art) at the top of Home and a past trip. Uses clean crop-fill
+ * framing so the hero stays compact and key cards remain visible above the fold.
  */
 export function TripCover({
   trip,
@@ -48,32 +45,11 @@ export function TripCover({
 }) {
   const me = useMe();
   const url = trip?.cover?.url ?? null;
-  const [loaded, setLoaded] = useState<{ url: string; ratio: number } | null>(null);
-  const ratio = url ? (coverRatios.get(url) ?? (loaded?.url === url ? loaded.ratio : null)) : null;
-  const style = ratio ? ({ '--cover-ratio': ratio } as CSSProperties) : undefined;
   return (
-    <div className="cover-frame" style={style}>
-      <header className={ratio ? 'cover has-ratio' : 'cover'}>
-        {url ? (
-          <>
-            {/* The whole photo shows; a blurred copy fills any space the photo's shape leaves. */}
-            <img className="cover-photo-fill" src={url} alt="" aria-hidden="true" />
-            <img
-              className="cover-photo"
-              src={url}
-              alt=""
-              onLoad={(e) => {
-                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-                if (!w || !h) return;
-                coverRatios.set(url, w / h);
-                setLoaded({ url, ratio: w / h });
-              }}
-            />
-          </>
-        ) : (
-          <CoverArt />
-        )}
-        <div className="cover-bar">
+    <div className="cover-frame">
+      <header className="cover">
+        {url ? <img className="cover-photo" src={url} alt="" /> : <CoverArt />}
+        <div className={cx('cover-bar', !back && 'is-home-bar')}>
           {back ? (
             <Link className="cover-back" to={back.to} aria-label={`Back to ${back.label}`}>
               <ChevronLeft size={24} aria-hidden="true" />
@@ -145,25 +121,46 @@ export function useRsvp(trip: Trip) {
 }
 
 /** Who's going: faces and counts, with your own answer beside them. */
-export function RsvpCard({ trip }: { trip: Trip }) {
+export function RsvpCard({ trip, compact = false }: { trip: Trip; compact?: boolean }) {
   const rsvp = useRsvp(trip);
   const [listOpen, setListOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const going = trip.rsvp.going.length;
   const past = trip.status === 'past';
+  const unanswered = trip.canRsvp && trip.rsvp.mine === null;
+  const slim = compact && trip.canRsvp && trip.rsvp.mine !== null && !editing;
   return (
-    <div className="card rsvp-card" aria-label="Your RSVP" role="group">
-      <button type="button" className="rsvp-who" onClick={() => setListOpen(true)}>
-        <Faces people={trip.rsvp.going} />
-        <span className="row-main">
-          <strong>
-            {going} {past ? 'went' : 'going'}
-          </strong>
-          {rsvpLine(trip) ? <span className="row-sub">{rsvpLine(trip)}</span> : null}
-        </span>
-        <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
-      </button>
-      {trip.canRsvp ? (
+    <div
+      className={cx('card rsvp-card', unanswered && 'is-unanswered', slim && 'is-compact')}
+      aria-label="Your RSVP"
+      role="group"
+    >
+      <div className="rsvp-top">
+        <button type="button" className="rsvp-who" onClick={() => setListOpen(true)}>
+          <Faces people={trip.rsvp.going} />
+          <span className="row-main">
+            <strong>
+              {going} {past ? 'went' : 'going'}
+            </strong>
+            {rsvpLine(trip) ? <span className="row-sub">{rsvpLine(trip)}</span> : null}
+          </span>
+          {!slim ? <ChevronRight size={18} aria-hidden="true" className="row-chevron" /> : null}
+        </button>
+        {slim ? (
+          <button
+            type="button"
+            className="rsvp-pill"
+            onClick={() => setEditing(true)}
+            aria-label={`Your RSVP: ${trip.rsvp.mine === 'going' ? 'Going' : 'Not going'}. Change answer`}
+          >
+            {trip.rsvp.mine === 'going' ? 'Going' : 'Not going'}
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      {trip.canRsvp && !slim ? (
         <div className="rsvp-answer">
+          {unanswered ? <p className="rsvp-prompt">Are you going? Tap to answer.</p> : null}
           <Segmented
             label="Are you going?"
             value={trip.rsvp.mine ?? 'none'}
@@ -171,11 +168,12 @@ export function RsvpCard({ trip }: { trip: Trip }) {
               { value: 'going', label: 'Going' },
               { value: 'not_going', label: 'Not going' },
             ]}
-            onChange={(v) => v !== 'none' && rsvp.mutate({ status: v })}
+            onChange={(v) => {
+              if (v === 'none') return;
+              rsvp.mutate({ status: v });
+              if (compact) setEditing(false);
+            }}
           />
-          {trip.rsvp.mine === null ? (
-            <p className="footnote muted">Are you going? Tap to answer.</p>
-          ) : null}
           <FormError message={rsvp.error ? errorMessage(rsvp.error) : null} />
         </div>
       ) : null}
@@ -272,12 +270,23 @@ function alertWhen(a: WeatherAlert, tz: string, now: number): string {
   return `until ${day(a.ends) === day(now) ? '' : `${weekday} `}${campTime(a.ends, tz)}`;
 }
 
+/** Severe or Extreme NWS warnings use danger (red); advisories and watches stay amber. */
+function alertTone(a: WeatherAlert): 'danger' | 'warning' {
+  return a.severity === 'Extreme' || a.severity === 'Severe' ? 'danger' : 'warning';
+}
+
 /** The warning's first two sentences, which say what to expect. */
 function alertGist(a: WeatherAlert): string {
   const text = (a.description || a.headline).replace(/\s+/g, ' ').trim();
   const sentences = text.match(/[^.!?]+[.!?]+/g) ?? [text];
   const gist = sentences.slice(0, 2).join(' ').trim();
   return gist.length > 240 ? `${gist.slice(0, 237)}…` : gist;
+}
+
+/** Whether there is more warning text or safety guidance beyond the short gist. */
+function alertHasMore(a: WeatherAlert, gist: string): boolean {
+  const full = (a.description || a.headline).replace(/\s+/g, ' ').trim();
+  return full.length > gist.length + 2 || Boolean(a.instruction?.trim());
 }
 
 /**
@@ -288,6 +297,7 @@ export function AlertBanners({ home }: { home: HomeData }) {
   const client = useQueryClient();
   const now = useNow();
   const [justHidden, setJustHidden] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const tz = home.current?.timeZone ?? 'America/Los_Angeles';
   const hide = useMutation({
     mutationFn: ({ id, undo }: { id: string; undo?: boolean }) =>
@@ -301,31 +311,55 @@ export function AlertBanners({ home }: { home: HomeData }) {
   if (!home.alerts.length && !undoable.length) return null;
   return (
     <div className="stack-sm">
-      {home.alerts.map((a) => (
-        <Banner
-          key={a.id}
-          tone="warning"
-          title={`NWS ${a.event} ${alertWhen(a, tz, now)}`.trim()}
-          action={
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Hide this warning for me. It comes back if the alert is upgraded."
-              onClick={() => hide.mutate({ id: a.id })}
-              disabled={hide.isPending}
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-          }
-        >
-          <p>{alertGist(a)}</p>
-          {a.pushedAt ? (
-            <p className="footnote">
-              Pushed to attendees {formatDate(a.pushedAt, now)}, {campTime(a.pushedAt, tz)}
-            </p>
-          ) : null}
-        </Banner>
-      ))}
+      {home.alerts.map((a) => {
+        const gist = alertGist(a);
+        const hasMore = alertHasMore(a, gist);
+        const open = Boolean(expanded[a.id]);
+        const fullText = (a.description || a.headline).trim();
+        return (
+          <Banner
+            key={a.id}
+            tone={alertTone(a)}
+            title={`NWS ${a.event} ${alertWhen(a, tz, now)}`.trim()}
+            action={
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Hide this warning for me. It comes back if the alert is upgraded."
+                onClick={() => hide.mutate({ id: a.id })}
+                disabled={hide.isPending}
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+            }
+          >
+            <p className={open ? 'pre-line' : undefined}>{open ? fullText : gist}</p>
+            {open && a.instruction?.trim() ? (
+              <p className="alert-instruction pre-line">
+                <strong>What to do:</strong> {a.instruction.trim()}
+              </p>
+            ) : null}
+            <div className="alert-foot">
+              {a.pushedAt ? (
+                <span className="footnote">
+                  Pushed to attendees {formatDate(a.pushedAt, now)}, {campTime(a.pushedAt, tz)}
+                </span>
+              ) : null}
+              {hasMore ? (
+                <button
+                  type="button"
+                  className="alert-more"
+                  aria-expanded={open}
+                  onClick={() => setExpanded((e) => ({ ...e, [a.id]: !e[a.id] }))}
+                >
+                  {open ? 'Show less' : 'Full warning'}
+                  <ChevronDown size={14} aria-hidden="true" className={cx(open && 'is-rotated')} />
+                </button>
+              ) : null}
+            </div>
+          </Banner>
+        );
+      })}
       {undoable.map((a) => (
         <div key={a.id} className="card undo-card" role="status">
           <span className="row-main">

@@ -1,4 +1,4 @@
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { inAlertWindow, type Trip } from '@dg/shared/client';
 import { ShieldCheck } from 'lucide-react';
 import { errorMessage } from '../api/client';
@@ -10,6 +10,8 @@ import { AlertBanners, OfflineNote, PAST_WEATHER_CREDIT, WEATHER_CREDIT } from '
 import { WeatherView } from './weather/parts';
 
 function WeatherBody({ trip }: { trip: Trip }) {
+  const [params] = useSearchParams();
+  const initialDay = params.get('day');
   const now = useNow();
   const home = useHome();
   const weather = useWeather(trip.offRamp ? trip.id : undefined);
@@ -44,7 +46,7 @@ function WeatherBody({ trip }: { trip: Trip }) {
       ) : (
         <>
           {homeData ? <AlertBanners home={homeData} /> : null}
-          <WeatherView trip={trip} report={r} now={now} />
+          <WeatherView trip={trip} report={r} now={now} initialDay={initialDay} />
           {phase !== 'after' && !warned ? (
             <p className="wx-safe">
               <ShieldCheck size={18} aria-hidden="true" />
@@ -66,7 +68,7 @@ export function Weather() {
   const { id = '' } = useParams();
   const trip = useTrip(id);
   return (
-    <div className="page">
+    <div className="page page-weather">
       {trip.data ? (
         <WeatherBody trip={trip.data} />
       ) : trip.isPending ? (

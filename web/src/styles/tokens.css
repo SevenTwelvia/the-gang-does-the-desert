@@ -19,12 +19,15 @@
   --on-accent: #ffffff;
   --warning-bg: #fdf0d5;
   --warning: #8a4b08;
-  /* Weather: sky icons, and the bar from a day's low to its high. */
+  --cool-bg: #e4eefb;
+  --cool: #1e4f8a;
+  /* Weather: sky icons, and the bar from a day's low to its high (always cool to warm). */
   --sky-sun: #b45309;
   --sky-cloud: #475569;
   --sky-rain: #2f6db5;
   --sky-night: #4b5ba8;
-  --bar-cold: #7fa6d6;
+  --bar-cold: #6d9cd4;
+  --bar-warm: #d97736;
   --bar-quiet: #d6cec4;
   --bar-average: #c9c0b5;
   --danger-bg: #fde8e8;
@@ -38,6 +41,8 @@
   --seg-shadow: 0 1px 2px rgba(28, 25, 23, 0.16);
   /* The selected option of a segmented control. */
   --seg-thumb: #ffffff;
+  --card-border: rgba(28, 25, 23, 0.05);
+  --hover: #f5f1ec;
   --card-shadow: 0 1px 2px rgba(28, 25, 23, 0.06);
   --sheet-shadow: 0 -8px 32px rgba(28, 25, 23, 0.18);
   --scrim: rgba(28, 25, 23, 0.42);
@@ -81,11 +86,14 @@
     --accent-soft: var(--trip-soft-dark, #402619);
     --warning-bg: #3a2a10;
     --warning: #f7c77a;
+    --cool-bg: #172840;
+    --cool: #93c5fd;
     --sky-sun: #f5a524;
     --sky-cloud: #a3afbf;
     --sky-rain: #7fb0ec;
     --sky-night: #a9b4f5;
-    --bar-cold: #5b84b8;
+    --bar-cold: #5b8ec9;
+    --bar-warm: #eb934c;
     --bar-quiet: #57504a;
     --bar-average: #6b625b;
     --danger-bg: #3a1714;
@@ -97,6 +105,8 @@
     --switch-off: #6b625b;
     --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
     --seg-thumb: #645b54;
+    --card-border: #2e2926;
+    --hover: #25211f;
     --card-shadow: none;
     --sheet-shadow: 0 -8px 32px rgba(0, 0, 0, 0.6);
     --scrim: rgba(0, 0, 0, 0.6);
@@ -117,11 +127,14 @@
   --accent-soft: var(--trip-soft-dark, #402619);
   --warning-bg: #3a2a10;
   --warning: #f7c77a;
+  --cool-bg: #172840;
+  --cool: #93c5fd;
   --sky-sun: #f5a524;
   --sky-cloud: #a3afbf;
   --sky-rain: #7fb0ec;
   --sky-night: #a9b4f5;
-  --bar-cold: #5b84b8;
+  --bar-cold: #5b8ec9;
+  --bar-warm: #eb934c;
   --bar-quiet: #57504a;
   --bar-average: #6b625b;
   --danger-bg: #3a1714;
@@ -133,6 +146,8 @@
   --switch-off: #6b625b;
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   --seg-thumb: #645b54;
+  --card-border: #2e2926;
+  --hover: #25211f;
   --card-shadow: none;
   --sheet-shadow: 0 -8px 32px rgba(0, 0, 0, 0.6);
   --scrim: rgba(0, 0, 0, 0.6);
