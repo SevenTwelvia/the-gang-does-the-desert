@@ -17,17 +17,24 @@ vi.mock('../../session', () => ({
   useToast: () => toast,
 }));
 
+const timelineSpy = vi.fn();
+let timelinesByTrip: Record<string, MediaTimeline> = {};
+
 vi.mock('../../api/media', async (orig) => {
   const actual = await orig<typeof mediaApiMod>();
   return {
     ...actual,
-    useMediaTimeline: () => ({
-      data: timelineData,
-      isPending: false,
-      isError: false,
-      error: null,
-      fetchStatus: 'idle',
-    }),
+    useMediaTimeline: (tripId?: string, opts?: { enabled?: boolean; keepPrevious?: boolean }) => {
+      timelineSpy(tripId, opts);
+      return {
+        data: (tripId ? timelinesByTrip[tripId] : undefined) ?? timelineData,
+        isPending: false,
+        isPlaceholderData: false,
+        isError: false,
+        error: null,
+        fetchStatus: 'idle',
+      };
+    },
   };
 });
 
@@ -103,10 +110,18 @@ function renderUpload() {
 
 beforeEach(() => {
   toast.mockReset();
+  timelineSpy.mockReset();
+  timelinesByTrip = {};
   timelineData = makeTimeline();
   queueState = makeQueue();
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
 });
 
 afterEach(() => {
@@ -268,5 +283,50 @@ describe('MediaUpload staging and queue UI', () => {
     expect(screen.getByRole('heading', { name: '1 ready to upload' })).toBeTruthy();
     expect(screen.getByText('dropped-sunset.jpg')).toBeTruthy();
     expect(queueState.add).not.toHaveBeenCalled();
+  });
+
+  it('keeps staged files when changing trips and requests keepPrevious on useMediaTimeline', () => {
+    const trip1 = makeTimeline();
+    const trip2 = {
+      ...makeTimeline(),
+      trip: {
+        id: 't2',
+        name: 'Mirage',
+        startDate: '2027-01-20',
+        endDate: '2027-01-23',
+        timezone: 'America/Los_Angeles',
+      },
+    } as unknown as MediaTimeline;
+    const bothTrips = [
+      { id: 't1', name: 'Golden Hour', startDate: '2028-01-27', endDate: '2028-01-30', count: 0 },
+      { id: 't2', name: 'Mirage', startDate: '2027-01-20', endDate: '2027-01-23', count: 0 },
+    ];
+    trip1.trips = bothTrips;
+    trip2.trips = bothTrips;
+    timelineData = trip1;
+    timelinesByTrip = { t1: trip1, t2: trip2 };
+    timelineSpy.mockClear();
+
+    renderUpload();
+    expect(timelineSpy).toHaveBeenCalledWith('t1', { keepPrevious: true });
+
+    const f1 = new File(['a'], 'keep-across-trip.jpg', { type: 'image/jpeg', lastModified: 5000 });
+    fireEvent.change(screen.getByLabelText('Choose photos and videos'), {
+      target: { files: [f1] },
+    });
+    expect(screen.getByRole('heading', { name: '1 ready to upload' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change trip' }));
+    fireEvent.click(screen.getByRole('button', { name: /Mirage/ }));
+
+    expect(screen.getByText(/2027 · Mirage/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '1 ready to upload' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload 1 photo' }));
+    expect(queueState.add).toHaveBeenCalledWith(
+      [f1],
+      { id: 't2', name: 'Mirage', startDate: '2027-01-20' },
+      [{ caption: '', tags: [], hashtags: [] }],
+    );
+    timelinesByTrip = {};
   });
 });

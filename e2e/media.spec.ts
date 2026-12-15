@@ -619,13 +619,18 @@ test('Hide: others no longer see it anywhere, the uploader sees “Hidden”; Un
     expect(await apiStatus(m, 'GET', url), url).toBe(404);
   }
   expect(await apiStatus(m, 'GET', `/api/media/zip?trip=${tripId}&ids=${id}`)).toBe(404);
-  // The whole trip's zip leaves it out.
-  const whole = path.join(work, 'whole-without-hidden.zip');
-  fs.writeFileSync(whole, await (await m.request.get(`/api/media/zip?trip=${tripId}`)).body());
-  expect(zipEntries(whole).map((e) => e.name)).not.toContainEqual(
+  expect(await apiStatus(m, 'GET', `/api/media/zip?trip=${tripId}`)).toBe(403);
+  // A zip of the items Marisol can see leaves the hidden one out.
+  const visibleIds = (await timeline(m, tripId)).items.map((t) => t.id);
+  const visibleZip = path.join(work, 'visible-without-hidden.zip');
+  fs.writeFileSync(
+    visibleZip,
+    await (await m.request.get(`/api/media/zip?trip=${tripId}&ids=${visibleIds.join(',')}`)).body(),
+  );
+  expect(zipEntries(visibleZip).map((e) => e.name)).not.toContainEqual(
     expect.stringContaining('IMG_0412.JPG'),
   );
-  expect(zipEntries(whole)).toHaveLength(6);
+  expect(zipEntries(visibleZip)).toHaveLength(6);
   type TripCover = { cover: { source: string; mediaId: string | null } | null };
   const { trip } = await callApi<{ trip: TripCover }>(m, 'GET', `/api/trips/${tripId}`);
   expect(trip.cover).toBeNull();

@@ -389,11 +389,14 @@ export function UploadNotes() {
 function UploadPage({
   timeline,
   offline = false,
+  switching = false,
   onTrip,
 }: {
   timeline: MediaTimeline;
   /** No signal: a stand-in for the current trip (uploads go once signal is back). */
   offline?: boolean;
+  /** Another trip is loading after "Change trip": keep staged files mounted and wait to upload. */
+  switching?: boolean;
   onTrip: (id: string) => void;
 }) {
   const trip = {
@@ -661,6 +664,7 @@ function UploadPage({
               <div className="upload-stage-foot">
                 <Button
                   variant="primary"
+                  disabled={switching}
                   icon={<UploadIcon size={18} aria-hidden="true" />}
                   onClick={startUpload}
                 >
@@ -701,7 +705,7 @@ function UploadPage({
 export function MediaUpload() {
   const [params, setParams] = useSearchParams();
   const tripId = params.get('trip') ?? undefined;
-  const timeline = useMediaTimeline(tripId);
+  const timeline = useMediaTimeline(tripId, { keepPrevious: true });
   const queue = useMediaQueue();
   const client = useQueryClient();
   // No signal: files can still be queued for the current trip, from what Home last knew.
@@ -720,6 +724,7 @@ export function MediaUpload() {
       <UploadPage
         timeline={shown}
         offline={!timeline.data}
+        switching={timeline.isPlaceholderData}
         onTrip={(id) => setParams({ trip: id }, { replace: true })}
       />
     );
