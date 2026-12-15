@@ -1,6 +1,6 @@
 // The group chat (design/mockups/Chat.dc.html, Desktop-Chat.dc.html, Dark-Chat.dc.html): the
-// header, the pin banner, the guest banner, the messages and the message box. On computers a
-// side panel shows threads, pins and members beside it.
+// header, the pin banner, the messages and the message box. On computers a side panel shows
+// threads, pins and members beside it.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -32,7 +32,7 @@ import { useMe, useNow } from '../../session';
 import { Composer } from './Composer';
 import { useChatController } from './controller';
 import { useChatExtras } from './extras';
-import { dropNote, guestBanner, memberCountText, messageSummary } from './layout';
+import { dropNote, memberCountText, messageSummary } from './layout';
 import { MessageList, scrollToMessage } from './MessageList';
 import { isMuted } from './mute';
 import { MuteSheet } from './MuteSheet';
@@ -96,16 +96,6 @@ function PinBanner({
         All {total}
       </Link>
     </div>
-  );
-}
-
-function GuestBanner({ state }: { state: ChatState }) {
-  const banner = guestBanner(state);
-  if (!banner) return null;
-  return (
-    <p className="guest-banner">
-      <strong>{banner.who}</strong> {banner.rest}
-    </p>
   );
 }
 
@@ -394,7 +384,6 @@ export function Chat() {
         <section className="chat-main" aria-label={CHAT_NAME} {...drop.handlers}>
           {header}
           {s ? <PinBanner pins={banner} total={s.pinCount} onGo={openPinned} /> : null}
-          {s ? <GuestBanner state={s} /> : null}
           {win.data ? (
             <MessageList
               shown={shown}

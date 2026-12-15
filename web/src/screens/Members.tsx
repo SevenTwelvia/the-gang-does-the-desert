@@ -21,23 +21,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { keys, useHome, useInvites, useMembers, useSecurity, useTrips } from '../api/queries';
+import { keys, useInvites, useMembers, useSecurity } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
-import {
-  Button,
-  FormError,
-  NavBar,
-  Row,
-  RowButton,
-  Section,
-  Segmented,
-  Spinner,
-} from '../components/ui';
+import { Button, FormError, NavBar, Row, RowButton, Section, Spinner } from '../components/ui';
 import { formatAgo, formatDate, formatDateTime, formatIn, listNames, plural } from '../lib/format';
 import { shownError, useMe, useNow, useRecentAuth, useToast } from '../session';
 import { NotFound } from './NotFound';
-import { memberChatLine } from './guestWindow';
 import { roleLine } from './shared';
 
 async function copyText(text: string): Promise<boolean> {
@@ -71,18 +61,9 @@ function InviteCard() {
   const client = useQueryClient();
   const toast = useToast();
   const now = useNow();
-  const trips = useTrips();
   const [created, setCreated] = useState<CreatedInvite | null>(null);
-  const [kind, setKind] = useState<'member' | 'guest'>('member');
-  const upcoming = (trips.data ?? []).filter((t) => t.status === 'upcoming');
-  const [tripId, setTripId] = useState('');
-  const pickedTrip = upcoming.find((t) => t.id === tripId) ?? upcoming[0] ?? null;
   const create = useMutation({
-    mutationFn: () =>
-      api.post<CreatedInvite>(
-        '/api/admin/invites',
-        kind === 'guest' ? { kind, tripId: pickedTrip?.id } : { kind },
-      ),
+    mutationFn: () => api.post<CreatedInvite>('/api/admin/invites', {}),
     onSuccess: (r) => {
       setCreated(r);
       void client.invalidateQueries({ queryKey: keys.invites });
@@ -94,54 +75,14 @@ function InviteCard() {
     return (
       <div className="card stack">
         <p>Make a single-use link, with a QR code, for one person. It expires in 7 days.</p>
-        <Segmented
-          label="Who is this invite for?"
-          value={kind}
-          options={[
-            { value: 'member', label: 'Member' },
-            { value: 'guest', label: 'Guest' },
-          ]}
-          onChange={setKind}
-        />
-        {kind === 'member' ? (
-          <p className="footnote">Members see every trip and the whole chat.</p>
-        ) : upcoming.length ? (
-          <>
-            <div className="field">
-              <label className="label" htmlFor="invite-trip">
-                Trip
-              </label>
-              <select
-                id="invite-trip"
-                className="input"
-                value={pickedTrip?.id ?? ''}
-                onChange={(e) => setTripId(e.target.value)}
-              >
-                {upcoming.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} · {t.startDate.slice(0, 4)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p className="footnote">
-              Guests see only this trip and hear only about it. If they go, they keep it in the app
-              for good.
-            </p>
-          </>
-        ) : (
-          <p className="footnote">
-            Guest invites are for one upcoming trip. Create the next trip first.
-          </p>
-        )}
+        <p className="footnote">Members see every trip and the whole chat.</p>
         <FormError message={shownError(create.error)} />
         <Button
           icon={<UserPlus size={20} aria-hidden="true" />}
           busy={create.isPending}
-          disabled={kind === 'guest' && !pickedTrip}
           onClick={() => create.mutate()}
         >
-          {kind === 'guest' ? 'Create guest invite' : 'Create invite link'}
+          Create invite link
         </Button>
       </div>
     );
@@ -155,10 +96,8 @@ function InviteCard() {
         <span>{url}</span>
       </div>
       <p className="footnote">
-        Single-use · expires {formatIn(invite.expiresAt, now)} ·{' '}
-        {invite.trip
-          ? `a guest of ${invite.trip.name}: sees only that trip.`
-          : 'members see every trip and the whole chat.'}
+        Single-use · expires {formatIn(invite.expiresAt, now)} · members see every trip and the
+        whole chat.
       </p>
       <div className="cluster invite-actions">
         <Button
@@ -212,9 +151,7 @@ function PendingInvites({ invites }: { invites: InviteSummary[] }) {
           <Row
             key={i.id}
             icon={<Link2 size={18} aria-hidden="true" />}
-            title={
-              i.kind === 'guest' ? `Guest invite · ${i.trip?.name ?? 'trip'}` : 'Member invite'
-            }
+            title="Member invite"
             sub={`Made by ${i.createdBy.nickname} ${formatAgo(i.createdAt, now)} · expires ${formatIn(i.expiresAt, now)}`}
             trailing={
               <Button
@@ -352,15 +289,13 @@ function MemberSheet({ member, onClose }: { member: AdminMember; onClose: () => 
               Issue recovery code
             </Button>
           ) : null}
-          {member.kind === 'member' ? (
-            <Button
-              variant="quiet"
-              busy={setAdmin.isPending}
-              onClick={() => setAdmin.mutate(!member.isAdmin)}
-            >
-              {member.isAdmin ? 'Remove admin' : 'Make admin'}
-            </Button>
-          ) : null}
+          <Button
+            variant="quiet"
+            busy={setAdmin.isPending}
+            onClick={() => setAdmin.mutate(!member.isAdmin)}
+          >
+            {member.isAdmin ? 'Remove admin' : 'Make admin'}
+          </Button>
           {confirmRemove ? (
             <div className="card stack-sm">
               <p>
@@ -466,22 +401,14 @@ function MembersAdmin() {
   const active = all.filter((m) => m.status === 'active');
   const gone = all.filter((m) => m.status !== 'active');
   const admins = active.filter((m) => m.isAdmin).map((m) => (m.id === me.id ? 'you' : m.nickname));
-  const guests = active.filter((m) => m.kind === 'guest').length;
   const openMember = all.find((m) => m.id === open) ?? null;
-  // Guests' chat windows on the current trip: "chat Jan 9 – Feb 6".
-  const home = useHome();
-  const windows = home.data?.current?.guestChat?.guests ?? [];
 
   const personRow = (m: AdminMember) => (
     <RowButton
       key={m.id}
       leading={<Avatar person={m} size={40} />}
       title={m.id === me.id ? `${m.nickname} (you)` : m.nickname}
-      sub={[
-        roleLine(m),
-        m.kind === 'guest' ? memberChatLine(windows.find((w) => w.person.id === m.id)) : null,
-        m.lastSeenAt ? `seen ${formatAgo(m.lastSeenAt, now)}` : null,
-      ]
+      sub={[roleLine(m), m.lastSeenAt ? `seen ${formatAgo(m.lastSeenAt, now)}` : null]
         .filter(Boolean)
         .join(' · ')}
       onClick={() => setOpen(m.id)}
@@ -499,12 +426,7 @@ function MembersAdmin() {
       {invites.data ? <PendingInvites invites={invites.data} /> : null}
       <Section
         title="People"
-        aside={
-          <span className="footnote">
-            {plural(active.length - guests, 'member')}
-            {guests ? ` + ${plural(guests, 'guest')}` : ''}
-          </span>
-        }
+        aside={<span className="footnote">{plural(active.length, 'member')}</span>}
         foot="Tap someone to make them an admin, issue a recovery code or remove them. Removed people’s posts and photos stay; their access ends."
       >
         {members.isPending ? <Spinner /> : <div className="list">{active.map(personRow)}</div>}

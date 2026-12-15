@@ -190,30 +190,14 @@ function PhotoButton({
   );
 }
 
-/**
- * Who can collect, as the server sees it: active members, and this trip's guests who are still in
- * the group (once the trip is over, only the guests who went can see it).
- */
+/** Who can collect, as the server sees it: active members. */
 export function collectorsFrom(
   people: Person[] | undefined,
-  trip: Pick<Trip, 'status' | 'rsvp'> | undefined,
+  _trip?: Pick<Trip, 'status' | 'rsvp'>,
 ): PersonLite[] {
-  const active = new Set((people ?? []).filter((p) => p.status === 'active').map((p) => p.id));
-  const out = new Map<string, PersonLite>();
-  for (const p of people ?? []) {
-    if (p.status === 'active' && p.kind === 'member') out.set(p.id, p);
-  }
-  const rsvp = trip?.rsvp;
-  const guests = [
-    ...(rsvp?.going ?? []),
-    ...(trip?.status === 'past' ? [] : [...(rsvp?.notGoing ?? []), ...(rsvp?.noAnswer ?? [])]),
-  ];
-  for (const p of guests) {
-    if (p.kind === 'guest' && active.has(p.id)) out.set(p.id, p);
-  }
-  return [...out.values()].sort((a, b) =>
-    a.nickname.localeCompare(b.nickname, 'en', { sensitivity: 'base' }),
-  );
+  return (people ?? [])
+    .filter((p) => p.status === 'active')
+    .sort((a, b) => a.nickname.localeCompare(b.nickname, 'en', { sensitivity: 'base' }));
 }
 
 /** Who can collect on a trip (the "Who collects?" sheet and Hand off collecting). */
@@ -239,8 +223,7 @@ function CollectorPicker({
   const [open, setOpen] = useState(false);
   const people = useCollectors(tripId);
   const chosen = people.find((p) => p.id === value) ?? (value === me.id ? me : null);
-  const name = (p: PersonLite) =>
-    p.id === me.id ? `You (${p.nickname})` : `${p.nickname}${p.kind === 'guest' ? ' · guest' : ''}`;
+  const name = (p: PersonLite) => (p.id === me.id ? `You (${p.nickname})` : p.nickname);
   return (
     <div className="field">
       <span className="label">Collector</span>
@@ -918,8 +901,7 @@ export function NewPool() {
         <PoolForm trip={m.trip} pool={null} tripParam={tripParam} />
       ) : (
         <Banner tone="info" title="You can’t start a pool here">
-          Members start pools on the current trip and on trips that aren’t over. Guests can still
-          pledge, opt in, pay and comment.
+          Pools can only be started on the current trip and on trips that aren’t over.
         </Banner>
       )}
     </div>

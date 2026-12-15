@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AdminMember, Me, Person, PersonProfile } from '@dg/shared';
-import { hashPassword } from '../src/auth/passwords';
-import { insertUser } from '../src/users/repo';
 import {
   Client,
-  GOOD_PASSWORD,
   MARISOL,
   MIN,
   OWNER,
@@ -68,24 +65,6 @@ describe('nicknames', () => {
       nickname: '🌵'.repeat(32),
     });
     expect(emoji.status).toBe(200);
-  });
-
-  it('guests can change only their own', async () => {
-    const guestId = insertUser(t.db, {
-      username: 'gus',
-      firstName: 'Gus',
-      lastName: 'Fring',
-      kind: 'guest',
-      passwordHash: await hashPassword(GOOD_PASSWORD),
-    }).id;
-    const gus = new Client(t);
-    expect((await gus.signInWithPassword('gus')).status).toBe(200);
-    expect((await gus.put(`/api/people/${ownerId}/nickname`, { nickname: 'Boss' })).status).toBe(
-      403,
-    );
-    expect(
-      (await gus.put(`/api/people/${guestId}/nickname`, { nickname: 'Chicken Man' })).status,
-    ).toBe(200);
   });
 });
 
@@ -179,7 +158,7 @@ describe('leaving and removal', () => {
     expect((await mari.get('/api/admin/members')).status).toBe(200);
     // A new admin can invite people but can't remove the owner or take away their admin.
     const { me: theo } = await addMember(t, mari, THEO);
-    expect(theo.kind).toBe('member');
+    expect(theo.status).toBe('active');
     expect((await mari.put(`/api/admin/members/${ownerId}/admin`, { isAdmin: false })).status).toBe(
       403,
     );

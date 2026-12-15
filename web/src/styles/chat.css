@@ -193,7 +193,7 @@ body:has(.chat-screen) {
   gap: 8px;
 }
 
-/* ---- Pin and guest banners ---- */
+/* ---- Pin banner ---- */
 
 .pin-banner {
   flex-shrink: 0;
@@ -253,20 +253,6 @@ body:has(.chat-screen) {
   font-weight: 600;
   color: var(--accent-ink);
   text-decoration: none;
-}
-
-.guest-banner {
-  flex-shrink: 0;
-  margin: 0;
-  padding: 4px calc(var(--safe-right) + 16px) 4px calc(var(--safe-left) + 16px);
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--sep);
-  font-size: var(--t-footnote);
-  color: var(--text-2);
-}
-
-.guest-banner strong {
-  color: var(--text);
 }
 
 /* ---- The message list ---- */

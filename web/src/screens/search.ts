@@ -265,10 +265,10 @@ export function prizeResultLines(
   };
 }
 
-/** "Member" or "Guest". */
+/** "You" or "Member". */
 export function personResultLine(p: SearchResults['people'][number], meId: string): string {
   if (p.id === meId) return 'You';
-  return p.kind === 'guest' ? 'Guest' : 'Member';
+  return 'Member';
 }
 
 // ---- Recent searches, kept on this phone for each person ----

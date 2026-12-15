@@ -278,9 +278,7 @@ function HowVoting({ closes }: { closes: string }) {
           Anyone can add evidence (a reason, a photo or video, or a chat message), except to a
           nominee they’re part of.
         </li>
-        <li>
-          Everyone going votes, guests included. Guests can win. Honor system: don’t make it weird.
-        </li>
+        <li>Everyone going votes. Honor system: don’t make it weird.</li>
       </ul>
     </Fold>
   );

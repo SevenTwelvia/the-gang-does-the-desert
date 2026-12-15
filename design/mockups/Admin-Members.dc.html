@@ -31,10 +31,6 @@ button{font:inherit;cursor:pointer}
 <section aria-labelledby="inv-h" style="background: #FFFFFF; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
 <h2 id="inv-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Invite someone</h2>
-<div role="radiogroup" aria-label="Invite as" style="flex-shrink: 0; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: #F2EEE9">
-<button type="button" role="radio" aria-checked="{{ isMember }}" onClick="{{ pickMember }}" style="height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: {{ memberBg }}; color: {{ memberFg }}; font-size: 13px; font-weight: 600; box-shadow: {{ memberShadow }}">Member</button>
-<button type="button" role="radio" aria-checked="{{ isGuest }}" onClick="{{ pickGuest }}" style="height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: {{ guestBg }}; color: {{ guestFg }}; font-size: 13px; font-weight: 600; box-shadow: {{ guestShadow }}">Guest for 2028</button>
-</div>
 </div>
 <div style="display: flex; align-items: flex-start; gap: 12px">
 <div role="img" aria-label="Invite QR code" style="width: 88px; height: 88px; flex-shrink: 0; padding: 6px; border-radius: 10px; border: 1px solid #E7E2DB; background: #FFFFFF; display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); grid-template-rows: repeat(17, minmax(0, 1fr))">
@@ -83,7 +79,7 @@ button{font:inherit;cursor:pointer}
 <div style="display: flex; flex-direction: column; padding: 10px 0 8px">
 <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
 <h2 id="ppl-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">People</h2>
-<span style="font-size: 12px; line-height: 16px; color: #625A52">16 members + 1 guest</span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">17 members</span>
 </div>
 <span style="font-size: 12px; line-height: 16px; color: #625A52">2028 RSVP: 14 going · 2 not going · 1 no answer</span>
 </div>
@@ -119,7 +115,7 @@ button{font:inherit;cursor:pointer}
 <span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6D28D9; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JP</span>
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
 <span style="font-size: 15px; line-height: 20px; font-weight: 600">Jess</span>
-<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: #625A52"><span style="padding: 0 5px; border-radius: 999px; border: 1px solid #CFC7BD; color: #1C1917; line-height: 14px; font-weight: 700">Guest · 2028 only</span><span>chat Jan 9 – Feb 6</span></span>
+<span style="font-size: 12px; line-height: 16px; color: #625A52">Member · going in 2028</span>
 </span>
 <button type="button" aria-label="Manage Jess: change role or remove" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: transparent; color: #625A52; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
 </div>
@@ -290,7 +286,7 @@ button{font:inherit;cursor:pointer}
 class Component extends DCLogic {
   constructor(...args) {
     super(...args);
-    this.state = { role: 'member', copied: false, issued: false, showAll: false };
+    this.state = { copied: false, issued: false, showAll: false };
   }
   mix(hex, amount, base) {
     const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -300,30 +296,13 @@ class Component extends DCLogic {
   }
   renderVals() {
     const accent = this.props.accent ?? '#BF5522';
-    const { role, copied, issued, showAll } = this.state;
-    const guest = role === 'guest';
-    const on = { bg: '#FFFFFF', fg: '#1C1917', shadow: '0 1px 2px rgba(28,25,23,0.16)' };
-    const off = { bg: 'transparent', fg: '#625A52', shadow: 'none' };
-    const m = guest ? off : on;
-    const g = guest ? on : off;
+    const { copied, issued, showAll } = this.state;
     return {
       accent,
       accentSoft: this.mix(accent, 0.12, '#FFFFFF'),
       accentInk: this.mix(accent, 0.72, '#000000'),
-      isMember: !guest,
-      isGuest: guest,
-      memberBg: m.bg,
-      memberFg: m.fg,
-      memberShadow: m.shadow,
-      guestBg: g.bg,
-      guestFg: g.fg,
-      guestShadow: g.shadow,
-      pickMember: () => this.setState({ role: 'member', copied: false }),
-      pickGuest: () => this.setState({ role: 'guest', copied: false }),
-      roleLine: guest
-        ? 'Guests see only 2028 · Golden Hour, and chat from their RSVP to Feb 6.'
-        : 'Members see every trip and the whole chat.',
-      code: guest ? 'g4Rt8wLz' : 'k7Q2xM9p',
+      roleLine: 'Members see every trip and the whole chat.',
+      code: 'k7Q2xM9p',
       copyLabel: copied ? 'Copied' : 'Copy link',
       copyLink: () => this.setState({ copied: true }),
       showAll,

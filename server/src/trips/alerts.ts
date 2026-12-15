@@ -5,18 +5,14 @@ import type { Services } from '../services';
 import type { UserRow } from '../users/repo';
 import { goingPeople, invitedPeople, type TripRow } from './repo';
 
-/**
- * Trip alerts. Guests only ever hear about the trip they're going to; "new trip" announcements
- * go to members only (requirements §14a).
- */
+/** Trip alerts go to active members (everyone, or only those going). */
 export function tripAudience(
   s: Services,
   trip: TripRow,
   who: 'members' | 'invited' | 'going',
 ): UserRow[] {
   if (who === 'going') return goingPeople(s.db, trip.id).filter((u) => u.status === 'active');
-  const invited = invitedPeople(s.db, trip.id);
-  return who === 'members' ? invited.filter((u) => u.kind === 'member') : invited;
+  return invitedPeople(s.db, trip.id);
 }
 
 export function notifyPeople(

@@ -4466,28 +4466,28 @@ a.card.home-tile {
   font-size: var(--t-caption);
 }
 
-/* ---- Guest chat window (trip setup) ---- */
-.guest-window-intro {
+/* ---- Schedule window (trip setup) ---- */
+.schedule-window-intro {
   padding: 10px 16px 8px;
   font-size: var(--t-footnote);
   color: var(--text-2);
 }
 
-.guest-window-intro + .row {
+.schedule-window-intro + .row {
   border-top: 1px solid var(--sep);
 }
 
-.guest-window-date {
+.schedule-window-date {
   font-weight: 600;
 }
 
-.guest-window-steppers {
+.schedule-window-steppers {
   display: flex;
   gap: 6px;
   flex-shrink: 0;
 }
 
-.guest-window-reset {
+.schedule-window-reset {
   min-height: 0;
   padding-top: 0;
 }

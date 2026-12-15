@@ -1,4 +1,4 @@
-import { INVITE_DAYS_DEFAULT, type InviteSummary, type PersonKind } from '@dg/shared';
+import { INVITE_DAYS_DEFAULT, type InviteSummary } from '@dg/shared';
 import type { DB } from '../db';
 import type { DerivedKeys } from '../keys';
 import { hmac, inviteToken, newId } from '../util/crypto';
@@ -6,8 +6,6 @@ import { hmac, inviteToken, newId } from '../util/crypto';
 export interface InviteRow {
   id: string;
   token_hash: string;
-  kind: PersonKind;
-  trip_id: string | null;
   created_by: string;
   created_at: number;
   expires_at: number;
@@ -27,19 +25,17 @@ export function tokenHash(keys: DerivedKeys, token: string): string {
 export function createInvite(
   db: DB,
   keys: DerivedKeys,
-  args: { kind: PersonKind; tripId: string | null; createdBy: string; days?: number },
+  args: { createdBy: string; days?: number },
   now: number,
 ): { row: InviteRow; token: string } {
   const token = inviteToken();
   const id = newId();
   db.prepare(
     `INSERT INTO invites (id, token_hash, kind, trip_id, created_by, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, 'member', NULL, ?, ?, ?)`,
   ).run(
     id,
     tokenHash(keys, token),
-    args.kind,
-    args.tripId,
     args.createdBy,
     now,
     now + (args.days ?? INVITE_DAYS_DEFAULT) * DAY,
@@ -66,20 +62,17 @@ export function inviteStatus(row: InviteRow, now: number): InviteSummary['status
 export function listInvites(db: DB, now: number): InviteSummary[] {
   const rows = db
     .prepare(
-      `SELECT i.*, c.nickname AS creator_nickname, u.nickname AS used_nickname,
-              t.name AS trip_name
+      `SELECT i.*, c.nickname AS creator_nickname, u.nickname AS used_nickname
        FROM invites i
        JOIN users c ON c.id = i.created_by LEFT JOIN users u ON u.id = i.used_by
-       LEFT JOIN trips t ON t.id = i.trip_id
        WHERE i.created_at > ? OR (i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?)
        ORDER BY i.created_at DESC LIMIT 100`,
     )
     .all(now - 30 * DAY, now) as (InviteRow & {
     creator_nickname: string;
     used_nickname: string | null;
-    trip_name: string | null;
   })[];
-  return rows.map((r) => toInviteSummary(r, r.creator_nickname, r.used_nickname, now, r.trip_name));
+  return rows.map((r) => toInviteSummary(r, r.creator_nickname, r.used_nickname, now));
 }
 
 export function toInviteSummary(
@@ -87,12 +80,9 @@ export function toInviteSummary(
   creatorNickname: string,
   usedNickname: string | null,
   now: number,
-  tripName: string | null = null,
 ): InviteSummary {
   return {
     id: row.id,
-    kind: row.kind,
-    trip: row.trip_id && tripName !== null ? { id: row.trip_id, name: tripName } : null,
     createdBy: { id: row.created_by, nickname: creatorNickname },
     createdAt: row.created_at,
     expiresAt: row.expires_at,

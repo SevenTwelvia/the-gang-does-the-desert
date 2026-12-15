@@ -49,7 +49,7 @@ export function StickerTab({
   canAdd,
   onPick,
 }: {
-  /** Members add stickers; guests use them. */
+  /** Whether the user can add stickers. */
   canAdd: boolean;
   onPick: (a: ChatAsset) => void;
 }) {

@@ -440,7 +440,7 @@ export function PollView({ m }: { m: ChatMessage }) {
               type="button"
               className={cx('poll-option', mine && 'is-mine')}
               aria-pressed={mine}
-              disabled={closed || !ui.canPost}
+              disabled={closed}
               onClick={() => void ui.actions.vote(m, mine ? null : o.id)}
             >
               <Fill pct={pct} className="poll-fill" />

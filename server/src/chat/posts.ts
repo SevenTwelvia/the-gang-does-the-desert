@@ -11,8 +11,7 @@ export { systemPostText, type StoredSystemPost } from './system';
 /**
  * Saves an automatic post (requirements §8: nickname changes, money, trips, the countdown) and
  * tells open apps. Its body is the plain sentence, for search. Automatic posts never push: the
- * money or trip alert behind them already did. With a trip, guests see it only if they can see
- * that trip. Returns the saved row.
+ * money or trip alert behind them already did. Returns the saved row.
  */
 export function postSystem(s: Services, post: StoredSystemPost, tripId: string | null): MessageRow {
   const now = s.now();

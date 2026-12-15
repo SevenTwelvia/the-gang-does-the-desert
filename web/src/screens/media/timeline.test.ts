@@ -31,7 +31,6 @@ const person = (id: string, nickname: string) => ({
   lastName: 'X',
   color: '#123456',
   avatarUrl: null,
-  kind: 'member' as const,
 });
 
 function tile(over: Partial<MediaTile> = {}): MediaTile {

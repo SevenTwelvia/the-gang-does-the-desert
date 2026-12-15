@@ -324,8 +324,8 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
   });
 
   /**
-   * Anyone in the group can change anyone's nickname (guests: only their own). History is kept,
-   * and each change is posted in chat.
+   * Anyone in the group can change anyone's nickname. History is kept, and each change is posted
+   * in chat.
    */
   app.put('/api/people/:id/nickname', async (req) => {
     const auth = requireAuth(req);
@@ -333,9 +333,6 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
     const { nickname } = parse(nicknameChangeSchema, req.body);
     const target = getUser(s.db, id);
     if (!target || target.status !== 'active') throw notFound('We couldn’t find that person.');
-    if (auth.user.kind === 'guest' && target.id !== auth.user.id) {
-      throw forbidden('Guests can change only their own nickname.');
-    }
     if (nickname !== target.nickname) {
       const now = s.now();
       tx(s.db, () => {

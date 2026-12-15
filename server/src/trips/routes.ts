@@ -1,19 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import {
   COVER_MAX_BYTES,
-  TRASH_DAYS,
-  addTripGuestSchema,
   coverFromMediaSchema,
   coverQuerySchema,
   createTripSchema,
-  dayLabel,
   defaultVotingClose,
   latestVotingClose,
   votingOpensAt,
-  guestChatEndSchema,
   formatCoordinates,
   rsvpSchema,
-  todayIn,
   tripDates,
   tripStatus,
   updateTripSchema,
@@ -23,12 +18,9 @@ import {
   type TripSetupData,
   type TripSummary,
 } from '@dg/shared';
-import { requireAdmin, requireAuth } from '../auth/guards';
+import { requireAuth } from '../auth/guards';
 import { chatFileAllowed, sendRanged } from '../chat/files';
 import { postSystemSafely } from '../chat/posts';
-import { canPost, viewerFor } from '../chat/access';
-import { announcePresence } from '../chat/presence';
-import { currentRev, endUserLocations } from '../chat/repo';
 import { tx } from '../db';
 import { sniffImage } from '../files/store';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
@@ -42,7 +34,7 @@ import { manyMediaRefsChanged } from '../media/chatLink';
 import { mediaChanged } from '../media/events';
 import { eraseMediaItems } from '../media/repo';
 import { homeMedia } from '../media/routes';
-import { homeMoney, loadMoney, poolFileIds, poolFileTrip } from '../money/repo';
+import { homeMoney, poolFileIds, poolFileTrip } from '../money/repo';
 import { getCeremony, prizesTrip, prizeViewer, type PrizeTripRow } from '../prizes/access';
 import { prizesChanged } from '../prizes/events';
 import { closeText } from '../prizes/notify';
@@ -55,15 +47,10 @@ import {
   canSeeTrip,
   dates,
   getTrip,
-  guestChatLastDay,
-  isTripGuest,
   pickCurrentTrip,
-  rsvpOf,
-  toLite,
   toSummary,
   toTrip,
   tripEdits,
-  tripGuests,
   tz,
   visibleTrips,
   type TripRow,
@@ -76,9 +63,8 @@ const CHAT_FIELDS: Array<[string, 'name' | 'dates' | 'offRamp']> = [
   ['dates', 'dates'],
   ['off-ramp', 'offRamp'],
 ];
-const DAY = 24 * 60 * 60 * 1000;
 
-/** A trip this person may see, or a 404 (guests don't learn about other trips). */
+/** A trip this person may see, or a 404. */
 function seeTrip(s: Services, user: UserRow, id: string): TripRow {
   const trip = getTrip(s.db, id);
   if (!trip || !canSeeTrip(s.db, user, trip, s.now())) throw notFound(NOT_FOUND);
@@ -277,24 +263,10 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
   app.get('/api/trips/:id/setup', async (req): Promise<TripSetupData> => {
     const { user } = requireAuth(req);
     const trip = editTrip(s, user, (req.params as { id: string }).id);
-    const guests = tripGuests(s.db, trip.id);
-    const otherGuests =
-      user.is_admin === 1
-        ? (
-            s.db
-              .prepare(
-                `SELECT * FROM users WHERE status = 'active' AND kind = 'guest' AND id NOT IN
-                   (SELECT user_id FROM trip_guests WHERE trip_id = ?) ORDER BY nickname COLLATE NOCASE`,
-              )
-              .all(trip.id) as UserRow[]
-          ).map(toLite)
-        : [];
     return {
       trip: toTrip(s.db, trip, user, s.now()),
       edits: tripEdits(s.db, trip.id),
-      guests: guests.map(toLite),
       candidates: [],
-      otherGuests,
       // Deleting the trip erases these too (the confirmation says how many).
       mediaCount: (
         s.db
@@ -349,17 +321,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         announce.push('dates');
         t.start_date = start;
         t.end_date = end;
-        // A custom guest chat end can't fall before the trip starts (guests would lose the
-        // chat before it began): it goes back to a week after the trip.
-        if (t.guest_chat_end !== null && t.guest_chat_end < start) {
-          const was = guestChatLastDay(before);
-          t.guest_chat_end = null;
-          changes.push({
-            field: 'Guest chat ends',
-            from: dayLabel(was),
-            to: dayLabel(guestChatLastDay(t)),
-          });
-        }
         // A moved close time that no longer fits the new dates (before voting opens, or later
         // than a week after the trip) goes back to 10 PM the night before the end.
         const close = votingCloseAfterDates(s, t, start, end);
@@ -402,7 +363,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       }
       s.db
         .prepare(
-          `UPDATE trips SET name = ?, start_date = ?, end_date = ?, guest_chat_end = ?,
+          `UPDATE trips SET name = ?, start_date = ?, end_date = ?,
              description = ?, offramp_name = ?, offramp_lat = ?, offramp_lon = ?,
              cover_file_id = ?, cover_media_id = ?, accent = ?, updated_at = ?
            WHERE id = ?`,
@@ -411,7 +372,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
           t.name,
           t.start_date,
           t.end_date,
-          t.guest_chat_end,
           t.description,
           t.offramp_name,
           t.offramp_lat,
@@ -439,8 +399,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         }
       }
       if (announce.includes('off-ramp') || announce.includes('dates')) s.jobs.kick('weather');
-      // New dates move guests' chat windows: their apps reload the chat.
-      if (announce.includes('dates')) s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
       changed();
       // A cover picked from Media was taken off: that item isn't in use anymore.
       if (before.cover_media_id && !trip.cover_media_id) mediaChanged(s, trip.id);
@@ -519,17 +477,13 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         throw forbidden('Only admins can answer for someone else.');
       }
       const target = getUser(s.db, input.userId);
-      if (!target || (target.kind === 'guest' && !isTripGuest(s.db, trip.id, target.id))) {
-        throw notFound('We couldn’t find that person on this trip.');
+      if (!target) {
+        throw notFound('We couldn’t find that person.');
       }
       targetId = target.id;
     } else if (!canRsvp(s.db, user, trip, now)) {
       throw new HttpError(409, 'conflict', 'This trip is over, so answers are final.');
     }
-    const targetUser = getUser(s.db, targetId);
-    const wasOpen = targetUser?.kind === 'guest' && canPost(viewerFor(s.db, targetUser, now));
-    // going_at starts a guest's chat window (requirements §12): kept while they stay going,
-    // cleared by "not going", so going again opens a new window from then.
     s.db
       .prepare(
         `INSERT INTO rsvps (trip_id, user_id, status, first_at, updated_at, updated_by, going_at)
@@ -548,156 +502,12 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         user.id,
         input.status === 'going' ? now : null,
       );
-    if (targetUser?.kind === 'guest' && s.hub.isOnline(targetId)) {
-      const isOpen = canPost(viewerFor(s.db, targetUser, now));
-      if (isOpen !== wasOpen) {
-        announcePresence(s, targetId, isOpen, { forceGuestOffline: !isOpen });
-      }
-    }
     changed();
     // Even splits follow who's going, and only people going pledge or opt in.
     moneyChanged(s, trip);
     // Only people going vote and nominate, and they're who turnout counts ("6 of 14").
     prizesChanged(s, trip.id);
     return { trip: toTrip(s.db, trip, user, now) };
-  });
-
-  // ---- The guest chat window (admins move its last day; null goes back to a week after) ----
-
-  app.put('/api/trips/:id/guest-chat', async (req): Promise<{ trip: Trip }> => {
-    const auth = requireAdmin(req);
-    const trip = seeTrip(s, auth.user, (req.params as { id: string }).id);
-    const { guestChatEnd } = parse(guestChatEndSchema, req.body);
-    if (guestChatEnd !== null && guestChatEnd < trip.start_date) {
-      throw badRequest('The guest chat window can’t end before the trip starts.', 'guestChatEnd');
-    }
-    const now = s.now();
-    if (guestChatEnd !== trip.guest_chat_end) {
-      const before = guestChatLastDay(trip);
-      tx(s.db, () => {
-        s.db
-          .prepare('UPDATE trips SET guest_chat_end = ?, updated_at = ? WHERE id = ?')
-          .run(guestChatEnd, now, trip.id);
-        const after = guestChatLastDay({ ...trip, guest_chat_end: guestChatEnd });
-        if (after !== before) {
-          logEdit(
-            s,
-            trip.id,
-            auth.user.id,
-            [{ field: 'Guest chat ends', from: dayLabel(before), to: dayLabel(after) }],
-            now,
-          );
-        }
-      });
-      changed();
-      // Guests' views of the chat change: their apps reload it.
-      s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
-    }
-    return { trip: toTrip(s.db, getTrip(s.db, trip.id)!, auth.user, now) };
-  });
-
-  // ---- Guests (admins) ----
-
-  app.post('/api/trips/:id/guests', async (req) => {
-    const auth = requireAdmin(req);
-    const trip = seeTrip(s, auth.user, (req.params as { id: string }).id);
-    const { userId } = parse(addTripGuestSchema, req.body);
-    const guest = getUser(s.db, userId);
-    if (!guest || guest.kind !== 'guest' || guest.status !== 'active') {
-      throw notFound('We couldn’t find that guest.');
-    }
-    s.db
-      .prepare(
-        `INSERT OR IGNORE INTO trip_guests (trip_id, user_id, added_by, added_at)
-         VALUES (?, ?, ?, ?)`,
-      )
-      .run(trip.id, guest.id, auth.user.id, s.now());
-    changed();
-    return { guests: tripGuests(s.db, trip.id).map(toLite) };
-  });
-
-  /**
-   * Takes a guest off a trip (decision D7): not once they went on it (it has started and they're
-   * going), and not while they collect a pool on it (one in the trash too, while it can be
-   * restored) or have money on it. Someone who only owes a share on an upcoming trip can go: they
-   * drop out of the split.
-   */
-  app.delete('/api/trips/:id/guests/:userId', async (req) => {
-    const auth = requireAdmin(req);
-    const { id, userId } = req.params as { id: string; userId: string };
-    const trip = seeTrip(s, auth.user, id);
-    // Nothing to do for someone who isn't a guest here (and a member's RSVP stays put).
-    if (!isTripGuest(s.db, trip.id, userId)) {
-      return { guests: tripGuests(s.db, trip.id).map(toLite) };
-    }
-    const now = s.now();
-    const name = getUser(s.db, userId)?.nickname ?? 'That guest';
-    if (tripStatus(dates(trip), now) !== 'upcoming' && rsvpOf(s.db, trip.id, userId) === 'going') {
-      throw new HttpError(
-        409,
-        'conflict',
-        `${name} went on this trip, so stays on it. To end their access, remove them in Members.`,
-      );
-    }
-    // A pool in the trash counts while it can still be restored (it would come back with a
-    // collector who can't see the trip); once its 30 days are up it's as good as erased.
-    const collects = s.db
-      .prepare(
-        `SELECT name, deleted_at FROM pools WHERE trip_id = ? AND collector_id = ?
-           AND (deleted_at IS NULL OR deleted_at > ?)
-         ORDER BY deleted_at IS NOT NULL, created_at LIMIT 1`,
-      )
-      .get(trip.id, userId, now - TRASH_DAYS * DAY) as
-      { name: string; deleted_at: number | null } | undefined;
-    if (collects?.deleted_at != null) {
-      const erased = dayLabel(todayIn(tz(trip), collects.deleted_at + TRASH_DAYS * DAY));
-      throw new HttpError(
-        409,
-        'conflict',
-        `${name} collects ${collects.name}, which is in the trash. Restore it from the change history and hand off collecting first, or wait until it’s erased on ${erased}.`,
-      );
-    }
-    if (collects) {
-      throw new HttpError(
-        409,
-        'conflict',
-        `${name} collects ${collects.name} on this trip. Hand off collecting first.`,
-      );
-    }
-    const state = loadMoney(s.db, trip, now);
-    const hasMoney =
-      state.pools.some((ps) => {
-        const p = ps.byUser.get(userId);
-        return !!p && (p.paidCents !== 0 || p.heldCents !== 0 || p.waitingCents !== 0);
-      }) ||
-      state.payments.some(
-        (p) =>
-          (p.status === 'waiting' || p.status === 'disputed') &&
-          [p.payer_id, p.recipient_id, p.for_user_id].includes(userId),
-      );
-    if (hasMoney) {
-      throw new HttpError(409, 'conflict', `${name} has money on this trip. Settle up first.`);
-    }
-    const guestBefore = getUser(s.db, userId);
-    const wasOpen = guestBefore?.kind === 'guest' && canPost(viewerFor(s.db, guestBefore, now));
-    tx(s.db, () => {
-      s.db
-        .prepare('DELETE FROM trip_guests WHERE trip_id = ? AND user_id = ?')
-        .run(trip.id, userId);
-      s.db.prepare('DELETE FROM rsvps WHERE trip_id = ? AND user_id = ?').run(trip.id, userId);
-    });
-    // A guest without a window can't see (or stop) a share they started in it.
-    const guest = getUser(s.db, userId);
-    if (guest && !canPost(viewerFor(s.db, guest, now))) {
-      endUserLocations(s, userId, now);
-      if (wasOpen && s.hub.isOnline(userId)) {
-        announcePresence(s, userId, false, { forceGuestOffline: true });
-      }
-    }
-    changed();
-    // They drop out of its splits (the guest themself hears through trips-changed).
-    moneyChanged(s, trip);
-    return { guests: tripGuests(s.db, trip.id).map(toLite) };
   });
 
   // ---- Cover photo: resized on the phone, encrypted here ----
@@ -814,7 +624,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     const { id } = req.params as { id: string };
     // Media's files and the chat's (photos, videos, voice notes, emoji, stickers, GIFs and
     // preview pictures), with Range. A chat photo in Media is both: either one allowing it is
-    // enough (a guest sees a photo in Media without seeing the chat message it came from).
+    // enough.
     const media = mediaFileAllowed(s, user, id);
     const chat = media === true ? null : chatFileAllowed(s, user, id);
     if (media === true || chat === true) return sendRanged(s, req, reply, id);

@@ -202,8 +202,6 @@ export const reauthPasswordSchema = z.object({
 });
 
 export const createInviteSchema = z.object({
-  kind: z.enum(['member', 'guest']).default('member'),
-  tripId: z.string().min(1).max(64).optional(),
   days: z.number().int().min(1).max(INVITE_DAYS_MAX).optional(),
 });
 
@@ -292,8 +290,6 @@ export const rsvpSchema = z.object({
   /** Admins can answer for someone else. */
   userId: id.optional(),
 });
-
-export const addTripGuestSchema = z.object({ userId: id });
 
 export const coverQuerySchema = z.object({
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -605,9 +601,6 @@ export const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(100),
   kind: z.enum(['all', 'chat', 'money', 'people', 'media', 'prizes']).default('all'),
 });
-
-/** Admins move the guest chat window's last day (null: back to a week after the trip). */
-export const guestChatEndSchema = z.object({ guestChatEnd: dateSchema.nullable() });
 
 // ---- Media (design/briefs/MEDIA-BUILD.md) ----
 

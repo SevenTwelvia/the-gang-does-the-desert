@@ -194,9 +194,9 @@ describe('passkeys', () => {
 
   it('only checks it’s you with your own passkey', async () => {
     const owner = await setupOwner(t, { passkey: true });
-    const token = (
-      await owner.post<{ url: string }>('/api/admin/invites', { kind: 'member' })
-    ).body.url.split('/i/')[1]!;
+    const token = (await owner.post<{ url: string }>('/api/admin/invites', {})).body.url.split(
+      '/i/',
+    )[1]!;
     const mari = new Client(t);
     await mari.registerWithPasskey(
       { type: 'invite', token },

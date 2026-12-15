@@ -9,7 +9,6 @@ import {
   type OnboardingStep,
   type PayHandles,
   type Person,
-  type PersonKind,
   type PersonStatus,
 } from '@dg/shared';
 import type { DB } from '../db';
@@ -21,7 +20,6 @@ export interface UserRow {
   first_name: string;
   last_name: string;
   nickname: string;
-  kind: PersonKind;
   is_admin: 0 | 1;
   is_owner: 0 | 1;
   status: PersonStatus;
@@ -84,7 +82,6 @@ export interface NewUser {
   username: string;
   firstName: string;
   lastName: string;
-  kind: PersonKind;
   isAdmin?: boolean;
   isOwner?: boolean;
   passwordHash?: string | null;
@@ -97,14 +94,13 @@ export function insertUser(db: DB, u: NewUser, now = Date.now()): UserRow {
   db.prepare(
     `INSERT INTO users (id, username, first_name, last_name, nickname, kind, is_admin, is_owner, color,
        password_hash, password_set_at, invited_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, 'member', ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     u.username,
     u.firstName,
     u.lastName,
     u.firstName,
-    u.kind,
     u.isAdmin ? 1 : 0,
     u.isOwner ? 1 : 0,
     pickColor(db),
@@ -132,7 +128,6 @@ export function toPerson(row: UserRow): Person {
     lastName: row.last_name,
     color: row.color,
     avatarUrl: avatarUrl(row),
-    kind: row.kind,
     isAdmin: row.is_admin === 1,
     isOwner: row.is_owner === 1,
     status: row.status,

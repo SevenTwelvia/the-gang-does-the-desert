@@ -38,13 +38,6 @@ export function requireAuth(req: FastifyRequest): Auth {
   return req.auth;
 }
 
-/** Members, not guests. */
-export function requireMember(req: FastifyRequest): Auth {
-  const auth = requireAuth(req);
-  if (auth.user.kind !== 'member') throw forbidden('Only members can do that.');
-  return auth;
-}
-
 export function requireAdmin(req: FastifyRequest): Auth {
   const auth = requireAuth(req);
   if (auth.user.is_admin !== 1) throw forbidden('Only admins can do that.');

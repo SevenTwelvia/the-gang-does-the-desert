@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAmount, type Person, type PersonLite, type Trip } from '@dg/shared/client';
+import { checkAmount, type Person, type PersonLite } from '@dg/shared/client';
 import { AMOUNT_NOUN, collectorsFrom, readItems } from './PoolForm';
 
 function person(nickname: string, over: Partial<Person> = {}): Person {
@@ -10,31 +10,12 @@ function person(nickname: string, over: Partial<Person> = {}): Person {
     lastName: 'X',
     color: '#bf5522',
     avatarUrl: null,
-    kind: 'member',
     isAdmin: false,
     isOwner: false,
     status: 'active',
     ...over,
   };
 }
-
-const lite = ({
-  id,
-  nickname,
-  firstName,
-  lastName,
-  color,
-  avatarUrl,
-  kind,
-}: Person): PersonLite => ({
-  id,
-  nickname,
-  firstName,
-  lastName,
-  color,
-  avatarUrl,
-  kind,
-});
 
 describe('the new pool form', () => {
   it('reads item prices up to the most a price can be', () => {
@@ -57,21 +38,14 @@ describe('the new pool form', () => {
     });
   });
 
-  it('offers only people the server lets collect', () => {
+  it('offers only active members as collectors', () => {
     const chef = person('Chef');
     const left = person('Gone', { status: 'left' });
-    const guest = person('Jess', { kind: 'guest' });
-    const maybe = person('Rattler', { kind: 'guest' });
-    const quit = person('Sunny', { kind: 'guest', status: 'left' });
-    const people = [chef, left, guest, maybe, quit];
-    const rsvp = (status: Trip['status']): Pick<Trip, 'status' | 'rsvp'> => ({
-      status,
-      rsvp: { mine: null, going: [lite(guest), lite(quit)], notGoing: [lite(maybe)], noAnswer: [] },
-    });
+    const jess = person('Jess');
+    const removed = person('Sunny', { status: 'removed' });
+    const people = [jess, left, chef, removed];
     const names = (list: PersonLite[]) => list.map((p) => p.nickname);
-    expect(names(collectorsFrom(people, rsvp('upcoming')))).toEqual(['Chef', 'Jess', 'Rattler']);
-    // Once the trip is over, only guests who went can see it.
-    expect(names(collectorsFrom(people, rsvp('past')))).toEqual(['Chef', 'Jess']);
-    expect(collectorsFrom(undefined, undefined)).toEqual([]);
+    expect(names(collectorsFrom(people))).toEqual(['Chef', 'Jess']);
+    expect(collectorsFrom(undefined)).toEqual([]);
   });
 });

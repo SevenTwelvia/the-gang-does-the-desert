@@ -21,7 +21,6 @@ import { findInviteByToken, inviteStatus, type InviteRow } from '../invites/serv
 import { addressKey } from '../security/addresses';
 import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
-import { getTrip } from '../trips/repo';
 import {
   getUser,
   getUserByUsername,
@@ -129,8 +128,6 @@ function createAccount(
     }
     const isSetup = checked.type === 'setup';
     const invite = checked.type === 'invite' ? checked.invite : null;
-    if (invite?.kind === 'guest' && !invite.trip_id)
-      throw new HttpError(410, 'invalid_ticket', EXPIRED_INVITE);
     const user = insertUser(
       s.db,
       {
@@ -138,7 +135,6 @@ function createAccount(
         username: input.username,
         firstName: input.firstName,
         lastName: input.lastName,
-        kind: invite?.kind ?? 'member',
         isAdmin: isSetup,
         isOwner: isSetup,
         passwordHash: credential.passwordHash ?? null,
@@ -157,16 +153,6 @@ function createAccount(
         },
         now,
       );
-    }
-    if (invite?.kind === 'guest' && invite.trip_id) {
-      // A guest joins the trip they were invited to (and only sees that trip).
-      if (!getTrip(s.db, invite.trip_id))
-        throw new HttpError(410, 'invalid_ticket', EXPIRED_INVITE);
-      s.db
-        .prepare(
-          'INSERT OR IGNORE INTO trip_guests (trip_id, user_id, added_by, added_at) VALUES (?, ?, ?, ?)',
-        )
-        .run(invite.trip_id, user.id, invite.created_by, now);
     }
     if (invite) {
       const used = s.db
@@ -194,7 +180,7 @@ function createAccount(
         userId: user.id,
         actorId: invite?.created_by ?? null,
         address: req.ip,
-        data: { method: credential.passkey ? 'passkey' : 'password', kind: user.kind },
+        data: { method: credential.passkey ? 'passkey' : 'password' },
       },
       now,
     );
@@ -264,14 +250,9 @@ export function registerAuthRoutes(app: FastifyInstance, s: Services): void {
     }
     if (inviteStatus(invite, s.now()) !== 'pending') return { valid: false };
     const by = getUser(s.db, invite.created_by);
-    const trip = invite.trip_id ? getTrip(s.db, invite.trip_id) : undefined;
     return {
       valid: true,
-      kind: invite.kind,
       expiresAt: invite.expires_at,
-      ...(trip
-        ? { trip: { name: trip.name, startDate: trip.start_date, endDate: trip.end_date } }
-        : {}),
       ...(by
         ? {
             invitedBy: {

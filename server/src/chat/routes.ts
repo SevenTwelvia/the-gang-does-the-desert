@@ -20,7 +20,6 @@ import {
   type ChatMessage,
   type ChatMute,
   type ChatState,
-  type GuestWindow,
   type MessagePage,
   type PersonLite,
   type SeenBy,
@@ -39,7 +38,6 @@ import {
   canPost,
   canSeeMessage,
   chatViewer,
-  openGuestWindows,
   requirePost,
   visibleSql,
   type Viewer,
@@ -147,55 +145,12 @@ function bookmarkRows(s: Services, v: Viewer): MessageRow[] {
     .all(v.user.id, ...vis.params) as MessageRow[];
 }
 
-/** Members, by nickname. */
+/** Active members, by nickname. */
 function memberList(s: Services): PersonLite[] {
   const rows = s.db
-    .prepare(
-      "SELECT * FROM users WHERE status = 'active' AND kind = 'member' ORDER BY nickname COLLATE NOCASE",
-    )
+    .prepare("SELECT * FROM users WHERE status = 'active' ORDER BY nickname COLLATE NOCASE")
     .all() as UserRow[];
   return rows.map(toLite);
-}
-
-/** Members see guests who can see the chat now; guests see their own windows. */
-function windowsFor(s: Services, v: Viewer): GuestWindow[] {
-  return v.member ? openGuestWindows(s) : v.windows;
-}
-
-/** A thread's first message as a guest who can't see it gets it: no writer, words or extras. */
-function hiddenRoot(m: ChatMessage): ChatMessage {
-  return {
-    ...m,
-    clientId: null,
-    author: null,
-    kind: 'text',
-    text: '',
-    late: false,
-    editedAt: null,
-    deleted: null,
-    replyTo: null,
-    mentions: { everyone: false, people: [] },
-    mentionsMe: false,
-    reactions: [],
-    attachments: [],
-    voice: null,
-    gif: null,
-    sticker: null,
-    poll: null,
-    location: null,
-    preview: null,
-    system: null,
-    media: null,
-    pinned: null,
-    title: null,
-    bookmarked: false,
-    bookmarkTitle: null,
-    seenCount: null,
-    canEdit: false,
-    canUnsend: false,
-    canRemove: false,
-    canRestore: false,
-  };
 }
 
 function hasLiveThreadReplies(s: Services, messageId: string): boolean {
@@ -214,7 +169,6 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     endExpiredLocations(s);
     const now = s.now();
     const member = memberRow(s, v.user.id);
-    const open = openGuestWindows(s);
     const trip = currentTrip(s.db, now);
     const vis = visibleSql(v, 'm');
     const pinCount = (
@@ -243,17 +197,13 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       threadCount,
       mute: muteOf(member, now),
       memberCount: memberList(s).length,
-      guestCount: new Set(open.map((w) => w.person.id)).size,
-      guestWindows: windowsFor(s, v),
-      canPost: canPost(v),
-      isGuest: !v.member,
       giphy: s.config.giphyApiKey
         ? { apiKey: s.config.giphyApiKey, base: s.config.giphyBase, rating: GIPHY_RATING }
         : null,
       transcripts: whisperReady(s.config),
       addToMediaDefault: !!trip && tripStatus(dates(trip), now) === 'during',
       rev: currentRev(s.db),
-      // Crown wearers from the latest revealed ceremony (on a trip this person can see).
+      // Crown wearers from the latest revealed ceremony.
       reigning: reigning(s, v),
       online: visibleOnlineIds(s, v),
     };
@@ -672,10 +622,8 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       const row = rowById.get(r.id);
       const msg = msgById.get(r.id);
       if (!row || !msg || !msg.thread) continue;
-      const rootVisible = canSeeMessage(v, row);
       threads.push({
-        root: rootVisible ? msg : hiddenRoot(msg),
-        ...(rootVisible ? {} : { rootHidden: true }),
+        root: msg,
         count: msg.thread.count,
         lastAt: msg.thread.lastAt,
         people: msg.thread.people,
@@ -686,7 +634,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
 
   app.get('/api/chat/threads/:id', async (req): Promise<ThreadView> => {
     const v = viewer(req);
-    const { root, rootVisible } = seeThread(s, v, msgId(req));
+    const { root } = seeThread(s, v, msgId(req));
     const vis = visibleSql(v, 'm');
     const replies = s.db
       .prepare(
@@ -695,10 +643,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       )
       .all(root.id, ...vis.params) as MessageRow[];
     const [first, ...rest] = toMessages(s, v, [root, ...replies]);
-    if (rootVisible) return { root: first!, replies: rest };
-    // A guest sees the replies written in their window, but not the first message, written
-    // before it: only where it sits and its thread summary (of the replies they can see).
-    return { root: hiddenRoot(first!), replies: rest, rootHidden: true };
+    return { root: first!, replies: rest };
   });
 
   app.get('/api/chat/pins', async (req): Promise<{ messages: ChatMessage[] }> => {
@@ -715,8 +660,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
   app.post('/api/chat/read', async (req): Promise<{ lastReadSeq: number; unread: number }> => {
     const v = viewer(req);
     const { seq } = parse(readSchema, req.body);
-    // Never past the newest message this person can see (a guest learns nothing about what's
-    // written outside their window).
+    // Never past the newest message in the chat.
     const vis = visibleSql(v, 'm');
     const top = (
       s.db
@@ -733,7 +677,6 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
              read_at = excluded.read_at`,
         )
         .run(v.user.id, next, s.now());
-      // Only to people who can see the message at the new read point.
       const at = s.db
         .prepare(
           'SELECT written_at, about_trip FROM messages WHERE seq <= ? ORDER BY seq DESC LIMIT 1',
@@ -771,11 +714,10 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
 
   app.get(
     '/api/chat/members',
-    async (req): Promise<{ members: PersonLite[]; guests: GuestWindow[]; online: string[] }> => {
+    async (req): Promise<{ members: PersonLite[]; online: string[] }> => {
       const v = viewer(req);
       return {
         members: memberList(s),
-        guests: windowsFor(s, v),
         online: visibleOnlineIds(s, v),
       };
     },

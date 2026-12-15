@@ -217,7 +217,7 @@ function NominateForm({
           <p className="label" id={whoId}>
             {kind === 'person' ? (
               <>
-                Who? <span className="muted">Anyone going this year, guests too.</span>
+                Who? <span className="muted">Anyone going this year.</span>
               </>
             ) : (
               <>

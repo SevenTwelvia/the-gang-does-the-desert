@@ -28,7 +28,6 @@ function shareOf(s: Services, messageId: string): LocationRow | undefined {
 
 /** Live locations shared now that the viewer can see (Home during the trip, the badge). */
 export function liveShares(s: Services, v: Viewer): ChatBadge['live'] {
-  // Guests see where people are only while their window is open.
   if (!canPost(v)) return [];
   const now = s.now();
   const vis = visibleSql(v, 'm');

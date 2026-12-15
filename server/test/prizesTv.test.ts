@@ -11,7 +11,6 @@ import {
   openVoting,
   photo,
   prizeGang,
-  quoteBeforeGuest,
   setClock,
   vote,
   type PrizeGang,
@@ -165,37 +164,6 @@ describe('watching', () => {
     expect(res.text).not.toContain('"voters"');
     // The earlier photo isn't on screen anymore.
     expect((await tv.get(thumb)).status).toBe(404);
-  });
-
-  it('hides a quote any guest going can’t see', async () => {
-    g = await prizeGang();
-    const q = await quoteBeforeGuest(g);
-    const { code } = await ok(newCode(g.owner));
-    const tv = tvAt();
-    await ok(g.owner.post(`${base()}/ceremony/start`));
-    const joined = await join(tv, code);
-    expect(joined.status).toBe(200);
-    expect(joined.text).not.toContain(q.text);
-    const unavailable = { unavailable: true, text: '' };
-    for (let i = 0; i < 3; i++) {
-      const res = await watch(tv);
-      expect(res.status).toBe(200);
-      expect(res.text).not.toContain(q.text);
-      const v = res.body;
-      expect(v.nominees.find((n) => n.id === q.n.id)!.message).toMatchObject(unavailable);
-      expect(v.nominees.find((n) => n.id === q.wind.id)!.evidence[0]!.message).toMatchObject(
-        unavailable,
-      );
-      for (const w of v.winners ?? []) expect(w.message).toMatchObject(unavailable);
-      if (v.result) expect(v.result.note).toBe('1 vote');
-      if (i < 2) await step(g.owner);
-    }
-    // Once Jess isn't going, the room has no one who can't see it.
-    g.t.db
-      .prepare("UPDATE rsvps SET status = 'not_going' WHERE trip_id = ? AND user_id = ?")
-      .run(g.trip.id, g.jessId);
-    const v = await ok(watch(tv));
-    expect(v.winners![0]!.message).toMatchObject({ unavailable: false, text: q.text });
   });
 
   it('serves only the photos on screen, whatever people wrote', async () => {

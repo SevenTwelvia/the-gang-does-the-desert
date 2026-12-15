@@ -11,7 +11,6 @@ import {
   nominate,
   ok,
   openVoting,
-  otherGuest,
   photo,
   prizeGang,
   pt,
@@ -139,17 +138,12 @@ describe('phases and the voting window', () => {
 });
 
 describe('who sees and edits the list', () => {
-  it('shows a trip only to people who can see it', async () => {
+  it('shows the trip to members and checks who can vote', async () => {
     g = await prizeGang();
-    const cat = await addCategory(g.owner, g.trip.id);
-    // Jess (a guest going) and Theo (a member not going) see it.
+    await addCategory(g.owner, g.trip.id);
+    // Jess (going) and Theo (not going) both see it; only people going can vote.
     expect((await view(g.jess, g.trip.id)).categories).toHaveLength(1);
     expect((await view(g.theo, g.trip.id)).can.vote).toBe(false);
-    const kai = await otherGuest(g);
-    expect((await kai.client.get(`/api/prizes?trip=${g.trip.id}`)).status).toBe(404);
-    expect((await kai.client.get(`/api/prizes/categories/${cat}`)).status).toBe(404);
-    // Without a trip: the current one (Starfall, which Kai can see).
-    expect((await view(kai.client)).trip.id).toBe(kai.trip.id);
   });
 
   it('lets only organizers and admins change the list, before voting opens', async () => {
@@ -237,12 +231,12 @@ describe('who sees and edits the list', () => {
 });
 
 describe('suggestions', () => {
-  it('lets members and people going suggest and +1 until the list is final', async () => {
+  it('lets members suggest and +1 until the list is final', async () => {
     g = await prizeGang();
     const suggest = (c: typeof g.owner, name: string) =>
       c.post<PrizesView>('/api/prizes/suggestions', { tripId: g.trip.id, name, emoji: '🌵' });
     await ok(suggest(g.mari, 'Best Camp Addition'));
-    // Theo isn't going but is a member; Jess is a guest going.
+    // Theo isn't going; Jess is going.
     g.t.clock.advance(60_000);
     await ok(suggest(g.theo, 'Most Likely to Get Lost'));
     g.t.clock.advance(60_000);
@@ -324,27 +318,6 @@ describe('suggestions', () => {
       emoji: '💡',
     });
     expect(res.status).toBe(409);
-  });
-
-  it('keeps a guest of another trip out of suggestions', async () => {
-    g = await prizeGang();
-    await ok(
-      g.mari.post('/api/prizes/suggestions', { tripId: g.trip.id, name: 'Idea', emoji: '💡' }),
-    );
-    const id = (await view(g.mari)).suggestions[0]!.id;
-    const kai = await otherGuest(g);
-    expect((await kai.client.put(`/api/prizes/suggestions/${id}/plus`, { on: true })).status).toBe(
-      404,
-    );
-    expect(
-      (
-        await kai.client.post('/api/prizes/suggestions', {
-          tripId: g.trip.id,
-          name: 'x',
-          emoji: '💡',
-        })
-      ).status,
-    ).toBe(404);
   });
 });
 

@@ -14,8 +14,7 @@ export const poolUrl = (poolId: string) => `/money/pools/${poolId}`;
 export const moneyUrl = (tripId: string) => `/money?trip=${tripId}`;
 
 /**
- * Tells open apps that a trip's money changed, so they refetch: only the apps of people still in
- * the group who can see the trip (a guest's app never hears of other trips).
+ * Tells open apps that a trip's money changed, so they refetch: only the apps of active members.
  */
 export function moneyChanged(s: Services, trip: TripRow): void {
   const now = s.now();

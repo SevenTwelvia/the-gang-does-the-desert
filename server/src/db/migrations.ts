@@ -1069,4 +1069,18 @@ export const migrations: Migration[] = [
       ALTER TABLE message_bookmarks ADD COLUMN title TEXT;
     `,
   },
+  {
+    version: 16,
+    name: 'remove-guests',
+    sql: /* sql */ `
+      -- Everyone in the group is a member now; there are no guests.
+      UPDATE users SET kind = 'member' WHERE kind = 'guest';
+      UPDATE invites
+        SET revoked_at = CAST(strftime('%s', 'now') AS INTEGER) * 1000
+        WHERE kind = 'guest' AND used_at IS NULL AND revoked_at IS NULL;
+      UPDATE invites SET trip_id = NULL WHERE trip_id IS NOT NULL;
+      UPDATE trips SET guest_chat_end = NULL WHERE guest_chat_end IS NOT NULL;
+      DROP TABLE IF EXISTS trip_guests;
+    `,
+  },
 ];

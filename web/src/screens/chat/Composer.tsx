@@ -116,18 +116,6 @@ export function Composer({
     query && query.start !== dismissed ? mentionOptions(query.q, people.data ?? [], ui.meId) : [];
   const listId = `${boxId}-mentions`;
 
-  if (!ui.canPost) {
-    return (
-      <div className="composer composer-closed">
-        <p className="muted">
-          {ui.state?.isGuest && !ui.state.guestWindows.length
-            ? 'You’ll see the chat from when you RSVP going.'
-            : 'Your chat window has closed. You can still read what you saw while it was open.'}
-        </p>
-      </div>
-    );
-  }
-
   const placeCaret = (at: number) => {
     // Placed as soon as the new text is in the box (before anything else typed lands).
     caretTo.current = at;

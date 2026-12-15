@@ -1,16 +1,15 @@
 import { forbidden, notFound } from '../http/errors';
 import type { Services } from '../services';
-import { canSeeTrip, getTrip, visibleTrips, type TripRow } from '../trips/repo';
+import { canSeeTrip, getTrip, type TripRow } from '../trips/repo';
 import type { UserRow } from '../users/repo';
 
 /**
- * Who sees what in Media (requirements §3, §7; design/briefs/MEDIA-BUILD.md). Everyone who can
- * see a trip (members: every trip; guests: their trips, `canSeeTrip`) sees its ready items.
- * Hidden items: only the uploader and admins. Items still processing, failed or dropped as
- * duplicates: only the uploader. Deleted items (the 30-day trash, "Recently deleted"): only admins,
- * in the trash. A chat photo or video added to Media disappears from Media while its message is
- * unsent or removed, and for good once the message is erased. Anything a viewer can't see
- * answers 404.
+ * Who sees what in Media (requirements §3, §7; design/briefs/MEDIA-BUILD.md). Every active member
+ * sees ready items on every trip. Hidden items: only the uploader and admins. Items still
+ * processing, failed or dropped as duplicates: only the uploader. Deleted items (the 30-day
+ * trash, "Recently deleted"): only admins, in the trash. A chat photo or video added to Media
+ * disappears from Media while its message is unsent or removed, and for good once the message is
+ * erased. Anything a viewer can't see answers 404.
  */
 
 export interface MediaRow {
@@ -56,28 +55,21 @@ export function getMediaItem(s: Pick<Services, 'db'>, id: string): MediaRow | un
 export interface MediaViewer {
   user: UserRow;
   now: number;
-  member: boolean;
   admin: boolean;
-  /** Guests: the trips they can see (members see every trip). */
-  tripIds: Set<string>;
 }
 
 /** The signed-in person as a Media viewer (only people still in the group). */
 export function mediaViewer(s: Services, user: UserRow): MediaViewer {
   if (user.status !== 'active') throw forbidden('You’re no longer in the group.');
-  const now = s.now();
-  const member = user.kind === 'member';
   return {
     user,
-    now,
-    member,
-    admin: member && user.is_admin === 1,
-    tripIds: member ? new Set() : new Set(visibleTrips(s.db, user, now).map((t) => t.id)),
+    now: s.now(),
+    admin: user.is_admin === 1,
   };
 }
 
-export function canSeeTripMedia(v: MediaViewer, tripId: string): boolean {
-  return v.member || v.tripIds.has(tripId);
+export function canSeeTripMedia(v: MediaViewer, _tripId: string): boolean {
+  return v.user.status === 'active';
 }
 
 /** The trip, if the viewer may open its Media (else 404). */
@@ -89,7 +81,7 @@ export function requireTrip(s: Services, v: MediaViewer, tripId: string): TripRo
   return trip;
 }
 
-/** Uploading: anyone who can see the trip (members: any trip; guests: their own trips). */
+/** Uploading: any active member can upload to any trip. */
 export function canUploadTo(s: Services, v: MediaViewer, trip: TripRow): boolean {
   return canSeeTripMedia(v, trip.id) && canSeeTrip(s.db, v.user, trip, v.now);
 }
@@ -115,10 +107,6 @@ function chatSourceAlive(s: Pick<Services, 'db'>, row: MediaRow): boolean {
  */
 export function canSeeItem(s: Pick<Services, 'db'>, v: MediaViewer, row: MediaRow): boolean {
   if (!canSeeTripMedia(v, row.trip_id)) return false;
-  if (!v.member) {
-    const trip = getTrip(s.db, row.trip_id);
-    if (!trip || !canSeeTrip(s.db, v.user, trip, v.now)) return false;
-  }
   if (row.deleted_at !== null) return false;
   if (!chatSourceAlive(s, row)) return false;
   const mine = row.uploader_id === v.user.id;
@@ -154,10 +142,9 @@ export function requireItem(
 
 /**
  * SQL for the items a viewer sees in Media lists (alias `m` for media_items): ready, not
- * deleted, on a trip they can see, not hidden unless theirs or they're an admin, and a chat
- * item only while its message is there. Lists that also show the viewer's own processing and
- * failed items add `OR (m.uploader_id = :me AND m.status IN ('processing','failed'))` themselves
- * (see `ownPendingSql`). Guests' trips come from `tripIds` (canSeeTrip already applied).
+ * deleted, not hidden unless theirs or they're an admin, and a chat item only while its message
+ * is there. Lists that also show the viewer's own processing and failed items add
+ * `OR (m.uploader_id = :me AND m.status IN ('processing','failed'))` themselves (`ownPendingSql`).
  */
 export function visibleSql(v: MediaViewer, alias = 'm'): { sql: string; params: unknown[] } {
   const a = alias;
@@ -171,11 +158,6 @@ export function visibleSql(v: MediaViewer, alias = 'm'): { sql: string; params: 
   if (!v.admin) {
     parts.push(`(${a}.hidden_at IS NULL OR ${a}.uploader_id = ?)`);
     params.push(v.user.id);
-  }
-  if (!v.member) {
-    const ids = [...v.tripIds];
-    parts.push(ids.length ? `${a}.trip_id IN (${ids.map(() => '?').join(', ')})` : '0');
-    params.push(...ids);
   }
   return { sql: `(${parts.join(' AND ')})`, params };
 }

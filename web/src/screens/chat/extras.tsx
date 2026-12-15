@@ -134,7 +134,7 @@ export function useChatExtras(ctx: ExtrasContext): ChatExtras {
 
   const state = ctx.state;
   const addToMedia = mediaChoice ?? state?.addToMediaDefault ?? false;
-  const member = state ? !state.isGuest : false;
+  const member = true;
   const giphy = state?.giphy ?? null;
   const transcripts = state?.transcripts ?? false;
   const inThread = ctx.threadId !== null;

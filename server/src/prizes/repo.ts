@@ -24,7 +24,7 @@ import {
   type Reign,
   type Trophy,
 } from '@dg/shared';
-import { canSeeMessage, viewerFor, type Viewer } from '../chat/access';
+import { canSeeMessage } from '../chat/access';
 import { parseData, type MessageRow } from '../chat/repo';
 import type { DB } from '../db';
 import { notFound } from '../http/errors';
@@ -160,7 +160,6 @@ const UNKNOWN: PersonLite = {
   lastName: '',
   color: '#8a8580',
   avatarUrl: null,
-  kind: 'member',
 };
 
 function liteOf(users: Map<string, UserRow>, id: string | null): PersonLite {
@@ -185,12 +184,6 @@ interface RefData {
   users: Map<string, UserRow>;
   media: Map<string, PrizeMediaRef>;
   messages: Map<string, { row: MessageRow; voice: boolean }>;
-  /**
-   * As the whole group sees it (the TV, the ceremony): the chat views of the trip's guests who
-   * are going (the people in the room with a window), each of whom must see a quoted message.
-   * Null: only the viewer's own view counts.
-   */
-  guests: Viewer[] | null;
 }
 
 /** How nominee photos are shown: `group` shows only what the whole group sees, whoever asks. */
@@ -240,42 +233,25 @@ function mediaRefs(
   return out;
 }
 
-/** The chat views of a trip's active guests who are going (whose phones follow the ceremony). */
-function goingGuestViewers(db: DB, tripId: string, now: number): Viewer[] {
-  const rows = db
-    .prepare(
-      `SELECT u.* FROM trip_guests g
-       JOIN users u ON u.id = g.user_id
-       JOIN rsvps r ON r.trip_id = g.trip_id AND r.user_id = g.user_id
-       WHERE g.trip_id = ? AND r.status = 'going' AND u.status = 'active'`,
-    )
-    .all(tripId) as UserRow[];
-  return rows.map((u) => viewerFor(db, u, now));
-}
-
 function loadRefs(
   s: Pick<Services, 'db'>,
   v: PrizeViewer | null,
-  pt: PrizeTrip,
+  _pt: PrizeTrip,
   mediaIds: string[],
   messageIds: string[],
   shown: ShownTo = {},
 ): RefData {
   const users = peopleById(s.db);
   const msgs = byIds<MessageRow>(s.db, `SELECT * FROM messages WHERE id ${IN_IDS}`, messageIds);
-  const group = !v || !!shown.group;
   return {
     users,
     media: mediaRefs(s, v, mediaIds, users, shown),
     messages: new Map(msgs.map((m) => [m.id, { row: m, voice: m.kind === 'voice' }])),
-    guests: group && msgs.length ? goingGuestViewers(s.db, pt.row.id, pt.now) : null,
   };
 }
 
 /**
- * A message as Prizes shows it: the words kept when it was used, unless the viewer can't see it
- * (or, shown to the group, any guest going on the trip can't: a guest in the room never sees a
- * quote from outside their window on the TV or the host's screen).
+ * A message as Prizes shows it: the words kept when it was used, unless it was removed.
  */
 function messageRef(
   d: RefData,
@@ -286,10 +262,7 @@ function messageRef(
   const m = d.messages.get(id);
   if (!m) return null;
   const gone = m.row.deleted !== null || m.row.erased_at !== null;
-  const unavailable =
-    gone ||
-    (v ? !canSeeMessage(v, m.row) : false) ||
-    (d.guests ? !d.guests.every((g) => canSeeMessage(g, m.row)) : false);
+  const unavailable = gone || (v ? !canSeeMessage(v, m.row) : false);
   return {
     id,
     author: liteOf(d.users, m.row.author_id),
@@ -476,8 +449,8 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
  * The playful second line under winners (requirements §12): the crown taken or kept, the same
- * winner as last trip, a tie, a guest, else the "for" line, the quote or the caption, else the
- * votes. Only winners (and earlier, already revealed winners) are named.
+ * winner as last trip, a tie, else the "for" line, the quote or the caption, else the votes.
+ * Only winners (and earlier, already revealed winners) are named.
  */
 function noteFor(
   db: DB,
@@ -492,7 +465,6 @@ function noteFor(
   if (!winners.length) return 'No votes';
   const found = previousCategory(db, cat);
   let prev = found?.cat ?? null;
-  // Guests don't learn about trips they can't see: no crown or "two years running" from one.
   if (prev) {
     const prevTrip = getTrip(db, prev.trip_id);
     if (!prevTrip || !sees(prevTrip)) prev = null;
@@ -524,8 +496,6 @@ function noteFor(
   }
   if (winners.length > 1) return 'Co-winners · a tie';
   const w = winners[0]!;
-  if (w.people.some((p) => p.kind === 'guest') && w.kind !== 'media' && w.kind !== 'message')
-    return 'Our guest. Guests can win too';
   if (w.forText) return w.forText;
   if (w.message && !w.message.unavailable && w.message.text) return `“${w.message.text}”`;
   if (w.media?.caption) return w.media.caption;
@@ -572,21 +542,7 @@ export function loadResults(
     cats.map((c) => c.id),
   );
   const users = peopleById(db);
-  const now = viewer?.now ?? s.now();
-  // Earlier trips are named only to people who can see them. The TV (no viewer) and the host's
-  // screen in presenter mode (group) are watched by the room, so only if every guest of this
-  // trip can see the earlier one too.
-  const guests =
-    viewer && !opts.group
-      ? []
-      : (db
-          .prepare(
-            'SELECT u.* FROM trip_guests g JOIN users u ON u.id = g.user_id WHERE g.trip_id = ?',
-          )
-          .all(tripId) as UserRow[]);
-  const sees = (other: TripRow) =>
-    (!viewer || canSeeTrip(db, viewer.user, other, viewer.now)) &&
-    guests.every((g) => canSeeTrip(db, g, other, now));
+  const sees = (other: TripRow) => !viewer || canSeeTrip(db, viewer.user, other, viewer.now);
   return cats.map((cat) => {
     const list = nominees.get(cat.id) ?? [];
     const mine = ballots.filter((b) => b.category_id === cat.id);

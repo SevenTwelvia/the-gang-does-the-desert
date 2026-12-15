@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import type { Trip } from '@dg/shared';
-import { HOUR, MIN, type Client, type TestApp } from './helpers';
-import { joinAsGuest, settle, subscribePush } from './moneyKit';
+import { HOUR, type Client, type TestApp } from './helpers';
+import { settle, subscribePush } from './moneyKit';
 import { postSystem } from '../src/chat/posts';
 import { chatState, connect, gang, ok, say, type Gang } from './chatKit';
 
@@ -151,7 +150,7 @@ describe('chat pushes', () => {
     expect(pushed().mari!.url).toBe(`/chat?m=${plain.id}`);
   });
 
-  it('skips people with the chat on screen, and guests outside their window', async () => {
+  it('skips people with the chat on screen', async () => {
     const live = await connect(t, theo);
     await live.next('hello');
     live.send({ type: 'viewing', chat: true });
@@ -167,17 +166,6 @@ describe('chat pushes', () => {
     await settle();
     expect(Object.keys(pushed()).sort()).toEqual(['owner', 'theo']);
     live.close();
-
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    ends.jess = await subscribePush(jess.client);
-    await say(mari, 'Before Jess is going');
-    await settle();
-    expect(pushed().jess).toBeUndefined();
-    await ok(jess.client.put<{ trip: Trip }>(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
-    t.clock.advance(MIN);
-    await say(mari, 'Jess is in');
-    await settle();
-    expect(pushed().jess).toBeDefined();
   });
 });
 
@@ -193,16 +181,7 @@ describe('the live channel', () => {
     const next = await live.next('chat');
     // Marisol's bookmark went to her apps only.
     expect(next.rev).toBe((e.rev as number) + 2);
-
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    const guestLive = await connect(t, jess.client);
-    await guestLive.next('hello');
-    await say(mari, 'Jess can’t see this');
-    await live.next('chat');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(guestLive.events.filter((x) => x.type === 'chat')).toEqual([]);
     live.close();
-    guestLive.close();
   });
 
   it('relays typing to others (once per 2 seconds) and read points', async () => {
@@ -236,26 +215,6 @@ describe('the live channel', () => {
       seq: reply.seq,
     });
     a.close();
-    b.close();
-  });
-
-  it('sends read points only to people who can see that place in the chat', async () => {
-    // Jess is a guest who isn't going: she has no window.
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    const guestLive = await connect(t, jess.client);
-    const b = await connect(t, theo);
-    await guestLive.next('hello');
-    await b.next('hello');
-    const m = await say(owner, 'Members only');
-    await ok(mari.post('/api/chat/read', { seq: m.seq }));
-    expect(await b.next('chat-read')).toMatchObject({ userId: g.id.mari, seq: m.seq });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(guestLive.events.filter((x) => x.type === 'chat-read')).toEqual([]);
-    // And her own read point can't go past what she can see.
-    expect(await ok(jess.client.post('/api/chat/read', { seq: 10_000 }))).toMatchObject({
-      lastReadSeq: 0,
-    });
-    guestLive.close();
     b.close();
   });
 
@@ -330,78 +289,5 @@ describe('the live channel', () => {
       online: false,
     });
     b.close();
-  });
-
-  it('keeps guest online presence inside open chat windows and hides guests from each other', async () => {
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    const sam = await joinAsGuest(t, owner, g.trip.id, {
-      firstName: 'Sam',
-      lastName: 'Park',
-      username: 'sam',
-    });
-
-    const m = await connect(t, mari);
-    await m.next('hello');
-
-    // Jess hasn't RSVP'd going yet: she sees no online users, and members aren't told she connected.
-    const jessLive = await connect(t, jess.client);
-    const helloClosed = await jessLive.next('hello');
-    expect(helloClosed.online).toEqual([]);
-    await settle();
-    expect(m.events.filter((e) => e.type === 'presence')).toEqual([]);
-
-    // Theo connects: Marisol sees it, Jess (outside her window) does not.
-    const b = await connect(t, theo);
-    await b.next('hello');
-    expect(await m.next('presence')).toEqual({
-      type: 'presence',
-      userId: g.id.theo,
-      online: true,
-    });
-    await settle();
-    expect(jessLive.events.filter((e) => e.type === 'presence')).toEqual([]);
-
-    // Jess RSVPs going while connected: members immediately see her come online.
-    await ok(jess.client.put<{ trip: Trip }>(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
-    expect(await m.next('presence')).toEqual({
-      type: 'presence',
-      userId: jess.me.id,
-      online: true,
-    });
-    // Now Jess sees members + herself in /api/chat.
-    const jessState = await chatState(jess.client);
-    expect([...(jessState.online ?? [])].sort()).toEqual([g.id.mari, g.id.theo, jess.me.id].sort());
-
-    // Sam RSVPs going and connects: members see Sam, but Jess never sees Sam.
-    await ok(sam.client.put<{ trip: Trip }>(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
-    const samLive = await connect(t, sam.client);
-    const samHello = await samLive.next('hello');
-    expect([...(samHello.online as string[])].sort()).toEqual(
-      [g.id.mari, g.id.theo, sam.me.id].sort(),
-    );
-    expect(await m.next('presence')).toEqual({
-      type: 'presence',
-      userId: sam.me.id,
-      online: true,
-    });
-    await settle();
-    expect(jessLive.events.filter((e) => e.type === 'presence' && e.userId === sam.me.id)).toEqual(
-      [],
-    );
-
-    // Jess changes RSVP to not going while connected: members see her leave online status.
-    await ok(
-      jess.client.put<{ trip: Trip }>(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' }),
-    );
-    expect(await m.next('presence')).toEqual({
-      type: 'presence',
-      userId: jess.me.id,
-      online: false,
-    });
-
-    samLive.close();
-    jessLive.close();
-    b.close();
-    m.close();
   });
 });

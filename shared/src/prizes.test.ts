@@ -24,7 +24,6 @@ describe('leaderboard', () => {
     lastName: '',
     color: '#bf5522',
     avatarUrl: null,
-    kind: 'member',
   });
   const trophy = (categoryName: string, year: number, loser = false): Trophy => ({
     categoryId: `${categoryName}-${year}`,

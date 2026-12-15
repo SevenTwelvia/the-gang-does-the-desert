@@ -1,18 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AppNotification, HomeData, Me, Trip, TripSetupData, TripSummary } from '@dg/shared';
-import {
-  Client,
-  GOOD_PASSWORD,
-  MARISOL,
-  THEO,
-  addMember,
-  invite,
-  makeApp,
-  setupOwner,
-  type TestApp,
-} from './helpers';
+import type { AppNotification, HomeData, Trip, TripSetupData, TripSummary } from '@dg/shared';
+import { MARISOL, addMember, makeApp, setupOwner, type Client, type TestApp } from './helpers';
 
 // The clock starts on Tue, Jan 5, 2027, 10 AM in California.
 const OFFRAMP = { name: 'Exit 42 · Old Mine Rd', lat: 34.8461, lon: -116.3209 };
@@ -60,18 +50,6 @@ const alerts = (c: Client) =>
   c
     .get<{ notifications: AppNotification[] }>('/api/notifications')
     .then((r) => r.body.notifications);
-
-async function joinAsGuest(tripId: string, who = THEO): Promise<{ client: Client; me: Me }> {
-  const token = await invite(owner, { kind: 'guest', tripId });
-  const client = new Client(t);
-  const res = await client.post<{ me: Me }>('/api/register/password', {
-    ticket: { type: 'invite', token },
-    ...who,
-    password: GOOD_PASSWORD,
-  });
-  expect(res.status).toBe(200);
-  return { client, me: res.body.me };
-}
 
 describe('creating trips', () => {
   it('starts with no trip; an admin creates one and members hear about it', async () => {
@@ -270,75 +248,6 @@ describe('RSVP', () => {
   });
 });
 
-describe('guests', () => {
-  it('need an upcoming trip, see only it, and keep it for good if they went', async () => {
-    const mirage = (
-      await createTrip(owner, { name: 'Mirage', startDate: '2026-01-28', endDate: '2026-01-31' })
-    ).body.trip;
-    expect(
-      (await owner.post('/api/admin/invites', { kind: 'guest', tripId: mirage.id })).status,
-    ).toBe(400);
-    const golden = (await createTrip(owner)).body.trip;
-    const invites = await owner.get<{ invites: { trip: { name: string } | null }[] }>(
-      '/api/admin/invites',
-    );
-    expect(invites.body.invites.every((i) => i.trip === null)).toBe(true);
-
-    const token = await invite(owner, { kind: 'guest', tripId: golden.id });
-    const preview = await new Client(t).get<{ trip: { name: string } }>(`/api/invites/${token}`);
-    expect(preview.body.trip).toMatchObject({ name: 'Golden Hour', startDate: '2027-01-27' });
-    const jess = new Client(t);
-    const joined = await jess.post<{ me: Me }>('/api/register/password', {
-      ticket: { type: 'invite', token },
-      ...THEO,
-      password: GOOD_PASSWORD,
-    });
-    expect(joined.body.me.kind).toBe('guest');
-
-    let h = await home(jess);
-    expect(h.current?.name).toBe('Golden Hour');
-    expect(h.past).toEqual([]);
-    expect(h.canCreateTrip).toBe(false);
-    expect((await jess.get(`/api/trips/${mirage.id}`)).status).toBe(404);
-    expect((await jess.get('/api/trips')).body).toMatchObject({ trips: [{ name: 'Golden Hour' }] });
-    // Guests are listed as not answered yet.
-    expect((await home(owner)).current?.rsvp.noAnswer.map((p) => p.nickname)).toContain('Theo');
-
-    await jess.put(`/api/trips/${golden.id}/rsvp`, { status: 'going' });
-    // A new trip: members hear about it, the guest doesn't, and can't see it.
-    await createTrip(owner, { name: 'Blue Hour', startDate: '2028-01-26', endDate: '2028-01-29' });
-    expect((await alerts(jess)).map((n) => n.type)).not.toContain('trip_created');
-    h = await home(jess);
-    expect(h.current?.name).toBe('Golden Hour');
-    expect(h.mode).toBe('before');
-
-    // Long after, and after the next trip, still theirs.
-    t.clock.t = Date.UTC(2027, 10, 1);
-    h = await home(jess);
-    expect(h.current?.name).toBe('Golden Hour');
-    expect(h.mode).toBe('after');
-  });
-
-  it('lose a trip they didn’t go on once it ends; admins can add a returning guest', async () => {
-    const golden = (await createTrip(owner)).body.trip;
-    const { client: jess, me } = await joinAsGuest(golden.id);
-    await jess.put(`/api/trips/${golden.id}/rsvp`, { status: 'not_going' });
-    t.clock.t = Date.UTC(2027, 1, 5, 18);
-    expect((await home(jess)).mode).toBe('none');
-    expect((await jess.get(`/api/trips/${golden.id}`)).status).toBe(404);
-
-    const blue = (
-      await createTrip(owner, { name: 'Blue Hour', startDate: '2028-01-26', endDate: '2028-01-29' })
-    ).body.trip;
-    expect((await jess.get(`/api/trips/${blue.id}`)).status).toBe(404);
-    const setup = await owner.get<TripSetupData>(`/api/trips/${blue.id}/setup`);
-    expect(setup.body.otherGuests.map((g) => g.id)).toEqual([me.id]);
-    expect((await mari.post(`/api/trips/${blue.id}/guests`, { userId: me.id })).status).toBe(403);
-    expect((await owner.post(`/api/trips/${blue.id}/guests`, { userId: me.id })).status).toBe(200);
-    expect((await home(jess)).current?.name).toBe('Blue Hour');
-  });
-});
-
 describe('cover photos', () => {
   // A tiny real JPEG (1×1 pixel).
   const JPEG = Buffer.from(
@@ -346,7 +255,7 @@ describe('cover photos', () => {
     'base64',
   );
 
-  it('are encrypted on disk and shown only to people who can see the trip', async () => {
+  it('are encrypted on disk and shown to members', async () => {
     const golden = (await createTrip(owner)).body.trip;
     const put = (c: Client, body: Buffer, type = 'image/jpeg', accent = '%23f5a623') =>
       t.app.inject({
@@ -374,13 +283,6 @@ describe('cover photos', () => {
     );
     expect(onDisk.includes(JPEG.subarray(0, 40))).toBe(false);
     expect(t.s.files.read(fileId)!.bytes.equals(JPEG)).toBe(true);
-
-    // A guest of another trip can't load it.
-    const blue = (
-      await createTrip(owner, { name: 'Blue Hour', startDate: '2028-01-26', endDate: '2028-01-29' })
-    ).body.trip;
-    const { client: jess } = await joinAsGuest(blue.id);
-    expect((await jess.get(trip.cover!.url)).status).toBe(404);
 
     // Replacing the cover removes the old file.
     const again = await put(owner, JPEG);

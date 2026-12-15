@@ -17,13 +17,8 @@ Mockups (in `design/mockups/`, text dumps of the default state can be made with 
 ## Decisions (defaults, written into requirements §12 for the owner to veto)
 
 **Who sees what**
-- Members see the whole chat, all history. Guests see only their **windows**: for each trip they're a guest on and going to, from when they RSVP'd going (`rsvps.going_at`) to the end of the window's last day in camp time. The last day is `trips.guest_chat_end`, or a week after the trip ends (`GUEST_CHAT_DAYS_AFTER`). Admins move it in Trip setup.
-- A message is in a guest's view if its `written_at` is inside one of their windows. Automatic posts about a trip (`messages.trip_id`) also need the guest to be able to see that trip (`canSeeTrip`).
-- Guests post only while a window is open now. After it closes they keep reading what was in it (they keep their trips for good, §3) but can't post, react, vote or pin.
-- Mentions and notifications only reach a guest for messages inside their window.
+- Active members see the whole chat, all history, and can post.
 - People who left or were removed see nothing (their sessions are already gone).
-- Members see a banner while any guest can see the chat now: "Jess (guest) can see the chat Jan 9 – Feb 6" (several: "Jess and Sam (guests) can see the chat…", dates per guest in the members panel). A guest sees "You can see the chat Jan 9 – Feb 6".
-- "16 members + 1 guest": active members, plus guests whose window is open now.
 
 **Messages**
 - One message is text, or text plus photos/videos (up to 10), or one voice note, GIF, sticker, poll or live location (those without text). Replies quote any message (`replyTo`). Thread replies have `threadId` (always the thread's first message; replying inside a thread to a reply still uses the root) and show only in the thread unless "Also send to chat" (`alsoInChat`, `in_chat = 1`).
@@ -71,7 +66,7 @@ Mockups (in `design/mockups/`, text dumps of the default state can be made with 
 **GIFs, stickers and custom emoji**
 - GIPHY search goes **straight from the phone** to GIPHY (key in the `GIPHY_API_KEY` setting, sent to signed-in apps in `ChatState.giphy`), rating up to R, with "Powered by GIPHY". The CSP allows GIPHY's API (`connect-src`) and its pictures (`img-src`/`media-src` `https://*.giphy.com`). When GIPHY says the hourly limit is used up (429), the picker switches to House GIFs with "Search limit reached — showing House GIFs". With no key, only House shows.
 - A GIPHY GIF in a message is stored as GIPHY's id, title, address and size (phones load it from GIPHY; it can't be saved here). If it's gone, a placeholder shows "GIF no longer available".
-- **House GIFs** (MP4 up to 100 MB, GIF or WebP up to 25 MB; they load and play only while on screen), **stickers** (PNG/WebP/GIF, the phone resizes to 512 px, up to 1 MB) and **custom emoji** (`:shortcode:`, the phone resizes to 128 px, up to 256 KB) live on the NAS. Any member adds them; admins (or whoever added one) remove them. Removed ones vanish from the pickers but old messages keep showing them. Guests use them but don't add.
+- **House GIFs** (MP4 up to 100 MB, GIF or WebP up to 25 MB; they load and play only while on screen), **stickers** (PNG/WebP/GIF, the phone resizes to 512 px, up to 1 MB) and **custom emoji** (`:shortcode:`, the phone resizes to 128 px, up to 256 KB) live on the NAS. Any member adds them; admins (or whoever added one) remove them. Removed ones vanish from the pickers but old messages keep showing them.
 - The emoji picker: the quick six, a built-in set of common emoji grouped (Smileys, People, Nature, Food, Activities, Travel, Objects, Symbols; a few hundred, bundled, no fonts), the group's custom emoji, and stickers (tab).
 
 **Link previews** (fetched by the server)
@@ -81,18 +76,16 @@ Mockups (in `design/mockups/`, text dumps of the default state can be made with 
 
 **Live location**
 - Share for 15 minutes, 1 hour, or until stopped. The web app sends the phone's position (`watchPosition`) every 20 s at most while the app is open; it says "Updates while <nickname>'s app is open". The bubble shows a small map (MapLibre, loaded only when shown), "Live", "12 mi out · updated 2 min ago" (straight-line miles to the current trip's off-ramp), and the sharer gets "Stop sharing". "Until stopped" ends anyway after 12 hours without an update. When sharing ends, the position is erased and the bubble says "Shared live location · ended".
-- Guests in their window see live locations. Home during the trip shows active shares ("Mojave Mo · Live · 12 mi out · 2 min ago").
+- Home during the trip shows active shares ("Mojave Mo · Live · 12 mi out · 2 min ago").
 
 **Search** (`/search`, from the Chat header and the desktop sidebar)
 - One box; results grouped Chat, Money (pools: name, notes, items), People (nickname and real name). Media and Prizes join later. Chat search covers text, voice transcripts, GIF titles, poll questions and automatic posts (FTS5 `chat_search`, prefix matching on the last word), only messages the searcher can see, newest first, 50 at most. Tabs "All 8 · Chat 3 · Money 1 · People 1" (segmented, by label). Recent searches (8) kept on the phone, with Clear. A chat result opens `/chat?m=<id>`.
 
-**Desktop** (wide screens, as `Desktop-Chat`): the chat in the middle with a side panel: Thread · Pins · Members (members list with "(you)", roles, organizer badges, guests with their window; click a name for the real name). Hover a message for React · Reply in thread · More. Enter sends, Shift+Enter is a new line. Drop files on the conversation to attach. "Hide panel".
+**Desktop** (wide screens, as `Desktop-Chat`): the chat in the middle with a side panel: Thread · Pins · Members (members list with "(you)", roles, organizer badges; click a name for the real name). Hover a message for React · Reply in thread · More. Enter sends, Shift+Enter is a new line. Drop files on the conversation to attach. "Hide panel".
 
 **Other screens**
 - **Home during the trip:** a Chat tile "Chat · 13 unread", and active live locations. **Desktop Home** (before and during): a Chat card with the newest 3 messages and "Open". Phone Home before/after: nothing new.
 - **Tab badge:** Chat unread count on the tab bar and sidebar (`/api/chat/badge`).
-- **Trip setup** (admins): "Guest chat window · From each guest's RSVP to a week after the trip · Ends · Sun, Feb 6" with one-day earlier/later buttons and "Back to a week after"; per guest "Jess · guest · Sees the chat Jan 9 – Feb 6" (or "Hasn't RSVP'd going yet"). Organizers who aren't admins see it read-only.
-- **Members (admin):** guests' rows say "Guest · 2028 only · chat Jan 9 – Feb 6".
 - **New pool:** "Post in chat when created · An automatic post tells the group" switch (on).
 - **Nickname sheet / profile:** "Posted in chat"; "Anyone can change it; each change is posted in chat."
 - **Settings → Notifications:** the Chat row says "Every chat message · @mentions & @everyone still get through"; a "Chat mute" row shows the current mute and opens the mute sheet.
@@ -102,7 +95,7 @@ Mockups (in `design/mockups/`, text dumps of the default state can be made with 
 
 ## API
 
-All under `/api`, JSON unless said. Every route checks chat access (`server/src/chat/access.ts`): signed in, active, and for guests the window rules. A message the viewer can't see answers 404.
+All under `/api`, JSON unless said. Every route checks chat access (`server/src/chat/access.ts`): signed in and active. A message the viewer can't see answers 404.
 
 | Route | Body / query | Answer |
 |---|---|---|
@@ -126,7 +119,7 @@ All under `/api`, JSON unless said. Every route checks chat access (`server/src/
 | `GET /chat/bookmarks` | | `{ messages: ChatMessage[] }` newest first |
 | `POST /chat/read` | `readSchema` | `{ lastReadSeq, unread }` (never moves back) |
 | `PUT /chat/mute` | `muteSchema` | `ChatMute` |
-| `GET /chat/members` | | `{ members: PersonLite[]; guests: GuestWindow[] }` |
+| `GET /chat/members` | | `{ members: PersonLite[] }` |
 | `PUT /chat/locations/:messageId` | `locationUpdateSchema` | `ChatMessage` (the sharer; 409 once ended) |
 | `POST /chat/locations/:messageId/stop` | | `ChatMessage` |
 | `GET /chat/assets` | | `ChatAssets` |
@@ -136,9 +129,6 @@ All under `/api`, JSON unless said. Every route checks chat access (`server/src/
 | `PUT /uploads/:id?offset=N` | `application/octet-stream` piece of `chunkBytes` (the last may be shorter) | `UploadStatus` (409 with the status if `offset` isn't `received`) |
 | `GET /uploads/:id` | | `UploadStatus` |
 | `GET /search` | `searchQuerySchema` | `SearchResults` |
-| `PUT /trips/:id/guest-chat` | `guestChatEndSchema` (admins) | `Trip` |
-
-`Trip` gains `guestChat: { lastDay: string; custom: boolean; guests: GuestWindow[]; canEdit: boolean }` (members only; null for guests).
 
 **Live channel** (`/api/live`): the server sends `{type:'chat', rev}` after any change (to the people who can see the message; one event per change), `{type:'typing', userId, nickname, threadId}` and `{type:'chat-read', userId, seq}`. The app sends `LiveClientMessage`s (`typing`, `viewing`); the server ignores anything else, and rate-limits typing to one relay per 2 s per person.
 

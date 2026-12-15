@@ -9,7 +9,6 @@ export const person = (id: string, nickname: string): PersonLite => ({
   lastName: 'Test',
   color: '#7C2D12',
   avatarUrl: null,
-  kind: 'member',
 });
 
 export const DUSTY = person('p-dusty', 'Dusty');

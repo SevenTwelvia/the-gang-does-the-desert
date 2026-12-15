@@ -213,7 +213,10 @@ export function MessageList({
     // Same stretch, new or changed messages. Sending one of your own while reading older
     // messages takes you down to it.
     const sentNow = shown.some((s) => s.pending && !known.current.has(s.m.id));
-    if ((atBottom.current || sentNow) && !hadAfter.current) {
+    if (
+      ((atBottom.current || sentNow) && !hadAfter.current) ||
+      (following.current && !win.hasAfter)
+    ) {
       el.scrollTop = el.scrollHeight;
       atBottom.current = true;
     } else restoreAnchor();
@@ -232,6 +235,8 @@ export function MessageList({
       if (above.length) {
         setEarlier((e) => ({ id: above[0]!.m.id, count: (e?.count ?? 0) + above.length }));
       }
+      const below = el.scrollHeight - el.scrollTop - el.clientHeight;
+      setShowJump(!following.current && (below > el.clientHeight / 2 || winRef.current.hasAfter));
       markShown();
       loadNear();
     });
@@ -264,10 +269,15 @@ export function MessageList({
   const jumpLatest = async () => {
     const el = scroller.current;
     if (!el) return;
-    if (winRef.current.hasAfter) await jumpToLatest(client);
-    else {
+    if (await jumpToLatest(client)) return;
+    const below = el.scrollHeight - el.scrollTop - el.clientHeight;
+    atBottom.current = true;
+    setShowJump(false);
+    if (below < NEAR) {
+      following.current = false;
+      el.scrollTop = el.scrollHeight;
+    } else {
       following.current = true;
-      atBottom.current = true;
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     }
   };

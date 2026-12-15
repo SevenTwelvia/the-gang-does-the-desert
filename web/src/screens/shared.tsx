@@ -187,11 +187,11 @@ export function LockScreenSample({ preview }: { preview: LockScreenPreview }) {
 
 // ---- People ----
 
-/** "Owner · Admin", "Admin", "Member", "Guest", "Left the group". */
-export function roleLine(p: Pick<Person, 'isOwner' | 'isAdmin' | 'kind' | 'status'>): string {
+/** "Owner · Admin", "Admin", "Member", "Left the group". */
+export function roleLine(p: Pick<Person, 'isOwner' | 'isAdmin' | 'status'>): string {
   if (p.status === 'removed') return 'Removed';
   if (p.status === 'left') return 'Left the group';
   if (p.isOwner) return 'Owner · Admin';
   if (p.isAdmin) return 'Admin';
-  return p.kind === 'guest' ? 'Guest' : 'Member';
+  return 'Member';
 }

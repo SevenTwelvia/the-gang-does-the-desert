@@ -23,12 +23,12 @@ import {
   uploadApi,
   type FilePayload,
 } from './support/mediaExtras';
-import { apiStatus, guestInvite, pngBytes, rsvp } from './support/money';
+import { apiStatus, pngBytes, rsvp } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
 // Media beyond its own screens, on one install during a trip: chat photos and videos in Media,
-// a guest's Media, dragging files onto a computer, the upload queue across reloads and lost
+// switching trips and uploading, dragging files onto a computer, the upload queue across reloads and lost
 // signal, and the Media parts of Home, Past trip, Trip setup, Profile and Search.
 test.describe.configure({ mode: 'serial' });
 
@@ -82,8 +82,8 @@ test.beforeAll(async ({ browser }) => {
   for (const p of [owner, mari]) await rsvp(p.page, tripId, 'going');
   // Both went last year (organizers answer for people on past trips).
   for (const p of [owner, mari]) await rsvp(owner.page, pastId, 'going', await myId(p.page));
-  // A guest on this trip only.
-  jess = await joinWithInvite(cast, await guestInvite(owner.page, tripId), {
+  // Another member on this trip.
+  jess = await joinWithInvite(cast, await createInvite(owner), {
     first: 'Jess',
     last: 'Park',
   });
@@ -190,10 +190,10 @@ test('chat photos and videos sent with “Also add to Media” show in Media, an
   ).toBeVisible();
 });
 
-test('a guest sees and uploads to their trip’s Media, and never another trip’s', async () => {
+test('a member sees all trips and uploads to their trip’s Media', async () => {
   test.setTimeout(90_000);
   const { page } = jess;
-  // Something in last year's trip, which Jess wasn't on.
+  // Something in last year's trip.
   const old = await uploadApi(owner.page, pastId, await png(owner.page, 'old.png', '#6d597a'), {
     caption: 'Last year’s sunset',
   });
@@ -203,12 +203,12 @@ test('a guest sees and uploads to their trip’s Media, and never another trip�
   await expect(page).toHaveURL(at('/media'));
   await expect(page.getByRole('heading', { name: 'Media', level: 1 })).toBeVisible();
   await expect(tile(page, 'Ridge at dawn, by Dusty')).toBeVisible();
-  // The trip picker lists only Golden Hour.
+  // The trip picker lists both trips.
   await page.getByRole('button', { name: /^Switch trip\. Showing / }).click();
   const trips = page.getByRole('dialog', { name: 'Switch trip' });
-  await expect(trips.getByRole('radio')).toHaveCount(1);
+  await expect(trips.getByRole('radio')).toHaveCount(2);
   await expect(trips.getByRole('radio', { name: /Golden Hour/ })).toBeChecked();
-  await expect(trips).not.toContainText('Mirage');
+  await expect(trips).toContainText('Mirage');
   await page.keyboard.press('Escape');
 
   // Jess uploads a photo.
@@ -234,15 +234,9 @@ test('a guest sees and uploads to their trip’s Media, and never another trip�
     )
     .toBe(1);
 
-  // Last year's photo isn't there for Jess: its link and the trip answer the not-found pages.
+  // Last year's photo is visible to members too.
   await page.goto(`/media/item/${old.id}`);
-  await expect(
-    page.getByRole('heading', { name: 'We couldn’t find that photo or video' }),
-  ).toBeVisible();
-  await page.goto(`/media?trip=${pastId}`);
-  await expect(page.getByRole('heading', { name: 'We couldn’t find that trip' })).toBeVisible();
-  expect(await apiStatus(page, 'GET', `/api/media/items/${old.id}/original`)).toBe(404);
-  // Members see it.
+  await expect(page.getByRole('img', { name: /Last year’s sunset/ }).first()).toBeVisible();
   await mari.page.goto(`/media/item/${old.id}`);
   await expect(mari.page.getByRole('img', { name: /Last year’s sunset/ }).first()).toBeVisible();
 });

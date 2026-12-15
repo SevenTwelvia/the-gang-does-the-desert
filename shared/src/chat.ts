@@ -57,8 +57,6 @@ export const MESSAGES_PAGE = 50;
 export const PIN_BANNER_COUNT = 3;
 /** "Typing…" disappears this long after the last keystroke signal. */
 export const TYPING_MS = 6000;
-/** Guests see the chat until this many days after their trip ends, unless an admin moves it. */
-export const GUEST_CHAT_DAYS_AFTER = 7;
 /** Unsent and removed messages are erased this long after (the 30-day trash). */
 export const CHAT_TRASH_DAYS = 30;
 
@@ -359,24 +357,6 @@ export interface ChatMessage {
   canRestore: boolean;
 }
 
-/** A guest's view of the chat: the time from their RSVP until after their trip. */
-export interface GuestWindow {
-  person: PersonLite;
-  tripId: string;
-  tripName: string;
-  /**
-   * False: a guest on the trip who hasn't RSVP'd going yet ("Hasn't RSVP'd going yet"); `from`
-   * is 0 then, and `to` and `lastDay` say where the window would end.
-   */
-  going: boolean;
-  /** When they RSVP'd going. */
-  from: number;
-  /** The end of the window's last day, camp time. */
-  to: number;
-  /** The window's last day (YYYY-MM-DD, camp time). */
-  lastDay: string;
-}
-
 export interface ChatMute {
   /** Muted until then (ms), or for good ('forever'), or not (null). */
   until: number | 'forever' | null;
@@ -398,14 +378,8 @@ export interface ChatState {
   /** Number of threads with at least one visible reply. */
   threadCount?: number;
   mute: ChatMute;
-  /** Members plus guests whose window is open now ("16 members + 1 guest"). */
+  /** Active members in the group ("16 members"). */
   memberCount: number;
-  guestCount: number;
-  /** Members: guests who can see the chat now (the banner). Guests: their own windows. */
-  guestWindows: GuestWindow[];
-  /** Guests outside every window read what they saw but can't post. */
-  canPost: boolean;
-  isGuest: boolean;
   /** GIF search straight from the phone (requirements §4). Null when no key is set. */
   giphy: { apiKey: string; base: string; rating: string } | null;
   /** Whisper is set up, so voice notes get transcripts. */
@@ -416,13 +390,12 @@ export interface ChatState {
   rev: number;
   /** Crown wearers from the last ceremony: their emoji shows after their name (requirements §3). */
   reigning: Reign[];
-  /** Currently online user IDs visible to this viewer in chat. */
+  /** Currently online user IDs in chat. */
   online?: string[];
 }
 
 export interface ChatMembers {
   members: PersonLite[];
-  guests: GuestWindow[];
   online?: string[];
 }
 
@@ -434,7 +407,7 @@ export interface MessagePage {
 }
 
 export interface ChatChanges {
-  /** New or changed messages the viewer can see, in chat order. */
+  /** New or changed messages, in chat order. */
   messages: ChatMessage[];
   rev: number;
   /** Too far behind: reload instead. */
@@ -443,8 +416,6 @@ export interface ChatChanges {
 
 export interface ThreadListItem {
   root: ChatMessage;
-  /** Guest whose window began after the thread started (root is a stand-in). */
-  rootHidden?: boolean;
   count: number;
   lastAt: number;
   people: PersonLite[];
@@ -453,12 +424,6 @@ export interface ThreadListItem {
 export interface ThreadView {
   root: ChatMessage;
   replies: ChatMessage[];
-  /**
-   * A guest whose window began after the thread started: they see the replies written in it,
-   * and `root` is only a stand-in (no author, text or extras; show "Started before your chat
-   * window").
-   */
-  rootHidden?: boolean;
 }
 
 export interface SeenBy {

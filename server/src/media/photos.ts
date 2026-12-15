@@ -234,7 +234,7 @@ export function countTry(s: Services, id: string): number {
  */
 function dropIfDuplicate(s: Services, row: MediaRow, sha256: string): boolean {
   const admin = s.db
-    .prepare("SELECT 1 FROM users WHERE id = ? AND kind = 'member' AND is_admin = 1")
+    .prepare('SELECT 1 FROM users WHERE id = ? AND is_admin = 1')
     .get(row.uploader_id);
   const dropped = tx(s.db, () => {
     const other = s.db

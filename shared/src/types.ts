@@ -4,7 +4,6 @@ import type { NotifyCategory, OnboardingStep, PayApp } from './constants';
 /** What lets someone make an account: an invite link, or the first-run setup code. */
 export type Ticket = { type: 'invite'; token: string } | { type: 'setup'; code: string };
 
-export type PersonKind = 'member' | 'guest';
 export type PersonStatus = 'active' | 'removed' | 'left';
 export type Appearance = 'system' | 'light' | 'dark';
 /** Lock-screen previews: name and text, name only, or generic. */
@@ -21,7 +20,6 @@ export interface Person {
   lastName: string;
   color: string;
   avatarUrl: string | null;
-  kind: PersonKind;
   isAdmin: boolean;
   isOwner: boolean;
   status: PersonStatus;
@@ -90,18 +88,12 @@ export interface Bootstrap {
 
 export interface InvitePreview {
   valid: boolean;
-  kind?: PersonKind;
-  /** Guest invites: the trip they're invited to. */
-  trip?: { name: string; startDate: string; endDate: string };
   invitedBy?: Pick<Person, 'nickname' | 'firstName' | 'lastName' | 'color' | 'avatarUrl'>;
   expiresAt?: number;
 }
 
 export interface InviteSummary {
   id: string;
-  kind: PersonKind;
-  /** Guest invites are for one trip. */
-  trip: { id: string; name: string } | null;
   createdBy: Pick<Person, 'id' | 'nickname'>;
   createdAt: number;
   expiresAt: number;

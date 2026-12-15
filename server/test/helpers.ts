@@ -335,7 +335,7 @@ export async function setupOwner(t: TestApp, opts: { passkey?: boolean } = {}): 
 
 /** Makes a single-use invite link and returns its token. */
 export async function invite(admin: Client, body: Record<string, unknown> = {}): Promise<string> {
-  const res = await admin.post<{ url: string }>('/api/admin/invites', { kind: 'member', ...body });
+  const res = await admin.post<{ url: string }>('/api/admin/invites', body);
   if (res.status !== 200) throw new Error(`invite failed: ${JSON.stringify(res.body)}`);
   return res.body.url.split('/i/')[1]!;
 }

@@ -232,7 +232,7 @@ export interface PrizeMessageRef {
   /** "voice note" for a voice note's transcript, else null. */
   note: string | null;
   writtenAt: number;
-  /** The viewer can't see this message (a guest outside their window) or it was removed. */
+  /** The message was removed. */
   unavailable: boolean;
 }
 
@@ -536,7 +536,7 @@ export interface PrizeTargets {
 export interface PrizePickList {
   media: PrizeMediaRef[];
   messages: PrizeMessageRef[];
-  /** People going (guests too), for person and team nominees. */
+  /** People going, for person and team nominees. */
   people: PersonLite[];
 }
 

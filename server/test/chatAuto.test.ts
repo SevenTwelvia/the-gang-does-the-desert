@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ChatMessage } from '@dg/shared';
-import { postSystem, systemPostText } from '../src/chat/posts';
+import { systemPostText } from '../src/chat/posts';
 import { messages, ok, type Gang } from './chatKit';
-import { MIN, type Client, type TestApp } from './helpers';
-import { act, at, createTrip, gang, going, joinAsGuest, newPool, paid } from './moneyKit';
+import type { Client, TestApp } from './helpers';
+import { act, at, createTrip, gang, going, newPool, paid } from './moneyKit';
 
 // Automatic chat posts: only a new trip, nickname changes (and the ceremony starting, in
 // prizesCeremony.test.ts) still reach the chat. Money, trip edits, "starts soon" and the
-// countdown send their own alerts and stay out of the chat. Also who sees trip posts.
+// countdown send their own alerts and stay out of the chat.
 
 let g: Gang;
 let t: TestApp;
@@ -100,34 +100,5 @@ describe('posts that stay out of the chat', () => {
       await reminders();
     }
     expect(await types()).toEqual(['trip_created']);
-  });
-});
-
-describe('who sees trip posts', () => {
-  it('shows a guest posts about their trip in their window, never about other trips', async () => {
-    const jess = (await joinAsGuest(t, owner, g.trip.id)).client;
-    // Before Jess is going, Jess sees nothing.
-    expect(await types(jess)).toEqual([]);
-    t.clock.advance(MIN);
-    await ok(jess.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
-    t.clock.advance(MIN);
-    postSystem(
-      t.s,
-      {
-        type: 'trip_changed',
-        tripId: g.trip.id,
-        tripName: 'Golden Hour',
-        fields: ['name'],
-        byId: g.id.owner,
-      },
-      g.trip.id,
-    );
-    await createTrip(owner, [g.id.owner], {
-      name: 'Next Year',
-      startDate: '2028-01-26',
-      endDate: '2028-01-29',
-    });
-    expect(await types(owner)).toEqual(['trip_created', 'trip_changed', 'trip_created']);
-    expect(await types(jess)).toEqual(['trip_changed']);
   });
 });

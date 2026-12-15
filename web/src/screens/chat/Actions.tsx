@@ -55,8 +55,8 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
     onClose();
     fn();
   };
-  const canThread = ui.canPost && live && !ui.inThread && !m.threadId && m.kind !== 'system';
-  const canNameShared = ui.canPost && ((live && m.pinned !== null) || m.thread !== null);
+  const canThread = live && !ui.inThread && !m.threadId && m.kind !== 'system';
+  const canNameShared = (live && m.pinned !== null) || m.thread !== null;
   const sharedNoun = sharedTitleNoun(m);
   // A voice note used in Prizes keeps its transcript (canUnsend is false while it's used).
   const transcript = mine && m.canUnsend && m.voice?.transcript.status === 'done';
@@ -70,7 +70,7 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
 
   return (
     <Sheet open onClose={onClose} title="Message" closeLabel="Close">
-      {ui.canPost && live ? (
+      {live ? (
         <div className="react-bar" role="group" aria-label={`React to ${who} message`}>
           {QUICK_REACTIONS.map((e) => {
             const on = m.reactions.some((r) => r.emoji === e && r.mine);
@@ -108,7 +108,7 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
       </div>
 
       <div className="list">
-        {ui.canPost && live ? (
+        {live ? (
           <RowButton icon={icon(Reply)} title="Reply" onClick={then(() => ui.reply(m))} />
         ) : null}
         {canThread ? (
@@ -118,7 +118,7 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
             onClick={then(() => ui.openThread(m.id))}
           />
         ) : null}
-        {ui.canPost && live ? (
+        {live ? (
           <RowButton
             icon={icon(m.pinned ? PinOff : Pin)}
             title={m.pinned ? 'Unpin' : 'Pin'}

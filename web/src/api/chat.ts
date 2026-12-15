@@ -228,14 +228,13 @@ export function applyToThread(view: ThreadView, incoming: readonly ChatMessage[]
   let root = view.root;
   const replies: ChatMessage[] = [];
   for (const m of incoming) {
-    if (m.id === root.id && !view.rootHidden) root = m;
+    if (m.id === root.id) root = m;
     else if (m.threadId === root.id) replies.push(m);
   }
   if (root === view.root && !replies.length) return view;
   return {
     root,
     replies: mergeMessages(view.replies, replies),
-    ...(view.rootHidden ? { rootHidden: true } : {}),
   };
 }
 
@@ -423,10 +422,10 @@ export async function jumpTo(
   return 'moved';
 }
 
-/** Jump to latest: loads the newest page if it isn't loaded already. */
-export async function jumpToLatest(client: QueryClient): Promise<void> {
+/** Jump to latest: loads the newest page if it isn't loaded already. Returns whether it loaded. */
+export async function jumpToLatest(client: QueryClient): Promise<boolean> {
   const win = client.getQueryData<ChatWindow>(chatKeys.window);
-  if (!win?.hasAfter) return;
+  if (!win?.hasAfter) return false;
   const page = await api.get<MessagePage>(pagePath({}));
   client.setQueryData<ChatWindow>(chatKeys.window, (w) =>
     w
@@ -441,6 +440,7 @@ export async function jumpToLatest(client: QueryClient): Promise<void> {
         }
       : w,
   );
+  return true;
 }
 
 // ---- Catching up with changes ----

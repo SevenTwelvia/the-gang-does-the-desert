@@ -4,7 +4,6 @@ import {
   createInviteSchema,
   formatCode,
   setAdminSchema,
-  tripStatus,
   type AdminMember,
   type CreatedInvite,
   type IssuedRecoveryCode,
@@ -27,7 +26,6 @@ import { endUserLocations } from '../chat/repo';
 import { toRecoverySheet } from '../keys';
 import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
-import { dates, getTrip, type TripRow } from '../trips/repo';
 import { getUser, passkeyCount, toPerson, type UserRow } from '../users/repo';
 import { hmac, newId, readableCode } from '../util/crypto';
 
@@ -71,7 +69,6 @@ export function registerAdminRoutes(app: FastifyInstance, s: Services): void {
     const target = activeTarget(s, id);
     if (target.is_owner) throw forbidden('The owner is always an admin.');
     if (target.status !== 'active') throw badRequest('That person no longer has access.');
-    if (target.kind !== 'member') throw badRequest('Guests can’t be admins.');
     if ((target.is_admin === 1) !== isAdmin) {
       s.db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, target.id);
       logSecurityEvent(s.db, {
@@ -140,21 +137,10 @@ export function registerAdminRoutes(app: FastifyInstance, s: Services): void {
     const auth = requireAdmin(req);
     const input = parse(createInviteSchema, req.body);
     const now = s.now();
-    // Guest invites are for one trip that hasn't ended; member invites aren't tied to one.
-    let trip: TripRow | undefined;
-    if (input.kind === 'guest') {
-      trip = input.tripId ? getTrip(s.db, input.tripId) : undefined;
-      if (!trip) throw badRequest('Pick the trip this guest is coming on.', 'tripId');
-      if (tripStatus(dates(trip), now) === 'past') {
-        throw badRequest('That trip is over. Pick an upcoming trip.', 'tripId');
-      }
-    }
     const { row, token } = createInvite(
       s.db,
       s.keys,
       {
-        kind: input.kind,
-        tripId: trip?.id ?? null,
         createdBy: auth.user.id,
         ...(input.days ? { days: input.days } : {}),
       },
@@ -162,11 +148,11 @@ export function registerAdminRoutes(app: FastifyInstance, s: Services): void {
     );
     logSecurityEvent(
       s.db,
-      { type: 'invite_created', actorId: auth.user.id, data: { kind: row.kind, inviteId: row.id } },
+      { type: 'invite_created', actorId: auth.user.id, data: { inviteId: row.id } },
       now,
     );
     return {
-      invite: toInviteSummary(row, auth.user.nickname, null, now, trip?.name ?? null),
+      invite: toInviteSummary(row, auth.user.nickname, null, now),
       url: `${requestOrigin(req).origin}/i/${token}`,
     };
   });

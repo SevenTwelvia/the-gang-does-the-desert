@@ -1,16 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { startApp, type TestApp } from './support/app';
 import {
-  apiStatus,
   dayLabel,
-  guestInvite,
   imageSize,
   moneyTab,
   newPool,
   payApi,
   pngBytes,
   rsvp,
-  uploadReceipt,
   answer,
 } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
@@ -18,7 +15,7 @@ import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './s
 
 // Pools and payments on one install, ten days before the trip: a member starts a pledge pool, an
 // even split marked bought with its receipt, an opt-in split, paying (the pay sheet, in parts, for someone else),
-// Received, Not received and Undo, and what a guest can and can't reach.
+// and Received, Not received and Undo.
 test.describe.configure({ mode: 'serial' });
 
 let app: TestApp;
@@ -27,13 +24,9 @@ let cast: Cast;
 let owner: Person;
 let mari: Person;
 let sandy: Person;
-/** A guest on this year's trip only. */
 let jess: Person;
 let ownerId: string;
 let tripId: string;
-let pastId: string;
-let pastPoolId: string;
-let pastReceiptId: string;
 let firewoodId: string;
 let kitchenId: string;
 let canopyId: string;
@@ -49,39 +42,17 @@ test.beforeAll(async ({ browser }) => {
   owner = await setUpOwner(cast);
   mari = await joinWithInvite(cast, await createInvite(owner), { first: 'Marisol', last: 'Vega' });
   sandy = await joinWithInvite(cast, await createInvite(owner), { first: 'Sandy', last: 'Ruiz' });
+  jess = await joinWithInvite(cast, await createInvite(owner), { first: 'Jess', last: 'Park' });
   ownerId = await myId(owner.page);
 
-  // Last winter's trip, with an expense and its receipt. While it's the only trip it's the
-  // current one, so it can still get a pool.
-  pastId = await makeTrip(owner.page, {
-    name: 'Mirage',
-    startDate: addDays(today, -300),
-    endDate: addDays(today, -297),
-    offRamp: OFF_RAMP,
-    organizerIds: [ownerId],
-  });
-  await rsvp(owner.page, pastId, 'going', ownerId);
-  pastPoolId = await newPool(owner.page, pastId, {
-    name: 'Ice',
-    mode: 'even',
-    bought: true,
-    goalCents: 4200,
-  });
-  const past = await uploadReceipt(owner.page, pastPoolId, await pngBytes(owner.page));
-  pastReceiptId = past.pool.receipt!.id;
-
-  // This year's trip, with a guest on it. Everyone's going, in this order: the first to answer
-  // pay any extra cent of an even split.
+  // This year's trip. Everyone's going, in this order: the first to answer pay any extra cent of
+  // an even split.
   tripId = await makeTrip(owner.page, {
     name: 'Golden Hour',
     startDate: start,
     endDate: addDays(start, 3),
     offRamp: OFF_RAMP,
     organizerIds: [ownerId],
-  });
-  jess = await joinWithInvite(cast, await guestInvite(owner.page, tripId), {
-    first: 'Jess',
-    last: 'Park',
   });
   for (const person of [owner, mari, sandy, jess]) await rsvp(person.page, tripId, 'going');
   await callApi(owner.page, 'PATCH', '/api/me', {
@@ -268,7 +239,7 @@ test('an even split, marked bought, with its receipt', async () => {
   );
   await expect(owe.getByRole('link', { name: /Firewood · your pledge/ })).toContainText('$40.00');
 
-  // The guest opens the receipt too.
+  // Jess opens the receipt too.
   await jess.page.goto(`/money/pools/${kitchenId}`);
   await jess.page.getByRole('button', { name: /^Receipt/ }).click();
   await expect
@@ -609,17 +580,15 @@ test('paying for someone else', async () => {
   );
 });
 
-test('a guest sees this trip’s money, pledges and pays, but starts no pools and sees no other trip', async () => {
+test('a member pledges, pays and comments on a pool, with Undo on comment delete', async () => {
   const { page } = jess;
   await page.goto('/money');
   await expect(page.getByText(tripLabel)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'New pool' })).toHaveCount(0);
   await page.goto('/money/pools');
   await expect(page.getByRole('link', { name: /^Camp kitchen run,/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Shade canopy,/ })).toBeVisible();
-  await expect(page.getByText('Export to CSV')).toHaveCount(0);
 
-  // Guests pledge, pay and comment.
+  // Jess pledges, pays and comments.
   await page.getByRole('link', { name: /^Firewood,/ }).click();
   const pledge = page.getByRole('region', { name: 'Your pledge' });
   await pledge.getByLabel('Pledge amount').fill('50');
@@ -653,40 +622,6 @@ test('a guest sees this trip’s money, pledges and pays, but starts no pools an
   await expect(comments).toContainText('Sent mine on Venmo. Mesquite please!');
   await expect(comments).not.toContainText('Comment deleted');
   await expect(comments.getByRole('button', { name: 'Delete Jess’s comment' })).toBeFocused();
-
-  // No new pools from guests.
-  await page.goto('/money/new');
-  await expect(page.getByText('You can’t start a pool here')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create pool' })).toHaveCount(0);
-  const guestPool = { tripId, name: 'Guest pool', mode: 'pledge', goalCents: 1000 };
-  expect(await apiStatus(page, 'POST', '/api/pools', guestPool)).toBe(403);
-
-  // Another trip's money isn't there for a guest, in the app or through the API.
-  await page.goto(`/money?trip=${pastId}`);
-  await expect(page.getByRole('heading', { name: 'Money', exact: true })).toBeVisible();
-  await expect(page.getByText('That trip isn’t here')).toBeVisible();
-  await expect(page.getByText('Mirage')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Back to the current trip' }).click();
-  await expect(page).toHaveURL(at('/money'));
-  await expect(page.getByText(tripLabel)).toBeVisible();
-  await page.goto(`/money/pools/${pastPoolId}`);
-  await expect(page.getByText('That pool isn’t here')).toBeVisible();
-  await expect(page.getByText('Ice', { exact: true })).toHaveCount(0);
-  const refused: [string, string, unknown?][] = [
-    ['GET', `/api/money?trip=${pastId}`],
-    ['GET', `/api/pools/${pastPoolId}`],
-    ['GET', `/api/money/history?trip=${pastId}`],
-    ['GET', `/api/money/history?pool=${pastPoolId}`],
-    ['GET', `/api/money/owing?trip=${pastId}&to=${ownerId}`],
-    ['GET', `/api/files/${pastReceiptId}`],
-    ['PUT', `/api/pools/${pastPoolId}/pledge`, { cents: 500 }],
-    ['POST', `/api/pools/${pastPoolId}/comments`, { body: 'Hello?' }],
-    ['POST', '/api/payments', { tripId: pastId, to: ownerId, cents: 500 }],
-  ];
-  for (const [method, path, body] of refused) {
-    expect(await apiStatus(page, method, path, body), `${method} ${path}`).toBe(404);
-  }
-  expect(await apiStatus(page, 'GET', `/api/money/export.csv?trip=${tripId}`)).toBe(403);
 });
 
 test('the Money tab and the sidebar count what there is to do', async () => {

@@ -113,8 +113,6 @@ export interface ChatUi {
   state: ChatState | undefined;
   /** Custom emoji: shortcode → picture. */
   emoji: ReadonlyMap<string, string>;
-  /** Guests outside their window read but don't post, react, vote or pin. */
-  canPost: boolean;
   wide: boolean;
   /** Home's current trip, so automatic posts about it open Home. */
   currentTripId: string | null;

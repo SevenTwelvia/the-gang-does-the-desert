@@ -186,7 +186,6 @@ function person(i: number): PersonLite {
     lastName: 'Desert',
     color: '#b85c38',
     avatarUrl: null,
-    kind: 'member',
   };
 }
 

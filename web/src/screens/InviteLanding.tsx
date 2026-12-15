@@ -90,9 +90,6 @@ export function InviteLanding() {
           <h1 className="title">You’re invited to {APP_NAME}</h1>
         )}
         <p>Our private app for the yearly desert trip: plans, money, photos, chat and prizes.</p>
-        {invite.kind === 'guest' ? (
-          <p className="banner banner-info">You’re invited as a guest for this year’s trip.</p>
-        ) : null}
         {invite.expiresAt ? (
           <p className="footnote">
             Single-use invite · expires {formatDate(invite.expiresAt, now)}

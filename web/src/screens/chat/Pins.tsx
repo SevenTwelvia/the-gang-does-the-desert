@@ -128,11 +128,10 @@ function PinList({
 }) {
   const me = useMe();
   const pins = usePins();
-  const state = useChatState();
   const actions = useMessageActions();
   const headId = useId();
   const [filter, setFilter] = useState('');
-  const canPin = state.data?.canPost ?? false;
+  const canPin = true;
   if (!pins.data) return <Spinner />;
   const list = pins.data;
   const row = (m: ChatMessage) => (

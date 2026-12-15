@@ -29,7 +29,7 @@ button{font:inherit;cursor:pointer}
 <section aria-labelledby="trip-h" style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
 <span style="font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #625A52">2028 trip</span>
 <h2 id="trip-h" style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 800; letter-spacing: -0.02em">{{ nameShown }}</h2>
-<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Organizers and admins edit this trip. Admins set the guest chat window.</p>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #625A52">Organizers and admins edit this trip.</p>
 </section>
 
 <section aria-label="Trip details" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
@@ -176,30 +176,6 @@ button{font:inherit;cursor:pointer}
 </div>
 </section>
 
-<section aria-labelledby="guest-h" style="background: #FFFFFF; border-radius: 18px; padding: 0 14px; display: flex; flex-direction: column">
-<div style="display: flex; flex-direction: column; padding: 10px 0 8px">
-<h2 id="guest-h" style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">Guest chat window</h2>
-<span style="font-size: 12px; line-height: 16px; color: #625A52">From each guest’s RSVP to a week after the trip</span>
-</div>
-<div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #EFEAE4">
-<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
-<span style="font-size: 12px; line-height: 16px; color: #625A52">{{ guestRel }}</span>
-<span aria-live="polite" style="font-size: 15px; line-height: 20px; font-weight: 600">{{ guestEnd }}</span>
-</span>
-<span style="display: flex; gap: 6px; flex-shrink: 0">
-<button type="button" onClick="{{ guestEarlier }}" aria-label="End one day earlier" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path></svg></button>
-<button type="button" onClick="{{ guestLater }}" aria-label="End one day later" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: #F2EEE9; color: #1C1917; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
-</span>
-</div>
-<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #EFEAE4">
-<span aria-hidden="true" style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; background: #6D28D9; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">JP</span>
-<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
-<span style="font-size: 15px; line-height: 20px; font-weight: 600">Jess <span style="font-weight: 400; color: #625A52">· guest</span></span>
-<span style="font-size: 12px; line-height: 16px; color: #625A52">Sees the chat Jan 9 – {{ guestShort }}</span>
-</span>
-</div>
-</section>
-
 <div style="display: flex; flex-direction: column; gap: 6px">
 <sc-if value="{{ notSaved }}" hint-placeholder-val="{{ true }}">
 <button type="button" onClick="{{ save }}" style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: {{ accent }}; color: #FFFFFF; font-size: 17px; font-weight: 600">Save changes</button>
@@ -232,7 +208,7 @@ button{font:inherit;cursor:pointer}
 <span aria-hidden="true" style="position: absolute; top: 1px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">8</span>
 </a>
 <a href="Prizes.dc.html" style="flex: 1; min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; color: #625A52; font-size: 11px; font-weight: 600; position: relative">
-<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
 <span>Prizes</span>
 </a>
 </nav>
@@ -248,7 +224,6 @@ class Component extends DCLogic {
       desc: 'Same spot, more firewood, and a ceremony worth staying up for.',
       open: 'ramp',
       closeStep: 0,
-      guestOff: 0,
       saved: false,
     };
   }
@@ -276,11 +251,6 @@ class Component extends DCLogic {
     const hh = Math.floor(mins / 60);
     const mm = String(mins % 60).padStart(2, '0');
     const h12 = ((hh + 11) % 12) + 1;
-    const end = new Date(2028, 1, 6 + s.guestOff);
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const months = ['Jan', 'Feb', 'Mar'];
-    const short = months[end.getMonth()] + ' ' + end.getDate();
-    const after = 7 + s.guestOff;
     const edit = (patch) => this.setState(Object.assign({ saved: false }, patch));
     return {
       accent,
@@ -303,11 +273,6 @@ class Component extends DCLogic {
       closeLabel: 'Sat, Jan 29 · ' + h12 + ':' + mm + (hh >= 12 && hh < 24 ? ' PM' : ' AM'),
       closeEarlier: () => edit({ closeStep: Math.max(-4, s.closeStep - 1) }),
       closeLater: () => edit({ closeStep: Math.min(3, s.closeStep + 1) }),
-      guestEnd: days[end.getDay()] + ', ' + short,
-      guestShort: short,
-      guestRel: 'Ends · ' + (after === 7 ? '1 week after the trip' : after + (after === 1 ? ' day' : ' days') + ' after the trip'),
-      guestEarlier: () => edit({ guestOff: Math.max(-6, s.guestOff - 1) }),
-      guestLater: () => edit({ guestOff: Math.min(7, s.guestOff + 1) }),
       saved: s.saved,
       notSaved: !s.saved,
       save: () => this.setState({ saved: true }),

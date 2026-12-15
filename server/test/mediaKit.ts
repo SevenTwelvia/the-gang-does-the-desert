@@ -9,7 +9,7 @@ import {
 import { onItemReady } from '../src/media/ready';
 import { gang as chatGang, ok, piece, PNG } from './chatKit';
 import type { Client, TestApp } from './helpers';
-import { createTrip, joinAsGuest, type Gang } from './moneyKit';
+import { createTrip, type Gang } from './moneyKit';
 
 // Shared setup for the Media tests: the Chat gang (Dustin the owner and admin, Marisol and
 // Theo; Golden Hour, Wed, Jan 27 – Sat, Jan 30, 2027, the current trip), with an empty chat and
@@ -147,21 +147,13 @@ export const timeline = (c: Client, tripId?: string) =>
 /** Ids in a timeline. */
 export const ids = (tl: { items: { id: string }[] }) => tl.items.map((i) => i.id);
 
-/** An older trip (2026, past) the gang can see and a guest of Golden Hour can't. */
+/** An older trip (2026, past). */
 export async function pastTrip(g: Gang): Promise<Trip> {
   return createTrip(g.owner, [g.id.owner], {
     name: 'Dust Devils',
     startDate: '2026-01-21',
     endDate: '2026-01-24',
   });
-}
-
-/** Jess, a guest on Golden Hour (going, so the chat is open to them from now). */
-export async function guest(g: Gang): Promise<{ client: Client; id: string }> {
-  const { client, me } = await joinAsGuest(g.t, g.owner, g.trip.id);
-  const res = await client.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' });
-  expect(res.status).toBe(200);
-  return { client, id: me.id };
 }
 
 /** Media alerts someone has, newest first. */

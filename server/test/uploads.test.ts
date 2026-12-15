@@ -9,7 +9,7 @@ import {
   type UploadStatus,
 } from '@dg/shared';
 import { DAY, HOUR, type Client, type TestApp } from './helpers';
-import { JPEG, joinAsGuest } from './moneyKit';
+import { JPEG } from './moneyKit';
 import { runMaintenance } from '../src/maintenance';
 import { gang, junkVideo, junkVoice, ok, piece, post, say, upload, type Gang } from './chatKit';
 
@@ -18,13 +18,12 @@ import { gang, junkVideo, junkVoice, ok, piece, post, say, upload, type Gang } f
 
 let g: Gang;
 let t: TestApp;
-let owner: Client;
 let mari: Client;
 let theo: Client;
 
 beforeEach(async () => {
   g = await gang();
-  ({ t, owner, mari, theo } = g);
+  ({ t, mari, theo } = g);
 });
 afterEach(async () => {
   await t.close();
@@ -131,11 +130,6 @@ describe('uploads', () => {
         .mime,
     ).toBe('audio/webm');
   });
-
-  it('lets guests upload only while they can post', async () => {
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    expect((await start(jess.client, { size: 10 })).status).toBe(403);
-  });
 });
 
 describe('photos, videos and voice notes in messages', () => {
@@ -184,9 +178,7 @@ describe('photos, videos and voice notes in messages', () => {
 
     // A used upload can't go in a second message.
     expect((await post(mari, { uploads: [{ id }] })).status).toBe(409);
-    // A guest outside the window, and anyone once it's unsent, get a 404.
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    expect((await jess.client.get(url)).status).toBe(404);
+    // Anyone gets a 404 once it's unsent.
     await ok(mari.del(`/api/chat/messages/${m.id}`));
     expect((await theo.get(url)).status).toBe(404);
   });

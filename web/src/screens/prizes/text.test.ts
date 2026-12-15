@@ -102,7 +102,6 @@ describe('nominees', () => {
             lastName: 'W',
             color: '#000',
             avatarUrl: null,
-            kind: 'member',
           },
           durationMs: null,
         },

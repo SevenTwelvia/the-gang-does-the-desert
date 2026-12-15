@@ -169,7 +169,6 @@ function ReactionChip({ m, r }: { m: ChatMessage; r: Reaction }) {
       aria-pressed={r.mine}
       aria-label={label}
       title={r.names.join(', ')}
-      disabled={!ui.canPost}
       onClick={() => void ui.actions.react(m, r.emoji, !r.mine)}
       {...hold}
     >
@@ -186,16 +185,14 @@ function Reactions({ m }: { m: ChatMessage }) {
       {m.reactions.map((r) => (
         <ReactionChip key={r.emoji} m={m} r={r} />
       ))}
-      {ui.canPost ? (
-        <button
-          type="button"
-          className="reaction reaction-add"
-          aria-label="Add a reaction"
-          onClick={() => ui.openReactPicker(m)}
-        >
-          <SmilePlus size={17} aria-hidden="true" />
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="reaction reaction-add"
+        aria-label="Add a reaction"
+        onClick={() => ui.openReactPicker(m)}
+      >
+        <SmilePlus size={17} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -262,7 +259,7 @@ function MessageTools({ m }: { m: ChatMessage }) {
   const who = m.author ? (m.author.id === ui.meId ? 'your' : `${m.author.nickname}’s`) : 'this';
   return (
     <div className="msg-tools" role="toolbar" aria-label={`Actions for ${who} message`}>
-      {ui.canPost && !m.deleted ? (
+      {!m.deleted ? (
         <button
           type="button"
           className="icon-button"
@@ -272,7 +269,7 @@ function MessageTools({ m }: { m: ChatMessage }) {
           <SmilePlus size={20} aria-hidden="true" />
         </button>
       ) : null}
-      {ui.canPost && !m.deleted && !ui.inThread && !m.threadId && m.kind !== 'system' ? (
+      {!m.deleted && !ui.inThread && !m.threadId && m.kind !== 'system' ? (
         <button
           type="button"
           className="icon-button"

@@ -32,12 +32,11 @@ const signUp = (c: Client, token: string, who = MARISOL) =>
 
 describe('invites', () => {
   it('gives the admin a link to share once, and keeps only its fingerprint', async () => {
-    const res = await owner.post<CreatedInvite>('/api/admin/invites', { kind: 'member' });
+    const res = await owner.post<CreatedInvite>('/api/admin/invites', {});
     expect(res.status).toBe(200);
     const { url, invite: summary } = res.body;
     expect(url).toMatch(/^https:\/\/desert\.example\.com\/i\/[A-Za-z0-9]{16}$/);
     expect(summary).toMatchObject({
-      kind: 'member',
       status: 'pending',
       createdBy: { nickname: 'Dustin' },
       expiresAt: t.clock.now() + 7 * DAY,
@@ -61,7 +60,6 @@ describe('invites', () => {
     const preview = await new Client(t).get<InvitePreview>(`/api/invites/${token}`);
     expect(preview.body).toMatchObject({
       valid: true,
-      kind: 'member',
       invitedBy: { nickname: 'Dustin', firstName: 'Dustin', lastName: 'Hale' },
     });
     expect((await new Client(t).get<InvitePreview>('/api/invites/AAAAAAAAAAAAAAAA')).body).toEqual({
@@ -79,7 +77,6 @@ describe('invites', () => {
     expect(res.status).toBe(200);
     expect(res.body.me).toMatchObject({
       nickname: 'Marisol',
-      kind: 'member',
       isAdmin: false,
       isOwner: false,
       onboardingStep: 'profile',
@@ -118,12 +115,6 @@ describe('invites', () => {
     expect((await mari.post('/api/admin/invites', {})).status).toBe(403);
     expect((await mari.get('/api/admin/invites')).status).toBe(403);
     expect((await new Client(t).post('/api/admin/invites', {})).status).toBe(401);
-  });
-
-  it('needs a trip for guests', async () => {
-    const res = await owner.post('/api/admin/invites', { kind: 'guest' });
-    expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ error: { field: 'tripId' } });
   });
 
   it('keeps usernames unique, whatever the case', async () => {

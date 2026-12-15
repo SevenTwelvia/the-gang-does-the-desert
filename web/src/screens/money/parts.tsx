@@ -1712,8 +1712,8 @@ export function ComingUp({
 /** "Dusty (you)" */
 export function useName() {
   const me = useMe();
-  return (p: Pick<PersonLite, 'id' | 'nickname' | 'kind'>) =>
-    `${p.nickname}${p.id === me.id ? ' (you)' : ''}${p.kind === 'guest' ? ' · guest' : ''}`;
+  return (p: Pick<PersonLite, 'id' | 'nickname'>) =>
+    `${p.nickname}${p.id === me.id ? ' (you)' : ''}`;
 }
 
 /** What kind of pool, in a few words: "Pledge any amount", "Even split", "Opt-in split". */

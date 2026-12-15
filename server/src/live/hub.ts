@@ -11,8 +11,7 @@ export type LiveEvent =
   /** A trip, its RSVPs or its weather warnings changed: Home and trip screens refetch. */
   | { type: 'trips-changed' }
   /**
-   * Pools, pledges, payments or the money history of a trip changed. Only people still in the
-   * group who can see that trip get it (guests don't learn of other trips).
+   * Pools, pledges, payments or the money history of a trip changed. Only active members get it.
    */
   | { type: 'money-changed'; tripId: string }
   /**

@@ -72,7 +72,6 @@ const UNKNOWN: PersonLite = {
   lastName: '',
   color: '#8a8a8a',
   avatarUrl: null,
-  kind: 'member',
 };
 
 /** A stored post with its people filled in, as the app gets it. */

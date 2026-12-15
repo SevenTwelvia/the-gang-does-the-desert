@@ -195,15 +195,13 @@ export function timeline(s: Services, v: MediaViewer, trip: TripRow): MediaTimel
   const readyRows = rows.filter((r) => r.status === 'ready');
   return {
     trip: { id: trip.id, name: trip.name, ...dates(trip) },
-    trips: visibleTrips(db, v.user, v.now)
-      .filter((t) => v.member || v.tripIds.has(t.id))
-      .map((t) => ({
-        id: t.id,
-        name: t.name,
-        startDate: t.start_date,
-        endDate: t.end_date,
-        count: counts.get(t.id) ?? 0,
-      })),
+    trips: visibleTrips(db, v.user, v.now).map((t) => ({
+      id: t.id,
+      name: t.name,
+      startDate: t.start_date,
+      endDate: t.end_date,
+      count: counts.get(t.id) ?? 0,
+    })),
     items,
     bestOf: {
       count: best.length,
@@ -246,7 +244,6 @@ const trashParams = (v: MediaViewer) => (v.admin ? [v.user.id] : []);
 export function homeMedia(s: Services, user: UserRow, trip: TripRow | undefined) {
   if (!trip || user.status !== 'active') return null;
   const v = mediaViewer(s, user);
-  if (!(v.member || v.tripIds.has(trip.id))) return null;
   return {
     tripId: trip.id,
     count: readyCounts(s, v).get(trip.id) ?? 0,
