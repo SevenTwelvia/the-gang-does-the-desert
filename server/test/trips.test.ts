@@ -85,13 +85,20 @@ describe('creating trips', () => {
       name: 'Golden Hour',
       status: 'upcoming',
       offRamp: OFFRAMP,
+      organizers: [],
       dayCount: 4,
       canEdit: true,
     });
 
+    const setup = await owner.get<TripSetupData>(`/api/trips/${res.body.trip.id}/setup`);
+    expect(setup.status).toBe(200);
+    expect(setup.body.candidates).toEqual([]);
+    expect(setup.body.trip.organizers).toEqual([]);
+
     const h = await home(mari);
     expect(h.mode).toBe('before');
     expect(h.current?.canEdit).toBe(false);
+    expect(h.current?.organizers).toEqual([]);
     expect(h.current?.rsvp.noAnswer.map((p) => p.nickname)).toEqual(['Dustin', 'Marisol']);
     const types = (await alerts(mari)).map((n) => n.type);
     expect(types).toContain('trip_created');

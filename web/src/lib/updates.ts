@@ -7,6 +7,7 @@ import { Workbox } from 'workbox-window';
  */
 type Listener = () => void;
 let applyUpdate: (() => void) | null = null;
+let checkUpdate: (() => void) | null = null;
 const listeners = new Set<Listener>();
 
 function emit(): void {
@@ -119,6 +120,7 @@ export function attachServiceWorkerUpdates(opts: {
       .catch(() => undefined)
       .then(() => sync());
   };
+  checkUpdate = check;
   const interval = window.setInterval(check, 60 * 60 * 1000);
   const onVisibility = () => {
     if (document.visibilityState === 'visible') check();
@@ -132,6 +134,7 @@ export function attachServiceWorkerUpdates(opts: {
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       opts.sw.removeEventListener('controllerchange', onControllerChange);
+      if (checkUpdate === check) checkUpdate = null;
       setApplyUpdate(null);
     },
   };
@@ -147,6 +150,11 @@ export function registerServiceWorker(): void {
     onWaiting: (cb) => wb.addEventListener('waiting', cb),
     reload: () => window.location.reload(),
   });
+}
+
+/** Asks the browser to check for a waiting service worker right away (e.g. after a render error). */
+export function checkForUpdate(): void {
+  checkUpdate?.();
 }
 
 function subscribe(listener: Listener): () => void {

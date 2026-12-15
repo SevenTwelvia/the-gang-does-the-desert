@@ -65,6 +65,8 @@ export interface TripRsvps {
 export interface Trip extends TripSummary {
   description: string;
   offRamp: OffRamp | null;
+  /** Always empty; kept so cached PWA clients from before organizers were removed don't crash before reloading. */
+  organizers?: PersonLite[];
   rsvp: TripRsvps;
   /** Admins only. */
   canEdit: boolean;
@@ -106,6 +108,8 @@ export interface TripSetupData {
   edits: TripEdit[];
   /** This trip's guests (from guest invites, or added by an admin). */
   guests: PersonLite[];
+  /** Always empty; kept so cached PWA clients from before organizers were removed don't crash before reloading. */
+  candidates?: PersonLite[];
   /** Guests from other trips an admin can add to this one. */
   otherGuests: PersonLite[];
   /** Photos and videos in the trip's Media (deleting the trip erases them; the confirmation says how many). */

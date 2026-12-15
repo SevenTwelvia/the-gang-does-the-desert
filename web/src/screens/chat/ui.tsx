@@ -10,6 +10,7 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
+  type RefObject,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type {
@@ -201,4 +202,91 @@ export function useViewingChat(): void {
       setViewing(false);
     };
   }, [client]);
+}
+
+function findVerticalScroller(
+  target: EventTarget | null,
+  boundary: HTMLElement,
+): HTMLElement | null {
+  let node = target instanceof Element ? target : null;
+  while (node && node !== boundary) {
+    if (node instanceof HTMLElement) {
+      const oy = window.getComputedStyle(node).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight - node.clientHeight > 1) {
+        return node;
+      }
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
+/**
+ * Prevents Safari / iOS WebKit from rubber-banding or pulling the chat screen upward when a
+ * touch drag hits the bottom (or top) of the message list, or starts on non-scrolling chrome.
+ */
+export function attachChatOverscrollLock(root: HTMLElement): () => void {
+  let lastX = 0;
+  let lastY = 0;
+  let active = false;
+
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) {
+      active = false;
+      return;
+    }
+    const t = e.touches[0]!;
+    lastX = t.clientX;
+    lastY = t.clientY;
+    active = true;
+  };
+
+  const onTouchMove = (e: TouchEvent) => {
+    if (!active || e.touches.length !== 1) return;
+    const t = e.touches[0]!;
+    const dx = t.clientX - lastX;
+    const dy = t.clientY - lastY;
+    lastX = t.clientX;
+    lastY = t.clientY;
+
+    if (!e.cancelable || dy === 0 || Math.abs(dx) > Math.abs(dy)) return;
+    // Sheets/dialogs rendered inside a chat screen (e.g. Thread) manage their own scroll.
+    if (e.target instanceof Element && e.target.closest('[role="dialog"], .sheet-backdrop')) return;
+
+    const scroller = findVerticalScroller(e.target, root);
+    if (!scroller) {
+      e.preventDefault();
+      return;
+    }
+    const atTop = scroller.scrollTop <= 0.5;
+    const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+    if ((dy > 0 && atTop) || (dy < 0 && atBottom)) {
+      e.preventDefault();
+    }
+  };
+
+  const reset = () => {
+    active = false;
+  };
+
+  root.addEventListener('touchstart', onTouchStart, { passive: true });
+  root.addEventListener('touchmove', onTouchMove, { passive: false });
+  root.addEventListener('touchend', reset, { passive: true });
+  root.addEventListener('touchcancel', reset, { passive: true });
+
+  return () => {
+    root.removeEventListener('touchstart', onTouchStart);
+    root.removeEventListener('touchmove', onTouchMove);
+    root.removeEventListener('touchend', reset);
+    root.removeEventListener('touchcancel', reset);
+  };
+}
+
+/** Keeps the chat screen from being pulled past its scroll edges on Safari. */
+export function useChatOverscrollLock(ref: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    return attachChatOverscrollLock(el);
+  }, [ref]);
 }

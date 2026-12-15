@@ -687,7 +687,7 @@ export function Home() {
               </Section>
             ) : null}
 
-            {data?.past.length ? (
+            {data?.past?.length ? (
               <Section title="Past trips">
                 <div className="stack-sm">
                   {data.past.map((t) => (
