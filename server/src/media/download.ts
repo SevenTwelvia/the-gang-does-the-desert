@@ -8,7 +8,7 @@ import {
 } from '@dg/shared';
 import { requireAuth } from '../auth/guards';
 import { parseRange } from '../chat/files';
-import { badRequest, notFound, parse } from '../http/errors';
+import { badRequest, forbidden, notFound, parse } from '../http/errors';
 import type { Services } from '../services';
 import { tz, type TripRow } from '../trips/repo';
 import {
@@ -217,7 +217,11 @@ export function registerMediaDownloadRoutes(app: FastifyInstance, s: Services): 
     if (q.ids.length) {
       const ids = [...new Set(q.ids)];
       if (ids.length > MEDIA_ZIP_PICK_MAX) {
-        throw badRequest(`Pick up to ${MEDIA_ZIP_PICK_MAX} at a time, or download the whole trip.`);
+        throw badRequest(
+          v.admin
+            ? `Pick up to ${MEDIA_ZIP_PICK_MAX} at a time, or download the whole trip.`
+            : `Pick up to ${MEDIA_ZIP_PICK_MAX} at a time.`,
+        );
       }
       rows = ids.map((id) => {
         const row = getMediaItem(s, id);
@@ -228,6 +232,7 @@ export function registerMediaDownloadRoutes(app: FastifyInstance, s: Services): 
       });
       rows.sort((a, b) => a.taken_at - b.taken_at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     } else {
+      if (!v.admin) throw forbidden('Only admins can download the whole trip.');
       const vis = visibleSql(v);
       rows = s.db
         .prepare(

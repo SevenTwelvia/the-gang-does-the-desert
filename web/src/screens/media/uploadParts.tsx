@@ -1,7 +1,7 @@
 // Pieces the Upload screen, the drop zones and Desktop Home share: choosing the trip uploads go
 // to ("Change trip"), and "Add details to all" (Media-Upload mockup).
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   HASHTAGS_PER_ITEM_MAX,
   HASHTAG_MAX,
@@ -140,26 +140,28 @@ function AddChip({ onClick, children }: { onClick: () => void; children: ReactNo
   );
 }
 
-/** Choose people to tag in every file of the batch. */
+/** Choose people to tag. */
 function TagSheet({
   open,
   onClose,
   people,
   value,
   onChange,
+  legend,
 }: {
   open: boolean;
   onClose: () => void;
   people: PersonLite[];
   value: string[];
   onChange: (ids: string[]) => void;
+  legend: string;
 }) {
   const me = useMe();
   const full = value.length >= TAGS_PER_ITEM_MAX;
   return (
     <Sheet open={open} onClose={onClose} title="Tag people" closeLabel="Done" trailing={<span />}>
       <fieldset className="stack-sm upload-tag-picker">
-        <legend className="visually-hidden">People to tag in all of them</legend>
+        <legend className="visually-hidden">{legend}</legend>
         <div className="list">
           {people.map((p) => {
             const checked = value.includes(p.id);
@@ -187,33 +189,43 @@ function TagSheet({
   );
 }
 
-/**
- * "Add details to all" (Media-Upload mockup): a caption, people and hashtags copied to each file
- * of the batch that isn't saved yet. `count` is how many that is now.
- */
-export function DetailsCard({
+/** Caption, people tags and hashtags editor — used for a batch or one staged photo/video. */
+export function DetailsFields({
   timeline,
   details,
   onChange,
-  count,
-  shownPeople,
+  captionLabel,
+  captionPlaceholder = 'Add a caption',
+  note,
+  tagLegend = 'People to tag',
+  shownPeople: controlledShown,
   onShownPeople,
+  className,
 }: {
   timeline: MediaTimeline;
   details: BatchDetails;
   onChange: (next: BatchDetails) => void;
-  count: number;
-  /** People with a chip (picked at some point), so unticking one leaves the chip there. */
-  shownPeople: string[];
-  onShownPeople: (ids: string[]) => void;
+  captionLabel: string;
+  captionPlaceholder?: string;
+  note?: string;
+  tagLegend?: string;
+  shownPeople?: string[];
+  onShownPeople?: (ids: string[]) => void;
+  className?: string;
 }) {
   const me = useMe();
-  const [open, setOpen] = useState(false);
+  const baseId = useId();
+  const tagHeadingId = `${baseId}-tag`;
+  const hashHeadingId = `${baseId}-hash`;
   const [tagging, setTagging] = useState(false);
   const [adding, setAdding] = useState(false);
   const [tagText, setTagText] = useState('');
   const [tagError, setTagError] = useState<string | null>(null);
+  const [localShownPeople, setLocalShownPeople] = useState<string[]>(details.tags);
   const [shownTags, setShownTags] = useState<string[]>(details.hashtags);
+  const shownPeople = controlledShown ?? localShownPeople;
+  const setShownPeople = onShownPeople ?? setLocalShownPeople;
+
   const people = new Map(timeline.taggable.map((p) => [p.id, p]));
   people.set(me.id, people.get(me.id) ?? me);
   const nameOf = (id: string) => (id === me.id ? 'You' : (people.get(id)?.nickname ?? 'Someone'));
@@ -228,12 +240,6 @@ export function DetailsCard({
     ]),
   ];
   const fullTags = details.hashtags.length >= HASHTAGS_PER_ITEM_MAX;
-  const label =
-    count > 1
-      ? `Details for all ${count}`
-      : count
-        ? 'Details for the one waiting'
-        : 'Details for what you add';
 
   const toggleTag = (id: string) => {
     const on = details.tags.includes(id);
@@ -271,12 +277,161 @@ export function DetailsCard({
   };
 
   return (
-    <section className="upload-card" aria-label={label}>
+    <div className={cx('upload-details-body', className)}>
+      {note ? <p className="footnote muted">{note}</p> : null}
+      <input
+        type="text"
+        className="input"
+        placeholder={captionPlaceholder}
+        aria-label={captionLabel}
+        value={details.caption}
+        aria-invalid={caption.ok ? undefined : true}
+        onChange={(e) => onChange({ ...details, caption: e.target.value })}
+      />
+      {caption.ok ? null : (
+        <p className="field-error" role="alert">
+          {caption.error}
+        </p>
+      )}
+      <div className="upload-group">
+        <span id={tagHeadingId} className="upload-group-label">
+          Tag people
+        </span>
+        <div role="group" aria-labelledby={tagHeadingId} className="upload-chips">
+          {chipPeople.map((id) => {
+            const p = people.get(id)!;
+            return (
+              <ChipToggle
+                key={id}
+                on={details.tags.includes(id)}
+                label={id === me.id ? 'Tag yourself' : `Tag ${p.nickname}`}
+                onClick={() => toggleTag(id)}
+              >
+                <Avatar person={p} size={26} />
+                {nameOf(id)}
+              </ChipToggle>
+            );
+          })}
+          <AddChip onClick={() => setTagging(true)}>Tag people</AddChip>
+        </div>
+      </div>
+      <div className="upload-group">
+        <span id={hashHeadingId} className="upload-group-label">
+          Hashtags
+        </span>
+        <div role="group" aria-labelledby={hashHeadingId} className="upload-chips">
+          {tagChips.map((tag) => (
+            <ChipToggle
+              key={tag}
+              on={details.hashtags.includes(tag)}
+              onClick={() => toggleHashtag(tag)}
+            >
+              #{tag}
+            </ChipToggle>
+          ))}
+          {adding ? null : <AddChip onClick={() => setAdding(true)}>Add hashtag</AddChip>}
+        </div>
+        {adding ? (
+          <form
+            className="upload-hashtag-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addHashtag();
+            }}
+          >
+            <input
+              type="text"
+              className="input input-compact"
+              aria-label="New hashtag"
+              placeholder="#hashtag"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoFocus
+              maxLength={HASHTAG_MAX + 2}
+              value={tagText}
+              aria-invalid={tagError ? true : undefined}
+              onChange={(e) => {
+                setTagText(e.target.value);
+                setTagError(null);
+              }}
+            />
+            <Button type="submit" variant="secondary" small>
+              Add
+            </Button>
+            <Button
+              variant="plain"
+              small
+              onClick={() => {
+                setAdding(false);
+                setTagText('');
+                setTagError(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </form>
+        ) : null}
+        {tagError ? (
+          <p className="field-error" role="alert">
+            {tagError}
+          </p>
+        ) : null}
+      </div>
+      <TagSheet
+        open={tagging}
+        onClose={() => setTagging(false)}
+        legend={tagLegend}
+        people={[...people.values()].sort((a, b) =>
+          a.id === me.id ? -1 : b.id === me.id ? 1 : a.nickname.localeCompare(b.nickname),
+        )}
+        value={details.tags}
+        onChange={(ids) => {
+          setShownPeople([...new Set([...shownPeople, ...ids])]);
+          onChange({ ...details, tags: ids });
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * "Add details to all" for a staged multi-item upload batch: caption, people and hashtags applied
+ * to every staged file in this batch (and cleared once uploaded).
+ */
+export function DetailsCard({
+  timeline,
+  details,
+  onChange,
+  count,
+  open,
+  onOpenChange,
+  shownPeople,
+  onShownPeople,
+}: {
+  timeline: MediaTimeline;
+  details: BatchDetails;
+  onChange: (next: BatchDetails) => void;
+  count: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** People with a chip (picked at some point), so unticking one leaves the chip there. */
+  shownPeople: string[];
+  onShownPeople: (ids: string[]) => void;
+}) {
+  const me = useMe();
+  const people = new Map(timeline.taggable.map((p) => [p.id, p]));
+  people.set(me.id, people.get(me.id) ?? me);
+  const nameOf = (id: string) => (id === me.id ? 'You' : (people.get(id)?.nickname ?? 'Someone'));
+  const label = `Details for all ${count}`;
+
+  return (
+    <div className="upload-batch-details" role="region" aria-label={label}>
       <button
         type="button"
         className="upload-details-toggle"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => onOpenChange(!open)}
       >
         <span className="upload-details-icon" aria-hidden="true">
           <Tag size={16} />
@@ -292,121 +447,18 @@ export function DetailsCard({
         )}
       </button>
       {open ? (
-        <div className="upload-details-body">
-          <p className="footnote muted">{copiedNote(count)}</p>
-          <input
-            type="text"
-            className="input"
-            placeholder="Add a caption to all"
-            aria-label={count > 1 ? `Caption for all ${count}` : 'Caption for all'}
-            value={details.caption}
-            aria-invalid={caption.ok ? undefined : true}
-            onChange={(e) => onChange({ ...details, caption: e.target.value })}
-          />
-          {caption.ok ? null : (
-            <p className="field-error" role="alert">
-              {caption.error}
-            </p>
-          )}
-          <div className="upload-group">
-            <span id="upload-tag-h" className="upload-group-label">
-              Tag people
-            </span>
-            <div role="group" aria-labelledby="upload-tag-h" className="upload-chips">
-              {chipPeople.map((id) => {
-                const p = people.get(id)!;
-                return (
-                  <ChipToggle
-                    key={id}
-                    on={details.tags.includes(id)}
-                    label={id === me.id ? 'Tag yourself' : `Tag ${p.nickname}`}
-                    onClick={() => toggleTag(id)}
-                  >
-                    <Avatar person={p} size={26} />
-                    {nameOf(id)}
-                  </ChipToggle>
-                );
-              })}
-              <AddChip onClick={() => setTagging(true)}>Tag people</AddChip>
-            </div>
-          </div>
-          <div className="upload-group">
-            <span id="upload-hash-h" className="upload-group-label">
-              Hashtags
-            </span>
-            <div role="group" aria-labelledby="upload-hash-h" className="upload-chips">
-              {tagChips.map((tag) => (
-                <ChipToggle
-                  key={tag}
-                  on={details.hashtags.includes(tag)}
-                  onClick={() => toggleHashtag(tag)}
-                >
-                  #{tag}
-                </ChipToggle>
-              ))}
-              {adding ? null : <AddChip onClick={() => setAdding(true)}>Add hashtag</AddChip>}
-            </div>
-            {adding ? (
-              <form
-                className="upload-hashtag-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addHashtag();
-                }}
-              >
-                <input
-                  type="text"
-                  className="input input-compact"
-                  aria-label="New hashtag"
-                  placeholder="#hashtag"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoFocus
-                  maxLength={HASHTAG_MAX + 2}
-                  value={tagText}
-                  aria-invalid={tagError ? true : undefined}
-                  onChange={(e) => {
-                    setTagText(e.target.value);
-                    setTagError(null);
-                  }}
-                />
-                <Button type="submit" variant="secondary" small>
-                  Add
-                </Button>
-                <Button
-                  variant="plain"
-                  small
-                  onClick={() => {
-                    setAdding(false);
-                    setTagText('');
-                    setTagError(null);
-                  }}
-                >
-                  Cancel
-                </Button>
-              </form>
-            ) : null}
-            {tagError ? (
-              <p className="field-error" role="alert">
-                {tagError}
-              </p>
-            ) : null}
-          </div>
-        </div>
+        <DetailsFields
+          timeline={timeline}
+          details={details}
+          onChange={onChange}
+          captionLabel={`Caption for all ${count}`}
+          captionPlaceholder="Add a caption to all"
+          note={copiedNote(count)}
+          tagLegend="People to tag in all of them"
+          shownPeople={shownPeople}
+          onShownPeople={onShownPeople}
+        />
       ) : null}
-      <TagSheet
-        open={tagging}
-        onClose={() => setTagging(false)}
-        people={[...people.values()].sort((a, b) =>
-          a.id === me.id ? -1 : b.id === me.id ? 1 : a.nickname.localeCompare(b.nickname),
-        )}
-        value={details.tags}
-        onChange={(ids) => {
-          onShownPeople([...new Set([...shownPeople, ...ids])]);
-          onChange({ ...details, tags: ids });
-        }}
-      />
-    </section>
+    </div>
   );
 }

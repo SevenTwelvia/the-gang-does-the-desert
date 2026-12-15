@@ -252,7 +252,7 @@ export function MediaBestOf() {
         </div>
       </section>
       {body}
-      {tl && tl.items.length && tl.totals.originalBytes > 0 && !selecting ? (
+      {me.isAdmin && tl && tl.items.length && tl.totals.originalBytes > 0 && !selecting ? (
         <WholeTripDownload tripId={tl.trip.id} bytes={tl.totals.originalBytes} />
       ) : null}
       {selecting && tripId ? (

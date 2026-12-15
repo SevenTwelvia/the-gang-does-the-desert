@@ -901,7 +901,8 @@ describe.skipIf(!HAVE_TOOLS)('downloads', () => {
     }
 
     // The zip holds the same (stored, so each file's bytes are in it as they are).
-    const zip = (await get(theo, `/api/media/zip?trip=${tripId}`)).bytes;
+    const zip = (await get(theo, `/api/media/zip?trip=${tripId}&ids=${photo},${video},${apple}`))
+      .bytes;
     expect(zip.includes(jpeg)).toBe(true);
     expect(zip.includes(EXIF_JPEG)).toBe(false);
     expect(zip.includes('+34.0000-116.0000')).toBe(false);
@@ -959,7 +960,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       }
       // The zip's entries pass their CRCs and match the downloads.
       const zip = path.join(work, 'photos.zip');
-      fs.writeFileSync(zip, (await get(theo, `/api/media/zip?trip=${tripId}`)).bytes);
+      fs.writeFileSync(
+        zip,
+        (await get(theo, `/api/media/zip?trip=${tripId}&ids=${items.join(',')}`)).bytes,
+      );
       const checked = JSON.parse(
         execFileSync('python3', ['-I', '-c', PY_CHECK, zip]).toString(),
       ) as {

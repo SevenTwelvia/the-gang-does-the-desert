@@ -3,7 +3,7 @@
 // refreshes the lists that show it. Other people's changes arrive as the live 'media-changed'
 // event (`mediaChanged`).
 
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import type {
   AppNotification,
   ChatMessage,
@@ -35,10 +35,14 @@ const tripQuery = (tripId?: string) => (tripId ? `?trip=${enc(tripId)}` : '');
 
 // ---- Reads ----
 
-export function useMediaTimeline(tripId?: string, opts: { enabled?: boolean } = {}) {
+export function useMediaTimeline(
+  tripId?: string,
+  opts: { enabled?: boolean; keepPrevious?: boolean } = {},
+) {
   return useQuery({
     queryKey: mediaKeys.timeline(tripId),
     enabled: opts.enabled ?? true,
+    placeholderData: opts.keepPrevious ? keepPreviousData : undefined,
     queryFn: () => api.get<MediaTimeline>(`/api/media${tripQuery(tripId)}`),
   });
 }

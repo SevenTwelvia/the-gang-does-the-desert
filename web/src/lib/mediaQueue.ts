@@ -95,7 +95,7 @@ export interface MediaQueue {
   add(
     files: File[],
     trip: { id: string; name: string },
-    details?: BatchDetails,
+    details?: BatchDetails | readonly BatchDetails[],
     /** Don't start them for this long (a drop's "Change trip" can still move them). */
     opts?: { holdMs?: number },
   ): { ids: string[]; refused: string[] };
@@ -913,14 +913,16 @@ export class MediaQueueEngine {
   add = (
     files: File[],
     trip: { id: string; name: string },
-    details: BatchDetails = NO_DETAILS,
+    details: BatchDetails | readonly BatchDetails[] = NO_DETAILS,
     opts: { holdMs?: number } = {},
   ): { ids: string[]; refused: string[] } => {
     const now = this.now();
     const ids: string[] = [];
     const refused: string[] = [];
     const added: StoredEntry[] = [];
-    for (const file of files) {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]!;
+      const fileDetails = Array.isArray(details) ? (details[i] ?? NO_DETAILS) : details;
       if (refusalOf(file)) {
         refused.push(file.name);
         continue;
@@ -961,7 +963,11 @@ export class MediaQueueEngine {
         lastModified: file.lastModified,
         // Keeps the picked order even when several arrive in the same millisecond.
         addedAt: now + added.length / 1000,
-        details: { ...details },
+        details: {
+          caption: fileDetails.caption,
+          tags: [...fileDetails.tags],
+          hashtags: [...fileDetails.hashtags],
+        },
         uploadId: null,
         uploaded: false,
         sha256: null,

@@ -1621,3 +1621,26 @@ describe('the upload queue in several tabs, holds', () => {
     expect(names(a)).toEqual([`p.jpg@${TRIP.id}`]);
   });
 });
+
+describe('per-file details on add', () => {
+  it('sends each file’s own caption, tags and hashtags without leaking to other files', async () => {
+    const h = setup();
+    h.q.add([photo('a.jpg', 'aaaa'), photo('b.jpg', 'bbbb')], TRIP, [
+      { caption: 'First shot', tags: ['u1'], hashtags: ['sunset'] },
+      { caption: 'Second shot', tags: ['u2'], hashtags: ['camp'] },
+    ]);
+    await h.settle();
+    expect(h.created).toEqual([
+      expect.objectContaining({
+        caption: 'First shot',
+        tags: ['u1'],
+        hashtags: ['sunset'],
+      }),
+      expect.objectContaining({
+        caption: 'Second shot',
+        tags: ['u2'],
+        hashtags: ['camp'],
+      }),
+    ]);
+  });
+});

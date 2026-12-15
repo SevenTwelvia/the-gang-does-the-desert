@@ -116,7 +116,8 @@ test('Upload: photos go first with progress, RAW is refused, and only the upload
   await page.getByRole('link', { name: 'Upload photos and videos' }).first().click();
   await expect(page).toHaveURL(`/media/upload?trip=${tripId}`);
   await expect(page.getByText(`Uploading to ${yesterday.slice(0, 4)} · Golden Hour`)).toBeVisible();
-  await expect(page.getByText('Full quality · originals are kept')).toBeVisible();
+  await expect(page.getByText('Full quality · originals are kept')).toHaveCount(0);
+  await expect(page.getByText('Nothing waiting to upload')).toHaveCount(0);
 
   // Which files start uploading, in order; and the video's second piece waits until we've seen
   // its progress.
@@ -146,7 +147,11 @@ test('Upload: photos go first with progress, RAW is refused, and only the upload
   await expect(
     said(page, 'RAW photos aren’t supported. Export them as JPEG or HEIC first.'),
   ).toBeVisible();
-  const queue = page.getByRole('region', { name: /waiting to upload|All uploaded/ });
+  // Staged first (nothing uploaded yet until Upload is clicked).
+  await expect(page.getByRole('heading', { name: '4 ready to upload' })).toBeVisible();
+  expect(started).toEqual([]);
+  await page.getByRole('button', { name: 'Upload 4 photos & videos' }).click();
+  const queue = page.getByRole('region', { name: /Waiting to upload|All uploaded/ });
   const row = (name: string) => queue.getByRole('listitem').filter({ hasText: name });
   await expect(row('IMG_0414.CR2')).toHaveCount(0);
 
@@ -159,7 +164,7 @@ test('Upload: photos go first with progress, RAW is refused, and only the upload
   for (const f of [files.jpeg, files.heic, files.png]) {
     await expect(row(f.name)).toContainText('Uploaded');
   }
-  await expect(queue.getByRole('heading', { name: '1 waiting to upload' })).toBeVisible();
+  await expect(queue.getByRole('heading', { name: 'Waiting to upload' })).toBeVisible();
   release();
   await expect(queue.getByRole('heading', { name: 'All uploaded' })).toBeVisible({
     timeout: 30_000,
@@ -196,7 +201,7 @@ test('Upload: photos go first with progress, RAW is refused, and only the upload
   );
   await expect(daySection(m, day2)).toContainText('2 so far');
   await expect(daySection(m, day2).locator('a.mtile')).toHaveCount(2);
-  await expect(m.getByText('Sorted by time taken · location is removed on upload')).toBeVisible();
+  await expect(m.getByText('Sorted by time taken · location is removed on upload')).toHaveCount(0);
 
   // Where each time came from: the photo's own EXIF, or the file's time for the PNG.
   const jpeg = await mediaItem(page, ids['IMG_0412.JPG']!);
@@ -220,7 +225,8 @@ test('the same file again is skipped as a duplicate: “Already uploaded by Dust
   await chooseFiles(page, page.getByRole('button', { name: 'Choose photos & videos' }), [
     files.jpeg.path,
   ]);
-  const queue = page.getByRole('region', { name: /waiting to upload|All uploaded/ });
+  await page.getByRole('button', { name: 'Upload 1 photo' }).click();
+  const queue = page.getByRole('region', { name: /Waiting to upload|All uploaded/ });
   await expect(queue.getByText('Skipped 1 duplicate')).toBeVisible();
   await expect(queue.getByText('Already uploaded by Dusty')).toBeVisible();
   await expect(queue.getByRole('heading', { name: 'All uploaded' })).toBeVisible();
@@ -352,7 +358,7 @@ test('favorites, reactions and comments (delete with Undo); the uploader hears a
   await details.getByRole('textbox', { name: 'Add a comment' }).fill('That light!');
   await details.getByRole('button', { name: 'Post' }).click();
   const comment = details.getByRole('listitem').filter({ hasText: 'That light!' });
-  await expect(comment).toContainText('You That light!');
+  await expect(comment).toContainText('Marisol: That light!');
   await expect(details.getByRole('textbox', { name: 'Add a comment' })).toHaveValue('');
   await details.getByRole('button', { name: 'Delete your comment' }).click();
   await expect(comment).toHaveCount(0);
@@ -551,7 +557,8 @@ test('live and the badge: Media’s tab counts others’ new photos and clears w
     s.getByRole('button', { name: 'Choose photos & videos' }),
     shots.map((f) => f.path),
   );
-  const queue = s.getByRole('region', { name: /waiting to upload|All uploaded/ });
+  await s.getByRole('button', { name: 'Upload 2 photos' }).click();
+  const queue = s.getByRole('region', { name: /Waiting to upload|All uploaded/ });
   await expect(queue.getByRole('heading', { name: 'All uploaded' })).toBeVisible({
     timeout: 30_000,
   });
@@ -612,13 +619,18 @@ test('Hide: others no longer see it anywhere, the uploader sees “Hidden”; Un
     expect(await apiStatus(m, 'GET', url), url).toBe(404);
   }
   expect(await apiStatus(m, 'GET', `/api/media/zip?trip=${tripId}&ids=${id}`)).toBe(404);
-  // The whole trip's zip leaves it out.
-  const whole = path.join(work, 'whole-without-hidden.zip');
-  fs.writeFileSync(whole, await (await m.request.get(`/api/media/zip?trip=${tripId}`)).body());
-  expect(zipEntries(whole).map((e) => e.name)).not.toContainEqual(
+  expect(await apiStatus(m, 'GET', `/api/media/zip?trip=${tripId}`)).toBe(403);
+  // A zip of the items Marisol can see leaves the hidden one out.
+  const visibleIds = (await timeline(m, tripId)).items.map((t) => t.id);
+  const visibleZip = path.join(work, 'visible-without-hidden.zip');
+  fs.writeFileSync(
+    visibleZip,
+    await (await m.request.get(`/api/media/zip?trip=${tripId}&ids=${visibleIds.join(',')}`)).body(),
+  );
+  expect(zipEntries(visibleZip).map((e) => e.name)).not.toContainEqual(
     expect.stringContaining('IMG_0412.JPG'),
   );
-  expect(zipEntries(whole)).toHaveLength(6);
+  expect(zipEntries(visibleZip)).toHaveLength(6);
   type TripCover = { cover: { source: string; mediaId: string | null } | null };
   const { trip } = await callApi<{ trip: TripCover }>(m, 'GET', `/api/trips/${tripId}`);
   expect(trip.cover).toBeNull();
@@ -892,6 +904,13 @@ test('Select → Download as zip: the originals in day folders; and the whole tr
   expect(
     entries.filter((e) => e.name.startsWith(`Golden Hour/Day 2 - ${dayLabel(today)}/`)),
   ).toHaveLength(5);
+
+  // Non-admins don't see Download the whole trip and are refused by the server.
+  await mari.page.goto('/media');
+  await expect(tiles(mari.page)).toHaveCount(7);
+  await expect(mari.page.getByRole('link', { name: /Download the whole trip/ })).toHaveCount(0);
+  const denied = await mari.page.request.get(`/api/media/zip?trip=${tripId}`);
+  expect(denied.status()).toBe(403);
 });
 
 test('Share to chat: the card shows in the chat for others and opens the viewer', async () => {

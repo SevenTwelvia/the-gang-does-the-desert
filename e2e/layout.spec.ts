@@ -546,6 +546,7 @@ test('Media screens and every Media sheet fit a phone at the largest text size',
       buffer: await pngBytes(page, { width: 1200, height: 800, color: '#e76f51' }),
     },
   ]);
+  await page.getByRole('button', { name: 'Upload 2 photos' }).click();
   const heading = page.getByRole('heading', { name: 'All uploaded' });
   await expect(heading).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Skipped 1 duplicate')).toBeVisible();
@@ -559,14 +560,15 @@ test('Media screens and every Media sheet fit a phone at the largest text size',
         buffer: await pngBytes(page, { width: 800, height: 1200, color: '#03045e' }),
       },
     ]);
-    await expect(page.getByText('Waiting for signal')).toHaveCount(2);
-    await check('the Upload screen with its queue');
     await page.getByRole('button', { name: /^Add details to all/ }).click();
     await expect(page.getByLabel('Caption for all 2')).toBeVisible();
     await check('the Upload screen with details open');
     await sheet('the batch tag sheet', 'Tag people', () =>
       page.getByRole('button', { name: 'Tag people', exact: true }).click(),
     );
+    await page.getByRole('button', { name: 'Upload 2 photos & videos' }).click();
+    await expect(page.getByText('Waiting for signal')).toHaveCount(2);
+    await check('the Upload screen with its queue');
   } finally {
     await context.setOffline(false);
   }

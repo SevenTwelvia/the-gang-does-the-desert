@@ -342,7 +342,12 @@ describe('downloads', () => {
       ).id;
       addReady(ids.mari, crypto.randomBytes(100), { trip: other });
 
-      const res = await get(theo, `/api/media/zip?trip=${tripId}`);
+      // Non-admins can't download the whole trip (only admins can).
+      expect((await get(theo, `/api/media/zip?trip=${tripId}`)).status).toBe(403);
+      expect((await get(mari, `/api/media/zip?trip=${tripId}`)).status).toBe(403);
+
+      // Admins get the whole trip (every visible item, including hidden ones, not processing).
+      const res = await get(owner, `/api/media/zip?trip=${tripId}`);
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toBe('application/zip');
       expect(res.headers['content-disposition']).toBe(
@@ -351,22 +356,24 @@ describe('downloads', () => {
       expect(Number(res.headers['content-length'])).toBe(res.bytes.length);
       const z = unzipped(res.bytes);
       expect(z.bad).toBe(null);
-      // Timeline order; camp time; names made safe and unique.
-      expect(z.files).toEqual([
+      // Timeline order; camp time; names made safe and unique (includes Marisol's hidden item).
+      expect(z.files).toHaveLength(4);
+      expect(z.files.slice(0, 3)).toEqual([
         [
           'Golden Hour/Tue, Jan 26 - before the trip/2200 Marisol - _sneaky_.name.jpg',
           5000,
           sha(c),
         ],
+        ['Golden Hour/Day 2 - Thu, Jan 28/0900 Marisol - IMG_0001.JPG', 100, expect.any(String)],
         ['Golden Hour/Day 2 - Thu, Jan 28/0941 Marisol - IMG_1.JPG', 3000, sha(a)],
-        ['Golden Hour/Day 2 - Thu, Jan 28/0942 Theo - IMG_1.JPG', 4000, sha(b)],
+      ]);
+      expect(z.files[3]).toEqual([
+        'Golden Hour/Day 2 - Thu, Jan 28/0942 Theo - IMG_1.JPG',
+        4000,
+        sha(b),
       ]);
 
-      // Mari sees her own hidden photo too (not the one still processing, in the whole trip).
-      const mine = unzipped((await get(mari, `/api/media/zip?trip=${tripId}`)).bytes);
-      expect(mine.files).toHaveLength(4);
-
-      // Chosen items: each must be one the downloader can see.
+      // Chosen items: each member can zip items they can see.
       expect((await get(theo, `/api/media/zip?trip=${tripId}&ids=${hidden}`)).status).toBe(404);
       expect((await get(theo, `/api/media/zip?trip=${tripId}&ids=${pending}`)).status).toBe(404);
       const picked = unzipped(
@@ -376,9 +383,9 @@ describe('downloads', () => {
       expect(picked.files[1]![0]).toMatch(/0900 Marisol - IMG_0001 \(2\)\.JPG$/);
       // Another trip's items, and a trip the downloader can't open.
       expect((await get(theo, `/api/media/zip?trip=${other}&ids=${hidden}`)).status).toBe(404);
-      expect((await get(theo, `/api/media/zip?trip=nope`)).status).toBe(404);
+      expect((await get(owner, `/api/media/zip?trip=nope`)).status).toBe(404);
       // Another trip's zip has only its own.
-      const empty = await get(theo, `/api/media/zip?trip=${other}`);
+      const empty = await get(owner, `/api/media/zip?trip=${other}`);
       expect(unzipped(empty.bytes).files).toHaveLength(1);
     },
   );
@@ -423,16 +430,16 @@ describe('downloads', () => {
       if (s) opened.push(s);
       return s;
     });
-    const head = (url: string, headers: Record<string, string> = {}) =>
-      t.app.inject({ method: 'HEAD', url, headers: { ...mari.headers(), ...headers } });
-    const zip = await head(`/api/media/zip?trip=${tripId}`);
+    const head = (c: Client, url: string, headers: Record<string, string> = {}) =>
+      t.app.inject({ method: 'HEAD', url, headers: { ...c.headers(), ...headers } });
+    const zip = await head(owner, `/api/media/zip?trip=${tripId}`);
     expect(zip.statusCode).toBe(200);
     expect(Number(zip.headers['content-length'])).toBeGreaterThan(bytes.length);
     expect(zip.rawPayload.length).toBe(0);
-    const original = await head(`/api/media/items/${id}/original`);
+    const original = await head(mari, `/api/media/items/${id}/original`);
     expect(original.statusCode).toBe(200);
     expect(original.headers['content-length']).toBe(String(bytes.length));
-    const part = await head(`/api/media/items/${id}/original`, { range: 'bytes=10-19' });
+    const part = await head(mari, `/api/media/items/${id}/original`, { range: 'bytes=10-19' });
     expect(part.statusCode).toBe(206);
     expect(part.headers['content-length']).toBe('10');
     await new Promise((r) => setTimeout(r, 50));
@@ -454,7 +461,12 @@ describe('downloads', () => {
     const { port } = t.app.server.address() as AddressInfo;
     await new Promise<void>((resolve, reject) => {
       const req = http.get(
-        { host: '127.0.0.1', port, path: `/api/media/zip?trip=${tripId}`, headers: mari.headers() },
+        {
+          host: '127.0.0.1',
+          port,
+          path: `/api/media/zip?trip=${tripId}`,
+          headers: owner.headers(),
+        },
         (res) => {
           expect(res.statusCode).toBe(200);
           res.once('data', () => {
@@ -473,6 +485,6 @@ describe('downloads', () => {
     expect(opened.length).toBeGreaterThan(0);
     expect(opened.every((s) => s.destroyed)).toBe(true);
     // Still answering.
-    expect((await get(mari, `/api/media/zip?trip=${tripId}`)).status).toBe(200);
+    expect((await get(owner, `/api/media/zip?trip=${tripId}`)).status).toBe(200);
   });
 });

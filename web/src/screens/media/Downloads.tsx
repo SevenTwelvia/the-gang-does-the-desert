@@ -6,6 +6,7 @@ import { Download, FileArchive, X } from 'lucide-react';
 import { MEDIA_ZIP_PICK_MAX } from '@dg/shared/client';
 import { mediaUrls } from '../../api/media';
 import { cx } from '../../components/ui';
+import { useMe } from '../../session';
 import { SelectPrizeButton } from '../prizes/TargetSheet';
 import { formatBytes } from './timeline';
 
@@ -49,6 +50,7 @@ export function SelectBar({
   allSelected?: boolean;
   wide: boolean;
 }) {
+  const me = useMe();
   const [started, setStarted] = useState(false);
   const n = ids.length;
   const tooManyFiles = n > ORIGINALS_PICK_MAX;
@@ -58,7 +60,9 @@ export function SelectBar({
       ? 'Click tiles to select'
       : 'Tap tiles to select'
     : tooManyZip
-      ? `Up to ${MEDIA_ZIP_PICK_MAX} in one zip. Download the whole trip for more.`
+      ? me.isAdmin
+        ? `Up to ${MEDIA_ZIP_PICK_MAX} in one zip. Download the whole trip for more.`
+        : `Up to ${MEDIA_ZIP_PICK_MAX} in one zip.`
       : tooManyFiles
         ? `Over ${ORIGINALS_PICK_MAX}? Download them as a zip.`
         : started
