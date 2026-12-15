@@ -20,6 +20,7 @@ import {
   Plus,
   Reply,
   ShieldX,
+  Tag,
   Trophy,
   Undo2,
   X,
@@ -39,6 +40,7 @@ import { useToast } from '../../session';
 import { usePrizeOffer } from '../prizes/TargetSheet';
 import { QUICK_NAMES } from './emojiData';
 import { messageSummary, timeText } from './layout';
+import { sharedTitleNoun } from './TitleSheet';
 import { useChatUi } from './ui';
 
 const icon = (I: typeof Reply) => <I size={20} aria-hidden="true" />;
@@ -54,6 +56,8 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
     fn();
   };
   const canThread = ui.canPost && live && !ui.inThread && !m.threadId && m.kind !== 'system';
+  const canNameShared = ui.canPost && ((live && m.pinned !== null) || m.thread !== null);
+  const sharedNoun = sharedTitleNoun(m);
   // A voice note used in Prizes keeps its transcript (canUnsend is false while it's used).
   const transcript = mine && m.canUnsend && m.voice?.transcript.status === 'done';
   // The writer's photos and videos that aren't in Media yet.
@@ -121,11 +125,27 @@ export function ActionsSheet({ m, onClose }: { m: ChatMessage; onClose: () => vo
             onClick={then(() => void ui.actions.pin(m, !m.pinned))}
           />
         ) : null}
+        {canNameShared ? (
+          <RowButton
+            icon={icon(Tag)}
+            title={m.title ? `Edit ${sharedNoun} title` : `Name ${sharedNoun}`}
+            sub={m.title ?? undefined}
+            onClick={then(() => ui.openTitle(m, 'shared'))}
+          />
+        ) : null}
         {live ? (
           <RowButton
             icon={icon(m.bookmarked ? BookmarkX : Bookmark)}
             title={m.bookmarked ? 'Remove bookmark' : 'Bookmark'}
             onClick={then(() => void ui.actions.bookmark(m, !m.bookmarked))}
+          />
+        ) : null}
+        {live && m.bookmarked ? (
+          <RowButton
+            icon={icon(Tag)}
+            title={m.bookmarkTitle ? 'Edit bookmark title' : 'Name bookmark'}
+            sub={m.bookmarkTitle ?? undefined}
+            onClick={then(() => ui.openTitle(m, 'bookmark'))}
           />
         ) : null}
         {live && m.text ? (

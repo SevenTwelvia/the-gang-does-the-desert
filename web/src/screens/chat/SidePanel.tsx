@@ -3,8 +3,14 @@
 
 import { useState } from 'react';
 import type { ChatMessage, GuestWindow, PersonLite, ThreadListItem } from '@dg/shared/client';
-import { ChevronLeft, ChevronRight, Megaphone, MessageSquareText } from 'lucide-react';
-import { useChatMembers, useChatState, useOnlineUsers, useThreads } from '../../api/chat';
+import { ChevronLeft, ChevronRight, Megaphone, MessageSquareText, Pencil } from 'lucide-react';
+import {
+  useChatMembers,
+  useChatState,
+  useOnlineUsers,
+  useThread,
+  useThreads,
+} from '../../api/chat';
 import { usePeople } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
@@ -14,6 +20,7 @@ import { useMe, useNow } from '../../session';
 import { memberCountText, messageSummary, whenText, windowDates } from './layout';
 import { PinsAndBookmarks, type PinsTab } from './Pins';
 import { ThreadPane } from './Thread';
+import { ListFilter, TitleSheet, matchesFilter } from './TitleSheet';
 
 export type PanelTab = 'thread' | 'pins' | 'members';
 
@@ -24,13 +31,16 @@ function ThreadRow({
   meId,
   now,
   onOpen,
+  onRename,
 }: {
   item: ThreadListItem;
   meId: string;
   now: number;
   onOpen: (id: string) => void;
+  onRename: (() => void) | null;
 }) {
   const { root, rootHidden, count, lastAt, people } = item;
+  const title = rootHidden ? null : root.title;
   const summary = rootHidden ? 'Started before your chat window' : messageSummary(root, meId);
   const who = rootHidden
     ? 'Earlier message'
@@ -39,12 +49,17 @@ function ThreadRow({
         ? 'You'
         : root.author.nickname
       : 'Auto post';
+  const renameLabel = title ? 'Edit thread title' : 'Name thread';
   return (
     <li className="row pin-row thread-list-row">
       <button
         type="button"
         className="pin-open"
-        aria-label={`Open thread from ${who}: ${summary}, ${plural(count, 'reply', 'replies')}`}
+        aria-label={
+          title
+            ? `Open thread ${title} from ${who}: ${summary}, ${plural(count, 'reply', 'replies')}`
+            : `Open thread from ${who}: ${summary}, ${plural(count, 'reply', 'replies')}`
+        }
         onClick={() => onOpen(root.id)}
       >
         {rootHidden ? (
@@ -59,7 +74,14 @@ function ThreadRow({
           </span>
         )}
         <span className="row-main">
-          <span className="row-title pin-text">{summary}</span>
+          {title ? (
+            <>
+              <span className="row-title item-custom-title">{title}</span>
+              <span className="pin-snippet">{summary}</span>
+            </>
+          ) : (
+            <span className="row-title pin-text">{summary}</span>
+          )}
           <span className="row-sub thread-list-meta">
             {people.length ? (
               <span className="thread-list-avatars" aria-hidden="true">
@@ -75,6 +97,17 @@ function ThreadRow({
         </span>
         <ChevronRight size={18} aria-hidden="true" className="row-chevron" />
       </button>
+      {onRename ? (
+        <button
+          type="button"
+          className="icon-button pin-rename-btn"
+          aria-label={`${renameLabel}: ${title ?? summary}`}
+          title={renameLabel}
+          onClick={onRename}
+        >
+          <Pencil size={16} aria-hidden="true" />
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -84,6 +117,10 @@ export function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
   const me = useMe();
   const now = useNow(60_000);
   const threads = useThreads();
+  const state = useChatState();
+  const [filter, setFilter] = useState('');
+  const [renaming, setRenaming] = useState<ChatMessage | null>(null);
+  const canRename = state.data?.canPost ?? false;
   if (!threads.data) return <Spinner label="Loading threads" />;
   if (!threads.data.length) {
     return (
@@ -92,14 +129,46 @@ export function ThreadList({ onOpen }: { onOpen: (id: string) => void }) {
       </p>
     );
   }
+  const query = filter.trim();
+  const filtered = query
+    ? threads.data.filter((item) =>
+        matchesFilter(query, [
+          item.rootHidden ? null : item.root.title,
+          item.rootHidden ? 'Started before your chat window' : messageSummary(item.root, me.id),
+          item.rootHidden ? null : item.root.author?.nickname,
+          ...item.people.map((p) => p.nickname),
+        ]),
+      )
+    : threads.data;
   return (
     <div className="pins">
-      <p className="pins-intro muted">Most recent activity first.</p>
-      <ul className="list pin-list" aria-label="Threads">
-        {threads.data.map((item) => (
-          <ThreadRow key={item.root.id} item={item} meId={me.id} now={now} onOpen={onOpen} />
-        ))}
-      </ul>
+      <ListFilter
+        value={filter}
+        onChange={setFilter}
+        placeholder="Filter threads…"
+        label="Filter threads"
+      />
+      {!query ? <p className="pins-intro muted">Most recent activity first.</p> : null}
+      {filtered.length ? (
+        <ul className="list pin-list" aria-label="Threads">
+          {filtered.map((item) => (
+            <ThreadRow
+              key={item.root.id}
+              item={item}
+              meId={me.id}
+              now={now}
+              onOpen={onOpen}
+              onRename={canRename && !item.rootHidden ? () => setRenaming(item.root) : null}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="pins-empty muted">No threads match “{query}”.</p>
+      )}
+      <TitleSheet
+        target={renaming ? { m: renaming, kind: 'shared' } : null}
+        onClose={() => setRenaming(null)}
+      />
     </div>
   );
 }
@@ -260,6 +329,56 @@ export function MembersSheet({ open, onClose }: { open: boolean; onClose: () => 
   );
 }
 
+function ThreadPanelHeader({
+  threadId,
+  onClearThread,
+}: {
+  threadId: string;
+  onClearThread: () => void;
+}) {
+  const thread = useThread(threadId);
+  const state = useChatState();
+  const [renaming, setRenaming] = useState(false);
+  const view = thread.data;
+  const title = view && !view.rootHidden ? view.root.title : null;
+  const canRename = Boolean(
+    state.data?.canPost &&
+    view &&
+    !view.rootHidden &&
+    (view.replies.length > 0 || view.root.pinned !== null),
+  );
+  return (
+    <>
+      <div className="thread-panel-head">
+        <button type="button" className="thread-back-btn" onClick={onClearThread}>
+          <ChevronLeft size={16} aria-hidden="true" />
+          All threads
+        </button>
+        {title ? (
+          <span className="thread-panel-title" title={title}>
+            {title}
+          </span>
+        ) : null}
+        {canRename ? (
+          <button
+            type="button"
+            className="icon-button pin-rename-btn thread-panel-rename"
+            aria-label={title ? 'Edit thread title' : 'Name thread'}
+            title={title ? 'Edit thread title' : 'Name thread'}
+            onClick={() => setRenaming(true)}
+          >
+            <Pencil size={15} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      <TitleSheet
+        target={renaming && view ? { m: view.root, kind: 'shared' } : null}
+        onClose={() => setRenaming(false)}
+      />
+    </>
+  );
+}
+
 export function SidePanel({
   tab,
   onTab,
@@ -306,12 +425,7 @@ export function SidePanel({
         {tab === 'thread' ? (
           threadId ? (
             <div className="thread-panel-wrap">
-              <div className="thread-panel-head">
-                <button type="button" className="thread-back-btn" onClick={onClearThread}>
-                  <ChevronLeft size={16} aria-hidden="true" />
-                  All threads
-                </button>
-              </div>
+              <ThreadPanelHeader threadId={threadId} onClearThread={onClearThread} />
               <ThreadPane
                 key={threadId}
                 id={threadId}

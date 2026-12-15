@@ -41,20 +41,50 @@ function matchesAll(haystack: string, words: string[]): boolean {
   return words.length > 0 && words.every((w) => h.includes(fold(w)));
 }
 
+function matchRank(source: string): number {
+  if (source === 'thread_title') return 0;
+  if (source === 'pin_title') return 1;
+  if (source === 'bookmark_title') return 2;
+  return 3;
+}
+
 export function searchChat(s: Services, v: Viewer, words: string[]): SearchResults['chat'] {
   const match = ftsQuery(words);
   if (!match) return [];
   const vis = visibleSql(v, 'm');
-  // Several parts of one message can match (its text and its transcript): keep the first.
-  const rows = s.db
+  // Several parts of one message can match (its title, text, or transcript): prefer titles first.
+  const ftsRows = s.db
     .prepare(
       `SELECT m.*, cs.source AS matched FROM chat_search cs JOIN messages m ON m.id = cs.message_id
        WHERE chat_search MATCH ? AND m.deleted IS NULL AND m.erased_at IS NULL AND ${vis.sql}
-       ORDER BY m.written_at DESC, m.seq DESC, cs.source LIMIT ?`,
+       ORDER BY m.written_at DESC, m.seq DESC,
+         CASE cs.source WHEN 'thread_title' THEN 0 WHEN 'pin_title' THEN 1 ELSE 2 END,
+         cs.source
+       LIMIT ?`,
     )
     .all(match, ...vis.params, MAX * 4) as (MessageRow & { matched: string })[];
-  const seen = new Set<string>();
-  const unique = rows.filter((r) => !seen.has(r.id) && !!seen.add(r.id)).slice(0, MAX);
+  // Private bookmark titles stay out of the shared FTS table and are matched only for their owner.
+  const bookmarkRows = s.db
+    .prepare(
+      `SELECT m.*, b.title AS bookmark_title FROM message_bookmarks b
+       JOIN messages m ON m.id = b.message_id
+       WHERE b.user_id = ? AND b.title IS NOT NULL AND m.deleted IS NULL AND m.erased_at IS NULL
+         AND ${vis.sql}
+       ORDER BY m.written_at DESC, m.seq DESC`,
+    )
+    .all(v.user.id, ...vis.params) as (MessageRow & { bookmark_title: string })[];
+  const byId = new Map<string, MessageRow & { matched: string }>();
+  const add = (row: MessageRow & { matched: string }) => {
+    const prev = byId.get(row.id);
+    if (!prev || matchRank(row.matched) < matchRank(prev.matched)) byId.set(row.id, row);
+  };
+  for (const r of ftsRows) add(r);
+  for (const r of bookmarkRows) {
+    if (matchesAll(r.bookmark_title, words)) add({ ...r, matched: 'bookmark_title' });
+  }
+  const unique = [...byId.values()]
+    .sort((a, b) => b.written_at - a.written_at || b.seq - a.seq)
+    .slice(0, MAX);
   const messages = toMessages(s, v, unique);
   return messages.map((message, i) => ({ message, matchedIn: unique[i]!.matched }));
 }

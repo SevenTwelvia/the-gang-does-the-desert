@@ -13,6 +13,7 @@ import { ActionsSheet, MediaViewer, ReactorsSheet, SeenSheet } from './Actions';
 import { TargetSheet, type TargetMode } from '../prizes/TargetSheet';
 import { EmojiPicker } from './EmojiPicker';
 import type { ChatExtras } from './extras';
+import { TitleSheet, type TitleKind } from './TitleSheet';
 import { useMessageActions, useOnline, useUndoable, useWide, type ChatUi } from './ui';
 
 const EMPTY_ONLINE: ReadonlySet<string> = new Set();
@@ -22,6 +23,7 @@ type OpenSheet =
   | { kind: 'react'; m: ChatMessage }
   | { kind: 'reactors'; r: Reaction }
   | { kind: 'seen'; m: ChatMessage }
+  | { kind: 'title'; m: ChatMessage; titleKind: TitleKind }
   | { kind: 'viewer'; a: ChatAttachment }
   | { kind: 'prize'; m: ChatMessage; mode: TargetMode }
   | null;
@@ -88,6 +90,7 @@ export function useChatController(b: ScreenBehaviour): {
       openViewer: (a) => setSheet({ kind: 'viewer', a }),
       openReactors: (_m, r) => setSheet({ kind: 'reactors', r }),
       openSeen: (m) => setSheet({ kind: 'seen', m }),
+      openTitle: (m, titleKind) => setSheet({ kind: 'title', m, titleKind }),
       openPrize: (m, mode) => setSheet({ kind: 'prize', m, mode }),
       reply,
       edit,
@@ -138,6 +141,9 @@ export function useChatController(b: ScreenBehaviour): {
       ) : null}
       {sheet?.kind === 'reactors' ? <ReactorsSheet r={sheet.r} onClose={close} /> : null}
       {sheet?.kind === 'seen' ? <SeenSheet m={sheet.m} onClose={close} /> : null}
+      {sheet?.kind === 'title' ? (
+        <TitleSheet target={{ m: sheet.m, kind: sheet.titleKind }} onClose={close} />
+      ) : null}
       {sheet?.kind === 'viewer' ? <MediaViewer a={sheet.a} onClose={close} /> : null}
       {sheet?.kind === 'prize' ? (
         <TargetSheet mode={sheet.mode} target={{ messageId: sheet.m.id }} onClose={close} />

@@ -200,7 +200,7 @@ function Reactions({ m }: { m: ChatMessage }) {
   );
 }
 
-/** "3 replies · Last reply 1:52 PM", opening the thread. */
+/** "Firewood plan · 3 replies · Last reply 1:52 PM", opening the thread. */
 function ThreadRow({ m }: { m: ChatMessage }) {
   const ui = useChatUi();
   const t = m.thread!;
@@ -211,6 +211,14 @@ function ThreadRow({ m }: { m: ChatMessage }) {
           <Avatar key={p.id} person={p} size={24} />
         ))}
       </span>
+      {m.title ? (
+        <>
+          <span className="thread-title">{m.title}</span>
+          <span className="thread-sep" aria-hidden="true">
+            ·
+          </span>
+        </>
+      ) : null}
       <span className="thread-count">{plural(t.count, 'reply', 'replies')}</span>
       <span className="thread-last">Last reply {timeText(t.lastAt)}</span>
       <ChevronRight size={16} aria-hidden="true" />

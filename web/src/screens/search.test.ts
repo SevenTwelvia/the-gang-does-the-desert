@@ -6,6 +6,7 @@ import {
   SEARCH_PLACEHOLDER,
   addRecent,
   chatResultLine,
+  chatResultPath,
   excerpt,
   highlight,
   loadRecent,
@@ -114,6 +115,26 @@ describe('result lines', () => {
         NOW,
       ),
     ).toBe('Auto post · Fri 9:00 AM');
+    expect(chatResultLine({ ...r.chat[0]!, matchedIn: 'thread_title' }, 'p-me', NOW)).toBe(
+      'Sunny · Thu 5:12 PM · thread title',
+    );
+    expect(chatResultLine({ ...r.chat[0]!, matchedIn: 'pin_title' }, 'p-me', NOW)).toBe(
+      'Sunny · Thu 5:12 PM · pin title',
+    );
+    expect(chatResultLine({ ...r.chat[0]!, matchedIn: 'bookmark_title' }, 'p-me', NOW)).toBe(
+      'Sunny · Thu 5:12 PM · your bookmark',
+    );
+  });
+
+  it('opens threads directly for thread-title matches and jumps to messages otherwise', () => {
+    const root = msg({ id: 'm1', author: SUNNY, title: 'Firewood plan' });
+    const reply = msg({ id: 'm2', author: MIKE, threadId: 'm1', alsoInChat: false });
+    expect(chatResultPath({ message: root, matchedIn: 'thread_title' })).toBe('/chat/thread/m1');
+    expect(chatResultPath({ message: root, matchedIn: 'pin_title' })).toBe('/chat?m=m1');
+    expect(chatResultPath({ message: root, matchedIn: 'bookmark_title' })).toBe('/chat?m=m1');
+    expect(chatResultPath({ message: reply, matchedIn: 'bookmark_title' })).toBe(
+      '/chat/thread/m1?m=m2',
+    );
   });
 
   it('gives older results a date', () => {

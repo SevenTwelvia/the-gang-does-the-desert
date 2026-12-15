@@ -56,12 +56,28 @@ export function useMessageActions() {
         chatStateChanged(client);
         return r;
       },
+      setTitle: async (m: ChatMessage, title: string | null) => {
+        const r = await run(
+          () => chatApi.setTitle(m.id, title),
+          title ? 'Title saved' : 'Title removed',
+        );
+        if (r) chatStateChanged(client);
+        return r;
+      },
       bookmark: async (m: ChatMessage, on: boolean) => {
         const r = await run(
           () => chatApi.bookmark(m.id, on),
           on ? 'Bookmarked' : 'Bookmark removed',
         );
         chatStateChanged(client);
+        return r;
+      },
+      setBookmarkTitle: async (m: ChatMessage, title: string | null) => {
+        const r = await run(
+          () => chatApi.setBookmarkTitle(m.id, title),
+          title ? 'Bookmark title saved' : 'Bookmark title removed',
+        );
+        if (r) chatStateChanged(client);
         return r;
       },
       /** Unsends your own message, or removes someone else's (admins). */
@@ -114,6 +130,7 @@ export interface ChatUi {
   openViewer: (a: ChatAttachment) => void;
   openReactors: (m: ChatMessage, r: Reaction) => void;
   openSeen: (m: ChatMessage) => void;
+  openTitle: (m: ChatMessage, kind: 'shared' | 'bookmark') => void;
   /** "Nominate for Quote of the Trip" / "Use as prize evidence" (Prizes' sheet). */
   openPrize: (m: ChatMessage, mode: 'nominate' | 'evidence') => void;
   reply: (m: ChatMessage) => void;

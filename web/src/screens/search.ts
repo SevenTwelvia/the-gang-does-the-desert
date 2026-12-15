@@ -127,6 +127,12 @@ export function excerpt(text: string, words: readonly string[], lead = 24): stri
 /** What the end of a chat result's line says about where the words were found. */
 export function matchedInText(matchedIn: string): string | null {
   switch (matchedIn) {
+    case 'thread_title':
+      return 'thread title';
+    case 'pin_title':
+      return 'pin title';
+    case 'bookmark_title':
+      return 'your bookmark';
     case 'transcript':
       return 'voice-note transcript';
     case 'gif':
@@ -138,6 +144,17 @@ export function matchedInText(matchedIn: string): string | null {
     default:
       return null;
   }
+}
+
+/** Where tapping a chat search hit goes: directly into the thread for thread-title matches. */
+export function chatResultPath(hit: SearchResults['chat'][number]): string {
+  const m = hit.message;
+  if (hit.matchedIn === 'thread_title') {
+    return `/chat/thread/${encodeURIComponent(m.id)}`;
+  }
+  return m.threadId && !m.alsoInChat
+    ? `/chat/thread/${encodeURIComponent(m.threadId)}?m=${encodeURIComponent(m.id)}`
+    : `/chat?m=${encodeURIComponent(m.id)}`;
 }
 
 const weekdayTime = new Intl.DateTimeFormat('en-US', {

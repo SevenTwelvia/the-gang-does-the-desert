@@ -61,6 +61,7 @@ export interface MessageRow {
   deleted_at: number | null;
   deleted_by: string | null;
   erased_at: number | null;
+  title: string | null;
 }
 
 export type StoredGif =
@@ -239,6 +240,18 @@ export function indexMessage(db: DB, id: string): void {
   if (!m || m.deleted || m.erased_at) return;
   const data = parseData(m.data);
   const add = db.prepare('INSERT INTO chat_search (text, message_id, source) VALUES (?, ?, ?)');
+  if (m.title) {
+    const hasReplies =
+      m.thread_id === null &&
+      !!db
+        .prepare('SELECT 1 FROM messages WHERE thread_id = ? AND deleted IS NULL LIMIT 1')
+        .get(id);
+    if (hasReplies) {
+      add.run(m.title, id, 'thread_title');
+    } else if (db.prepare('SELECT 1 FROM message_pins WHERE message_id = ?').get(id)) {
+      add.run(m.title, id, 'pin_title');
+    }
+  }
   if (m.kind === 'system') {
     if (m.body) add.run(m.body, id, 'post');
     return;
@@ -490,13 +503,13 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
       ids,
     ).map((r) => [r.message_id, r]),
   );
-  const bookmarks = new Set(
-    byIds<{ message_id: string }>(
+  const bookmarks = new Map(
+    byIds<{ message_id: string; title: string | null }>(
       db,
-      `SELECT message_id FROM message_bookmarks WHERE user_id = ? AND message_id ${IN_IDS}`,
+      `SELECT message_id, title FROM message_bookmarks WHERE user_id = ? AND message_id ${IN_IDS}`,
       ids,
       me,
-    ).map((r) => r.message_id),
+    ).map((r) => [r.message_id, r.title]),
   );
   const attachments = groupBy(
     byIds<AttachmentRow>(
@@ -729,7 +742,9 @@ export function toMessages(s: Services, v: Viewer, rows: MessageRow[]): ChatMess
       system: !gone && d.system ? resolveSystemPost(d.system, (id) => lite(id) ?? undefined) : null,
       media: !gone && d.media ? (mediaRefs.get(d.media.id) ?? null) : null,
       pinned: !gone && pin ? { by: lite(pin.pinned_by), at: pin.pinned_at } : null,
+      title: (!gone && pin) || thread ? (r.title ?? null) : null,
       bookmarked: !gone && bookmarks.has(r.id),
+      bookmarkTitle: !gone ? (bookmarks.get(r.id) ?? null) : null,
       seenCount:
         isAuthor && r.kind !== 'system'
           ? readers.filter((x) => x.seq >= r.seq && canSeeMessage(x.viewer, r)).length

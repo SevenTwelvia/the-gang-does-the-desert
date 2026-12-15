@@ -77,10 +77,9 @@ function eraseMessage(s: Services, m: MessageRow): void {
       db.prepare(`DELETE FROM ${table} WHERE message_id = ?`).run(m.id);
     }
     db.prepare('DELETE FROM chat_search WHERE message_id = ?').run(m.id);
-    db.prepare("UPDATE messages SET body = '', data = '{}', erased_at = ? WHERE id = ?").run(
-      s.now(),
-      m.id,
-    );
+    db.prepare(
+      "UPDATE messages SET body = '', data = '{}', title = NULL, erased_at = ? WHERE id = ?",
+    ).run(s.now(), m.id);
     // Prizes keeps a copy of a nominated or quoted message's words (its quote); an admin
     // removed it, so those go too. The nominee or evidence stays, shown as unavailable.
     prizeTrips = new Set(

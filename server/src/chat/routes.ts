@@ -12,6 +12,7 @@ import {
   reactSchema,
   readSchema,
   sendMessageSchema,
+  setTitleSchema,
   tripStatus,
   voteSchema,
   type ChatBadge,
@@ -186,13 +187,21 @@ function hiddenRoot(m: ChatMessage): ChatMessage {
     system: null,
     media: null,
     pinned: null,
+    title: null,
     bookmarked: false,
+    bookmarkTitle: null,
     seenCount: null,
     canEdit: false,
     canUnsend: false,
     canRemove: false,
     canRestore: false,
   };
+}
+
+function hasLiveThreadReplies(s: Services, messageId: string): boolean {
+  return !!s.db
+    .prepare('SELECT 1 FROM messages WHERE thread_id = ? AND deleted IS NULL LIMIT 1')
+    .get(messageId);
 }
 
 export function registerChatRoutes(app: FastifyInstance, s: Services): void {
@@ -347,7 +356,11 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
         .prepare('UPDATE messages SET deleted = ?, deleted_at = ?, deleted_by = ? WHERE id = ?')
         .run(mine ? 'unsent' : 'removed', now, v.user.id, m.id);
       s.db.prepare('DELETE FROM message_pins WHERE message_id = ?').run(m.id);
+      if (m.thread_id !== null || !hasLiveThreadReplies(s, m.id)) {
+        s.db.prepare('UPDATE messages SET title = NULL WHERE id = ?').run(m.id);
+      }
       indexMessage(s.db, m.id);
+      if (m.thread_id) indexMessage(s.db, m.thread_id);
     });
     if (m.kind === 'location') endLocation(s, m.id, now);
     // Its photos and videos in Media leave with it (until it's restored).
@@ -380,6 +393,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
         )
         .run(m.id);
       indexMessage(s.db, m.id);
+      if (m.thread_id) indexMessage(s.db, m.thread_id);
     });
     // Videos and voice notes wait in the trash; converting carries on now.
     if (m.kind === 'voice' || m.kind === 'media') kickMedia(s);
@@ -503,6 +517,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       s.db
         .prepare('INSERT INTO message_pins (message_id, pinned_by, pinned_at) VALUES (?, ?, ?)')
         .run(m.id, v.user.id, s.now());
+      indexMessage(s.db, m.id);
     });
     return message(v, m.id);
   });
@@ -516,6 +531,32 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     }
     change(s, m, () => {
       s.db.prepare('DELETE FROM message_pins WHERE message_id = ?').run(m.id);
+      // Unpinning a non-thread message clears its shared title so it doesn't linger.
+      if (m.thread_id !== null || !hasLiveThreadReplies(s, m.id)) {
+        s.db.prepare('UPDATE messages SET title = NULL WHERE id = ?').run(m.id);
+      }
+      indexMessage(s.db, m.id);
+    });
+    return message(v, m.id);
+  });
+
+  // Shared title for a pinned message or a thread root. Anyone who can post can name or clear it.
+  app.put('/api/chat/messages/:id/title', async (req): Promise<ChatMessage> => {
+    const v = viewer(req);
+    requirePost(v);
+    const m = seeMessage(s, v, msgId(req));
+    if (m.erased_at) throw conflict('That message was deleted.');
+    const pinned =
+      !m.deleted && !!s.db.prepare('SELECT 1 FROM message_pins WHERE message_id = ?').get(m.id);
+    const hasThread = m.thread_id === null && hasLiveThreadReplies(s, m.id);
+    if (!pinned && !hasThread) {
+      throw conflict('Pin the message or start a thread before naming it.');
+    }
+    const { title } = parse(setTitleSchema, req.body);
+    if ((m.title ?? null) === title) return message(v, m.id);
+    change(s, m, () => {
+      s.db.prepare('UPDATE messages SET title = ? WHERE id = ?').run(title, m.id);
+      indexMessage(s.db, m.id);
     });
     return message(v, m.id);
   });
@@ -530,6 +571,28 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       )
       .run(v.user.id, m.id, s.now());
     if (added.changes) change(s, m, () => undefined, v.user.id);
+    return message(v, m.id);
+  });
+
+  app.put('/api/chat/messages/:id/bookmark/title', async (req): Promise<ChatMessage> => {
+    const v = viewer(req);
+    const m = liveMessage(s, v, msgId(req));
+    const existing = s.db
+      .prepare('SELECT title FROM message_bookmarks WHERE user_id = ? AND message_id = ?')
+      .get(v.user.id, m.id) as { title: string | null } | undefined;
+    if (!existing) throw conflict('Bookmark the message first.');
+    const { title } = parse(setTitleSchema, req.body);
+    if ((existing.title ?? null) === title) return message(v, m.id);
+    change(
+      s,
+      m,
+      () => {
+        s.db
+          .prepare('UPDATE message_bookmarks SET title = ? WHERE user_id = ? AND message_id = ?')
+          .run(title, v.user.id, m.id);
+      },
+      v.user.id,
+    );
     return message(v, m.id);
   });
 
