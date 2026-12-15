@@ -1,8 +1,6 @@
 import {
-  GUEST_CHAT_DAYS_AFTER,
   REMINDER_HOURS,
   accentFrom,
-  addDays,
   daysBetween,
   todayIn,
   tripStatus,
@@ -13,9 +11,7 @@ import {
   type TripEdit,
   type TripRsvps,
   type TripSummary,
-  type GuestWindow,
   zonedParts,
-  zonedTime,
 } from '@dg/shared';
 import type { DB } from '../db';
 import { avatarUrl, type UserRow } from '../users/repo';
@@ -37,8 +33,6 @@ export interface TripRow {
   /** A cover picked from Media (that item can't be deleted while it's the cover). */
   cover_media_id: string | null;
   accent: string | null;
-  /** The guest chat window's last day (YYYY-MM-DD, camp time); null: a week after the trip. */
-  guest_chat_end: string | null;
   created_by: string;
   created_at: number;
   updated_at: number;
@@ -95,12 +89,6 @@ export function currentTrip(db: DB, now = Date.now()): TripRow | undefined {
   return pickCurrentTrip(allTrips(db), now);
 }
 
-export function isTripGuest(db: DB, tripId: string, userId: string): boolean {
-  return !!db
-    .prepare('SELECT 1 FROM trip_guests WHERE trip_id = ? AND user_id = ?')
-    .get(tripId, userId);
-}
-
 export function rsvpOf(db: DB, tripId: string, userId: string): RsvpStatus | null {
   const r = db
     .prepare('SELECT status FROM rsvps WHERE trip_id = ? AND user_id = ?')
@@ -108,36 +96,29 @@ export function rsvpOf(db: DB, tripId: string, userId: string): RsvpStatus | nul
   return r?.status ?? null;
 }
 
-/**
- * Members see every trip, including years they skipped. Guests see the trips they're invited
- * to until each ends, and after that only the ones they went to, for good (requirements §3).
- */
-export function canSeeTrip(db: DB, user: UserRow, trip: TripRow, now: number): boolean {
-  if (user.kind === 'member') return true;
-  if (!isTripGuest(db, trip.id, user.id)) return false;
-  if (tripStatus(dates(trip), now) !== 'past') return true;
-  return rsvpOf(db, trip.id, user.id) === 'going';
+/** Active members see every trip, including years they skipped. */
+export function canSeeTrip(_db: DB, user: UserRow, _trip: TripRow, _now: number): boolean {
+  return user.status === 'active';
 }
 
-export function visibleTrips(db: DB, user: UserRow, now: number): TripRow[] {
-  return allTrips(db).filter((t) => canSeeTrip(db, user, t, now));
+export function visibleTrips(db: DB, user: UserRow, _now: number): TripRow[] {
+  return user.status === 'active' ? allTrips(db) : [];
 }
 
 /** Admins edit trips (past trips too, with changes logged). */
 export function canEditTrip(_db: DB, user: UserRow, _trip: TripRow): boolean {
-  return user.kind === 'member' && user.status === 'active' && user.is_admin === 1;
+  return user.status === 'active' && user.is_admin === 1;
 }
 
 /** Admins create new trips. */
 export function canCreateTrip(_db: DB, user: UserRow, _now = Date.now()): boolean {
-  return user.kind === 'member' && user.status === 'active' && user.is_admin === 1;
+  return user.status === 'active' && user.is_admin === 1;
 }
 
-/** Members and this trip's guests answer, until the trip is over. */
-export function canRsvp(db: DB, user: UserRow, trip: TripRow, now: number): boolean {
+/** Active members answer until the trip is over. */
+export function canRsvp(_db: DB, user: UserRow, trip: TripRow, now: number): boolean {
   if (user.status !== 'active') return false;
-  if (tripStatus(dates(trip), now) === 'past') return false;
-  return user.kind === 'member' || isTripGuest(db, trip.id, user.id);
+  return tripStatus(dates(trip), now) !== 'past';
 }
 
 export function toLite(row: UserRow): PersonLite {
@@ -148,30 +129,15 @@ export function toLite(row: UserRow): PersonLite {
     lastName: row.last_name,
     color: row.color,
     avatarUrl: avatarUrl(row),
-    kind: row.kind,
   };
 }
 
 const byNickname = (a: PersonLite, b: PersonLite) =>
   a.nickname.localeCompare(b.nickname, 'en', { sensitivity: 'base' });
 
-export function tripGuests(db: DB, tripId: string): UserRow[] {
-  return db
-    .prepare(
-      `SELECT u.* FROM trip_guests g JOIN users u ON u.id = g.user_id
-       WHERE g.trip_id = ? ORDER BY u.nickname COLLATE NOCASE`,
-    )
-    .all(tripId) as UserRow[];
-}
-
-/** People still in the group who can answer: active members, and this trip's guests. */
-export function invitedPeople(db: DB, tripId: string): UserRow[] {
-  return db
-    .prepare(
-      `SELECT * FROM users WHERE status = 'active' AND (kind = 'member' OR id IN
-         (SELECT user_id FROM trip_guests WHERE trip_id = ?))`,
-    )
-    .all(tripId) as UserRow[];
+/** Active members who can answer for a trip. */
+export function invitedPeople(db: DB, _tripId?: string): UserRow[] {
+  return db.prepare("SELECT * FROM users WHERE status = 'active'").all() as UserRow[];
 }
 
 /** Who's going: people who went stay listed even if they've since left the group. */
@@ -298,49 +264,6 @@ export function toSummary(db: DB, row: TripRow, now: number): TripSummary {
   };
 }
 
-// ---- The guest chat window (requirements §3) ----
-
-/** The window's last day: the one an admin set, or a week after the trip ends. */
-export function guestChatLastDay(trip: Pick<TripRow, 'guest_chat_end' | 'end_date'>): string {
-  return trip.guest_chat_end ?? addDays(trip.end_date, GUEST_CHAT_DAYS_AFTER);
-}
-
-/** The last moment of the window: the end of its last day, camp time. */
-export function guestChatEnd(
-  trip: Pick<TripRow, 'guest_chat_end' | 'end_date' | 'time_zone'>,
-): number {
-  return zonedTime(addDays(guestChatLastDay(trip), 1), 0, tz(trip)) - 1;
-}
-
-/**
- * Each guest's window on this trip: from when they RSVP'd going (rsvps.going_at) to the end of
- * the last day. Guests who aren't going have `going: false` and no start.
- */
-export function tripGuestWindows(db: DB, trip: TripRow): GuestWindow[] {
-  const rows = db
-    .prepare(
-      `SELECT u.*, r.status AS rsvp_status, r.going_at FROM trip_guests g
-       JOIN users u ON u.id = g.user_id
-       LEFT JOIN rsvps r ON r.trip_id = g.trip_id AND r.user_id = g.user_id
-       WHERE g.trip_id = ? AND u.status = 'active' ORDER BY u.nickname COLLATE NOCASE`,
-    )
-    .all(trip.id) as (UserRow & { rsvp_status: RsvpStatus | null; going_at: number | null })[];
-  const lastDay = guestChatLastDay(trip);
-  const to = guestChatEnd(trip);
-  return rows.map((r) => {
-    const going = r.rsvp_status === 'going' && r.going_at !== null;
-    return {
-      person: toLite(r),
-      tripId: trip.id,
-      tripName: trip.name,
-      going,
-      from: going ? r.going_at! : 0,
-      to,
-      lastDay,
-    };
-  });
-}
-
 export function toTrip(db: DB, row: TripRow, viewer: UserRow, now: number): Trip {
   const summary = toSummary(db, row, now);
   const dayCount = daysBetween(row.start_date, row.end_date) + 1;
@@ -360,16 +283,6 @@ export function toTrip(db: DB, row: TripRow, viewer: UserRow, now: number): Trip
     rsvp: rsvps(db, row, viewer, now),
     canEdit: canEditTrip(db, viewer, row),
     canRsvp: canRsvp(db, viewer, row, now),
-    // Members see (and admins move) the guest chat window; guests don't see others' windows.
-    guestChat:
-      viewer.kind === 'member'
-        ? {
-            lastDay: guestChatLastDay(row),
-            custom: row.guest_chat_end !== null,
-            guests: tripGuestWindows(db, row),
-            canEdit: viewer.is_admin === 1 && viewer.status === 'active',
-          }
-        : null,
     dayNumber,
     dayCount,
     createdAt: row.created_at,

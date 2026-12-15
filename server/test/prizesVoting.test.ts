@@ -19,7 +19,6 @@ import {
   nominate,
   ok,
   openVoting,
-  otherGuest,
   photo,
   prizeAlerts,
   prizeGang,
@@ -82,7 +81,7 @@ describe('nominees', () => {
       forText: 'the taco bar',
     });
     expect(dusty).toMatchObject({ kind: 'person', name: 'Dustin', forText: 'the taco bar' });
-    // Jess (a guest going) nominates a team, and can be on one.
+    // Jess (going) nominates a team, and can be on one.
     const team = await nominate(g.jess, funny, {
       kind: 'team',
       userIds: [g.id.mari, g.id.owner],
@@ -484,7 +483,7 @@ describe('votes', () => {
     // Clearing her only ballot takes her out of the turnout again.
     expect((await view(g.owner)).turnout).toEqual({ voted: 0, going: 3 });
 
-    // The guest going votes too; turnout counts people going who voted or skipped.
+    // Jess (going) votes too; turnout counts people going who voted or skipped.
     await ok(vote(g.jess, funny, { nomineeId: dusty.id }));
     await ok(vote(g.mari, people, { skip: true }));
     all = await view(g.owner);
@@ -747,23 +746,5 @@ describe('in use, live', () => {
       text: 'The coyotes took the tortillas',
     });
     expect(mine.canUnsend).toBe(false);
-  });
-});
-
-describe('guests', () => {
-  it('keeps a guest of another trip out', async () => {
-    const { funny } = await setup();
-    openVoting(g);
-    const wind = await nominate(g.owner, funny, { kind: 'writein', name: 'Tumbleweed' });
-    const kai = await otherGuest(g);
-    expect((await kai.client.get(`/api/prizes/categories/${funny}`)).status).toBe(404);
-    expect((await vote(kai.client, funny, { nomineeId: wind.id })).status).toBe(404);
-    expect(
-      (await kai.client.post(`/api/prizes/nominees/${wind.id}/evidence`, { reason: 'x' })).status,
-    ).toBe(404);
-    expect((await kai.client.del(`/api/prizes/nominees/${wind.id}`)).status).toBe(404);
-    expect((await kai.client.get(`/api/prizes/pick?trip=${g.trip.id}&kind=people`)).status).toBe(
-      404,
-    );
   });
 });

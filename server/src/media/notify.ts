@@ -22,7 +22,7 @@ function oneLine(s: string, max = 140): string {
   return [...flat].length > max ? `${[...flat].slice(0, max - 1).join('')}…` : flat;
 }
 
-/** People still in the group who can see the item's trip (guests: only their trips). */
+/** Active members who can see the item's trip. */
 function canHear(s: Services, user: UserRow | undefined, row: MediaRow): user is UserRow {
   if (!user || user.status !== 'active') return false;
   const trip = getTrip(s.db, row.trip_id);
@@ -125,9 +125,7 @@ export function notifyTakedown(
   reason: string,
 ): void {
   const admins = s.db
-    .prepare(
-      "SELECT * FROM users WHERE status = 'active' AND kind = 'member' AND is_admin = 1 AND id != ?",
-    )
+    .prepare("SELECT * FROM users WHERE status = 'active' AND is_admin = 1 AND id != ?")
     .all(requester.id) as UserRow[];
   const uploader = getUser(s.db, row.uploader_id);
   const people = new Map<string, UserRow>();

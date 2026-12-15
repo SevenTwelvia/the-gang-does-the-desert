@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CODE_ALPHABET } from '../shared/src/text';
 import { startApp, type TestApp } from './support/app';
 import { message, openChatAtLatest, postApi } from './support/chat';
-import { apiStatus, guestInvite } from './support/money';
+import { apiStatus } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import {
   categoryIds,
@@ -27,7 +27,7 @@ import { addDays, callApi, campToday, makeTrip, myId, pick } from './support/tri
 // The Desert Olympics through one trip, with several people's phones at once: the organizers
 // (Dusty, the owner, and Marisol) set the list up before voting, Sandy suggests a category and
 // Marisol +1s it; from the trip's first day everyone going nominates, adds evidence and votes
-// (Jess is a guest; Ray, a member, isn't going and only watches); then the ceremony on the
+// (Ray isn't going and only watches); then the ceremony on the
 // phones, presenter mode and a TV; and after it the Hall of Fame and the crown, into the next
 // trip. Votes stay secret until the ceremony reveals them: the tests read the JSON too.
 test.describe.configure({ mode: 'serial' });
@@ -74,7 +74,7 @@ test.beforeAll(async ({ browser }) => {
     organizerIds: [ids.dusty!, ids.mari!],
   });
   await callApi(dusty.page, 'PUT', `/api/admin/members/${ids.mari!}/admin`, { isAdmin: true });
-  jess = await joinWithInvite(cast, await guestInvite(dusty.page, tripId), {
+  jess = await joinWithInvite(cast, await createInvite(dusty), {
     first: 'Jess',
     last: 'Park',
   });
@@ -286,7 +286,7 @@ test('nominees of every kind, through the sheet, with the self rules', async () 
   await expect(people.first()).toBeFocused();
   await expect(people.first()).toHaveAttribute('aria-checked', 'true');
   await expect(people.nth(count - 2)).toHaveAttribute('tabindex', '-1');
-  // People going only: Ray isn't, Jess (a guest) is.
+  // People going only: Ray isn't, Jess is.
   await expect(sheet.getByRole('radio', { name: 'Jess' })).toBeVisible();
   await expect(sheet.getByRole('radio', { name: 'Ray' })).toHaveCount(0);
   await sheet.getByRole('radio', { name: 'Sandy' }).click();
@@ -380,7 +380,7 @@ test('nominees of every kind, through the sheet, with the self rules', async () 
   await expect(page.getByText(`“${QUOTE_TEXT}”`)).toBeVisible();
   await expect(page.getByText(/^Sandy in chat · /)).toBeVisible();
 
-  // A write-in from the guest.
+  // A write-in from Jess.
   page = jess.page;
   await openCategory(page, cats[TENT]!, TENT);
   await expect(page.getByText('Loser award', { exact: true })).toBeVisible();
@@ -610,7 +610,7 @@ test('voting: pick, change, clear and skip; progress and the badge; nobody else�
   expect((await prizesView(page, tripId)).turnout).toEqual({ voted: 4, going: 4 });
 });
 
-test('the guest votes; a member who isn’t going sees it read-only', async () => {
+test('a member going votes; a member who isn’t going sees it read-only', async () => {
   const { page } = jess;
   await openCategory(page, cats[CHEF]!, CHEF);
   await nomineeRadio(page, /^Dusty \+ Marisol/).check();

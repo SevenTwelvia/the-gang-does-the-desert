@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ChatAsset, ChatAssets, ChatMessage, SearchResults } from '@dg/shared';
 import { type Client, type TestApp } from './helpers';
-import { joinAsGuest, newPool } from './moneyKit';
+import { newPool } from './moneyKit';
 import { GIF, MP4, PNG, addAsset, gang, ok, post, say, type Gang } from './chatKit';
 import { ftsQuery, searchWords } from '../src/chat/search';
 
@@ -67,10 +67,6 @@ describe('emoji, stickers and house GIFs', () => {
         )
       ).statusCode,
     ).toBe(413);
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    expect(
-      (await addAsset(t, jess.client, 'kind=emoji&name=jess&width=1&height=1')).statusCode,
-    ).toBe(403);
 
     const all = await ok(theo.get<ChatAssets>('/api/chat/assets'));
     expect(all.emoji.map((a) => a.name)).toEqual(['tumbleweed']);
@@ -79,8 +75,7 @@ describe('emoji, stickers and house GIFs', () => {
       ['Dance', 'video/mp4'],
       ['Spin', 'image/gif'],
     ]);
-    // Guests read them (pictures included).
-    expect((await jess.client.get(all.emoji[0]!.url)).status).toBe(200);
+    expect((await theo.get(all.emoji[0]!.url)).status).toBe(200);
   });
 
   it('lets MP4 house GIFs be bigger than GIF or WebP ones', async () => {
@@ -148,7 +143,7 @@ describe('search', () => {
     }
   });
 
-  it('finds chat, pools and people, only what the searcher can see, newest first', async () => {
+  it('finds chat, pools and people, newest first', async () => {
     await say(mari, 'Firewood is in the truck');
     const p = await say(theo, { poll: { question: 'More firewood?', options: ['Yes', 'No'] } });
     await say(owner, 'Nothing here');
@@ -189,15 +184,11 @@ describe('search', () => {
     await ok(theo.post(`/api/chat/messages/${p.id}/restore`));
     expect((await ok(mari.get<SearchResults>('/api/search?q=more fire'))).chat).toHaveLength(1);
 
-    // Edits are searchable at once; a guest outside any window finds no chat.
+    // Edits are searchable at once.
     const m = await say(mari, 'old words');
     await ok(mari.patch(`/api/chat/messages/${m.id}`, { text: 'brand new words' }));
     expect((await ok(theo.get<SearchResults>('/api/search?q=brand'))).chat).toHaveLength(1);
     expect((await ok(theo.get<SearchResults>('/api/search?q=old'))).chat).toHaveLength(0);
-    const jess = await joinAsGuest(t, owner, g.trip.id);
-    const guest = await ok(jess.client.get<SearchResults>('/api/search?q=fire'));
-    expect(guest.chat).toEqual([]);
-    expect(guest.pools.map((x) => x.name).sort()).toEqual(['Firewood', 'Ice']);
   });
 
   it('finds voice-note transcripts', async () => {

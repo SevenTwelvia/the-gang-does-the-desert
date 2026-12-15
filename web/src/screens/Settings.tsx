@@ -349,7 +349,7 @@ export function Settings() {
                 to={`/trips/${editable.id}/setup`}
                 icon={<Tent size={18} aria-hidden="true" />}
                 title={`Edit ${editable.name}`}
-                sub="Current trip · details, cover, guests"
+                sub="Current trip · details, cover"
               />
             ) : null}
             {me.isAdmin
@@ -359,7 +359,7 @@ export function Settings() {
                     to={`/trips/${t.id}/setup`}
                     icon={<Tent size={18} aria-hidden="true" />}
                     title={`Edit ${t.name}`}
-                    sub={`Upcoming · ${t.startDate.slice(0, 4)} · details, cover, guests`}
+                    sub={`Upcoming · ${t.startDate.slice(0, 4)} · details, cover`}
                   />
                 ))
               : null}

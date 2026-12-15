@@ -109,7 +109,7 @@ function managePool(s: Services, user: UserRow, id: string, opts: { deleted?: bo
   return found;
 }
 
-/** The collector: anyone still in the group who can see the trip (members, or its guests). */
+/** The collector: any active member. */
 function checkCollector(s: Services, trip: TripRow, id: string, field: string): UserRow {
   const u = getUser(s.db, id);
   if (!u || u.status !== 'active' || !canSeeTrip(s.db, u, trip, s.now())) {
@@ -404,7 +404,6 @@ export function registerMoneyRoutes(app: FastifyInstance, s: Services): void {
     const q = parse(moneyQuerySchema, req.query);
     const trip = moneyTrip(s, user, input.tripId ?? q.trip);
     const now = s.now();
-    if (user.kind !== 'member') throw forbidden('Only members can start pools.');
     if (!canCreatePool(s.db, user, trip, now)) {
       throw conflict('This trip is over, so it can’t get new pools.');
     }

@@ -22,7 +22,7 @@ export function isMuted(row: Pick<MuteRow, 'muted_until'> | undefined, now: numb
  * the writer (thread-only replies: just the thread's first writer and its repliers, plus anyone
  * @mentioned by name, since @mentions always notify), unless the chat is on their screen now, or
  * (without an @mention of them or @everyone) they turned Chat off, muted the chat or chose
- * mentions only. Guests only for messages inside their window.
+ * mentions only.
  */
 export function pushRecipients(
   s: Services,

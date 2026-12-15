@@ -4,7 +4,6 @@ import type { WebSocket } from 'ws';
 import type {
   Debt,
   HomeData,
-  Me,
   MoneyHistoryPage,
   PaymentInfo,
   PoolDetail,
@@ -13,15 +12,13 @@ import type {
   TripMoney,
 } from '@dg/shared';
 import {
-  Client,
-  GOOD_PASSWORD,
   MARISOL,
   MIN,
   THEO,
   addMember,
-  invite,
   makeApp,
   setupOwner,
+  type Client,
   type Res,
   type TestApp,
 } from './helpers';
@@ -96,24 +93,6 @@ export async function going(t: TestApp, tripId: string, ...people: Client[]): Pr
     const res = await c.put(`/api/trips/${tripId}/rsvp`, { status: 'going' });
     expect(res.status).toBe(200);
   }
-}
-
-/** An admin invites a guest to one trip, who signs up. */
-export async function joinAsGuest(
-  t: TestApp,
-  admin: Client,
-  tripId: string,
-  who = JESS,
-): Promise<{ client: Client; me: Me }> {
-  const token = await invite(admin, { kind: 'guest', tripId });
-  const client = new Client(t);
-  const res = await client.post<{ me: Me }>('/api/register/password', {
-    ticket: { type: 'invite', token },
-    ...who,
-    password: GOOD_PASSWORD,
-  });
-  expect(res.status).toBe(200);
-  return { client, me: res.body.me };
 }
 
 /**

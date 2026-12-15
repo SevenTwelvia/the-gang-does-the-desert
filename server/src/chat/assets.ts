@@ -62,14 +62,13 @@ export function toAsset(a: AssetRow, viewer: UserRow, addedBy: UserRow | undefin
     width: a.width,
     height: a.height,
     addedBy: addedBy ? toLite(addedBy) : null,
-    canRemove: viewer.kind === 'member' && (viewer.is_admin === 1 || a.added_by === viewer.id),
+    canRemove: viewer.is_admin === 1 || a.added_by === viewer.id,
   };
 }
 
 /**
  * Custom emoji, stickers and house GIFs (requirements §8): any member adds them, admins (or
  * whoever added one) remove them. Removed ones leave the pickers but old messages keep them.
- * Guests use them but don't add.
  */
 export function registerAssetRoutes(app: FastifyInstance, s: Services): void {
   app.get('/api/chat/assets', async (req): Promise<ChatAssets> => {
@@ -117,7 +116,6 @@ export function registerAssetRoutes(app: FastifyInstance, s: Services): void {
       { bodyLimit: HOUSE_GIF_MAX_BYTES },
       async (req): Promise<ChatAsset> => {
         const v = chatViewer(s, requireAuth(req).user);
-        if (!v.member) throw forbidden('Guests use emoji, stickers and GIFs but don’t add them.');
         const q = parse(assetQuerySchema, req.query);
         const rule = RULES[q.kind];
         const name = cleanLine(q.name);

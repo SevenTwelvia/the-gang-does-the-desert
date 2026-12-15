@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MediaItem, MediaTile } from '@dg/shared';
 import { runMediaMaintenance } from '../src/media/maintenance';
-import { DAY, HOUR, MIN, type Client, type TestApp } from './helpers';
+import { DAY, HOUR, MIN, addMember, type Client, type TestApp } from './helpers';
+import { JESS } from './moneyKit';
 import {
   PHOTO,
   addItem,
   gang,
-  guest,
   ids,
   item,
   markReady,
@@ -81,11 +81,6 @@ describe('uploads for Media', () => {
       (await mari.post('/api/uploads', { purpose: 'media', mime: 'image/jpeg', size: 10 })).status,
     ).toBe(400);
     expect((await startUpload(mari, 'nope-not-a-trip')).status).toBe(404);
-    // A guest of Golden Hour can't upload to another trip (it doesn't exist for them).
-    const past = await pastTrip(g);
-    const jess = await guest(g);
-    expect((await startUpload(jess.client, past.id)).status).toBe(404);
-    expect((await startUpload(jess.client, tripId)).status).toBe(201);
     // The name keeps no folders.
     const id = await uploadMedia(t, mari, tripId, { name: '../../etc/IMG_9.JPG' });
     const row = t.db.prepare('SELECT trip_id, name FROM uploads WHERE id = ?').get(id);
@@ -203,16 +198,11 @@ describe('turning an upload into an item', () => {
 });
 
 describe('who sees what', () => {
-  it('shows guests only their trips, and hidden items only to the uploader and admins', async () => {
+  it('lists trips newest first, and shows hidden items only to the uploader and admins', async () => {
     const past = await pastTrip(g);
     const here = await readyItem(t, mari, tripId, { caption: 'Here' });
-    const there = await readyItem(t, mari, past.id, { caption: 'Then' });
-    const jess = await guest(g);
-    expect(ids(await timeline(jess.client))).toEqual([here.id]);
-    expect((await jess.client.get(`/api/media?trip=${past.id}`)).status).toBe(404);
-    expect((await jess.client.get(`/api/media/items/${there.id}`)).status).toBe(404);
-    // The picker lists only the guest's trips; members see both, newest first, with counts.
-    expect((await timeline(jess.client)).trips.map((x) => x.id)).toEqual([tripId]);
+    await readyItem(t, mari, past.id, { caption: 'Then' });
+    // The picker lists all trips, newest first, with counts.
     expect((await timeline(theo)).trips.map((x) => [x.id, x.count])).toEqual([
       [tripId, 1],
       [past.id, 1],
@@ -224,7 +214,6 @@ describe('who sees what', () => {
     );
     expect(hidden.hidden).toBe(true);
     expect(ids(await timeline(theo))).toEqual([]);
-    expect(ids(await timeline(jess.client))).toEqual([]);
     expect((await theo.get(`/api/media/items/${here.id}`)).status).toBe(404);
     expect((await timeline(owner)).items[0]).toMatchObject({ id: here.id, hidden: true });
     expect((await timeline(mari)).items[0]).toMatchObject({ id: here.id, hidden: true });
@@ -233,8 +222,6 @@ describe('who sees what', () => {
   });
 
   it('answers 404 on every route for items the viewer can’t see', async () => {
-    const past = await pastTrip(g);
-    const there = await readyItem(t, mari, past.id, { caption: 'Then' });
     const hidden = await readyItem(t, mari, tripId, { caption: 'Hidden' });
     const comment = await ok(
       owner.post<MediaItem>(`/api/media/items/${hidden.id}/comments`, { body: 'Hmm' }),
@@ -247,7 +234,6 @@ describe('who sees what', () => {
       }
     ).id;
     await ok(mari.put(`/api/media/items/${hidden.id}/hidden`, { hidden: true }));
-    const jess = await guest(g);
     const routes = (id: string) =>
       [
         ['GET', `/api/media/items/${id}`, undefined],
@@ -264,20 +250,11 @@ describe('who sees what', () => {
         ['POST', `/api/media/items/${id}/share`, { clientId: 'share-test-1' }],
         ['GET', `/api/media/items/${id}/original`, undefined],
       ] as const;
-    // A guest and another trip's item; a member and someone else's hidden item.
-    for (const [who, id] of [
-      [jess.client, there.id],
-      [theo, hidden.id],
-    ] as const) {
-      for (const [method, url, body] of routes(id)) {
-        expect([method, url, (await who.req(method, url, body)).status]).toEqual([
-          method,
-          url,
-          404,
-        ]);
-      }
-      expect((await who.get(`/api/media/zip?trip=${past.id}&ids=${id}`)).status).toBe(404);
+    // A member and someone else's hidden item.
+    for (const [method, url, body] of routes(hidden.id)) {
+      expect([method, url, (await theo.req(method, url, body)).status]).toEqual([method, url, 404]);
     }
+    expect((await theo.get(`/api/media/zip?trip=${tripId}&ids=${hidden.id}`)).status).toBe(404);
     // Comments and take-down requests on an item they can't see.
     const c = comment.commentList[0]!.id;
     expect((await theo.del(`/api/media/comments/${c}`)).status).toBe(404);
@@ -286,7 +263,6 @@ describe('who sees what', () => {
       (await theo.post(`/api/media/takedowns/${takedownId}/resolve`, { outcome: 'kept' })).status,
     ).toBe(404);
     // Files: thumbnails and copies too.
-    expect((await jess.client.get(there.thumb!)).status).toBe(404);
     expect((await theo.get(hidden.display!)).status).toBe(404);
     // Nothing changed.
     expect(
@@ -383,23 +359,17 @@ describe('who sees what', () => {
 });
 
 describe('tags', () => {
-  it('tags people who can see the trip; the tagged person or a manager removes it', async () => {
-    const past = await pastTrip(g);
-    const jess = await guest(g);
+  it('tags members; the tagged person or a manager removes it', async () => {
+    const jess = await addMember(t, owner, JESS);
     const a = await readyItem(t, mari, tripId);
-    await ok(theo.put(`/api/media/items/${a.id}/tags`, { userId: jess.id, on: true }));
+    await ok(theo.put(`/api/media/items/${a.id}/tags`, { userId: jess.me.id, on: true }));
     await ok(theo.put(`/api/media/items/${a.id}/tags`, { userId: g.id.owner, on: true }));
-    expect((await item(mari, a.id)).tagged.sort()).toEqual([jess.id, g.id.owner].sort());
-    // Jess can't be tagged on a trip she can't see.
-    const b = await readyItem(t, mari, past.id);
-    expect(
-      (await theo.put(`/api/media/items/${b.id}/tags`, { userId: jess.id, on: true })).status,
-    ).toBe(404);
+    expect((await item(mari, a.id)).tagged.sort()).toEqual([jess.me.id, g.id.owner].sort());
     // Theo tagged Dustin but can't untag him; Dustin can, and so can Marisol (the uploader).
     expect(
       (await theo.put(`/api/media/items/${a.id}/tags`, { userId: g.id.owner, on: false })).status,
     ).toBe(403);
-    await ok(jess.client.put(`/api/media/items/${a.id}/tags`, { userId: jess.id, on: false }));
+    await ok(jess.client.put(`/api/media/items/${a.id}/tags`, { userId: jess.me.id, on: false }));
     await ok(mari.put(`/api/media/items/${a.id}/tags`, { userId: g.id.owner, on: false }));
     expect((await item(mari, a.id)).tagged).toEqual([]);
     // The filters list who's tagged.
@@ -470,7 +440,7 @@ describe('reactions and comments', () => {
     expect(c).toMatchObject({ body: 'Unreal light', author: { id: g.id.theo }, canDelete: true });
     expect((await item(owner, a.id)).commentList[0]!.canDelete).toBe(true);
     expect((await item(mari, a.id)).commentList[0]!.canDelete).toBe(true);
-    const jess = await guest(g);
+    const jess = await addMember(t, owner, JESS);
     expect((await item(jess.client, a.id)).commentList[0]!.canDelete).toBe(false);
     expect((await jess.client.del(`/api/media/comments/${c.id}`)).status).toBe(403);
     expect((await theo.post(`/api/media/items/${a.id}/comments`, { body: '   ' })).status).toBe(
@@ -619,7 +589,7 @@ describe('take-down requests', () => {
       { requester: { id: g.id.theo }, reason: 'My eyes are closed' },
     ]);
     expect((await item(owner, a.id)).takedowns.open).toHaveLength(1);
-    const jess = await guest(g);
+    const jess = await addMember(t, owner, JESS);
     expect((await item(jess.client, a.id)).takedowns).toEqual({ mine: null, open: [] });
     const requestId = forMari.takedowns.open[0]!.id;
     expect(
@@ -647,13 +617,13 @@ describe('take-down requests', () => {
     expect(outcomes).toEqual([
       { requester_id: g.id.theo, outcome: 'kept' },
       { requester_id: g.id.theo, outcome: 'hidden' },
-      { requester_id: jess.id, outcome: 'hidden' },
+      { requester_id: jess.me.id, outcome: 'hidden' },
     ]);
   });
 });
 
 describe('opening Media and checking for duplicates', () => {
-  it('opens on the current trip, or the guest’s own, and 404s with none', async () => {
+  it('opens on the current trip', async () => {
     const past = await pastTrip(g);
     expect((await timeline(theo)).trip.id).toBe(tripId);
     expect((await timeline(theo, past.id)).trip).toMatchObject({
@@ -662,9 +632,6 @@ describe('opening Media and checking for duplicates', () => {
       startDate: '2026-01-21',
       timeZone: 'America/Los_Angeles',
     });
-    // A newer trip Jess isn't on: once Golden Hour ends, Spring Fling is current, while Jess's
-    // Media still opens on Golden Hour (she went).
-    const jess = await guest(g);
     t.clock.t = Date.UTC(2027, 1, 1, 20);
     await ok(
       owner.post('/api/trips', {
@@ -674,7 +641,6 @@ describe('opening Media and checking for duplicates', () => {
         organizerIds: [g.id.owner],
       }),
     );
-    expect((await timeline(jess.client)).trip.id).toBe(tripId);
     expect((await timeline(theo)).trip.name).toBe('Spring Fling');
     expect((await timeline(theo)).canUpload).toBe(true);
   });

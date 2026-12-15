@@ -60,7 +60,6 @@ describe('first-run setup', () => {
       lastName: 'Hale',
       nickname: 'Dustin',
       username: 'dustin.hale',
-      kind: 'member',
       isOwner: true,
       isAdmin: true,
       hasPassword: true,

@@ -1,24 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startApp, type TestApp } from './support/app';
-import { answer, dayLabel, guestInvite, moneyTab, newPool, payApi, rsvp } from './support/money';
+import { answer, dayLabel, moneyTab, newPool, payApi, rsvp } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
-import {
-  CAMP_TZ,
-  OFF_RAMP,
-  addDays,
-  callApi,
-  campToday,
-  makeTrip,
-  myId,
-  pick,
-} from './support/trips';
+import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
 // The edges of paying and pledging, on one install ten days before the trip: a refund to someone
 // who left the group, a paid pledge withdrawn (its refund kept, or sent and not received), the
-// collector's own pledge, taking a guest off the trip while they collect a deleted pool, a
-// collector removed from the group with a payment waiting for them, a refund that counted while
-// someone was away, a hand-off after money came in, and "Not received" on a payment from someone
-// who was removed.
+// collector's own pledge, a collector removed from the group with a payment waiting for them, a
+// refund that counted while someone was away, a hand-off after money came in, and "Not received"
+// on a payment from someone who was removed.
 test.describe.configure({ mode: 'serial' });
 
 let app: TestApp;
@@ -28,12 +18,10 @@ let owner: Person;
 let mari: Person;
 /** Leaves the group before the trip. */
 let ray: Person;
-/** A guest on this trip only. */
 let jess: Person;
 let ownerId: string;
 let mariId: string;
 let rayId: string;
-let jessId: string;
 let tripId: string;
 const today = campToday();
 const start = addDays(today, 10);
@@ -45,6 +33,7 @@ test.beforeAll(async ({ browser }) => {
   owner = await setUpOwner(cast);
   mari = await joinWithInvite(cast, await createInvite(owner), { first: 'Marisol', last: 'Vega' });
   ray = await joinWithInvite(cast, await createInvite(owner), { first: 'Ray', last: 'Ortiz' });
+  jess = await joinWithInvite(cast, await createInvite(owner), { first: 'Jess', last: 'Park' });
   ownerId = await myId(owner.page);
   mariId = await myId(mari.page);
   rayId = await myId(ray.page);
@@ -55,12 +44,7 @@ test.beforeAll(async ({ browser }) => {
     offRamp: OFF_RAMP,
     organizerIds: [ownerId],
   });
-  jess = await joinWithInvite(cast, await guestInvite(owner.page, tripId), {
-    first: 'Jess',
-    last: 'Park',
-  });
-  jessId = await myId(jess.page);
-  for (const person of [owner, mari, ray, jess]) await rsvp(person.page, tripId, 'going');
+  for (const person of [owner, mari, ray]) await rsvp(person.page, tripId, 'going');
 });
 
 test.afterAll(async () => {
@@ -301,67 +285,6 @@ test('a refund that didn’t arrive says so on the pool, and is answered there',
   await expect(confirm.getByRole('status')).toContainText('Confirmed');
   await expect(mine).not.toContainText('refund');
   await expect(mine).toContainText('Pledge any amount you like.');
-});
-
-test('a guest who collects a deleted pool comes off the trip once it’s handed off', async () => {
-  const o = owner.page;
-  // Jess collects the snacks; the pool is deleted, so it sits in the trash for 30 days and could
-  // come back with her collecting.
-  const snacksId = await newPool(o, tripId, {
-    name: 'Snacks',
-    mode: 'pledge',
-    goalCents: 3000,
-    collectorId: jessId,
-  });
-  await callApi(o, 'DELETE', `/api/pools/${snacksId}`);
-  const { events } = await callApi<{
-    events: { type: string; at: number; pool: { id: string } | null }[];
-  }>(o, 'GET', `/api/money/history?trip=${tripId}`);
-  const deletedAt = events.find((e) => e.type === 'pool_deleted' && e.pool?.id === snacksId)!.at;
-  const erased = new Intl.DateTimeFormat('en-CA', { timeZone: CAMP_TZ }).format(
-    new Date(deletedAt + 30 * 86_400_000),
-  );
-
-  // Taking her off the trip says what to do: restore it and hand it off, or wait.
-  await o.goto(`/trips/${tripId}/setup`);
-  const remove = o.getByRole('button', { name: 'Remove Jess from this trip' });
-  await remove.click();
-  await expect(
-    o.getByText(
-      `Jess collects Snacks, which is in the trash. Restore it from the change history and hand off collecting first, or wait until it’s erased on ${dayLabel(erased)}.`,
-    ),
-  ).toBeVisible();
-
-  // Restored from the change history, it's an ordinary pool she collects.
-  await o.goto('/money/history');
-  await o.getByRole('button', { name: 'Restore Snacks' }).click();
-  await expect(o.getByRole('status').filter({ hasText: 'Pool restored' })).toHaveCount(1);
-  await o.goto(`/trips/${tripId}/setup`);
-  await remove.click();
-  await expect(
-    o.getByText('Jess collects Snacks on this trip. Hand off collecting first.'),
-  ).toBeVisible();
-
-  // Dusty takes over collecting, and then she can come off the trip.
-  await o.goto(`/money/pools/${snacksId}`);
-  await expect(o.getByRole('region', { name: 'Pool summary' })).toContainText('Jess collects');
-  await o.getByRole('button', { name: /^Collector tools/ }).click();
-  await o.getByRole('button', { name: /^Hand off collecting/ }).click();
-  const handOff = o.getByRole('dialog', { name: 'Hand off collecting' });
-  await handOff
-    .getByRole('group', { name: 'Hand collecting to' })
-    .getByRole('button', { name: /^Dusty/ })
-    .click();
-  await expect(handOff).toBeHidden();
-  await expect(o.getByRole('region', { name: 'Pool summary' })).toContainText('You collect');
-  await o.goto(`/trips/${tripId}/setup`);
-  // The People section (the guest chat window lists guests too).
-  const people = o.getByRole('region', { name: 'People' });
-  await expect(people.getByText('Jess · guest')).toBeVisible();
-  await remove.click();
-  await expect(people.getByText('Jess · guest')).toHaveCount(0);
-  await expect(remove).toHaveCount(0);
-  await expect(o.getByText(/Jess collects/)).toHaveCount(0);
 });
 
 test('a collector who was removed: payments to them are cancelled, and debts wait for a hand-off', async () => {

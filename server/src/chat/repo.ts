@@ -181,8 +181,7 @@ export function announce(
   m: Pick<MessageRow, 'written_at' | 'about_trip'>,
   rev: number,
   onlyUserId?: string,
-  /** Only people who can post now (a live location's new position: not guests whose window
-   * has closed). */
+  /** Only people who can post now. */
   postersOnly = false,
 ): void {
   const now = s.now();
@@ -317,7 +316,7 @@ export function endExpiredLocations(s: Services): number {
 }
 
 /**
- * Ends everything someone is sharing (they left, were removed, or lost the chat as a guest):
+ * Ends everything someone is sharing (they left or were removed):
  * they can't press Stop sharing anymore, so the server does it for them.
  */
 export function endUserLocations(s: Services, userId: string, now: number): void {
@@ -860,7 +859,6 @@ function locationOf(
   me: string,
   now: number,
   offRamp: { lat: number; lon: number } | null,
-  /** Guests whose window has closed still see the share, but not where the person is now. */
   viewerCanPost: boolean,
 ): LiveLocation {
   const active = locationActive(l, now);

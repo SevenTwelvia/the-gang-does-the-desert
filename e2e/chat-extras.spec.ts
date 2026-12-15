@@ -20,13 +20,13 @@ import {
   toast,
   type ChatFiles,
 } from './support/chatExtras';
-import { dayLabel, guestInvite, monthDay, payApi, pngBytes, rsvp } from './support/money';
+import { payApi, pngBytes, rsvp } from './support/money';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
 // Chat's second wave on one install, during a trip: photos and videos, voice notes, GIFs,
 // custom emoji and stickers, polls, live location, link previews, Search, the automatic money
-// posts, the guest chat window in Trip setup, and Chat on Home. The browsers have Chrome's
+// posts, and Chat on Home. The browsers have Chrome's
 // stand-in camera and microphone, so voice notes record a beep.
 test.describe.configure({ mode: 'serial' });
 test.use({ launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -53,7 +53,9 @@ test.beforeAll(async ({ browser }) => {
   cast = new Cast(browser, app);
   owner = await setUpOwner(cast);
   mari = await joinWithInvite(cast, await createInvite(owner), { first: 'Marisol', last: 'Vega' });
+  jess = await joinWithInvite(cast, await createInvite(owner), { first: 'Jess', last: 'Park' });
   ownerId = await myId(owner.page);
+  jessId = await myId(jess.page);
   // The trip is on: it started yesterday, with the off-ramp.
   tripId = await makeTrip(owner.page, {
     name: 'Golden Hour',
@@ -62,14 +64,7 @@ test.beforeAll(async ({ browser }) => {
     offRamp: OFF_RAMP,
     organizerIds: [ownerId],
   });
-  for (const p of [owner, mari]) await rsvp(p.page, tripId, 'going');
-  // A guest on this trip, going, so their chat window is open.
-  jess = await joinWithInvite(cast, await guestInvite(owner.page, tripId), {
-    first: 'Jess',
-    last: 'Park',
-  });
-  jessId = await myId(jess.page);
-  await rsvp(jess.page, tripId, 'going');
+  for (const p of [owner, mari, jess]) await rsvp(p.page, tripId, 'going');
   // Jess goes by a nickname Search finds later.
   await callApi(jess.page, 'PUT', `/api/people/${jessId}/nickname`, { nickname: 'Mesquite' });
   for (const p of [owner, mari, jess]) {
@@ -375,7 +370,7 @@ test('GIFs: GIPHY’s trending and search; House GIFs when the limit is hit; rem
   ).toBe(96);
 });
 
-test('custom emoji in a message and as a reaction, stickers, and guests can’t add either', async () => {
+test('custom emoji in a message and as a reaction, and stickers', async () => {
   const { page } = owner;
   await openChat(page);
   await page.getByRole('button', { name: 'Emoji and stickers' }).click();
@@ -443,32 +438,6 @@ test('custom emoji in a message and as a reaction, stickers, and guests can’t 
   // Resized on the phone to 512 px.
   await expect.poll(() => sticker.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(512);
   await expect(chatLog(mari.page).getByRole('img', { name: 'Sticker: Cactus hug' })).toBeVisible();
-
-  // Jess, a guest, uses them but has no Add buttons.
-  const j = jess.page;
-  await openChat(j);
-  await expect(chatLog(j).getByRole('img', { name: ':tumbleweed:' })).toBeVisible();
-  await j.getByRole('button', { name: 'Emoji and stickers' }).click();
-  const jPicker = j.getByRole('dialog', { name: 'Emoji' });
-  await expect(jPicker.getByRole('button', { name: 'tumbleweed', exact: true })).toBeVisible();
-  await expect(jPicker.getByRole('button', { name: 'Add custom emoji' })).toHaveCount(0);
-  await pick(j, 'Emoji or stickers', 'Stickers');
-  await expect(jPicker.getByRole('button', { name: 'Send sticker: Cactus hug' })).toBeVisible();
-  await expect(jPicker.getByRole('button', { name: 'Add a sticker' })).toHaveCount(0);
-  await expect(jPicker.getByRole('button', { name: /^More for/ })).toHaveCount(0);
-  await jPicker.getByRole('button', { name: 'Close' }).click();
-  await j.getByRole('button', { name: 'Send a GIF' }).click();
-  const jGifs = j.getByRole('dialog', { name: 'Send a GIF' });
-  await pick(j, 'Where the GIFs come from', 'House');
-  await expect(jGifs).toContainText('House GIFs live on our server');
-  await expect(jGifs.getByRole('button', { name: 'Add to House' })).toHaveCount(0);
-  await jGifs.getByRole('button', { name: 'Cancel' }).click();
-  // The server says no too.
-  const refused = await j.request.post('/api/chat/assets?kind=sticker&name=x&width=10&height=10', {
-    headers: { 'x-requested-with': 'fetch', 'content-type': 'image/png' },
-    data: art,
-  });
-  expect(refused.status()).toBe(403);
 });
 
 test('a poll: two people vote, one changes, counts update; the creator closes it', async () => {
@@ -660,58 +629,11 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   );
   await expect(page.getByRole('group', { name: 'Recent searches' })).toHaveCount(0);
 
-  // A guest searches what's in their window too.
+  // Another member searches chat too.
   await jess.page.goto('/search?q=mesquite');
   await expect(jess.page.getByRole('region', { name: /^Chat/ })).toContainText(
     'Mesquite smoke smells great tonight',
   );
-});
-
-test('Trip setup: an admin moves the guest chat window’s end; guests and Members show it', async () => {
-  const end = addDays(today, 2);
-  const { page } = owner;
-  await page.goto(`/trips/${tripId}/setup`);
-  const section = page.getByRole('region', { name: 'Guest chat window' });
-  await expect(section).toContainText('From each guest’s RSVP to a week after the trip');
-  await expect(section).toContainText('Ends · 1 week after the trip');
-  await expect(section).toContainText(dayLabel(addDays(end, 7)));
-  const line = new RegExp(`Sees the chat \\w{3} \\d{1,2} – ${monthDay(addDays(end, 7))}`);
-  await expect(section.getByText(line)).toBeVisible();
-  await expect(section).toContainText('Mesquite · guest');
-
-  await section.getByRole('button', { name: 'End one day later' }).click();
-  await expect(section).toContainText('Ends · 8 days after the trip');
-  await expect(section).toContainText(dayLabel(addDays(end, 8)));
-  const later = new RegExp(`Sees the chat \\w{3} \\d{1,2} – ${monthDay(addDays(end, 8))}`);
-  await expect(section.getByText(later)).toBeVisible();
-  await expect(section.getByRole('button', { name: 'Back to a week after' })).toBeVisible();
-
-  // The guest's banner and the members' banner follow.
-  await openChat(jess.page);
-  await expect(jess.page.getByText(/^You can see the chat/)).toContainText(
-    `– ${monthDay(addDays(end, 8))}`,
-  );
-  await openChat(mari.page);
-  await expect(mari.page.getByText(/can see the chat/)).toContainText(
-    `Mesquite (guest) can see the chat`,
-  );
-  await expect(mari.page.getByText(/can see the chat/)).toContainText(
-    `– ${monthDay(addDays(end, 8))}`,
-  );
-
-  // Members (admins) shows each guest's chat dates.
-  await page.goto('/admin/members');
-  const row = page.getByRole('button', { name: /^Mesquite/ });
-  await expect(row).toContainText(
-    new RegExp(`Guest.*chat \\w{3} \\d{1,2} – ${monthDay(addDays(end, 8))}`),
-  );
-
-  // Back to a week after.
-  await page.goto(`/trips/${tripId}/setup`);
-  await section.getByRole('button', { name: 'Back to a week after' }).click();
-  await expect(section).toContainText('Ends · 1 week after the trip');
-  await expect(section.getByText(line)).toBeVisible();
-  await expect(section.getByRole('button', { name: 'Back to a week after' })).toHaveCount(0);
 });
 
 // A new custom emoji reaches apps that already have the chat open (a live event).

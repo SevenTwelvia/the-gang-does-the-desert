@@ -120,8 +120,8 @@ export interface PoolPerson {
   isCollector: boolean;
   state: ShareState;
   /**
-   * Owed a refund, and can't open the trip anymore (they left the group, or a guest whose trip is
-   * over without them): nobody can confirm it, so a refund to them counts once it's sent.
+   * Owed a refund, and can't open the trip anymore (they left the group or were removed): nobody
+   * can confirm it, so a refund to them counts once it's sent.
    */
   countsWhenSent?: boolean;
 }
@@ -225,9 +225,9 @@ export interface PoolDetail extends PoolSummary {
   can: PoolPermissions;
   trip: TripSummary;
   /**
-   * The collector can't open the trip anymore (they left the group, or a guest whose trip is
-   * over without them): nobody can pay them until whoever manages the pool hands off collecting.
-   * Only while money is still owed on the pool either way.
+   * The collector can't open the trip anymore (they left the group or were removed): nobody can
+   * pay them until whoever manages the pool hands off collecting. Only while money is still owed
+   * on the pool either way.
    */
   collectorAway?: boolean;
 }
@@ -258,9 +258,9 @@ export interface PaymentInfo {
   recordedBy?: PersonLite;
   /**
    * Waiting (or marked "Not received"), and the person paid can't open the trip anymore (they
-   * left the group, or a guest whose trip is over without them), so nobody can confirm it.
-   * A payment like that is the payer's to cancel (then they pay whoever collects now); a refund
-   * like that counts once the collector says it was sent.
+   * left the group or were removed), so nobody can confirm it. A payment like that is the payer's
+   * to cancel (then they pay whoever collects now); a refund like that counts once the collector
+   * says it was sent.
    */
   recipientAway?: boolean;
 }
@@ -288,8 +288,8 @@ export interface Debt {
   /** When the viewer owes them: their pay handles. */
   payHandles: PayHandles;
   /**
-   * A refund to someone who can't open the trip anymore (they left the group, or a guest whose
-   * trip is over without them): nobody can confirm it, so it counts once it's sent.
+   * A refund to someone who can't open the trip anymore (they left the group or were removed):
+   * nobody can confirm it, so it counts once it's sent.
    */
   countsWhenSent?: boolean;
   /**

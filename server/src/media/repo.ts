@@ -63,7 +63,6 @@ const UNKNOWN: PersonLite = {
   lastName: '',
   color: '#78716c',
   avatarUrl: null,
-  kind: 'member',
 };
 
 interface FileLink {

@@ -1,19 +1,17 @@
 // How the message list is laid out (tested in chatLayout.test.ts): day dividers in the viewer's
 // local calendar, the "New messages" line, grouping by person and minute, and the short lines
-// the chat shows (late messages, typing, member counts, guest banners, one-line summaries).
+// the chat shows (late messages, typing, member counts, one-line summaries).
 
 import {
   compareMessages,
   formatClock,
-  monthDay,
   parseMessage,
   plainText,
   type ChatMessage,
   type ChatState,
-  type GuestWindow,
 } from '@dg/shared/client';
 import type { ShownMessage } from '../../api/chat';
-import { listNames, plural } from '../../lib/format';
+import { plural } from '../../lib/format';
 import { systemText } from './system';
 
 const timeFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -225,10 +223,9 @@ export function typingText(names: readonly string[]): string {
   return 'Several people are typing…';
 }
 
-/** "16 members + 1 guest". */
-export function memberCountText(s: Pick<ChatState, 'memberCount' | 'guestCount'>): string {
-  const members = plural(s.memberCount, 'member');
-  return s.guestCount ? `${members} + ${plural(s.guestCount, 'guest')}` : members;
+/** "16 members". */
+export function memberCountText(s: Pick<ChatState, 'memberCount'>): string {
+  return plural(s.memberCount, 'member');
 }
 
 /** The drop overlay's second line: whether dropped photos and videos also go to Media. */
@@ -236,27 +233,6 @@ export function dropNote(addToMedia: boolean): string {
   return addToMedia
     ? 'Photos and videos also go to Media · switch that off in the + menu'
     : 'Chat only · Also add to Media is off';
-}
-
-/** "Jan 9 – Feb 6": from the RSVP (local date) to the window's last day (camp date). */
-export function windowDates(w: Pick<GuestWindow, 'from' | 'lastDay'>): string {
-  return `${shortDateFmt.format(w.from)} – ${monthDay(w.lastDay)}`;
-}
-
-/**
- * The guest banner: for members, "Jess (guest) can see the chat Jan 9 – Feb 6" ("Jess and Sam
- * (guests) can see the chat…"); for a guest, "You can see the chat Jan 9 – Feb 6".
- */
-export function guestBanner(
-  s: Pick<ChatState, 'guestWindows' | 'isGuest'>,
-): { who: string; rest: string } | null {
-  const windows = s.guestWindows.filter((w) => w.going);
-  if (!windows.length) return null;
-  const dates = [...new Set(windows.map(windowDates))];
-  if (s.isGuest) return { who: 'You', rest: `can see the chat ${dates.join(', ')}` };
-  const names = [...new Set(windows.map((w) => w.person.nickname))];
-  const who = `${listNames(names)} (${names.length === 1 ? 'guest' : 'guests'})`;
-  return { who, rest: dates.length === 1 ? `can see the chat ${dates[0]}` : 'can see the chat' };
 }
 
 /** A photo, a video, or several: "Photo", "3 photos", "2 photos and a video". */

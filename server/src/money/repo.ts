@@ -160,7 +160,6 @@ export function lite(users: Map<string, UserRow>, id: string): PersonLite {
     lastName: '',
     color: '#3F3F46',
     avatarUrl: null,
-    kind: 'member',
   };
 }
 
@@ -178,8 +177,8 @@ export const fileOf = (id: string): PoolFile => ({ id, url: `/api/files/${id}` }
 // ---- Who may do what ----
 
 /**
- * The pool's creator, its collector (who may be a guest) and admins edit
- * it, mark it bought, hand off collecting, add a receipt or photos, delete and restore it.
+ * The pool's creator, its collector and admins edit it, mark it bought, hand off collecting,
+ * add a receipt or photos, delete and restore it.
  */
 export function canManagePool(
   _db: DB,
@@ -187,14 +186,12 @@ export function canManagePool(
   pool: Pick<PoolRow, 'collector_id' | 'created_by' | 'trip_id'>,
 ): boolean {
   if (user.status !== 'active') return false;
-  if (pool.collector_id === user.id) return true;
-  if (user.kind !== 'member') return false;
-  return pool.created_by === user.id || user.is_admin === 1;
+  return pool.collector_id === user.id || pool.created_by === user.id || user.is_admin === 1;
 }
 
-/** Members start pools on the current trip (the one on Home) and on any trip that isn't over. */
+/** Active members start pools on the current trip (the one on Home) and on any trip that isn't over. */
 export function canCreatePool(db: DB, user: UserRow, trip: TripRow, now: number): boolean {
-  if (user.kind !== 'member' || user.status !== 'active') return false;
+  if (user.status !== 'active') return false;
   return currentTrip(db, now)?.id === trip.id || tripStatus(dates(trip), now) !== 'past';
 }
 
@@ -462,7 +459,7 @@ export function byPayBy(
 
 /**
  * Whether someone can still open the trip, and so tap Received on a payment to them. Someone who
- * left the group (or was removed) can't, nor can a guest once the trip is over without them.
+ * left the group (or was removed) can't.
  */
 export function canTapGotIt(db: DB, u: UserRow, trip: TripRow, now: number): boolean {
   return u.status === 'active' && canSeeTrip(db, u, trip, now);

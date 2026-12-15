@@ -313,7 +313,7 @@ export function GifPicker({
   open: boolean;
   onClose: () => void;
   giphy: GiphyConfig | null;
-  /** Members add House GIFs; guests use them. */
+  /** Whether the user can add House GIFs. */
   canAdd: boolean;
   onPick: (choice: GifChoice) => void;
 }) {

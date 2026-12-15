@@ -150,7 +150,7 @@ export function registerSearchRoutes(app: FastifyInstance, s: Services): void {
       chat: want('chat') ? searchChat(s, v, words) : [],
       pools: want('money') ? searchPools(s, v, words) : [],
       people: want('people') ? searchPeople(s, words) : [],
-      // The chat's viewer is also Media's (same fields: guests' trips in tripIds).
+      // The chat's viewer is also Media's.
       media: want('media') ? searchMedia(s, v, words) : [],
       // Write-in names, "for" lines and reasons on trips the searcher can see.
       prizes: want('prizes') ? searchPrizes(s, v, words) : [],

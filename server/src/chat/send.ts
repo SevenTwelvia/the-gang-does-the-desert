@@ -15,7 +15,7 @@ import type { Services } from '../services';
 import { getUpload, type UploadRow } from '../uploads/repo';
 import type { UserRow } from '../users/repo';
 import { newId } from '../util/crypto';
-import { canSeeMessage, requirePost, viewerFor, visibleSql, type Viewer } from './access';
+import { canSeeMessage, requirePost, viewerFor, type Viewer } from './access';
 import {
   announce,
   endLocation,
@@ -54,28 +54,13 @@ export function seeMessage(s: Services, v: Viewer, id: string): MessageRow {
 }
 
 /**
- * The thread `id` belongs to (its first message), if the viewer can open it: they can see that
- * first message, or a reply in it. A guest whose window began after a thread started still opens
- * it through the replies written in their window (requirements §12: they see what was written
- * from their RSVP on); `rootVisible` says whether they see its first message. Else a 404.
+ * The thread `id` belongs to (its first message), if the viewer can open it. Else a 404.
  */
-export function seeThread(
-  s: Services,
-  v: Viewer,
-  id: string,
-): { root: MessageRow; rootVisible: boolean } {
+export function seeThread(s: Services, v: Viewer, id: string): { root: MessageRow } {
   const m = getMessage(s.db, id);
   const root = m && (m.thread_id ? getMessage(s.db, m.thread_id) : m);
-  if (!m || !root) throw notFound(MESSAGE_NOT_FOUND);
-  if (canSeeMessage(v, root)) return { root, rootVisible: true };
-  // A reply named by id must itself be visible; the first message, through any reply.
-  if (m.id !== root.id && !canSeeMessage(v, m)) throw notFound(MESSAGE_NOT_FOUND);
-  const vis = visibleSql(v, 'm');
-  const reply = s.db
-    .prepare(`SELECT 1 FROM messages m WHERE m.thread_id = ? AND ${vis.sql} LIMIT 1`)
-    .get(root.id, ...vis.params);
-  if (!reply) throw notFound(MESSAGE_NOT_FOUND);
-  return { root, rootVisible: false };
+  if (!m || !root || !canSeeMessage(v, root)) throw notFound(MESSAGE_NOT_FOUND);
+  return { root };
 }
 
 /**
@@ -185,9 +170,7 @@ export function sendMessage(
     throw tooMany('That’s a lot of messages at once. Try again in a minute.');
   }
   const now = s.now();
-  let writtenAt = clampWrittenAt(input.writtenAt, now);
-  // A guest's late message still has to land inside their window, or they couldn't see it.
-  if (!canSeeMessage(v, { written_at: writtenAt, about_trip: null })) writtenAt = now;
+  const writtenAt = clampWrittenAt(input.writtenAt, now);
 
   let threadId: string | null = null;
   if (input.threadId) {

@@ -22,15 +22,11 @@ import type { UserRow } from '../users/repo';
 
 /**
  * Who sees and does what in Prizes (requirements §9; design/briefs/PRIZES-BUILD.md).
- * - See: everyone who can see the trip (members every trip, guests their trips). Anything else
- *   answers 404, so guests don't learn about other trips.
- * - Vote, nominate, add evidence: people going (RSVP going, still in the group), guests too,
- *   while voting is open.
- * - Suggest and +1: members and people going, before voting opens, until the list is finalized.
- * - Admin tools (the list, finalizing, the close time, the ceremony): admins only.
- *   and admins (canEditTrip).
- * The viewer is the chat's (it has guests' windows, which decide which messages they can pick,
- * and their trips, which Media's checks read).
+ * - See: every active member sees every trip.
+ * - Vote, nominate, add evidence: people going (RSVP going, still in the group), while voting is
+ *   open.
+ * - Suggest and +1: active members, before voting opens, until the list is finalized.
+ * - Admin tools (the list, finalizing, the close time, the ceremony): admins only (canEditTrip).
  */
 
 export type PrizeViewer = Viewer;
@@ -173,7 +169,7 @@ export function prizeCan(s: Pick<Services, 'db'>, v: PrizeViewer, pt: PrizeTrip)
     admin,
     vote: going && open,
     nominate: going && open,
-    suggest: before && !pt.finalized && ((active && v.member) || going),
+    suggest: before && !pt.finalized && active,
     editList: admin && before,
     finalize: admin && before,
     moveClose: admin && pt.status === 'none',

@@ -4,7 +4,7 @@ import { startApp, type TestApp } from './support/app';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
 import { OFF_RAMP, addDays, callApi, campToday, makeTrip, myId, pick } from './support/trips';
 
-// One install through a trip's life: no trip, the countdown, a guest, the trip itself and the
+// One install through a trip's life: no trip, the countdown, the trip itself and the
 // recap. Weather, warnings, routes and map tiles come from the fakes (server/test/fakeServices.ts).
 test.describe.configure({ mode: 'serial' });
 
@@ -12,7 +12,6 @@ let app: TestApp;
 let cast: Cast;
 let owner: Person;
 let mari: Person;
-let jess: Person;
 let tripId: string;
 let pastId: string;
 const today = campToday();
@@ -235,9 +234,8 @@ test('admins edit the trip; the cover photo colours the app; edits are logged', 
   await expect(mari.page.locator('.cover-photo')).toBeVisible();
 });
 
-test('a guest invite is for one trip; the guest sees only that trip', async () => {
+test('a past trip shows as a card, with what the weather actually did', async () => {
   const ownerId = await myId(owner.page);
-  // An earlier trip the guest wasn't on.
   pastId = await makeTrip(owner.page, {
     name: 'Mirage',
     startDate: addDays(today, -300),
@@ -245,43 +243,6 @@ test('a guest invite is for one trip; the guest sees only that trip', async () =
     offRamp: OFF_RAMP,
     organizerIds: [ownerId],
   });
-
-  const { page } = owner;
-  await page.goto('/admin/members');
-  await pick(page, 'Who is this invite for?', 'Guest');
-  await expect(page.getByLabel('Trip', { exact: true })).toHaveValue(tripId);
-  await page.getByRole('button', { name: 'Create guest invite' }).click();
-  const link = page.locator('.code-box span');
-  await expect(link).toHaveText(/\/i\//);
-  await expect(page.getByText(/a guest of Golden Hour 2: sees only that trip/)).toBeVisible();
-  const url = (await link.textContent())!.trim();
-
-  jess = await joinWithInvite(cast, url, { first: 'Jess', last: 'Park' });
-  await jess.page.goto('/');
-  await expect(jess.page.getByRole('heading', { name: 'Golden Hour 2' })).toBeVisible();
-  await expect(jess.page.getByText('Past trips')).toHaveCount(0);
-  await pick(jess.page, 'Are you going?', 'Going');
-  await expect(jess.page.getByRole('group', { name: 'Your RSVP' })).toContainText('incl. 1 guest');
-  // The earlier trip isn't there for a guest, even by its address.
-  await jess.page.goto(`/trips/${pastId}`);
-  await expect(jess.page.getByText('We couldn’t open that trip')).toBeVisible();
-  // Guests can't create trips.
-  await expect(
-    (
-      await jess.page.request.post('/api/trips', {
-        headers: { 'x-requested-with': 'fetch' },
-        data: {
-          name: 'Nope',
-          startDate: addDays(today, 60),
-          endDate: addDays(today, 61),
-          organizerIds: [ownerId],
-        },
-      })
-    ).status(),
-  ).toBe(403);
-});
-
-test('a past trip shows as a card, with what the weather actually did', async () => {
   const { page } = owner;
   await page.goto('/');
   await page.getByRole('link', { name: /Mirage/ }).click();
@@ -361,8 +322,4 @@ test('after the trip, Home keeps the recap until the next trip exists', async ()
   await expect(page.getByText('Next trip: not announced yet')).toBeVisible();
   const year = Number(addDays(today, -6).slice(0, 4)) + 1;
   await expect(page.getByRole('link', { name: `Create the ${year} trip` })).toBeVisible();
-  // The guest who went keeps the trip.
-  await jess.page.goto('/');
-  await expect(jess.page.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
-  await expect(jess.page.getByRole('link', { name: /Create the/ })).toHaveCount(0);
 });

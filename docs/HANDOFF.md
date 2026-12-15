@@ -39,7 +39,6 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **Milestone 2: trips, Home and weather** (Dec 4):
   - Trips with a name, dates, description, off-ramp and cover; admins and the current trip's organizers create the next one and appoint 1–3 organizers; Trip setup from "Edit trip" (or Settings) with a change log; only upcoming trips can be deleted.
   - RSVP going or not going; organizers and admins can fix anyone's answer. RSVP nudges and a "starts soon" reminder.
-  - Guest invites for one trip; guests see only their trips and keep the ones they went to; admins can add a guest to another trip.
   - Home's modes: none, before (countdown, RSVP, forecast, getting there), during (conditions at camp first, tonight and tomorrow) and after (the recap and "Create the next trip"); past trips as cards; a two-column desktop layout.
   - Weather from the server: forecast, typical weather (10 years) and what actually happened; highs and lows, wind and gusts, rain, dust and air quality, UV and heat, sun, twilight and moon; expandable days and a date picker.
   - NWS warnings: a Home banner each person can hide (back if upgraded) and a push to people going from 2 weeks before through the trip.
@@ -50,7 +49,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - New defaults are listed in requirements §12 ("Set while building trips") for the owner to veto.
 
 - **Milestone 3: Money** (Dec 5):
-  - Pools belong to a trip: pledge pools with a goal, even splits among everyone going, opt-in splits, and "Already bought" expenses with a receipt. Pools can also have items, a store link, photos, notes, comments, a pay-by date and a "Buys on" date. Any member starts one; guests pledge, opt in, pay and comment on their own trip.
+  - Pools belong to a trip: pledge pools with a goal, even splits among everyone going, opt-in splits, and "Already bought" expenses with a receipt. Pools can also have items, a store link, photos, notes, comments, a pay-by date and a "Buys on" date. Any member starts one.
   - Every share and balance comes from one function, `poolMath()`:
     - even splits follow the RSVP list;
     - pledges above the final cost shrink in proportion, and overpayers are owed refunds;
@@ -72,18 +71,18 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
     - a weekly reminder of what's still owed;
     - Received nudges and "Not received" follow-ups;
     - organizers hear when a collector can't take payments anymore.
-  - Admins export a trip's money as CSV. Trips with confirmed payments can't be deleted, and guests with money on a trip can't be taken off it.
+  - Admins export a trip's money as CSV. Trips with confirmed payments can't be deleted.
   - A full review found 40 problems (2 critical, 6 high), all fixed. Three more review rounds checked the fixes and found 22 more, mostly about people who leave a trip while money is open; those are fixed too.
   - Tested: 372 unit and server tests, and 51 end-to-end tests (23 new Money tests in `money.spec.ts`, `money-more.spec.ts` and `money-edges.spec.ts`, plus the Money screens and their sheets in the layout checks). All run on GitHub on every push.
   - New defaults are listed in requirements §12 ("Set while building Money") for the owner to veto.
 
 - **Milestone 4: Chat** (Dec 5):
-  - One group chat. Members see all of it; a guest sees what was written while they were going to their trip (from their RSVP to a week after the trip, or the day admins set in Trip setup), and posts only then.
+  - One group chat. Members see all of it.
   - Messages: text with links and *bold* / _italic_ / ~strike~ / `code`, @mentions and @everyone, replies with quotes, threads, photos (up to 10, resized to 2,000 px on the phone), videos (converted on the server to MP4, location data removed), voice notes with Whisper transcripts made on the server, GIPHY and house GIFs, custom emoji and stickers, polls, live location (15 minutes, 1 hour or until stopped) and link previews fetched by the server.
   - Late messages written with no signal go where they were written, with an "earlier message arrived" chip. Sends wait in an outbox on the phone and retry by themselves with no signal; photos, videos and voice notes upload in resumable pieces that survive closing the app.
   - Reactions (quick six and any emoji, who reacted), edit (marked "edited"), unsend (30 days in the trash, Undo), admin removal, pins (newest three in a banner), bookmarks, "New messages" and "Jump to latest", unread badge, "Seen by", typing, per-person chat mute (or mentions only) and the Chat switch for pushes.
   - Automatic posts: nickname changes, new pools (New pool's "Post in chat" switch), bought, collector hand-offs, Received, new trips, trip changes, "starts soon" and the countdown.
-  - App-wide Search (chat, pools, people). Home's chat tile during a trip and chat card on desktop. Trip setup's guest chat windows, and a guest's window line in Members.
+  - App-wide Search (chat, pools, people). Home's chat tile during a trip and chat card on desktop.
   - Desktop: the chat with a side panel (Thread · Pins · Members), hover actions, drag and drop, and keys (Enter sends, Shift+Enter starts a new line, Esc cancels an edit or closes the @mention list).
   - The image now carries ffmpeg and whisper.cpp with the small English model (`WHISPER_MODEL=off` turns transcripts off). GIPHY needs `GIPHY_API_KEY` (SETUP §11); without one the picker shows House GIFs only.
   - Built in waves by workflows: the server and the screens, then files, media, previews and automatic posts, then the e2e tests (which found and fixed 14 bugs), then an adversarial review (security, server, web and requirements: 33 findings confirmed by a skeptic each, 2 high, all fixed or answered). The two high ones: a link preview page built to make the parser crawl could freeze the server, and an uploaded "video" that was really a streaming manifest could make ffmpeg fetch addresses on the home network. Previews now read only the page's head with a linear parser, two at a time, ten new links a minute per person; ffmpeg only opens real video and sound containers from local files, and uploads are checked by their first bytes.
@@ -91,7 +90,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - New defaults are listed in requirements §12 ("Set while building Chat") for the owner to veto.
 
 - **Milestone 5: Media** (Dec 5, merged):
-  - Each trip's photos and videos on a timeline by camp day, sorted by capture time (camera date, the video's own recording time, else the file's), with filters (who uploaded, who's in it, hashtags, favorites, photos or videos) and search. Guests see only their trips' Media.
+  - Each trip's photos and videos on a timeline by camp day, sorted by capture time (camera date, the video's own recording time, else the file's), with filters (who uploaded, who's in it, hashtags, favorites, photos or videos) and search.
   - Uploads at full quality (up to 10 GB a file), resumable, photos first, from the Upload screen, Home's upload card, or by dragging files onto Media or Home on a computer. A queue on the phone (IndexedDB) survives reloads and no signal, skips duplicates (SHA-256, "Already uploaded by …"), refuses RAW files, runs in one tab per person, and asks to pick a file again when the phone couldn't keep it. "Change trip" moves dropped files for 10 seconds.
   - Processing on the NAS: photos (JPEG, PNG, WebP, HEIC/HEIF, AVIF, GIF) get a 2,048-pixel WebP and a thumbnail with no camera data; videos get HLS streams at 360p/720p/1080p (up to the original's size) with a poster. Originals are stored with their location removed on upload (and blanked again on download).
   - ffmpeg, ffprobe, Whisper and the photo tools run as their own users (one per job lane, 569–572) through small setuid helpers that can only lower privileges, with time limits, process limits and everything a tool leaves behind killed and removed (requirements §13).
@@ -108,7 +107,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - The ceremony: an organizer hosts from a phone, a laptop in presenter mode (full screen, arrow keys and Space), or a TV signed in with a 6-character code at `/tv`; everyone else follows along on their phone. Each award goes drumroll → winner → ballots; the host can step back or hand over; "Reveal all results" skips it.
   - Afterwards: the Hall of Fame (every year's winners and ballots, an all-time leaderboard with loser awards), crowns in the chat and on profiles until the next ceremony, trophies on profiles, winners' second lines ("Takes the crown from …", "Again. Two years running"), Photo of the Trip chips in Best of, and award counts on past-trip cards.
   - Prizes elsewhere: Home's countdown, Vote tile, ceremony banner and winners card (also for the last trip while the next one is upcoming), Past trip's winners, Trip setup's voting section, "Nominate for Photo of the Trip" and "Use as prize evidence" in Media (one photo or many from select mode), "Nominate for Quote of the Trip" and evidence from a chat message's actions, the Prizes tab dot, Search's Prizes results, prize alerts in Settings and at the top of Prizes, and five spoiler-free automatic posts.
-  - Built in waves by workflows: the contract and brief (`design/briefs/PRIZES-BUILD.md`), then the server, the ballot screens, the ceremony and Prizes elsewhere, the e2e tests, then an adversarial review in four lenses (secrecy and security, server correctness, the web app, requirements and tests), each finding checked by a skeptic and fixed with a test, for 9 rounds (74 confirmed; the owner stopped it at 9, when the last rounds were finding mostly low-severity wording and test gaps). The serious ones: a profile's "votes cast" changed live and so showed who had just voted for a nominee; user text could unlock any file for a TV; moving a started trip's dates later reopened setup over live prize data; presenter mode showed hidden photos and quotes some guests in the room can't see; erased messages kept their words in Prizes.
+  - Built in waves by workflows: the contract and brief (`design/briefs/PRIZES-BUILD.md`), then the server, the ballot screens, the ceremony and Prizes elsewhere, the e2e tests, then an adversarial review in four lenses (secrecy and security, server correctness, the web app, requirements and tests), each finding checked by a skeptic and fixed with a test, for 9 rounds (74 confirmed; the owner stopped it at 9, when the last rounds were finding mostly low-severity wording and test gaps). The serious ones: a profile's "votes cast" changed live and so showed who had just voted for a nominee; user text could unlock any file for a TV; moving a started trip's dates later reopened setup over live prize data; presenter mode showed hidden photos; erased messages kept their words in Prizes.
   - Tested: 997 unit and server tests, and 146 end-to-end tests (`prizes.spec.ts`, `prizes-more.spec.ts`, `prizes-edges.spec.ts`, `prizes-home.spec.ts`, `prizes-close.spec.ts`, plus the Prizes screens and sheets in the layout checks).
   - New defaults are listed in requirements §12 ("Set while building Prizes") for the owner to veto.
 
@@ -170,7 +169,6 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
 - **The real weather, warning, routing and map services haven't been called from the app.** The build container blocks them, and tests use fakes shaped like their documented answers. The first test install should open Weather and Directions to confirm (the server logs any service it couldn't reach).
 - **The map needs WebGL.** Very old phones without it show "The map isn't loading"; the rest of Directions still works.
 - **Trip covers come from uploads only** until Media exists; "Pick from Media" and the most-favorited-photo fallback arrive with Media.
-- **Guest chat windows** (in the Trip setup mockup) arrive with Chat.
 
 ## Known risks from milestone 1
 
@@ -247,7 +245,6 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **Post to chat after the change commits**, with `postSystemSafely`, so a chat problem never undoes or fails the change. Use `postSystemOnce` with a key for anything a job could repeat.
   - **Every new kind of change needs a live event**, or open apps miss it: messages bump `rev` (inside the same transaction); emoji, stickers and house GIFs send `chat-assets`.
   - **Chat order is written time, then arrival** (`compareMessages`); unread counts and receipts use arrival (`seq`). Never sort by id.
-  - **Guests see by written time**: anything that lists messages must go through `visibleSql` / `canSeeMessage` in `chat/access.ts`, and answer 404 (not 403) for what they can't see.
   - **ffmpeg must be installed** for the server tests (the CI job installs it); Whisper is faked by `server/test/fixtures/fake-whisper.mjs`, which must stay executable.
 - Building (learned in milestone 5):
   - **Media tools run as four users, one per lane** (`media` 569 to `media4` 572), through four setuid helpers (`/opt/sandbox/media-sandbox`, `-1`, `-2`, `-3`), so two conversions running at once can't reach each other. `helperFor()` in `server/src/media/tools.ts` picks the helper from the job's lane (`currentLane()`, an AsyncLocalStorage set by the job runner). Startup checks every helper and refuses two that run as the same user. A new heavy lane needs its own user and helper (Dockerfile, both workflows, `SANDBOX_SLOTS`).
@@ -269,7 +266,7 @@ Start the next session with: *"Read docs/HANDOFF.md, docs/requirements.md and do
   - **Saving an upload the server threw away answers 404 on the `uploadId` field**; the web queue uploads the file again only then, not on a missing trip's 404.
 - Building (learned in milestone 6):
   - **Results are secret until revealed, everywhere.** Anything that shows votes, voters, per-nominee counts or winners must go through `revealedCategoryIds` (`server/src/prizes/access.ts`), including counts that change as people vote (a profile's "votes cast" counts only revealed categories; turnout lives in `prize_turnout` so removing a nominee can't lower it). The secrecy tests in `prizesResults.test.ts` and `prizesTv.test.ts` read the raw JSON for names.
-  - **The room sees the ceremony.** Presenter mode and the TV pass `group` to the views, which drops photos and quotes any guest going can't see, and earlier trips' winners unless every guest can see that trip. A phone's own view uses only the viewer's access.
+  - **The room sees the ceremony.** Presenter mode and the TV pass `group` to the views, which hides photos marked hidden in Media even when an admin or the uploader hosts. A phone's own view uses only the viewer's access.
   - **A message or photo used in Prizes is locked**: when you add or remove a nominee or evidence, call `prizeUseChanged` so the chat message (Edit, Unsend) and the Media item (Delete) update live; when a used item is hidden, removed or restored, `prizeItemsChanged` refreshes Prizes.
   - **Quotes are copied as plain text** (`quoteOf`: formatting dropped, spoilers ▒▒▒); never show a stored quote through the chat's formatter.
   - **The TV cookie reaches only `/api/tv/*`**, and `/api/tv/files/:id` serves only the files `tvFileIds` finds in the current view's media fields (never a regex over the JSON).

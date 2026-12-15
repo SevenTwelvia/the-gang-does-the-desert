@@ -16,8 +16,6 @@ import type { ChatExtras } from './extras';
 import { TitleSheet, type TitleKind } from './TitleSheet';
 import { useMessageActions, useOnline, useUndoable, useWide, type ChatUi } from './ui';
 
-const EMPTY_ONLINE: ReadonlySet<string> = new Set();
-
 type OpenSheet =
   | { kind: 'actions'; m: ChatMessage }
   | { kind: 'react'; m: ChatMessage }
@@ -50,8 +48,7 @@ export function useChatController(b: ScreenBehaviour): {
   const actions = useMessageActions();
   const wide = useWide();
   const online = useOnline();
-  const liveOnline = useOnlineUsers();
-  const onlineIds = state.data?.canPost === false ? EMPTY_ONLINE : liveOnline;
+  const onlineIds = useOnlineUsers();
   const [undoable, markUndoable] = useUndoable();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const close = useCallback(() => setSheet(null), []);
@@ -64,9 +61,8 @@ export function useChatController(b: ScreenBehaviour): {
       lastName: me.lastName,
       color: me.color,
       avatarUrl: me.avatarUrl,
-      kind: me.kind,
     }),
-    [me.id, me.nickname, me.firstName, me.lastName, me.color, me.avatarUrl, me.kind],
+    [me.id, me.nickname, me.firstName, me.lastName, me.color, me.avatarUrl],
   );
 
   const current = home.data && home.data.mode !== 'none' ? (home.data.current?.id ?? null) : null;
@@ -77,7 +73,6 @@ export function useChatController(b: ScreenBehaviour): {
       me: lite,
       state: state.data,
       emoji,
-      canPost: state.data?.canPost ?? true,
       wide,
       currentTripId: current,
       inThread,

@@ -112,9 +112,9 @@ function countWithoutGotIt(db: DB, p: PaymentStory, now: number): void {
 
 /**
  * Refunds still waiting for the Received of someone who can't open the trip anymore (they left the
- * group, or a guest whose trip ended without them) count from now, as a refund sent to someone
- * like that does: nobody could ever tap Received on them. The collector who sent each one is told.
- * Part of the hourly money job, in the daytime at camp.
+ * group or were removed) count from now, as a refund sent to someone like that does: nobody could
+ * ever tap Received on them. The collector who sent each one is told. Part of the hourly money
+ * job, in the daytime at camp.
  */
 export function settleAwayRefunds(s: Services, trip: TripRow, now: number): void {
   const rows = s.db
@@ -152,11 +152,10 @@ function cancelForAway(db: DB, p: PaymentStory, now: number): void {
 }
 
 /**
- * Payments marked "Not received" whose payer can't open the trip anymore (they left the group,
- * or a guest whose trip ended without them): nobody can answer them, so they're cancelled. What
- * they paid toward is owed again (the collector can forgive it), and a refund from an earlier
- * collector is owed again by whoever collects now. The person paid is told. Part of the hourly
- * money job, in the daytime at camp.
+ * Payments marked "Not received" whose payer can't open the trip anymore (they left the group or
+ * were removed): nobody can answer them, so they're cancelled. What they paid toward is owed again
+ * (the collector can forgive it), and a refund from an earlier collector is owed again by whoever
+ * collects now. The person paid is told. Part of the hourly money job, in the daytime at camp.
  */
 export function cancelAwayDisputes(s: Services, trip: TripRow, now: number): void {
   const rows = s.db
@@ -177,10 +176,10 @@ export function cancelAwayDisputes(s: Services, trip: TripRow, now: number): voi
 
 /**
  * "I paid", and what follows it (requirements §6). A payment counts only once the person paid
- * taps Received, except a refund to someone who can't see the trip anymore (they left the group, or
- * a guest who didn't go once it's over): nobody could confirm it, so it counts at once (one
- * already waiting for them counts once the money job sees it). Nobody pays someone like that, and
- * a payment already waiting for them is the payer's to cancel.
+ * taps Received, except a refund to someone who can't see the trip anymore (they left the group or
+ * were removed): nobody could confirm it, so it counts at once (one already waiting for them
+ * counts once the money job sees it). Nobody pays someone like that, and a payment already waiting
+ * for them is the payer's to cancel.
  * "Not received" stays between the payer, the recipient and the person it was for.
  * Only the recipient confirms, disputes or undoes; only the payer answers a "Not received" or
  * cancels. A confirmed payment can't be cancelled: the recipient can undo Received instead.

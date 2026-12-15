@@ -153,7 +153,6 @@ describe('result lines', () => {
       sub: 'You collect · pledges · Golden Hour',
     });
     expect(personResultLine(TUMBLE, 'p-me')).toBe('Member');
-    expect(personResultLine({ ...TUMBLE, kind: 'guest' }, 'p-me')).toBe('Guest');
     expect(personResultLine(TUMBLE, 'p-tumble')).toBe('You');
   });
 });

@@ -114,8 +114,6 @@ Losing the NAS itself still means losing the data. An off-site copy can be added
 
 On Home, tap **Invite someone**, then **Create invite link**. Share the link, or let them scan the QR code. Each link works once, for one person, for 7 days.
 
-For a guest (a friend along for one trip), create the trip first, then pick **Guest** and the trip before making the link. Guests see only that trip.
-
 ## 9. Create the first trip
 
 On Home, tap **Create the 2027 trip** (or whichever year). Give it a name, the dates and, for weather and directions, the **off-ramp**: the closest paved-road exit to camp. In Google Maps, long-press the exit and copy the numbers it shows (like `34.8461, -116.3209`). Never the campsite itself. Add a cover photo afterwards in **Trip setup**.

@@ -11,7 +11,6 @@ import {
   going,
   history,
   home,
-  joinAsGuest,
   money,
   newPool,
   paid,
@@ -472,15 +471,6 @@ describe('receipts and photos', () => {
     const got = await theo.get(first.receipt!.url);
     expect(got.status).toBe(200);
     expect(got.headers['content-type']).toBe('image/jpeg');
-
-    // A guest of another trip can't load it.
-    const blue = await createTrip(owner, [g.id.owner], {
-      name: 'Blue Hour',
-      startDate: '2028-01-26',
-      endDate: '2028-01-29',
-    });
-    const { client: ray } = await joinAsGuest(t, owner, blue.id, RAY);
-    expect((await ray.get(first.receipt!.url)).status).toBe(404);
 
     // A new receipt replaces the old one.
     const second = poolOf(await upload(t, mari, `/api/pools/${fw.id}/receipt`)).receipt!;

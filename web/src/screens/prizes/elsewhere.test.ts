@@ -36,7 +36,6 @@ const who = (id: string, nickname: string): PersonLite =>
     lastName: '',
     color: '#000',
     avatarUrl: null,
-    kind: 'member',
   }) as PersonLite;
 
 function nominee(people: PersonLite[], over: Partial<PrizeNominee> = {}): PrizeNominee {

@@ -16,7 +16,7 @@ Mockups (`design/mockups/`; text dumps of the default state come from `design/to
 ## Decisions (defaults, written into requirements §12 for the owner to veto)
 
 **Who sees and does what** (`server/src/media/access.ts`)
-- Everyone who can see a trip (members: every trip; guests: their trips, `canSeeTrip`) sees its ready photos and videos, and can upload to it, comment, react, favorite, tag people and download. Media goes to the **current trip** by default (Home's trip); the Media screen's trip picker and the desktop drop's "Change trip" choose another.
+- Active members see every trip's ready photos and videos, and can upload to it, comment, react, favorite, tag people and download. Media goes to the **current trip** by default (Home's trip); the Media screen's trip picker and the desktop drop's "Change trip" choose another.
 - The **uploader or an admin** edits the caption and hashtags, hides, deletes and restores. Hidden: only the uploader and admins see it (with a "Hidden" chip). Deleted: the 30-day trash ("Recently deleted" in Media, for the uploader's own items and for admins), then erased with its own files.
 - Items still **processing** (or failed) show only to the uploader ("Processing…" tile; failed: "Couldn't read this file" with Delete). Everyone else sees them once ready.
 - **Take-down requests:** anyone but the uploader can ask once (with an optional reason). The uploader and admins are told (who asked and why) and see open requests on the item with **Hide · Delete · Keep it**; the requester sees "Take-down requested" and is told the outcome. Hiding or deleting resolves every open request on the item.
@@ -49,7 +49,7 @@ Mockups (`design/mockups/`; text dumps of the default state come from `design/to
 - Grid tiles use the thumbnail; the viewer shows the display copy, and videos play their HLS master (`/api/media/items/:id/hls/master.m3u8`): natively on iPhone and Safari, through **hls.js** elsewhere (loaded only when a video plays, not precached, `enableWorker: false` so the CSP keeps `worker-src 'self'`). Chat items play their MP4.
 - **Download original:** `/api/media/items/:id/original` (the uploaded file, its own name, with Range). Chat items download the chat's file.
 - **Zips:** `GET /api/media/zip?trip=<id>&ids=a,b,c` (none: the whole trip) streams a ZIP64 of the originals, stored (photos and videos don't compress), with a `Content-Length` worked out up front. Inside: `<Trip name>/Day 1 - Thu, Jan 27/0941 Big Mike - IMG_1234.HEIC` (day folders like the timeline; names made safe and unique). Only items the downloader can see. "Download the whole trip · 2.4 GB zip of the originals".
-- **Share to chat:** posts a chat message showing the item (`ChatMessage.media`, a `ChatMediaRef`); people who can't see the item get "Photo unavailable". Needs the chat's posting rights (guest windows).
+- **Share to chat:** posts a chat message showing the item (`ChatMessage.media`, a `ChatMediaRef`); people who can't see the item get "Photo unavailable".
 
 **Notifications** (category `media`; stored as alerts and pushed, respecting mutes)
 - **Daily digest** (requirements §4, §12: at most one a day): at 7 PM camp time (`MEDIA_DIGEST_HOUR`), each person who has new ready items from others on trips they can see, since the later of their last digest and when they last opened Media, gets "12 new photos and videos in 2028 · Golden Hour" ("Sandy, Chef, Dusty and 3 others added …"), opening `/media?trip=<id>`. One per person per day (all trips in one; the trip with the most named).

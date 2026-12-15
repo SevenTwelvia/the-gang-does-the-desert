@@ -18,13 +18,12 @@ import {
   threadLog,
 } from './support/chat';
 import { Cast, at, createInvite, joinWithInvite, setUpOwner, type Person } from './support/people';
-import { apiStatus, guestInvite, monthDay } from './support/money';
 import { OFF_RAMP, addDays, campToday, makeTrip, myId, pick } from './support/trips';
 
 // The group chat on one install: the first message and the unread badge, formatting and
 // mentions, quotes and threads, reactions, edit and unsend, pins and bookmarks, read receipts
-// and typing, muting, sending with no signal and late messages, a guest's window, the desktop
-// layout, and automatic posts.
+// and typing, muting, sending with no signal and late messages, the desktop layout, and automatic
+// posts.
 test.describe.configure({ mode: 'serial' });
 
 let app: TestApp;
@@ -35,11 +34,7 @@ let mari: Person;
 let sandy: Person;
 let ownerId: string;
 let mariId: string;
-/** A guest on this year's trip, from the guest test on. */
 let jess: Person;
-let tripId: string;
-/** A message from before the guest said going. */
-let gateId: string;
 
 test.beforeAll(async ({ browser }) => {
   app = await startApp();
@@ -136,7 +131,6 @@ test('opening the chat goes to the first unread message, with "New messages" and
 test('/chat?m= opens the chat at that message and marks it', async () => {
   const { page } = mari;
   const target = await postApi(owner.page, 'Gate code is 4471, keep it handy');
-  gateId = target.id;
   // Pushes the target off the bottom of the first screen.
   for (let i = 1; i <= 12; i++) await postApi(owner.page, `Filler ${i}`);
   await page.goto('/');
@@ -603,52 +597,31 @@ test('a late message goes back to where it was written; someone reading is told 
   await expect(msg.getByText(`Written offline at ${written} · arrived ${arrived}`)).toBeVisible();
 });
 
-test('a guest sees the chat from when they said going, posts, and the members are told', async () => {
+test('a new member joins, sees the chat and posts', async () => {
   const today = campToday();
   const start = addDays(today, 10);
-  tripId = await makeTrip(owner.page, {
+  await makeTrip(owner.page, {
     name: 'Golden Hour',
     startDate: start,
     endDate: addDays(start, 3),
     offRamp: OFF_RAMP,
     organizerIds: [ownerId],
   });
-  jess = await joinWithInvite(cast, await guestInvite(owner.page, tripId), {
+  jess = await joinWithInvite(cast, await createInvite(owner), {
     first: 'Jess',
     last: 'Park',
   });
-  // Not going yet: nothing to see.
   const { page } = jess;
   await openChat(page);
-  await expect(chatLog(page).getByRole('article')).toHaveCount(0);
-  await expect(page.getByText('You’ll see the chat from when you RSVP going.')).toBeVisible();
-
-  await page.goto('/');
-  await pick(page, 'Are you going?', 'Going');
-  await expect(page.getByRole('group', { name: 'Your RSVP' })).toContainText('going');
-  await chatTab(page).click();
-  await expect(chatLog(page)).toBeAttached();
-  // Nothing from before: not the old messages, not the trip's own announcement.
-  await expect(page.getByText('The start of the chat')).toBeVisible();
-  await expect(chatLog(page).getByRole('article')).toHaveCount(0);
-  await expect(chatLog(page).getByRole('link')).toHaveCount(0);
-  const from = await page.evaluate(() =>
-    new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(Date.now()),
-  );
-  const dates = `${from} – ${monthDay(addDays(start, 3 + 7))}`;
-  await expect(page.getByText(`You can see the chat ${dates}`)).toBeVisible();
-  await expect(page.getByText('3 members + 1 guest')).toBeVisible();
+  await expect(page.getByText('4 members')).toBeVisible();
 
   await send(page, 'Hi all, Jess here, Sandy’s cousin');
   await expect(message(page, 'Jess here')).toBeVisible();
 
-  // The members see it, with the banner and the count.
+  // The other members see it, with the updated count.
   await openChatAtLatest(mari.page);
   await expect(message(mari.page, 'Jess here')).toHaveAccessibleName(/^Jess, /);
-  await expect(mari.page.getByText(`Jess (guest) can see the chat ${dates}`)).toBeVisible();
-  await expect(mari.page.getByText('3 members + 1 guest')).toBeVisible();
-  // Jess can't reach older messages by their address either.
-  expect(await apiStatus(page, 'GET', `/api/chat/messages?around=${gateId}`)).toBe(404);
+  await expect(mari.page.getByText('4 members')).toBeVisible();
 });
 
 test('on a desktop: Thread, Pins and Members beside the chat, the hover toolbar, and Enter to send', async () => {
@@ -663,10 +636,13 @@ test('on a desktop: Thread, Pins and Members beside the chat, the hover toolbar,
   await expect(panel.getByRole('button', { name: /^Go to the message from/ })).toHaveCount(2);
 
   // Members: the header's count opens the list.
-  await page.getByRole('button', { name: '3 members + 1 guest. Show the member list' }).click();
+  await page.getByRole('button', { name: /^4 members\. Show the member list/ }).click();
   const members = panel.getByRole('list', { name: 'Members' });
   await expect(members.getByRole('button', { name: /^Dusty \(you\)/ })).toContainText('Admin');
-  await expect(members.getByRole('button', { name: /^Jess/ })).toContainText('Guest · chat');
+  const jessRow = members.getByRole('button', { name: /^Jess/ });
+  await expect(jessRow).toBeVisible();
+  await jessRow.click();
+  await expect(jessRow).toContainText('Jess Park');
   const marisol = members.getByRole('button', { name: /^Marisol/ });
   await marisol.click();
   await expect(marisol).toContainText('Marisol Vega');
@@ -733,7 +709,6 @@ test('a nickname change is posted in the chat', async () => {
   ).toBeVisible();
   // Her messages carry the new name.
   await expect(message(sandy.page, 'Trail report 10')).toHaveAccessibleName(/^Mojave Mari, /);
-  // The guest sees it too: it was posted inside her window and isn't about a trip.
   await openChatAtLatest(jess.page);
   await expect(
     chatLog(jess.page).getByRole('link', {
@@ -748,7 +723,7 @@ test('online indicators update live in the header, on avatars, and in the member
   await send(sandy.page, 'Checking online dot');
   await openChatAtLatest(owner.page);
   const headerBtn = owner.page.getByRole('button', {
-    name: /^3 members \+ 1 guest\. Show the member list, 4 online$/,
+    name: /^4 members\. Show the member list, 4 online$/,
   });
   await expect(headerBtn).toBeVisible();
   // Online sender's message avatar carries the presence dot.
@@ -770,7 +745,7 @@ test('online indicators update live in the header, on avatars, and in the member
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(
     owner.page.getByRole('button', {
-      name: /^3 members \+ 1 guest\. Show the member list, 3 online$/,
+      name: /^4 members\. Show the member list, 3 online$/,
     }),
   ).toBeVisible();
   await expect(sandyMsg.locator('.presence-dot')).toHaveCount(0);

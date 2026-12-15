@@ -37,7 +37,6 @@ const person = (id: string, nickname: string): PersonLite => ({
   lastName: 'X',
   color: '#123456',
   avatarUrl: null,
-  kind: 'member',
 });
 
 const mike = person('u1', 'Big Mike');

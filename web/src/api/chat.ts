@@ -228,14 +228,13 @@ export function applyToThread(view: ThreadView, incoming: readonly ChatMessage[]
   let root = view.root;
   const replies: ChatMessage[] = [];
   for (const m of incoming) {
-    if (m.id === root.id && !view.rootHidden) root = m;
+    if (m.id === root.id) root = m;
     else if (m.threadId === root.id) replies.push(m);
   }
   if (root === view.root && !replies.length) return view;
   return {
     root,
     replies: mergeMessages(view.replies, replies),
-    ...(view.rootHidden ? { rootHidden: true } : {}),
   };
 }
 

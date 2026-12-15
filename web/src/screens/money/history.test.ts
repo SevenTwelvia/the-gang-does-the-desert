@@ -18,7 +18,6 @@ const person = (nickname: string): PersonLite => ({
   lastName: 'X',
   color: '#bf5522',
   avatarUrl: null,
-  kind: 'member',
 });
 
 const TZ = 'America/Los_Angeles';

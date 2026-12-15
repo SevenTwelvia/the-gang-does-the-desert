@@ -374,10 +374,10 @@ function remindStuck(s: Services, now: number): void {
 }
 
 /**
- * Pools whose collector can't open the trip anymore (they left the group, or a guest whose trip
- * is over without them) while money is still owed on them either way: nobody can pay them or be
- * refunded by them. Whoever can hand off collecting (the pool's creator and admins) is told once
- * per pool and collector each time they lose access, so they hand off collecting.
+ * Pools whose collector can't open the trip anymore (they left the group or were removed) while
+ * money is still owed on them either way: nobody can pay them or be refunded by them. Whoever can
+ * hand off collecting (the pool's creator and admins) is told once per pool and collector each
+ * time they lose access, so they hand off collecting.
  */
 function collectorsAway(s: Services, state: MoneyState, now: number): void {
   const admins = [...state.users.values()]
@@ -389,8 +389,7 @@ function collectorsAway(s: Services, state: MoneyState, now: number): void {
     if (!moneyOwed(ps)) continue;
     const collector = state.users.get(r.collector_id);
     if (!collector) continue;
-    // Each time they lose access: removed (or leaving) has its moment; a guest whose trip ended
-    // without them can't get it back.
+    // Each time they lose access (removed or leaving) has its moment.
     const lost = collector.status === 'active' ? 'trip' : String(collector.status_changed_at ?? '');
     const who = [...new Set([r.created_by, ...admins])].filter(
       (id) => id !== r.collector_id && reachable(s, state, id, now),

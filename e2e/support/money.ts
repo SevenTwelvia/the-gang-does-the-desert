@@ -74,15 +74,6 @@ export async function rsvp(
   });
 }
 
-/** A guest invite for one trip, made by an admin. */
-export async function guestInvite(admin: Page, tripId: string): Promise<string> {
-  const { url } = await callApi<{ url: string }>(admin, 'POST', '/api/admin/invites', {
-    kind: 'guest',
-    tripId,
-  });
-  return url;
-}
-
 /** The answer's status code, for requests that are meant to be refused. */
 export async function apiStatus(
   page: Page,

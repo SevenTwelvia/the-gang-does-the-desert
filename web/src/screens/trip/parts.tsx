@@ -194,9 +194,7 @@ export function Faces({ people, max = 5 }: { people: PersonLite[]; max?: number 
 }
 
 export function rsvpLine(trip: Trip): string {
-  const guests = trip.rsvp.going.filter((p) => p.kind === 'guest').length;
   const parts = [];
-  if (guests) parts.push(`incl. ${plural(guests, 'guest')}`);
   if (trip.rsvp.notGoing.length) parts.push(`${trip.rsvp.notGoing.length} not`);
   if (trip.rsvp.noAnswer.length) parts.push(`${trip.rsvp.noAnswer.length} no answer`);
   return parts.join(' · ');
@@ -297,8 +295,7 @@ export function RsvpListSheet({
     [past ? 'Didn’t go' : 'Not going', trip.rsvp.notGoing],
     ['No answer', trip.rsvp.noAnswer],
   ];
-  const name = (p: PersonLite) =>
-    `${p.nickname}${p.id === me.id ? ' (you)' : ''}${p.kind === 'guest' ? ' · guest' : ''}`;
+  const name = (p: PersonLite) => `${p.nickname}${p.id === me.id ? ' (you)' : ''}`;
   return (
     <Sheet open={open} onClose={onClose} title="RSVP list" closeLabel="Done">
       <div className="stack">

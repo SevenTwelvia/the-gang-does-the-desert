@@ -53,7 +53,7 @@ button{font:inherit;cursor:pointer}
 
 <sc-if value="{{ isPerson }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 4px">
-<span id="who-h" style="font-size: 13px; line-height: 18px; font-weight: 600; color: #625A52">Who? Anyone going this year, guests too.</span>
+<span id="who-h" style="font-size: 13px; line-height: 18px; font-weight: 600; color: #625A52">Who? Anyone going this year.</span>
 <div role="radiogroup" aria-labelledby="who-h" style="display: flex; flex-wrap: wrap; column-gap: 6px">
 <sc-for list="{{ personChips }}" as="p" hint-placeholder-count="13">
 <button type="button" role="radio" aria-checked="{{ p.on }}" onClick="{{ p.tap }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; border: 1.5px solid {{ p.border }}; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 13px; line-height: 18px; font-weight: 600"><span aria-hidden="true" style="width: 26px; height: 26px; border-radius: 13px; background: {{ p.dot }}; color: #FFFFFF; font-size: 12px; line-height: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center"><sc-if value="{{ p.on }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if><sc-if value="{{ p.off }}" hint-placeholder-val="{{ true }}">{{ p.initials }}</sc-if></span>{{ p.name }}</span></button>

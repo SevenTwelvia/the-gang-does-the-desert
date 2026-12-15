@@ -44,7 +44,6 @@ const mike: PersonLite = {
   lastName: 'Alvarez',
   color: '#2e3170',
   avatarUrl: null,
-  kind: 'member',
 };
 
 const dusty: PersonLite = { ...mike, id: 'dusty', nickname: 'Dusty', firstName: 'Dustin' };

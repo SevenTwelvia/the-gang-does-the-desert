@@ -5,7 +5,6 @@ import {
   dayLabel,
   dropNote,
   firstUnread,
-  guestBanner,
   lateText,
   memberCountText,
   messageSummary,
@@ -15,7 +14,7 @@ import {
   typingText,
   type Row,
 } from './layout';
-import { DUSTY, MIKE, SANDY, msg, person } from './testMessages';
+import { DUSTY, MIKE, SANDY, msg } from './testMessages';
 
 // Local times, so the tests read the same in any time zone.
 const at = (day: number, h: number, m: number, s = 0) => new Date(2028, 0, day, h, m, s).getTime();
@@ -111,40 +110,9 @@ describe('the message list layout', () => {
     expect(typingText(['Sandy', 'Chef', 'Mo'])).toBe('Several people are typing…');
   });
 
-  it('counts members and guests who can see the chat now', () => {
-    expect(memberCountText({ memberCount: 16, guestCount: 1 })).toBe('16 members + 1 guest');
-    expect(memberCountText({ memberCount: 1, guestCount: 0 })).toBe('1 member');
-  });
-
-  it('tells members which guests can see the chat, and guests their own window', () => {
-    const jess = person('p-jess', 'Jess');
-    const sam = person('p-sam', 'Sam');
-    const w = (p: typeof jess, from = at(9, 10, 0), lastDay = '2028-02-06') => ({
-      person: p,
-      tripId: 't',
-      tripName: 'Golden Hour',
-      going: true,
-      from,
-      to: 0,
-      lastDay,
-    });
-    expect(guestBanner({ isGuest: false, guestWindows: [] })).toBeNull();
-    expect(guestBanner({ isGuest: false, guestWindows: [w(jess)] })).toEqual({
-      who: 'Jess (guest)',
-      rest: 'can see the chat Jan 9 – Feb 6',
-    });
-    expect(guestBanner({ isGuest: false, guestWindows: [w(jess), w(sam)] })).toEqual({
-      who: 'Jess and Sam (guests)',
-      rest: 'can see the chat Jan 9 – Feb 6',
-    });
-    expect(guestBanner({ isGuest: false, guestWindows: [w(jess), w(sam, at(12, 9, 0))] })).toEqual({
-      who: 'Jess and Sam (guests)',
-      rest: 'can see the chat',
-    });
-    expect(guestBanner({ isGuest: true, guestWindows: [w(jess)] })).toEqual({
-      who: 'You',
-      rest: 'can see the chat Jan 9 – Feb 6',
-    });
+  it('counts members in the chat', () => {
+    expect(memberCountText({ memberCount: 16 })).toBe('16 members');
+    expect(memberCountText({ memberCount: 1 })).toBe('1 member');
   });
 
   it('sums up each kind of message in a line', () => {

@@ -353,7 +353,6 @@ describe('words and checks', () => {
       lastName: 'S',
       color: '#000000',
       avatarUrl: null,
-      kind: 'member' as const,
     };
     expect(
       moneyEventText({ type: 'paid', actor, data: { cents: 1331, recipient: 'Big Mike' } }),
@@ -378,7 +377,6 @@ describe('words and checks', () => {
       lastName: 'A',
       color: '#000000',
       avatarUrl: null,
-      kind: 'member' as const,
     };
     const text = (type: MoneyEventType, data: Record<string, unknown>) =>
       moneyEventText({ type, actor, data });
@@ -428,7 +426,6 @@ describe('words and checks', () => {
       lastName: 'A',
       color: '#000000',
       avatarUrl: null,
-      kind: 'member' as const,
     };
     const refund = {
       cents: 3000,

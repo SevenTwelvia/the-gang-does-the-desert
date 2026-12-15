@@ -13,21 +13,11 @@ import {
   type Trip,
   type TripSetupData,
 } from '@dg/shared/client';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ImagePlus,
-  Images,
-  Lock,
-  Minus,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { ImagePlus, Images, Lock, Minus, Plus, Trash2 } from 'lucide-react';
 import { api, errorMessage, isApiError } from '../api/client';
 import { mediaApi, mediaChanged, useMediaTimeline } from '../api/media';
 import { prizesApi, viewChanged } from '../api/prizes';
 import { keys, tripsChanged, useHome, useTripSetup } from '../api/queries';
-import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
 import {
   Banner,
@@ -43,14 +33,7 @@ import {
 import { preparePhoto } from '../lib/accent';
 import { formatDateTime } from '../lib/format';
 import { useOfflineSince } from '../lib/saved';
-import { useMe, useNow } from '../session';
-import {
-  canEndEarlier,
-  defaultLastDay,
-  guestEndDate,
-  guestEndRelative,
-  guestWindowLine,
-} from './guestWindow';
+import { useNow } from '../session';
 import { tileLabel } from './media/Tile';
 import { closesText, stepClose } from './prizes/elsewhere';
 import { campClock, campDay } from './prizes/text';
@@ -503,28 +486,10 @@ function CoverSection({ trip }: { trip: Trip }) {
 }
 
 function PeopleSection({ data }: { data: TripSetupData }) {
-  const me = useMe();
-  const client = useQueryClient();
   const [rsvpOpen, setRsvpOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
   const { trip } = data;
-  const refresh = () => {
-    void client.invalidateQueries({ queryKey: keys.tripSetup(trip.id) });
-    tripsChanged(client);
-  };
-  const addGuest = useMutation({
-    mutationFn: (userId: string) => api.post(`/api/trips/${trip.id}/guests`, { userId }),
-    onSuccess: () => {
-      setAdding(false);
-      refresh();
-    },
-  });
-  const removeGuest = useMutation({
-    mutationFn: (userId: string) => api.del(`/api/trips/${trip.id}/guests/${userId}`),
-    onSuccess: refresh,
-  });
   return (
-    <Section title="People" foot="Guest invites (for this trip) are made in Members.">
+    <Section title="People">
       <div className="list">
         <RowButton
           title="RSVP list"
@@ -534,159 +499,16 @@ function PeopleSection({ data }: { data: TripSetupData }) {
           chevron
           onClick={() => setRsvpOpen(true)}
         />
-        {data.guests.map((g) => {
-          // A guest who went on a trip that has started keeps it (and their share of its money).
-          const went = trip.status !== 'upcoming' && trip.rsvp.going.some((p) => p.id === g.id);
-          return (
-            <Row
-              key={g.id}
-              leading={<Avatar person={g} size={32} />}
-              title={`${g.nickname} · guest`}
-              sub={
-                went
-                  ? `${trip.status === 'past' ? 'Went on' : 'On'} this trip, so stays on it`
-                  : 'Sees this trip, and keeps it after if they went'
-              }
-              trailing={
-                me.isAdmin && !went ? (
-                  <Button
-                    small
-                    variant="quiet"
-                    busy={removeGuest.isPending && removeGuest.variables === g.id}
-                    aria-label={`Remove ${g.nickname} from this trip`}
-                    onClick={() => removeGuest.mutate(g.id)}
-                  >
-                    Remove
-                  </Button>
-                ) : null
-              }
-            />
-          );
-        })}
-        {me.isAdmin && data.otherGuests.length ? (
-          <RowButton
-            title="Add a guest from another trip"
-            chevron
-            onClick={() => setAdding(true)}
-          />
-        ) : null}
       </div>
-      <FormError
-        message={
-          removeGuest.error
-            ? errorMessage(removeGuest.error)
-            : addGuest.error
-              ? errorMessage(addGuest.error)
-              : null
-        }
-      />
       <RsvpListSheet trip={trip} open={rsvpOpen} onClose={() => setRsvpOpen(false)} />
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Add a guest">
-        <div className="list">
-          {data.otherGuests.map((g) => (
-            <RowButton
-              key={g.id}
-              leading={<Avatar person={g} size={32} />}
-              title={g.nickname}
-              sub={`${g.firstName} ${g.lastName}`}
-              onClick={() => addGuest.mutate(g.id)}
-              disabled={addGuest.isPending}
-            />
-          ))}
-        </div>
-      </Sheet>
     </Section>
   );
 }
 
 /**
- * The guest chat window (admins move its last day; others see it): guests see the chat from
- * their RSVP to a week after the trip, unless an admin moves the end.
- */
-function GuestChatSection({ trip, onSaved }: { trip: Trip; onSaved: (t: Trip) => void }) {
-  const g = trip.guestChat;
-  const save = useMutation({
-    mutationFn: (guestChatEnd: string | null) =>
-      api.put<{ trip: Trip }>(`/api/trips/${trip.id}/guest-chat`, { guestChatEnd }),
-    onSuccess: (r) => onSaved(r.trip),
-  });
-  if (!g) return null;
-  const lastDay = save.isPending && save.variables ? save.variables : g.lastDay;
-  const usual = defaultLastDay(trip.endDate);
-  const move = (days: number) => {
-    const next = addDays(lastDay, days);
-    save.mutate(next === usual ? null : next);
-  };
-  return (
-    <Section title="Guest chat window">
-      <div className="list guest-window">
-        <p className="guest-window-intro">From each guest’s RSVP to a week after the trip</p>
-        <div className="row guest-window-end">
-          <span className="row-main">
-            <span className="row-sub">{guestEndRelative(lastDay, trip.endDate)}</span>
-            <span className="row-title guest-window-date" aria-live="polite">
-              {guestEndDate(lastDay)}
-            </span>
-          </span>
-          {g.canEdit ? (
-            <span className="guest-window-steppers">
-              <button
-                type="button"
-                className="stepper-button"
-                aria-label="End one day earlier"
-                disabled={!canEndEarlier(lastDay, trip.startDate) || save.isPending}
-                onClick={() => move(-1)}
-              >
-                <ChevronLeft size={18} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="stepper-button"
-                aria-label="End one day later"
-                disabled={save.isPending}
-                onClick={() => move(1)}
-              >
-                <ChevronRight size={18} aria-hidden="true" />
-              </button>
-            </span>
-          ) : null}
-        </div>
-        {g.canEdit && g.custom ? (
-          <div className="row guest-window-reset">
-            <Button
-              small
-              variant="quiet"
-              disabled={save.isPending}
-              onClick={() => save.mutate(null)}
-            >
-              Back to a week after
-            </Button>
-          </div>
-        ) : null}
-        {g.guests.map((w) => (
-          <Row
-            key={w.person.id}
-            leading={<Avatar person={w.person} size={28} />}
-            title={
-              <>
-                {w.person.nickname} <span className="muted">· guest</span>
-              </>
-            }
-            sub={guestWindowLine(w)}
-          />
-        ))}
-      </div>
-      <FormError message={save.error ? errorMessage(save.error) : null} />
-      {!g.canEdit ? <p className="section-foot">Admins set the guest chat window.</p> : null}
-    </Section>
-  );
-}
-
-/**
- * Desert Olympics voting (Trip-Setup mockup): opens on the start date (fixed); organizers and
- * admins move the close time half an hour at a time, or back to the default (10 PM the night
- * before the end; on a one-day trip, 10 PM that day). Each move goes in the change log
- * ("Voting closes").
+ * Desert Olympics voting (Trip-Setup mockup): opens on the start date (fixed); admins move the
+ * close time half an hour at a time, or back to the default (10 PM the night before the end; on
+ * a one-day trip, 10 PM that day). Each move goes in the change log ("Voting closes").
  */
 function VotingSection({ data }: { data: TripSetupData }) {
   const client = useQueryClient();
@@ -705,21 +527,20 @@ function VotingSection({ data }: { data: TripSetupData }) {
       return client.invalidateQueries({ queryKey: keys.tripSetup(data.trip.id) });
     },
   });
-  // Shows the new time while it saves, like the guest chat window.
   const closesAt = save.isPending && save.variables ? save.variables : v.closesAt;
   const shown = { ...v, closesAt };
   const earlier = stepClose(shown, -1, now);
   const later = stepClose(shown, 1, now);
   return (
     <Section title="Desert Olympics voting">
-      <div className="list guest-window">
-        <p className="guest-window-intro">
+      <div className="list schedule-window">
+        <p className="schedule-window-intro">
           Opens on the start date; closes {multiDay ? 'the night before the end' : 'that evening'}.
         </p>
         <div className="row">
           <span className="row-main">
             <span className="row-sub">Opens</span>
-            <span className="row-title guest-window-date">
+            <span className="row-title schedule-window-date">
               {campDay(v.opensAt, tz)} · trip start
             </span>
           </span>
@@ -730,12 +551,12 @@ function VotingSection({ data }: { data: TripSetupData }) {
         <div className="row">
           <span className="row-main">
             <span className="row-sub">Closes · camp time</span>
-            <span className="row-title guest-window-date" aria-live="polite">
+            <span className="row-title schedule-window-date" aria-live="polite">
               {closesText(closesAt, tz)}
             </span>
           </span>
           {v.canMove ? (
-            <span className="guest-window-steppers">
+            <span className="schedule-window-steppers">
               <button
                 type="button"
                 className="stepper-button"
@@ -758,7 +579,7 @@ function VotingSection({ data }: { data: TripSetupData }) {
           ) : null}
         </div>
         {v.canMove && v.moved && fallback > now ? (
-          <div className="row guest-window-reset">
+          <div className="row schedule-window-reset">
             <Button
               small
               variant="quiet"
@@ -880,10 +701,7 @@ export function TripSetup() {
           <div className="stack-sm">
             <p className="footnote muted">{tripYear(data.trip)} trip</p>
             <h1 className="large-title">{data.trip.name}</h1>
-            <p className="callout muted">
-              Admins manage this trip.
-              {data.trip.guestChat ? ' Admins also set the guest chat window.' : ''}
-            </p>
+            <p className="callout muted">Admins manage this trip.</p>
           </div>
           <TripForm
             key={data.trip.id}
@@ -899,16 +717,6 @@ export function TripSetup() {
           <CoverSection trip={data.trip} />
           <PeopleSection data={data} />
           <VotingSection data={data} />
-          <GuestChatSection
-            trip={data.trip}
-            onSaved={(t) => {
-              client.setQueryData<TripSetupData>(keys.tripSetup(t.id), (s) =>
-                s ? { ...s, trip: t } : s,
-              );
-              void client.invalidateQueries({ queryKey: keys.tripSetup(t.id) });
-              tripsChanged(client);
-            }}
-          />
           <ChangeLog data={data} />
           <DeleteTrip trip={data.trip} mediaCount={data.mediaCount} />
         </>
@@ -935,8 +743,8 @@ export function NewTrip() {
       ) : (
         <>
           <p className="callout muted">
-            Everyone in the gang gets an alert to answer going or not going. Add a cover photo and
-            guests once it’s created.
+            Everyone in the gang gets an alert to answer going or not going. Add a cover photo once
+            it’s created.
           </p>
           <TripForm
             trip={null}

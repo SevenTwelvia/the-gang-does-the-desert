@@ -494,10 +494,6 @@ describe('read receipts and unread', () => {
     const st = await chatState(mari);
     expect(st).toMatchObject({
       memberCount: 3,
-      guestCount: 0,
-      guestWindows: [],
-      canPost: true,
-      isGuest: false,
       giphy: null,
       transcripts: false,
       addToMediaDefault: false,

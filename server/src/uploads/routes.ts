@@ -61,7 +61,7 @@ export function registerUploadRoutes(app: FastifyInstance, s: Services): void {
     let tripId: string | null = null;
     let name: string | null = null;
     if (input.purpose === 'media') {
-      // Media: anyone who can see the trip uploads to it (guests too, after their chat closed).
+      // Media: any active member can upload to a trip.
       const v = mediaViewer(s, user);
       if (!input.tripId) throw badRequest('Choose a trip for these.', 'tripId');
       const trip = requireTrip(s, v, input.tripId);

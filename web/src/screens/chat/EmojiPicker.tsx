@@ -6,7 +6,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { QUICK_REACTIONS, type ChatAsset } from '@dg/shared/client';
 import { Plus, Search } from 'lucide-react';
-import { useChatAssets, useChatState } from '../../api/chat';
+import { useChatAssets } from '../../api/chat';
 import { Sheet } from '../../components/Sheet';
 import { Button, Segmented } from '../../components/ui';
 import { AddAssetForm, useRemoveAsset } from './assets';
@@ -70,16 +70,14 @@ function CustomEmojiTools({
   more: ChatAsset | null;
   onMore: (a: ChatAsset | null) => void;
 }) {
-  const state = useChatState();
   const remove = useRemoveAsset();
   const [adding, setAdding] = useState<File | null>(null);
   const [managing, setManaging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const member = state.data ? !state.data.isGuest : false;
   const removable = custom.filter((a) => a.canRemove);
   return (
     <div className="emoji-tools">
-      {member && !adding ? (
+      {!adding ? (
         <div className="cluster">
           <input
             ref={input}

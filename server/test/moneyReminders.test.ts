@@ -8,7 +8,6 @@ import {
   at,
   gang,
   going,
-  joinAsGuest,
   newPool,
   paid,
   pay,
@@ -754,15 +753,5 @@ describe('money alerts', () => {
       'Dustin still hasn’t got your $30',
     ]);
     expect(titles(g.id.mari, 'money_due')).toEqual(['Ice is due Wed, Jan 20']);
-  });
-
-  it('reach guests on their trip', async () => {
-    const { client: jess, me } = await joinAsGuest(t, owner, g.trip.id);
-    await going(t, g.trip.id, jess);
-    await newPool(owner, { payBy: '2027-01-20' });
-    await runAt(at(2027, 1, 18, 9));
-    expect(alerts(t, me.id, 'money_due').map((a) => a.data)).toMatchObject([
-      { body: 'Pay your $22.50 to Dustin.' },
-    ]);
   });
 });

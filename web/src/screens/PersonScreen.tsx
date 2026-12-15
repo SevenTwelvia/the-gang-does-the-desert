@@ -122,7 +122,7 @@ export function PersonScreen() {
   if (!p) return <NotFound />;
 
   const isMe = p.id === me.id;
-  const canRename = p.status === 'active' && (me.kind === 'member' || isMe);
+  const canRename = p.status === 'active';
   const handles = PAY_APPS.filter((app) => p.payHandles[app]);
   const missing = PAY_APPS.filter((app) => !p.payHandles[app]).map((a) => PAY_APP_LABELS[a]);
 

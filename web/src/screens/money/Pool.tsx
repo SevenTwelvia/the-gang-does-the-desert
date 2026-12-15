@@ -790,7 +790,7 @@ function HandOff({ pool, onClose }: { pool: PoolDetail; onClose: () => void }) {
           <RowButton
             key={p.id}
             leading={<Avatar person={p} size={32} />}
-            title={`${p.nickname}${p.id === me.id ? ' (you)' : ''}${p.kind === 'guest' ? ' · guest' : ''}`}
+            title={`${p.nickname}${p.id === me.id ? ' (you)' : ''}`}
             disabled={save.isPending}
             onClick={() => save.mutate(p.id, { onSuccess: onClose })}
           />

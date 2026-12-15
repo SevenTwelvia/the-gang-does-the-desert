@@ -10,13 +10,12 @@ import type {
 } from '@dg/shared';
 import { runMaintenance } from '../src/maintenance';
 import { sendDigests } from '../src/media/maintenance';
-import { DAY, HOUR, MIN, type Client, type TestApp } from './helpers';
-import { subscribePush } from './moneyKit';
+import { DAY, HOUR, MIN, addMember, type Client, type TestApp } from './helpers';
+import { JESS, subscribePush } from './moneyKit';
 import {
   addItem,
   alerts,
   gang,
-  guest,
   item,
   markReady,
   ok,
@@ -208,18 +207,14 @@ describe('the daily digest', () => {
     void a;
   });
 
-  it('skips what the person already saw in Media, and gives guests only their trips', async () => {
+  it('skips what the person already saw in Media', async () => {
     const past = await pastTrip(g);
-    const jess = await guest(g);
     await readyItem(t, mari, past.id);
     await ok(theo.post<MediaBadge>('/api/media/seen'));
     t.clock.advance(MIN);
     await readyItem(t, mari, tripId, { mime: 'video/mp4', name: 'clip.mp4' });
     t.clock.advance(9 * HOUR + 30 * MIN);
     sendDigests(t.s);
-    expect(digests(jess.id)).toMatchObject([
-      { title: '1 new video in 2027 · Golden Hour', count: 1 },
-    ]);
     expect(digests(g.id.theo)).toMatchObject([
       { title: '1 new video in 2027 · Golden Hour', count: 1 },
     ]);
@@ -265,14 +260,14 @@ describe('the badge', () => {
     const b = await readyItem(t, mari, tripId);
     await ok(mari.put(`/api/media/items/${b.id}/hidden`, { hidden: true }));
     expect(await badge(theo)).toEqual({ count: 0 });
-    // A guest counts only their trip, from when they joined.
+    // A new member counts items from when they joined.
     const past = await pastTrip(g);
     t.clock.advance(MIN);
-    const jess = await guest(g);
+    const jess = await addMember(t, owner, JESS);
     t.clock.advance(MIN);
     await readyItem(t, mari, past.id);
     await readyItem(t, mari, tripId);
-    expect(await badge(jess.client)).toEqual({ count: 1 });
+    expect(await badge(jess.client)).toEqual({ count: 2 });
   });
 
   it('still counts from when someone joined after a daily digest, until Media opens', async () => {
@@ -281,12 +276,12 @@ describe('the badge', () => {
     await readyItem(t, mari, tripId);
     // Jess joins after that photo, then gets the evening digest about a later one.
     t.clock.advance(MIN);
-    const jess = await guest(g);
+    const jess = await addMember(t, owner, JESS);
     t.clock.advance(MIN);
     await readyItem(t, mari, tripId);
     t.clock.advance(9 * HOUR + 30 * MIN);
     sendDigests(t.s);
-    expect(alerts(t, jess.id, 'media_digest')).toHaveLength(1);
+    expect(alerts(t, jess.me.id, 'media_digest')).toHaveLength(1);
     expect(await badge(jess.client)).toEqual({ count: 1 });
   });
 });
@@ -294,7 +289,6 @@ describe('the badge', () => {
 describe('search', () => {
   it('finds captions, hashtags and people tagged, only in items the searcher can see', async () => {
     const past = await pastTrip(g);
-    const jess = await guest(g);
     const a = await readyItem(t, mari, tripId, {
       caption: 'Golden hour from the ridge',
       hashtags: ['sunset'],
@@ -309,7 +303,6 @@ describe('search', () => {
       [a.id, 'caption', 'Golden Hour'],
       [b.id, 'caption', 'Dust Devils'],
     ]);
-    expect((await search(jess.client, 'ridge')).map((h) => h.item.id)).toEqual([a.id]);
     expect((await search(owner, '#sunset', 'media')).map((h) => [h.item.id, h.matchedIn])).toEqual([
       [a.id, 'hashtag'],
     ]);
@@ -353,7 +346,6 @@ describe('Home and profiles', () => {
 
   it('counts someone’s uploads the viewer can see', async () => {
     const past = await pastTrip(g);
-    const jess = await guest(g);
     await readyItem(t, mari, tripId);
     await readyItem(t, mari, past.id);
     const hidden = await readyItem(t, mari, tripId);
@@ -364,7 +356,6 @@ describe('Home and profiles', () => {
     expect(await uploads(theo)).toBe(2);
     expect(await uploads(owner)).toBe(3);
     expect(await uploads(mari)).toBe(3);
-    expect(await uploads(jess.client)).toBe(1);
   });
 });
 
@@ -401,9 +392,6 @@ describe('trip covers', () => {
       404,
     );
 
-    // Everyone who sees the trip gets the cover's file.
-    const jess = await guest(g);
-    expect((await jess.client.get(display!)).status).toBe(200);
     // Removing the cover keeps the photo's file.
     await ok(owner.patch(`/api/trips/${tripId}`, { removeCover: true }));
     expect((await item(theo, a.id)).inUse).toEqual([]);
@@ -449,9 +437,7 @@ describe('trip covers', () => {
     await ok(mari.put(`/api/media/items/${a.id}/hidden`, { hidden: true }));
     trip = (await ok(theo.get<{ trip: Trip }>(`/api/trips/${tripId}`))).trip;
     expect(trip.cover?.url).toBe((await item(theo, b.id)).display);
-    // A guest gets the fallback's file too.
-    const jess = await guest(g);
-    expect((await jess.client.get(trip.cover!.url)).status).toBe(200);
+    expect((await theo.get(trip.cover!.url)).status).toBe(200);
   });
 
   it('deleting a trip erases its photos and videos', async () => {

@@ -1,4 +1,3 @@
-import type { GuestWindow } from './chat';
 import { contrastRatio, mix } from './people';
 import { addDays, daysBetween, todayIn } from './dates';
 import type { Person } from './types';
@@ -13,7 +12,7 @@ export type TripStatus = 'upcoming' | 'during' | 'past';
 
 export type PersonLite = Pick<
   Person,
-  'id' | 'nickname' | 'firstName' | 'lastName' | 'color' | 'avatarUrl' | 'kind'
+  'id' | 'nickname' | 'firstName' | 'lastName' | 'color' | 'avatarUrl'
 >;
 
 /** The closest paved-road off-ramp to camp. No campsite pin is ever stored. */
@@ -58,7 +57,7 @@ export interface TripRsvps {
   mine: RsvpStatus | null;
   going: PersonLite[];
   notGoing: PersonLite[];
-  /** Members (and invited guests) who haven't answered. Empty once the trip is over. */
+  /** Members who haven't answered. Empty once the trip is over. */
   noAnswer: PersonLite[];
 }
 
@@ -70,19 +69,8 @@ export interface Trip extends TripSummary {
   rsvp: TripRsvps;
   /** Admins only. */
   canEdit: boolean;
-  /** Members and this trip's guests, until it ends. */
+  /** Active members, until the trip ends. */
   canRsvp: boolean;
-  /**
-   * The guest chat window (requirements §3): its last day (YYYY-MM-DD, camp time), whether an
-   * admin moved it, and each guest's window. Null for guests.
-   */
-  guestChat: {
-    lastDay: string;
-    custom: boolean;
-    guests: GuestWindow[];
-    /** Admins move the last day. */
-    canEdit: boolean;
-  } | null;
   /** Day 2 of 4 during the trip; null otherwise. */
   dayNumber: number | null;
   dayCount: number;
@@ -102,16 +90,12 @@ export interface TripEdit {
   changes: TripChange[];
 }
 
-/** What Trip setup shows: the trip, its change log and who can be added. */
+/** What Trip setup shows: the trip, its change log and settings. */
 export interface TripSetupData {
   trip: Trip;
   edits: TripEdit[];
-  /** This trip's guests (from guest invites, or added by an admin). */
-  guests: PersonLite[];
   /** Always empty; kept so cached PWA clients from before organizers were removed don't crash before reloading. */
   candidates?: PersonLite[];
-  /** Guests from other trips an admin can add to this one. */
-  otherGuests: PersonLite[];
   /** Photos and videos in the trip's Media (deleting the trip erases them; the confirmation says how many). */
   mediaCount: number;
   /**

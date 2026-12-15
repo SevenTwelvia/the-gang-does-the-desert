@@ -52,20 +52,6 @@ const state: ChatState = {
   bookmarkCount: 0,
   mute: { until: null, mentionsOnly: false },
   memberCount: 16,
-  guestCount: 1,
-  guestWindows: [
-    {
-      person: { ...SANDY, id: 'p-jess', nickname: 'Jess', kind: 'guest' },
-      tripId: 't1',
-      tripName: 'Golden Hour',
-      going: true,
-      from: new Date(2028, 0, 9).getTime(),
-      to: new Date(2028, 1, 7).getTime(),
-      lastDay: '2028-02-06',
-    },
-  ],
-  canPost: true,
-  isGuest: false,
   giphy: null,
   transcripts: false,
   addToMediaDefault: false,
@@ -146,7 +132,6 @@ function answer(path: string, init?: RequestInit): unknown {
     case '/api/chat/members':
       return {
         members: [DUSTY, MIKE, SANDY],
-        guests: [],
       };
     case '/api/people':
       return { people: [] };
@@ -227,14 +212,13 @@ describe('the chat screen', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens with the header, the banners and the messages', async () => {
+  it('opens with the header, the pin banner and the messages', async () => {
     renderAt('/chat');
     expect(await screen.findByRole('article', { name: /^Sandy, / })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'The Gang' })).toBeTruthy();
-    expect(screen.getByText('16 members + 1 guest')).toBeTruthy();
+    expect(screen.getByText('16 members')).toBeTruthy();
     expect(screen.getByText('Pinned · 1 of 1')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'All 1 pins and your bookmarks' })).toBeTruthy();
-    expect(screen.getByText('Jess (guest)')).toBeTruthy();
     expect(screen.getByText('2 replies')).toBeTruthy();
     expect(screen.getByRole('log', { name: 'Messages in The Gang' })).toBeTruthy();
     // *6* is bold, never raw markup.
@@ -254,7 +238,7 @@ describe('the chat screen', () => {
     // Tapping the header member count opens the Members sheet with online members sorted first.
     fireEvent.click(
       screen.getByRole('button', {
-        name: '16 members + 1 guest. Show the member list, 2 online',
+        name: '16 members. Show the member list, 2 online',
       }),
     );
     const list = await screen.findByRole('list', { name: 'Members' });
