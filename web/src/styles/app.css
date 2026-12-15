@@ -842,23 +842,6 @@ button.row:active {
   object-fit: cover;
 }
 
-.avatar-presence {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
-.presence-dot {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--success);
-  border: 2px solid var(--presence-ring, var(--surface));
-}
-
 /* App art */
 .app-art {
   display: block;
@@ -1476,10 +1459,30 @@ dialog.sheet::backdrop {
   text-align: center;
 }
 
+.avatar-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar-picker .cluster {
+  justify-content: center;
+}
+
 .profile-card {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+
+.profile-avatar-btn {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  flex-shrink: 0;
 }
 
 .person-head {

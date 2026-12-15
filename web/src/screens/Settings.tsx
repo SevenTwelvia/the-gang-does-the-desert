@@ -19,8 +19,10 @@ import {
   KeyRound,
   LogOut,
   Printer,
+  Shield,
   ShieldAlert,
   SquarePlus,
+  SunMoon,
   Tent,
   UserCog,
   Users,
@@ -40,8 +42,8 @@ import {
   Row,
   RowButton,
   RowLink,
-  Section,
   Segmented,
+  Spinner,
 } from '../components/ui';
 import { alertText, isAccountAlert } from '../lib/alerts';
 import { plural } from '../lib/format';
@@ -50,8 +52,9 @@ import { clearMediaQueue } from '../lib/mediaQueue';
 import { clearOutbox } from '../lib/outbox';
 import { isStandalone, thisDevice } from '../lib/platform';
 import { shownError, useMe, useNow, useRecentAuth, useToast } from '../session';
+import { NotFound } from './NotFound';
 import { usePushControls } from './pushControls';
-import { NOTIFY_ROWS, PayHandlesFields, cleanHandles, roleLine } from './shared';
+import { AvatarPicker, NOTIFY_ROWS, PayHandlesFields, cleanHandles, roleLine } from './shared';
 
 const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'Match phone' },
@@ -69,6 +72,24 @@ function usePatchAppearance() {
     onSuccess: (r) => setMe(client, r.me),
     onError: () => setMe(client, me),
   });
+}
+
+function AppearanceSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const me = useMe();
+  const patchAppearance = usePatchAppearance();
+  return (
+    <Sheet open={open} onClose={onClose} title="Appearance" closeLabel="Done">
+      <div className="stack">
+        <Segmented<Appearance>
+          label="Appearance"
+          value={me.appearance}
+          options={APPEARANCE_OPTIONS}
+          onChange={(a) => patchAppearance.mutate(a)}
+        />
+        <p className="footnote muted">Match phone follows your device’s light or dark setting.</p>
+      </div>
+    </Sheet>
+  );
 }
 
 function EditProfileSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -96,37 +117,48 @@ function EditProfileSheet({ open, onClose }: { open: boolean; onClose: () => voi
   });
   return (
     <Sheet open={open} onClose={onClose} title="Edit profile">
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const issue =
-            problemWith(checkNickname(nickname)) ??
-            problemWith(checkFirstName(firstName)) ??
-            problemWith(checkLastName(lastName));
-          setProblem(issue);
-          if (!issue) save.mutate();
-        }}
-      >
-        <Field label="Nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} />
-        <Field
-          label="First name"
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-          autoComplete="given-name"
+      <div className="stack">
+        <AvatarPicker
+          size={80}
+          previewPerson={{
+            firstName: firstName || me.firstName,
+            lastName: lastName || me.lastName,
+            color: me.color,
+            avatarUrl: me.avatarUrl,
+          }}
         />
-        <Field
-          label="Last name"
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
-          autoComplete="family-name"
-          hint="People see your nickname first; your real name shows on your profile."
-        />
-        <FormError message={problem ?? shownError(save.error)} />
-        <Button type="submit" busy={save.isPending}>
-          Save
-        </Button>
-      </form>
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const issue =
+              problemWith(checkNickname(nickname)) ??
+              problemWith(checkFirstName(firstName)) ??
+              problemWith(checkLastName(lastName));
+            setProblem(issue);
+            if (!issue) save.mutate();
+          }}
+        >
+          <Field label="Nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+          <Field
+            label="First name"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            autoComplete="given-name"
+          />
+          <Field
+            label="Last name"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            autoComplete="family-name"
+            hint="People see your nickname first; your real name shows on your profile."
+          />
+          <FormError message={problem ?? shownError(save.error)} />
+          <Button type="submit" busy={save.isPending}>
+            Save
+          </Button>
+        </form>
+      </div>
     </Sheet>
   );
 }
@@ -212,17 +244,158 @@ function LeaveSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+function signInSummaryFor(me: Me): string {
+  if (me.passkeyCount && me.hasPassword) return 'Passkey + password';
+  if (me.passkeyCount) return 'Passkey';
+  return 'Password';
+}
+
+export function AccountSettings() {
+  const me = useMe();
+  const now = useNow();
+  const accountAlerts = useAccountAlerts();
+  const [alertsOpen, setAlertsOpen] = useState(false);
+
+  const recentAlerts = (accountAlerts.data ?? []).filter(isAccountAlert).slice(0, 5);
+  const latestAlert = recentAlerts[0] ? alertText(recentAlerts[0], now).title : '';
+
+  return (
+    <div className="page">
+      <NavBar back={{ to: '/settings', label: 'Settings' }} title="Account" />
+      <div className="list">
+        <RowLink
+          to="/settings/passkeys"
+          icon={<KeyRound size={18} aria-hidden="true" />}
+          title="Passkeys"
+          sub={
+            me.passkeyCount
+              ? `${me.passkeyCount} saved · Face ID, fingerprint or screen lock`
+              : 'None yet · add one for one-tap sign-in'
+          }
+        />
+        <RowLink
+          to="/settings/password"
+          icon={<UserCog size={18} aria-hidden="true" />}
+          title="Username & password"
+          sub={`${me.username}${me.hasPassword ? '' : ' · no password'}`}
+        />
+        {recentAlerts.length ? (
+          <RowButton
+            icon={<ShieldAlert size={18} aria-hidden="true" />}
+            title="Account alerts"
+            sub={`${plural(recentAlerts.length, 'recent alert')} · ${latestAlert}`}
+            onClick={() => setAlertsOpen(true)}
+            chevron
+          />
+        ) : null}
+        {!isStandalone() ? (
+          <RowLink
+            to="/settings/install"
+            icon={<SquarePlus size={18} aria-hidden="true" />}
+            title="Add to Home Screen"
+            sub="Opens full screen, like a regular app"
+          />
+        ) : null}
+      </div>
+      {alertsOpen ? (
+        <AccountAlertsSheet
+          open
+          onClose={() => setAlertsOpen(false)}
+          alerts={recentAlerts}
+          now={now}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function TripSettings() {
+  const me = useMe();
+  const home = useHome();
+  if (!home.data) {
+    return (
+      <div className="page">
+        <NavBar back={{ to: '/settings', label: 'Settings' }} title="Trips" />
+        <Spinner />
+      </div>
+    );
+  }
+  const editable = home.data.current?.canEdit ? home.data.current : null;
+  const upcoming = me.isAdmin ? (home.data.upcoming ?? []) : [];
+  if (!home.data.canCreateTrip && !editable && !upcoming.length) return <NotFound />;
+
+  return (
+    <div className="page">
+      <NavBar back={{ to: '/settings', label: 'Settings' }} title="Trips" />
+      <div className="list">
+        {home.data.canCreateTrip ? (
+          <RowLink
+            to="/trips/new"
+            icon={<CalendarPlus size={18} aria-hidden="true" />}
+            title="Plan a new trip"
+            sub="Add another upcoming trip to the calendar"
+          />
+        ) : null}
+        {editable ? (
+          <RowLink
+            to={`/trips/${editable.id}/setup`}
+            icon={<Tent size={18} aria-hidden="true" />}
+            title={`Edit ${editable.name}`}
+            sub="Current trip · details, cover"
+          />
+        ) : null}
+        {upcoming.map((t) => (
+          <RowLink
+            key={t.id}
+            to={`/trips/${t.id}/setup`}
+            icon={<Tent size={18} aria-hidden="true" />}
+            title={`Edit ${t.name}`}
+            sub={`Upcoming · ${t.startDate.slice(0, 4)} · details, cover`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function AdminSettings() {
+  const me = useMe();
+  if (!me.isAdmin) return <NotFound />;
+
+  return (
+    <div className="page">
+      <NavBar back={{ to: '/settings', label: 'Settings' }} title="Admin" />
+      <div className="list">
+        <RowLink
+          to="/admin/members"
+          icon={<Users size={18} aria-hidden="true" />}
+          title="Members & invites"
+          sub="Invite people, admins, recovery codes, security"
+        />
+        {me.isOwner ? (
+          <RowLink
+            to="/settings/recovery-sheet"
+            icon={<Printer size={18} aria-hidden="true" />}
+            title="Recovery sheet"
+            sub="Print the master key for safekeeping"
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function Settings() {
   const me = useMe();
   const client = useQueryClient();
   const boot = useBootstrap().data;
-  const now = useNow();
-  const patchAppearance = usePatchAppearance();
   const push = usePushControls();
   const accountAlerts = useAccountAlerts();
   const home = useHome();
   const editable = home.data?.current?.canEdit ? home.data.current : null;
-  const [sheet, setSheet] = useState<'profile' | 'handles' | 'alerts' | 'leave' | null>(null);
+  const upcoming = me.isAdmin ? (home.data?.upcoming ?? []) : [];
+  const hasTrips = Boolean(home.data?.canCreateTrip || editable || upcoming.length);
+  const [sheet, setSheet] = useState<'profile' | 'handles' | 'appearance' | 'leave' | null>(null);
   const out = useMutation({ mutationFn: () => signOut(client) });
 
   const handles = PAY_APPS.filter((app) => me.payHandles[app]);
@@ -238,22 +411,36 @@ export function Settings() {
           : push.state === 'blocked'
             ? 'Blocked on this device'
             : 'In-app alerts only';
-  const signInSummary =
-    me.passkeyCount && me.hasPassword
-      ? 'Passkey + password'
-      : me.passkeyCount
-        ? 'Passkey'
-        : 'Password';
+  const appearanceLabel =
+    APPEARANCE_OPTIONS.find((o) => o.value === me.appearance)?.label ?? 'Match phone';
+  const signInSummary = signInSummaryFor(me);
   const recentAlerts = (accountAlerts.data ?? []).filter(isAccountAlert).slice(0, 5);
-  const latestAlert = recentAlerts[0] ? alertText(recentAlerts[0], now).title : '';
+  const accountSub = recentAlerts.length
+    ? `${signInSummary} · ${plural(recentAlerts.length, 'recent alert')}`
+    : `${signInSummary} · passkeys, password`;
+  const tripsSub =
+    editable && home.data?.canCreateTrip
+      ? `Plan a trip or edit ${editable.name}`
+      : editable
+        ? `Edit ${editable.name}`
+        : upcoming.length
+          ? 'Plan a trip or edit upcoming trips'
+          : 'Plan a new trip';
   const closeSheet = () => setSheet(null);
 
   return (
     <div className="page">
-      <NavBar back={{ to: '/', label: 'Home' }} title="You & settings" />
+      <NavBar back={{ to: '/', label: 'Home' }} title="Settings" />
 
       <div className="card profile-card">
-        <Avatar person={me} size={56} />
+        <button
+          type="button"
+          className="profile-avatar-btn"
+          aria-label="Change profile photo"
+          onClick={() => setSheet('profile')}
+        >
+          <Avatar person={me} size={56} />
+        </button>
         <div className="row-main">
           <span className="title">{me.nickname}</span>
           <span className="row-sub">{fullName(me)}</span>
@@ -264,129 +451,54 @@ export function Settings() {
         </Button>
       </div>
 
-      <Section title="Preferences">
-        <div className="list">
-          <RowButton
-            icon={<Wallet size={18} aria-hidden="true" />}
-            title="Payment handles"
-            sub={
-              handles.length
-                ? handles.map((a) => PAY_APP_LABELS[a]).join(', ')
-                : 'Add Venmo, Cash App, PayPal, Zelle or Apple Cash'
-            }
-            onClick={() => setSheet('handles')}
-            chevron
-          />
-          <RowLink
-            to="/settings/notifications"
-            icon={<BellRing size={18} aria-hidden="true" />}
-            title="Notifications"
-            sub={`${pushSummary} · ${enabledCount} of ${NOTIFY_ROWS.length} alerts`}
-          />
-        </div>
-      </Section>
-
-      <Section title="Appearance">
-        <Segmented<Appearance>
-          label="Appearance"
-          value={me.appearance}
-          options={APPEARANCE_OPTIONS}
-          onChange={(a) => patchAppearance.mutate(a)}
+      <div className="list">
+        <RowButton
+          icon={<Wallet size={18} aria-hidden="true" />}
+          title="Payment handles"
+          sub={
+            handles.length
+              ? handles.map((a) => PAY_APP_LABELS[a]).join(', ')
+              : 'Add Venmo, Cash App, PayPal, Zelle or Apple Cash'
+          }
+          onClick={() => setSheet('handles')}
+          chevron
         />
-      </Section>
-
-      <Section title="Account & sign-in" aside={<span className="footnote">{signInSummary}</span>}>
-        <div className="list">
+        <RowLink
+          to="/settings/notifications"
+          icon={<BellRing size={18} aria-hidden="true" />}
+          title="Notifications"
+          sub={`${pushSummary} · ${enabledCount} of ${NOTIFY_ROWS.length} alerts`}
+        />
+        <RowButton
+          icon={<SunMoon size={18} aria-hidden="true" />}
+          title="Appearance"
+          sub={appearanceLabel}
+          onClick={() => setSheet('appearance')}
+          chevron
+        />
+        <RowLink
+          to="/settings/account"
+          icon={<UserCog size={18} aria-hidden="true" />}
+          title="Account"
+          sub={accountSub}
+        />
+        {hasTrips ? (
           <RowLink
-            to="/settings/passkeys"
-            icon={<KeyRound size={18} aria-hidden="true" />}
-            title="Passkeys"
-            sub={
-              me.passkeyCount
-                ? `${me.passkeyCount} saved · Face ID, fingerprint or screen lock`
-                : 'None yet · add one for one-tap sign-in'
-            }
+            to="/settings/trips"
+            icon={<Tent size={18} aria-hidden="true" />}
+            title="Trips"
+            sub={tripsSub}
           />
+        ) : null}
+        {me.isAdmin ? (
           <RowLink
-            to="/settings/password"
-            icon={<UserCog size={18} aria-hidden="true" />}
-            title="Username & password"
-            sub={`${me.username}${me.hasPassword ? '' : ' · no password'}`}
+            to="/settings/admin"
+            icon={<Shield size={18} aria-hidden="true" />}
+            title="Admin"
+            sub={me.isOwner ? 'Members, invites, recovery sheet' : 'Members, invites, security'}
           />
-          {recentAlerts.length ? (
-            <RowButton
-              icon={<ShieldAlert size={18} aria-hidden="true" />}
-              title="Account alerts"
-              sub={`${plural(recentAlerts.length, 'recent alert')} · ${latestAlert}`}
-              onClick={() => setSheet('alerts')}
-              chevron
-            />
-          ) : null}
-          {!isStandalone() ? (
-            <RowLink
-              to="/settings/install"
-              icon={<SquarePlus size={18} aria-hidden="true" />}
-              title="Add to Home Screen"
-              sub="Opens full screen, like a regular app"
-            />
-          ) : null}
-        </div>
-      </Section>
-
-      {home.data?.canCreateTrip || editable ? (
-        <Section title="Trips">
-          <div className="list">
-            {home.data?.canCreateTrip ? (
-              <RowLink
-                to="/trips/new"
-                icon={<CalendarPlus size={18} aria-hidden="true" />}
-                title="Plan a new trip"
-                sub="Add another upcoming trip to the calendar"
-              />
-            ) : null}
-            {editable ? (
-              <RowLink
-                to={`/trips/${editable.id}/setup`}
-                icon={<Tent size={18} aria-hidden="true" />}
-                title={`Edit ${editable.name}`}
-                sub="Current trip · details, cover"
-              />
-            ) : null}
-            {me.isAdmin
-              ? (home.data?.upcoming ?? []).map((t) => (
-                  <RowLink
-                    key={t.id}
-                    to={`/trips/${t.id}/setup`}
-                    icon={<Tent size={18} aria-hidden="true" />}
-                    title={`Edit ${t.name}`}
-                    sub={`Upcoming · ${t.startDate.slice(0, 4)} · details, cover`}
-                  />
-                ))
-              : null}
-          </div>
-        </Section>
-      ) : null}
-
-      {me.isAdmin ? (
-        <Section title="Admin">
-          <div className="list">
-            <RowLink
-              to="/admin/members"
-              icon={<Users size={18} aria-hidden="true" />}
-              title="Members & invites"
-              sub="Invite people, admins, recovery codes, security"
-            />
-            {me.isOwner ? (
-              <RowLink
-                to="/settings/recovery-sheet"
-                icon={<Printer size={18} aria-hidden="true" />}
-                title="Recovery sheet"
-                sub="Print the master key for safekeeping"
-              />
-            ) : null}
-          </div>
-        </Section>
-      ) : null}
+        ) : null}
+      </div>
 
       <div className="list">
         <RowButton
@@ -416,9 +528,7 @@ export function Settings() {
 
       {sheet === 'profile' ? <EditProfileSheet open onClose={closeSheet} /> : null}
       {sheet === 'handles' ? <HandlesSheet open onClose={closeSheet} /> : null}
-      {sheet === 'alerts' ? (
-        <AccountAlertsSheet open onClose={closeSheet} alerts={recentAlerts} now={now} />
-      ) : null}
+      {sheet === 'appearance' ? <AppearanceSheet open onClose={closeSheet} /> : null}
       {sheet === 'leave' ? <LeaveSheet open onClose={closeSheet} /> : null}
     </div>
   );

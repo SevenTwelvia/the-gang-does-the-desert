@@ -354,7 +354,7 @@ export function Composer({
                 </>
               ) : (
                 <>
-                  <Avatar person={o.person} size={28} online={ui.onlineIds.has(o.person.id)} />
+                  <Avatar person={o.person} size={28} />
                   <span className="mention-name">{o.person.nickname}</span>
                   <span className="mention-real">
                     {o.person.firstName} {o.person.lastName}

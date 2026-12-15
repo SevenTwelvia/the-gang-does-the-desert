@@ -281,7 +281,6 @@ export function Chat() {
   const drop = useDropZone(ui.wide ? extras.onDropFiles : null);
 
   const s = state.data;
-  const onlineCount = ui.onlineIds.size;
   const banner = s ? s.pins.slice(0, PIN_BANNER_COUNT) : [];
   const openPinned = (m: ChatMessage) => {
     if (m.threadId && !m.alsoInChat) openThread(m.threadId, m.id);
@@ -295,19 +294,13 @@ export function Chat() {
         <button
           type="button"
           className="chat-members-chip"
-          aria-label={`${memberCountText(s)}. Show the member list${onlineCount ? `, ${onlineCount} online` : ''}`}
+          aria-label={`${memberCountText(s)}. Show the member list`}
           onClick={() => {
             setPanel((p) => ({ ...p, tab: 'members' }));
             setPanelHidden(false);
           }}
         >
           <span>{memberCountText(s)}</span>
-          {onlineCount ? (
-            <span className="chat-online-pill">
-              <span className="online-dot" aria-hidden="true" />
-              {onlineCount} online
-            </span>
-          ) : null}
         </button>
       ) : null}
       <span className="chat-header-end">
@@ -352,17 +345,10 @@ export function Chat() {
           <button
             type="button"
             className="chat-sub chat-sub-button"
-            aria-label={`${memberCountText(s)}. Show the member list${onlineCount ? `, ${onlineCount} online` : ''}`}
+            aria-label={`${memberCountText(s)}. Show the member list`}
             onClick={() => setMembersOpen(true)}
           >
             <span>{memberCountText(s)}</span>
-            {onlineCount ? (
-              <span className="chat-online-pill">
-                <span aria-hidden="true">·</span>
-                <span className="online-dot" aria-hidden="true" />
-                {onlineCount} online
-              </span>
-            ) : null}
           </button>
         ) : null}
       </div>

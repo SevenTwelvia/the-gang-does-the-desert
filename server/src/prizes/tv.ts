@@ -117,6 +117,7 @@ function tvSession(s: Services, req: FastifyRequest): TvSessionRow | null {
 const SIGNED_OUT = 'This TV isn’t showing a ceremony. Enter a new code.';
 
 const FILES = '/api/files/';
+const AVATARS = '/api/avatars/';
 
 /**
  * Every photo a ceremony view shows (the nominees' and their evidence's, the winners' and the
@@ -136,11 +137,39 @@ function viewMedia(view: CeremonyView): PrizeMediaRef[] {
   return out;
 }
 
+/** Every person a ceremony view shows (so their profile photo loads on the TV too). */
+function viewPeople(view: CeremonyView) {
+  const out: Array<{ avatarUrl: string | null }> = [];
+  const add = (n: PrizeNominee) => {
+    out.push(...n.people, n.addedBy);
+    if (n.media) out.push(n.media.uploader);
+    if (n.message) out.push(n.message.author);
+    for (const e of n.evidence) {
+      out.push(e.by);
+      if (e.media) out.push(e.media.uploader);
+      if (e.message) out.push(e.message.author);
+    }
+  };
+  if (view.host) out.push(view.host);
+  view.nominees.forEach(add);
+  view.winners?.forEach(add);
+  view.result?.winners.forEach(add);
+  view.result?.rows.forEach((r) => {
+    add(r.nominee);
+    out.push(...r.voters);
+  });
+  if (view.result) out.push(...view.result.skipped);
+  return out;
+}
+
 /** The file ids a ceremony view shows (what a TV on it may load). */
 export function tvFileIds(view: CeremonyView): Set<string> {
   const ids = new Set<string>();
   for (const m of viewMedia(view)) {
     if (m.thumb?.startsWith(FILES)) ids.add(m.thumb.slice(FILES.length));
+  }
+  for (const p of viewPeople(view)) {
+    if (p.avatarUrl?.startsWith(AVATARS)) ids.add(p.avatarUrl.slice(AVATARS.length));
   }
   return ids;
 }
@@ -152,9 +181,14 @@ export function tvFileIds(view: CeremonyView): Set<string> {
 function tvView(s: Services, tripId: string): CeremonyView {
   const view = ceremonyView(s, null, getTrip(s.db, tripId)!);
   // The same nominee can turn up more than once (the winners and the result's rows share
-  // objects): rewrite each media ref once.
+  // objects): rewrite each media ref and person once.
   for (const m of new Set(viewMedia(view))) {
     if (m.thumb?.startsWith(FILES)) m.thumb = `/api/tv/files/${m.thumb.slice(FILES.length)}`;
+  }
+  for (const p of new Set(viewPeople(view))) {
+    if (p.avatarUrl?.startsWith(AVATARS)) {
+      p.avatarUrl = `/api/tv/files/${p.avatarUrl.slice(AVATARS.length)}`;
+    }
   }
   return view;
 }

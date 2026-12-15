@@ -58,7 +58,7 @@ import { RecoverFinish } from './screens/RecoverFinish';
 import { WelcomeProfile } from './screens/WelcomeProfile';
 import { InstallGuide } from './screens/InstallGuide';
 import { WelcomeNotifications } from './screens/WelcomeNotifications';
-import { Settings } from './screens/Settings';
+import { AccountSettings, AdminSettings, Settings, TripSettings } from './screens/Settings';
 import { NotificationSettings } from './screens/NotificationSettings';
 import { PasskeySettings } from './screens/PasskeySettings';
 import { PasswordSettings } from './screens/PasswordSettings';
@@ -411,7 +411,7 @@ function Sidebar({ highlight }: { highlight: string | null }) {
           <Avatar person={me} size={32} />
           <span className="row-main">
             <span>{me.nickname}</span>
-            <span className="row-sub">You &amp; settings</span>
+            <span className="row-sub">Settings</span>
           </span>
         </NavLink>
       </div>
@@ -521,6 +521,9 @@ const routes: RouteObject[] = [
           { path: 'games/hall', element: <HallOfFame /> },
           { path: 'settings', element: <Settings /> },
           { path: 'settings/notifications', element: <NotificationSettings /> },
+          { path: 'settings/account', element: <AccountSettings /> },
+          { path: 'settings/trips', element: <TripSettings /> },
+          { path: 'settings/admin', element: <AdminSettings /> },
           { path: 'settings/passkeys', element: <PasskeySettings /> },
           { path: 'settings/password', element: <PasswordSettings /> },
           { path: 'settings/install', element: <InstallGuide /> },

@@ -6,12 +6,11 @@ import { ChevronDown } from 'lucide-react';
 import { advanceOnboarding } from '../api/actions';
 import { api } from '../api/client';
 import { keys, setMe } from '../api/queries';
-import { Avatar } from '../components/art';
 import { Banner, Button, Field, FormError, StepProgress } from '../components/ui';
 import { problemWith } from '../lib/hooks';
 import { isIOS, isStandalone } from '../lib/platform';
 import { shownError, useMe, useNow } from '../session';
-import { PayHandlesFields, cleanHandles } from './shared';
+import { AvatarPicker, PayHandlesFields, cleanHandles } from './shared';
 
 /** Step 2 of 4: how the gang sees you. */
 export function WelcomeProfile() {
@@ -44,7 +43,6 @@ export function WelcomeProfile() {
   });
 
   const justCreated = now - me.createdAt < 30 * 60_000;
-  const preview = { ...me, nickname };
 
   return (
     <main className="screen">
@@ -62,9 +60,8 @@ export function WelcomeProfile() {
         <p className="lede">This is how the gang sees you in the app.</p>
       </div>
       <div className="profile-preview">
-        <Avatar person={preview} size={88} />
+        <AvatarPicker size={88} />
         <p className="title">{nickname.trim() || me.firstName}</p>
-        <p className="footnote">Photos arrive with the Media tab. Until then, your initials.</p>
       </div>
       <form
         className="stack"
@@ -104,7 +101,7 @@ export function WelcomeProfile() {
         <Button type="submit" busy={save.isPending}>
           Continue
         </Button>
-        <p className="footnote center">You can change all of this later in You &amp; settings.</p>
+        <p className="footnote center">You can change all of this later in Settings.</p>
       </form>
     </main>
   );

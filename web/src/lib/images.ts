@@ -94,6 +94,44 @@ export async function resizeImage(
   return { blob, ...size };
 }
 
+/** Centered square crop and output side (never upscaled) for circular profile photos. */
+export function squareCrop(
+  width: number,
+  height: number,
+  maxPx: number,
+): { sx: number; sy: number; sSize: number; size: number } {
+  if (!(width > 0) || !(height > 0)) return { sx: 0, sy: 0, sSize: 1, size: 1 };
+  const sSize = Math.min(width, height);
+  const sx = Math.floor((width - sSize) / 2);
+  const sy = Math.floor((height - sSize) / 2);
+  const size = Math.max(1, Math.min(sSize, maxPx));
+  return { sx, sy, sSize, size };
+}
+
+/**
+ * Center-crops a profile photo to a square of at most `maxPx` and re-encodes it as JPEG
+ * (dropping EXIF location and camera metadata).
+ */
+export async function prepareAvatar(file: Blob, maxPx: number): Promise<PreparedImage> {
+  const bitmap = await decode(file);
+  const crop = squareCrop(bitmap.width, bitmap.height, maxPx);
+  const canvas = document.createElement('canvas');
+  canvas.width = crop.size;
+  canvas.height = crop.size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    bitmap.close();
+    throw new Error(CANT);
+  }
+  // JPEG has no transparency: give transparent PNGs a white background instead of black.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, crop.size, crop.size);
+  ctx.drawImage(bitmap, crop.sx, crop.sy, crop.sSize, crop.sSize, 0, 0, crop.size, crop.size);
+  bitmap.close();
+  const blob = await toBlob(canvas, 'image/jpeg', 0.85);
+  return { blob, width: crop.size, height: crop.size };
+}
+
 /** A picture's size, without changing it (GIFs added as they are). */
 export async function imageSize(file: Blob): Promise<{ width: number; height: number }> {
   const bitmap = await decode(file);

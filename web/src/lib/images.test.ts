@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHAT_PHOTO_MAX_PX, EMOJI_MAX_PX, STICKER_MAX_PX } from '@dg/shared/client';
-import { fitWithin, isPhotoFile, isVideoFile, videoMime } from './images';
+import { AVATAR_MAX_PX, CHAT_PHOTO_MAX_PX, EMOJI_MAX_PX, STICKER_MAX_PX } from '@dg/shared/client';
+import { fitWithin, isPhotoFile, isVideoFile, squareCrop, videoMime } from './images';
 
 describe('resizing pictures', () => {
   it('shrinks the long side to the limit and keeps the shape', () => {
@@ -20,6 +20,28 @@ describe('resizing pictures', () => {
   it('keeps very long pictures at least a pixel wide', () => {
     expect(fitWithin(10000, 3, 100)).toEqual({ width: 100, height: 1 });
     expect(fitWithin(0, 0, 100)).toEqual({ width: 1, height: 1 });
+  });
+
+  it('center-crops profile photos to a square without upscaling', () => {
+    expect(squareCrop(4000, 3000, AVATAR_MAX_PX)).toEqual({
+      sx: 500,
+      sy: 0,
+      sSize: 3000,
+      size: AVATAR_MAX_PX,
+    });
+    expect(squareCrop(1200, 1600, AVATAR_MAX_PX)).toEqual({
+      sx: 0,
+      sy: 200,
+      sSize: 1200,
+      size: AVATAR_MAX_PX,
+    });
+    expect(squareCrop(200, 300, AVATAR_MAX_PX)).toEqual({
+      sx: 0,
+      sy: 50,
+      sSize: 200,
+      size: 200,
+    });
+    expect(squareCrop(0, 0, AVATAR_MAX_PX)).toEqual({ sx: 0, sy: 0, sSize: 1, size: 1 });
   });
 });
 

@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  AVATAR_MAX_PX,
   PAY_APPS,
   PAY_APP_LABELS,
   type LockScreenPreview,
+  type Me,
   type NotifyCategory,
   type PayApp,
   type PayHandles,
@@ -10,6 +13,7 @@ import {
 } from '@dg/shared/client';
 import {
   Bell,
+  Camera,
   CircleDollarSign,
   CloudSun,
   Images,
@@ -17,11 +21,17 @@ import {
   Lock,
   MessageCircle,
   Tent,
+  Trash2,
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
-import { AppIcon } from '../components/art';
-import { Banner, Field } from '../components/ui';
+import { api } from '../api/client';
+import { setMe } from '../api/queries';
+import { AppIcon, Avatar } from '../components/art';
+import { Banner, Button, Field, FormError } from '../components/ui';
+import { prepareAvatar } from '../lib/images';
+import { peopleChanged } from '../lib/live';
+import { shownError, useMe } from '../session';
 
 /** Plain http on a real address: passkeys and notifications won't work. */
 export function InsecureBanner() {
@@ -194,4 +204,100 @@ export function roleLine(p: Pick<Person, 'isOwner' | 'isAdmin' | 'status'>): str
   if (p.isOwner) return 'Owner · Admin';
   if (p.isAdmin) return 'Admin';
   return 'Member';
+}
+
+/** Upload or remove the signed-in person's profile photo (cropped square on the phone). */
+export function AvatarPicker({
+  size = 80,
+  previewPerson,
+}: {
+  size?: number;
+  previewPerson?: Pick<Person, 'firstName' | 'lastName' | 'color' | 'avatarUrl'>;
+}) {
+  const me = useMe();
+  const client = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const prepared = await prepareAvatar(file, AVATAR_MAX_PX);
+      const url = URL.createObjectURL(prepared.blob);
+      setPreview(url);
+      return (await api.putFile<{ me: Me }>('/api/me/avatar', prepared.blob)).me;
+    },
+    onSuccess: (updated) => {
+      setMe(client, updated);
+      peopleChanged(client);
+      setPreview(null);
+    },
+    onError: () => setPreview(null),
+  });
+
+  const remove = useMutation({
+    mutationFn: async () => (await api.del<{ me: Me }>('/api/me/avatar')).me,
+    onSuccess: (updated) => {
+      setMe(client, updated);
+      peopleChanged(client);
+    },
+  });
+
+  const base = previewPerson ?? me;
+  const shown = preview ? { ...base, avatarUrl: preview } : base;
+  const busy = upload.isPending || remove.isPending;
+
+  return (
+    <div className="avatar-picker">
+      <Avatar person={shown} size={size} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        aria-label="Profile photo"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) {
+            remove.reset();
+            upload.mutate(file);
+          }
+        }}
+      />
+      <div className="cluster">
+        <Button
+          small
+          variant="secondary"
+          icon={<Camera size={16} aria-hidden="true" />}
+          busy={upload.isPending}
+          disabled={busy}
+          onClick={() => input.current?.click()}
+        >
+          {me.avatarUrl ? 'Change photo' : 'Upload photo'}
+        </Button>
+        {me.avatarUrl ? (
+          <Button
+            small
+            variant="quiet"
+            icon={<Trash2 size={16} aria-hidden="true" />}
+            busy={remove.isPending}
+            disabled={busy}
+            onClick={() => {
+              upload.reset();
+              remove.mutate();
+            }}
+          >
+            Remove
+          </Button>
+        ) : null}
+      </div>
+      <FormError message={shownError(upload.error ?? remove.error)} />
+    </div>
+  );
 }

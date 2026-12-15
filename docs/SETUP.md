@@ -92,7 +92,7 @@ Whoever enters the code first becomes the owner and only admin, so do this right
 
 Everything in the app is encrypted with a master key. If the key is lost, the data can never be read again, not even by the developer.
 
-1. In the app: **You & settings**, **Recovery sheet**. Confirm it's you, then **Print**.
+1. In the app: **Settings**, **Admin**, **Recovery sheet**. Confirm it's you, then **Print**.
 2. Keep one copy somewhere safe at home. Give a second, in a sealed envelope, to one trusted friend.
 3. Anyone with the sheet *and* a copy of the data can read everything, so never store it next to the NAS or on it.
 

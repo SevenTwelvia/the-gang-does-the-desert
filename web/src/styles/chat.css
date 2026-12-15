@@ -150,21 +150,19 @@ body:has(.chat-screen),
   text-overflow: ellipsis;
 }
 
-.chat-online-pill {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--success);
-  font-weight: 600;
-}
-
 .online-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   flex-shrink: 0;
   border-radius: 50%;
+}
+
+.online-dot.is-online {
   background: var(--success);
+}
+
+.online-dot.is-offline {
+  background: var(--danger);
 }
 
 .chat-header.is-wide {
@@ -299,7 +297,6 @@ body:has(.chat-screen),
 .chat-log {
   display: flex;
   flex-direction: column;
-  --presence-ring: var(--bg);
 }
 
 .log-edge {
@@ -469,7 +466,6 @@ body:has(.chat-screen),
   margin: 0 -6px;
   padding: 6px;
   background: var(--fill);
-  --presence-ring: var(--fill);
 }
 
 .msg.is-pending .bubble {
@@ -2168,10 +2164,6 @@ body:has(.chat-screen),
   margin-left: -4px;
 }
 
-.chat-panel .chat-log {
-  --presence-ring: var(--surface);
-}
-
 .chat-panel .chat-log .bubble {
   max-width: 100%;
 }
@@ -2208,8 +2200,9 @@ body:has(.chat-screen),
 
 .member-tags {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
 }
 
 .member-tag {
@@ -2219,14 +2212,6 @@ body:has(.chat-screen),
   color: var(--text-2);
   font-size: var(--t-caption);
   font-weight: 600;
-}
-
-.member-tag.is-online {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--success-bg);
-  color: var(--success);
 }
 
 /* ---- Wave 2: attachments, voice notes, GIFs, stickers, polls, live location ---- */

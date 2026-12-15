@@ -20,7 +20,7 @@ export function RecoverySheet() {
 
   return (
     <div className="page">
-      <NavBar back={{ to: '/settings', label: 'You' }} title="Recovery sheet" />
+      <NavBar back={{ to: '/settings/admin', label: 'Admin' }} title="Recovery sheet" />
       <div className="stack no-print">
         <p>
           A master key protects all of the app’s data. The NAS keeps it in a separate folder from

@@ -14,7 +14,7 @@ import {
 import { usePeople } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
-import { Segmented, Spinner } from '../../components/ui';
+import { Segmented, Spinner, cx } from '../../components/ui';
 import { plural } from '../../lib/format';
 import { useMe, useNow } from '../../session';
 import { memberCountText, messageSummary, whenText } from './layout';
@@ -204,7 +204,7 @@ function MemberRow({
         title={real}
         onClick={() => setOpen((o) => !o)}
       >
-        <Avatar person={person} size={32} online={online} />
+        <Avatar person={person} size={32} />
         <span className="row-main">
           <span className="row-title">
             {person.nickname}
@@ -212,21 +212,19 @@ function MemberRow({
           </span>
           {open ? <span className="row-sub">{real}</span> : null}
         </span>
-        {online || tags.length ? (
-          <span className="member-tags">
-            {online ? (
-              <span className="member-tag is-online">
-                <span className="online-dot" aria-hidden="true" />
-                Online
-              </span>
-            ) : null}
-            {tags.map((t) => (
-              <span key={t} className="member-tag">
-                {t}
-              </span>
-            ))}
-          </span>
-        ) : null}
+        <span className="member-tags">
+          {tags.map((t) => (
+            <span key={t} className="member-tag">
+              {t}
+            </span>
+          ))}
+          <span
+            className={cx('online-dot', online ? 'is-online' : 'is-offline')}
+            role="img"
+            aria-label={online ? 'Online' : 'Offline'}
+            title={online ? 'Online' : 'Offline'}
+          />
+        </span>
       </button>
     </li>
   );

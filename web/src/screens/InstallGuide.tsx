@@ -36,7 +36,7 @@ function Steps({ items }: { items: Array<{ title: ReactNode; text: string }> }) 
   );
 }
 
-/** Step 3 of 4 (and later from You & settings): put the app on the Home Screen. */
+/** Step 3 of 4 (and later from Settings): put the app on the Home Screen. */
 export function InstallGuide({ onboarding = false }: { onboarding?: boolean }) {
   const me = useMe();
   const client = useQueryClient();
@@ -72,7 +72,7 @@ export function InstallGuide({ onboarding = false }: { onboarding?: boolean }) {
         back={
           onboarding
             ? { to: '/welcome/profile', label: 'Profile' }
-            : { to: '/settings', label: 'You' }
+            : { to: '/settings/account', label: 'Account' }
         }
         title="Add to Home Screen"
         heading={false}

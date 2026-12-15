@@ -86,7 +86,7 @@ export function WelcomeNotifications() {
       {push.state === 'on' ? (
         <div className="stack">
           <Banner tone="success" title="Notifications are on" live>
-            On for this device. Change it anytime in You &amp; settings.
+            On for this device. Change it anytime in Settings.
           </Banner>
           <PushTestButton controls={push} />
         </div>

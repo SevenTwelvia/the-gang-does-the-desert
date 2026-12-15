@@ -271,7 +271,6 @@ export function ReactorsSheet({ r, onClose }: { r: Reaction; onClose: () => void
 
 /** "Seen by 9": who has read up to the message. */
 export function SeenSheet({ m, onClose }: { m: ChatMessage; onClose: () => void }) {
-  const ui = useChatUi();
   const seen = useSeenBy(m.id);
   return (
     <Sheet
@@ -284,11 +283,7 @@ export function SeenSheet({ m, onClose }: { m: ChatMessage; onClose: () => void 
         seen.data.length ? (
           <div className="list">
             {seen.data.map((p) => (
-              <Row
-                key={p.id}
-                leading={<Avatar person={p} size={32} online={ui.onlineIds.has(p.id)} />}
-                title={p.nickname}
-              />
+              <Row key={p.id} leading={<Avatar person={p} size={32} />} title={p.nickname} />
             ))}
           </div>
         ) : (
