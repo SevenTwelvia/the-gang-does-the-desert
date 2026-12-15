@@ -6,9 +6,11 @@
 /* ---- The screen ---- */
 
 /* The chat fills the space above the tab bar and scrolls inside itself. Lock the document
-   viewport while chat is open so Safari can't rubber-band or pull the window up at the edges. */
+   viewport while chat is open so Safari can't rubber-band or pull the window up at the edges.
+   #root is included so the 100% height chain reaches .app and .chat-screen on desktop. */
 html:has(.chat-screen),
-body:has(.chat-screen) {
+body:has(.chat-screen),
+#root:has(.chat-screen) {
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -23,6 +25,7 @@ body:has(.chat-screen) {
 
 .app-main:has(> .chat-screen) {
   height: 100%;
+  min-height: 0;
   padding-bottom: 0;
   overflow: hidden;
 }
@@ -56,8 +59,13 @@ body:has(.chat-screen) {
 }
 
 @media (min-width: 1024px) {
+  .app:has(.chat-screen) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
   .app:has(.chat-screen) .sidebar {
     height: 100%;
+    min-height: 0;
   }
 
   .chat-screen {
