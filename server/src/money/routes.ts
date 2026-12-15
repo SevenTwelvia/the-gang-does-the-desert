@@ -78,8 +78,7 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 const NO_TRIP = 'We couldn’t find that trip.';
 const NO_POOL = 'We couldn’t find that pool.';
-const NOT_MANAGER =
-  'Only the pool’s creator, its collector, the trip’s organizers and admins can do that.';
+const NOT_MANAGER = 'Only the pool’s creator, its collector and admins can do that.';
 const BAD_COLLECTOR = 'The collector has to be someone in the group who can see this trip.';
 
 /** The trip Money shows: the one asked for, or the viewer's current trip (the one on Home). */

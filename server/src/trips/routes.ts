@@ -47,7 +47,7 @@ import { getCeremony, prizesTrip, prizeViewer, type PrizeTripRow } from '../priz
 import { prizesChanged } from '../prizes/events';
 import { closeText } from '../prizes/notify';
 import { copyCategories, deleteTripPrizes, homePrizes, setupVoting } from '../prizes/repo';
-import { announceChange, announceOrganizer, announceTrip } from './alerts';
+import { announceChange, announceTrip } from './alerts';
 import {
   canCreateTrip,
   canEditTrip,
@@ -57,7 +57,6 @@ import {
   getTrip,
   guestChatLastDay,
   isTripGuest,
-  organizers,
   pickCurrentTrip,
   rsvpOf,
   toLite,
@@ -89,7 +88,7 @@ function seeTrip(s: Services, user: UserRow, id: string): TripRow {
 function editTrip(s: Services, user: UserRow, id: string): TripRow {
   const trip = seeTrip(s, user, id);
   if (!canEditTrip(s.db, user, trip)) {
-    throw forbidden('Only this trip’s organizers and admins can change it.');
+    throw forbidden('Only admins can change a trip.');
   }
   return trip;
 }
@@ -113,24 +112,6 @@ function checkNoOverlap(s: Services, start: string, end: string, exceptId?: stri
   }
 }
 
-/** Organizers are 1 to 3 members still in the group. */
-function checkOrganizers(s: Services, ids: string[]): UserRow[] {
-  const unique = [...new Set(ids)];
-  const people = unique.map((id) => getUser(s.db, id));
-  if (people.some((p) => !p || p.status !== 'active' || p.kind !== 'member')) {
-    throw badRequest('Organizers must be members of the group.', 'organizerIds');
-  }
-  return people as UserRow[];
-}
-
-function setOrganizers(s: Services, tripId: string, people: UserRow[], by: string, now: number) {
-  s.db.prepare('DELETE FROM trip_organizers WHERE trip_id = ?').run(tripId);
-  const add = s.db.prepare(
-    'INSERT INTO trip_organizers (trip_id, user_id, added_by, added_at) VALUES (?, ?, ?, ?)',
-  );
-  people.forEach((p, i) => add.run(tripId, p.id, by, now + i));
-}
-
 function logEdit(s: Services, tripId: string, actorId: string, changes: TripChange[], now: number) {
   if (!changes.length) return;
   s.db
@@ -143,10 +124,6 @@ function logEdit(s: Services, tripId: string, actorId: string, changes: TripChan
 function offRampText(t: Pick<TripRow, 'offramp_name' | 'offramp_lat' | 'offramp_lon'>): string {
   if (t.offramp_name === null || t.offramp_lat === null || t.offramp_lon === null) return 'none';
   return `${t.offramp_name} (${formatCoordinates(t.offramp_lat, t.offramp_lon)})`;
-}
-
-function nicknames(people: { nickname: string }[]): string {
-  return people.map((p) => p.nickname).join(', ');
 }
 
 /** The change "Voting closes" when new dates leave a moved close time outside its range. */
@@ -242,13 +219,12 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     const { user } = requireAuth(req);
     const now = s.now();
     if (!canCreateTrip(s.db, user, now)) {
-      throw forbidden('Admins and the current trip’s organizers create the next trip.');
+      throw forbidden('Only admins can create trips.');
     }
     const input = parse(createTripSchema, req.body);
     const id = newId();
     tx(s.db, () => {
       checkNoOverlap(s, input.startDate, input.endDate);
-      const orgs = checkOrganizers(s, input.organizerIds);
       s.db
         .prepare(
           `INSERT INTO trips (id, name, start_date, end_date, description, offramp_name, offramp_lat,
@@ -268,16 +244,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
           now,
           now,
         );
-      setOrganizers(s, id, orgs, user.id, now);
       // The Desert Olympics' list carries over from the latest earlier trip.
       copyCategories(s.db, getTrip(s.db, id)!, user.id, now);
-      logEdit(
-        s,
-        id,
-        user.id,
-        [{ field: 'Trip', from: '', to: `Created ${input.name}, organized by ${nicknames(orgs)}` }],
-        now,
-      );
+      logEdit(s, id, user.id, [{ field: 'Trip', from: '', to: `Created ${input.name}` }], now);
     });
     const trip = getTrip(s.db, id)!;
     if (tripStatus(dates(trip), now) !== 'past') {
@@ -294,10 +263,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         trip.id,
       );
     }
-    for (const o of organizers(s.db, id)) {
-      const row = getUser(s.db, o.id);
-      if (row) announceOrganizer(s, trip, user, row);
-    }
     if (trip.offramp_lat !== null) s.jobs.kick('weather');
     changed();
     return { trip: toTrip(s.db, trip, user, now) };
@@ -313,11 +278,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     const { user } = requireAuth(req);
     const trip = editTrip(s, user, (req.params as { id: string }).id);
     const guests = tripGuests(s.db, trip.id);
-    const members = s.db
-      .prepare(
-        "SELECT * FROM users WHERE status = 'active' AND kind = 'member' ORDER BY nickname COLLATE NOCASE",
-      )
-      .all() as UserRow[];
     const otherGuests =
       user.is_admin === 1
         ? (
@@ -333,7 +293,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       trip: toTrip(s.db, trip, user, s.now()),
       edits: tripEdits(s.db, trip.id),
       guests: guests.map(toLite),
-      candidates: members.map(toLite),
       otherGuests,
       // Deleting the trip erases these too (the confirmation says how many).
       mediaCount: (
@@ -355,7 +314,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     const now = s.now();
     const changes: TripChange[] = [];
     const announce: string[] = [];
-    const newOrganizers: UserRow[] = [];
     // An uploaded cover that was taken off: its file goes once the trip no longer points at it.
     let dropFile = null as string | null;
     tx(s.db, () => {
@@ -437,16 +395,6 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         t.cover_media_id = null;
         t.accent = null;
       }
-      if (input.organizerIds) {
-        const next = checkOrganizers(s, input.organizerIds);
-        const current = organizers(s.db, t.id);
-        const was = new Set(current.map((o) => o.id));
-        if (next.length !== current.length || next.some((p) => !was.has(p.id))) {
-          changes.push({ field: 'Organizers', from: nicknames(current), to: nicknames(next) });
-          setOrganizers(s, t.id, next, user.id, now);
-          newOrganizers.push(...next.filter((p) => !was.has(p.id)));
-        }
-      }
       if (!changes.length) return;
       if (changes.some((c) => c.field === 'Voting closes')) {
         s.db.prepare('UPDATE trips SET voting_closes_at = NULL WHERE id = ?').run(t.id);
@@ -489,16 +437,14 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
           );
         }
       }
-      for (const p of newOrganizers) announceOrganizer(s, trip, user, p);
       if (announce.includes('off-ramp') || announce.includes('dates')) s.jobs.kick('weather');
       // New dates move guests' chat windows: their apps reload the chat.
       if (announce.includes('dates')) s.hub.broadcast({ type: 'chat', rev: currentRev(s.db) });
       changed();
       // A cover picked from Media was taken off: that item isn't in use anymore.
       if (before.cover_media_id && !trip.cover_media_id) mediaChanged(s, trip.id);
-      // New dates move the voting window; organizers run the list, the close time and the
-      // ceremony.
-      if (announce.includes('dates') || changes.some((c) => c.field === 'Organizers')) {
+      // New dates move the voting window.
+      if (announce.includes('dates')) {
         prizesChanged(s, trip.id);
       }
     }
@@ -567,9 +513,9 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     const now = s.now();
     let targetId = user.id;
     if (input.userId) {
-      // Organizers and admins can fix anyone's answer (their own too), past trips included.
+      // Admins can fix anyone's answer (their own too), past trips included.
       if (!canEditTrip(s.db, user, trip)) {
-        throw forbidden('Only organizers and admins can answer for someone else.');
+        throw forbidden('Only admins can answer for someone else.');
       }
       const target = getUser(s.db, input.userId);
       if (!target || (target.kind === 'guest' && !isTripGuest(s.db, trip.id, target.id))) {
@@ -800,7 +746,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
   });
 
   /**
-   * A cover picked from the trip's Media (organizers and admins): a ready photo everyone who can
+   * A cover picked from the trip's Media (admins): a ready photo everyone who can
    * see the trip sees (not hidden). The trip takes the photo's colour as its accent. The photo
    * can't be deleted while it's the cover.
    */

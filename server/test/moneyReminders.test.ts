@@ -594,9 +594,7 @@ describe('a collector who can’t take payments anymore', () => {
 
   it('is told to the admins when nobody else who could hand it off can open the trip', async () => {
     const kai = await addMember(t, owner, KAI);
-    // Kai organizes Golden Hour on his own, and started Firewood, which he collects.
-    const org = await owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [kai.me.id] });
-    expect(org.status).toBe(200);
+    // Kai started Firewood, which he collects, then is removed.
     const fw = await newPool(kai.client, { payBy: '2027-01-20' });
     t.clock.t = at(2027, 1, 10);
     expect((await owner.post(`/api/admin/members/${kai.me.id}/remove`)).status).toBe(200);

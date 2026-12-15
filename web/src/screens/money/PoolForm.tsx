@@ -268,7 +268,7 @@ function CollectorPicker({
           They hold the money: people pay them, and they tap Received. Anyone in the group who can
           see this trip can collect.
         </p>
-        <fieldset className="organizer-picker">
+        <fieldset className="member-picker">
           <legend className="visually-hidden">Collector</legend>
           <div className="list">
             {people.map((p) => (
@@ -957,7 +957,7 @@ function EditPoolScreen({ id }: { id: string }) {
         <PoolForm trip={p.trip} pool={p} tripParam={tripParam} />
       ) : (
         <Banner tone="info" title="Only some people can edit this pool">
-          The pool’s creator, its collector, the trip’s organizers and admins can.
+          The pool’s creator, its collector and admins can.
         </Banner>
       )}
     </div>

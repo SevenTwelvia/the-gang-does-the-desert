@@ -331,7 +331,7 @@ export function loadNominees(
   );
   const me = v?.user.id ?? null;
   const open = votingOpen(pt);
-  const manages = (by: string) => !!v && open && (by === me || !!can?.organizer);
+  const manages = (by: string) => !!v && open && (by === me || !!can?.admin);
   const out = new Map<string, PrizeNominee[]>(categoryIds.map((id) => [id, []]));
   for (const r of rows) {
     const who = (people.get(r.id) ?? []).map((id) => liteOf(d.users, id));

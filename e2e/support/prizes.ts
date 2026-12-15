@@ -271,10 +271,10 @@ export function nomineeRadio(page: Page | Locator, name: string | RegExp): Locat
   return page.getByRole('radiogroup').first().getByRole('radio', { name });
 }
 
-/** The "Organizer tools" fold on Prizes, opened if someone folded it shut (it starts open). */
+/** The "Admin tools" fold on Prizes, opened if someone folded it shut (it starts open). */
 export async function openOrganizerTools(page: Page): Promise<Locator> {
-  const fold = page.getByRole('region', { name: 'Organizer tools' });
-  const head = fold.getByRole('button', { name: /^Organizer tools/ });
+  const fold = page.getByRole('region', { name: 'Admin tools' });
+  const head = fold.getByRole('button', { name: /^Admin tools/ });
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
   return fold;
 }

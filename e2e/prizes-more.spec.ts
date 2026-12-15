@@ -454,7 +454,7 @@ test('an organizer reveals every winner without a ceremony', async () => {
   await present.goto(`/games/present?trip=${tripId}`);
   await expect(
     page.getByText(
-      'An organizer starts it once voting closes. You’ll get an alert, then follow along here.',
+      'An admin starts it once voting closes. You’ll get an alert, then follow along here.',
     ),
   ).toBeVisible();
   await expect(present.getByRole('heading', { name: 'The ceremony starts soon' })).toBeVisible();

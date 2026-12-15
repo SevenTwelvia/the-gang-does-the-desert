@@ -788,9 +788,9 @@ export function manageEntries(item: MediaItem, controls: ItemControls) {
       run: () => controls.setSheet('takedown'),
     });
   }
-  const organizers: typeof own = [];
+  const admins: typeof own = [];
   if (item.can.setCover && !item.deletedAt && !item.hidden) {
-    organizers.push({
+    admins.push({
       key: 'cover',
       label: 'Set as trip cover',
       icon: <Frame size={20} aria-hidden="true" />,
@@ -799,7 +799,7 @@ export function manageEntries(item: MediaItem, controls: ItemControls) {
       run: () => void controls.actions?.setCover(),
     });
   }
-  return { own, others, organizers };
+  return { own, others, admins };
 }
 
 // ---- The two layouts ----
@@ -909,7 +909,7 @@ export function PanelDetails({
 }) {
   const [expanded, setExpanded] = useState(false);
   const live = !item.deletedAt && item.status === 'ready';
-  const { own, others, organizers } = manageEntries(item, controls);
+  const { own, others, admins } = manageEntries(item, controls);
   const favCount = item.favorites;
   return (
     <div className="media-about is-panel">
@@ -969,7 +969,7 @@ export function PanelDetails({
                 Share to chat
               </button>
             ) : null}
-            {organizers.map((e) => (
+            {admins.map((e) => (
               <button
                 key={e.key}
                 type="button"

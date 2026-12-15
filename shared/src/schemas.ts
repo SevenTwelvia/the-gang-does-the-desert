@@ -16,6 +16,7 @@ import {
   checkLink,
   checkPoolName,
   checkPoolNotes,
+  normalizePayHandle,
 } from './money';
 
 import { FORBIDDEN_CHARS, INVITE_TOKEN_PATTERN, cleanLine, normalizeCode } from './text';
@@ -53,7 +54,7 @@ import {
   checkReason,
   checkWriteIn,
 } from './prizes';
-import { ORGANIZERS_MAX, ORGANIZERS_MIN, TRIP_DAYS_MAX, inUS, round } from './trips';
+import { TRIP_DAYS_MAX, inUS, round } from './trips';
 import {
   checkDescription,
   checkOffRampName,
@@ -160,10 +161,9 @@ export const payHandlesSchema = z
   .transform((handles) => {
     const out: Partial<Record<(typeof PAY_APPS)[number], string>> = {};
     for (const app of PAY_APPS) {
-      let v = handles[app];
-      if (!v) continue;
-      if (app === 'venmo') v = v.replace(/^@+/, '');
-      if (app === 'cashapp') v = v.replace(/^\$+/, '');
+      const raw = handles[app];
+      if (!raw) continue;
+      const v = normalizePayHandle(app, raw);
       if (v) out[app] = v;
     }
     return out;
@@ -271,7 +271,6 @@ export const createTripSchema = z
     endDate: dateSchema,
     description: descriptionSchema.optional(),
     offRamp: offRampSchema.optional(),
-    organizerIds: z.array(id).min(ORGANIZERS_MIN).max(ORGANIZERS_MAX),
   })
   .superRefine(datesInOrder);
 
@@ -282,7 +281,6 @@ export const updateTripSchema = z
     endDate: dateSchema.optional(),
     description: descriptionSchema.optional(),
     offRamp: offRampSchema.nullable().optional(),
-    organizerIds: z.array(id).min(ORGANIZERS_MIN).max(ORGANIZERS_MAX).optional(),
     /** Removes the cover (the most-favorited photo is used instead, once Media exists). */
     removeCover: z.literal(true).optional(),
   })
@@ -290,7 +288,7 @@ export const updateTripSchema = z
 
 export const rsvpSchema = z.object({
   status: z.enum(['going', 'not_going']),
-  /** Organizers and admins can answer for someone else. */
+  /** Admins can answer for someone else. */
   userId: id.optional(),
 });
 
@@ -688,7 +686,7 @@ export const suggestionSchema = z.object({
 });
 export const plusOneSchema = z.object({ on: z.boolean() });
 export const finalizeSchema = z.object({ finalized: z.boolean() });
-/** Organizers and admins move the close time (null: back to the default, 10 PM the night before the end). */
+/** Admins move the close time (null: back to the default, 10 PM the night before the end). */
 export const votingCloseSchema = z.object({ closesAt: z.number().int().positive().nullable() });
 /** A vote: a nominee, or skip the category, or clear (back to not voted). */
 export const prizeVoteSchema = z.union([

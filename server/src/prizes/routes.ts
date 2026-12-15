@@ -52,7 +52,7 @@ import {
   prizeCan,
   prizeTrip,
   prizeViewer,
-  requireOrganizer,
+  requirePrizeAdmin,
   tripFor,
   votingOpen,
   type PrizeCan,
@@ -173,10 +173,10 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     return { pt, can: prizeCan(s, v, pt) };
   };
 
-  /** Organizer tools that change the list: organizers and admins, before voting opens. */
+  /** Admin tools that change the list: admins, before voting opens. */
   const listEditor = (v: PrizeViewer, trip: TripRow) => {
     const st = stateOf(v, trip);
-    requireOrganizer(st.can);
+    requirePrizeAdmin(st.can);
     if (!beforeVoting(st.pt)) throw conflict('The list locks when voting opens.');
     return st;
   };
@@ -215,7 +215,7 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     return hallOfFame(s, v);
   });
 
-  // ---- The list (organizers and admins, before voting opens) ----
+  // ---- The list (admins, before voting opens) ----
 
   app.post('/api/prizes/categories', async (req): Promise<PrizesView> => {
     const v = viewer(req);
@@ -443,21 +443,21 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     const { pt, can } = stateOf(v, trip);
     if (!beforeVoting(pt)) throw conflict('The list locks when voting opens.');
     const mine = sug.created_by === v.user.id;
-    if (!can.organizer && !(mine && can.suggest)) {
-      throw forbidden('Only its writer, organizers and admins can remove a suggestion.');
+    if (!can.admin && !(mine && can.suggest)) {
+      throw forbidden('Only its writer and admins can remove a suggestion.');
     }
     s.db.prepare("UPDATE prize_suggestions SET status = 'removed' WHERE id = ?").run(sug.id);
     prizesChanged(s, trip.id);
     return view(v, trip);
   });
 
-  // ---- The close time (organizers and admins, until the ceremony starts) ----
+  // ---- The close time (admins, until the ceremony starts) ----
 
   app.put('/api/prizes/trips/:id/close', async (req): Promise<PrizesView> => {
     const v = viewer(req);
     const trip = tripFor(s, v, idParam(req));
     const { pt, can } = stateOf(v, trip);
-    requireOrganizer(can);
+    requirePrizeAdmin(can);
     if (!can.moveClose) throw conflict('The ceremony has started, so the close time stays.');
     const { closesAt } = parse(votingCloseSchema, req.body);
     let next = closesAt ?? pt.defaultClose;
@@ -711,8 +711,8 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     const { n, cat, trip } = seeNominee(v, idParam(req));
     const { pt, can } = stateOf(v, trip);
     if (!votingOpen(pt)) throw conflict('Voting has closed, so nominees stay.');
-    if (n.created_by !== v.user.id && !can.organizer) {
-      throw forbidden('Only whoever added it, organizers and admins can remove a nominee.');
+    if (n.created_by !== v.user.id && !can.admin) {
+      throw forbidden('Only whoever added it and admins can remove a nominee.');
     }
     limit(v);
     let voters: string[] = [];
@@ -778,8 +778,8 @@ export function registerPrizeRoutes(app: FastifyInstance, s: Services): void {
     const { cat, trip } = seeNominee(v, e.nominee_id);
     const { pt, can } = stateOf(v, trip);
     if (!votingOpen(pt)) throw conflict('Voting has closed, so evidence stays.');
-    if (e.created_by !== v.user.id && !can.organizer) {
-      throw forbidden('Only whoever added it, organizers and admins can remove evidence.');
+    if (e.created_by !== v.user.id && !can.admin) {
+      throw forbidden('Only whoever added it and admins can remove evidence.');
     }
     limit(v);
     s.db.prepare('DELETE FROM prize_evidence WHERE id = ?').run(e.id);

@@ -59,6 +59,7 @@ import { WelcomeProfile } from './screens/WelcomeProfile';
 import { InstallGuide } from './screens/InstallGuide';
 import { WelcomeNotifications } from './screens/WelcomeNotifications';
 import { Settings } from './screens/Settings';
+import { NotificationSettings } from './screens/NotificationSettings';
 import { PasskeySettings } from './screens/PasskeySettings';
 import { PasswordSettings } from './screens/PasswordSettings';
 import { PersonScreen } from './screens/PersonScreen';
@@ -483,6 +484,7 @@ const routes: RouteObject[] = [
           { path: 'games/categories', element: <PrizeCategories /> },
           { path: 'games/hall', element: <HallOfFame /> },
           { path: 'settings', element: <Settings /> },
+          { path: 'settings/notifications', element: <NotificationSettings /> },
           { path: 'settings/passkeys', element: <PasskeySettings /> },
           { path: 'settings/password', element: <PasswordSettings /> },
           { path: 'settings/install', element: <InstallGuide /> },

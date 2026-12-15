@@ -152,7 +152,7 @@ function LiveBody({ view, asked }: { view: CeremonyView; asked?: string }) {
           </>
         ) : (
           <p className="cer-muted">
-            An organizer starts it once voting closes. You’ll get an alert, then follow along here.
+            An admin starts it once voting closes. You’ll get an alert, then follow along here.
           </p>
         )}
       </div>
@@ -245,7 +245,7 @@ function LiveBody({ view, asked }: { view: CeremonyView; asked?: string }) {
             <span className="cer-kicker">
               {view.host ? `${view.host.nickname} is hosting` : 'Nobody is hosting'}
             </span>
-            <span className="cer-muted">Organizers and admins can take over.</span>
+            <span className="cer-muted">Admins can take over.</span>
           </span>
           <button
             type="button"

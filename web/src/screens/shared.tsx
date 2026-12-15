@@ -76,7 +76,7 @@ export function suggestUsername(first: string, last: string): string {
 const HANDLE_PLACEHOLDERS: Record<PayApp, string> = {
   venmo: '@username',
   cashapp: '$cashtag',
-  paypal: 'PayPal.me name or email',
+  paypal: '@handle, paypal.me/name, or email',
   zelle: 'Phone or email',
   applecash: 'Phone or email',
 };

@@ -43,7 +43,6 @@ async function createTrip(
     endDate: string;
     description: string;
     offRamp: typeof OFFRAMP;
-    organizerIds: string[];
   }> = {},
 ) {
   return by.post<{ trip: Trip }>('/api/trips', {
@@ -52,7 +51,6 @@ async function createTrip(
     endDate: '2027-01-30',
     description: 'Same spot, more firewood.',
     offRamp: OFFRAMP,
-    organizerIds: [ownerId],
     ...body,
   });
 }
@@ -81,7 +79,7 @@ describe('creating trips', () => {
     expect((await home(owner)).canCreateTrip).toBe(true);
     expect((await createTrip(mari)).status).toBe(403);
 
-    const res = await createTrip(owner, { organizerIds: [ownerId, mariId] });
+    const res = await createTrip(owner);
     expect(res.status).toBe(200);
     expect(res.body.trip).toMatchObject({
       name: 'Golden Hour',
@@ -90,24 +88,18 @@ describe('creating trips', () => {
       dayCount: 4,
       canEdit: true,
     });
-    expect(res.body.trip.organizers.map((o) => o.nickname)).toEqual(['Dustin', 'Marisol']);
 
     const h = await home(mari);
     expect(h.mode).toBe('before');
-    expect(h.current?.canEdit).toBe(true);
+    expect(h.current?.canEdit).toBe(false);
     expect(h.current?.rsvp.noAnswer.map((p) => p.nickname)).toEqual(['Dustin', 'Marisol']);
     const types = (await alerts(mari)).map((n) => n.type);
     expect(types).toContain('trip_created');
-    expect(types).toContain('trip_organizer');
     // The creator isn't told about their own trip.
     expect((await alerts(owner)).map((n) => n.type)).not.toContain('trip_created');
   });
 
-  it('needs 1 to 3 organizers who are members, real dates, and no overlap', async () => {
-    expect((await createTrip(owner, { organizerIds: [] })).status).toBe(400);
-    expect((await createTrip(owner, { organizerIds: ['nobody'] })).body).toMatchObject({
-      error: { field: 'organizerIds' },
-    });
+  it('needs real dates, US off-ramp coordinates, and no overlap', async () => {
     expect((await createTrip(owner, { endDate: '2027-01-20' })).status).toBe(400);
     expect((await createTrip(owner, { startDate: '2027-02-30' })).status).toBe(400);
     expect(
@@ -120,13 +112,21 @@ describe('creating trips', () => {
   });
 
   it('supports planning multiple upcoming trips and hands off current once the first ends', async () => {
-    await createTrip(owner, { organizerIds: [mariId] });
-    expect((await home(mari)).canCreateTrip).toBe(true);
-    const next = await createTrip(mari, {
+    await createTrip(owner);
+    expect((await home(mari)).canCreateTrip).toBe(false);
+    expect(
+      (
+        await createTrip(mari, {
+          name: 'Blue Hour',
+          startDate: '2028-01-26',
+          endDate: '2028-01-29',
+        })
+      ).status,
+    ).toBe(403);
+    const next = await createTrip(owner, {
       name: 'Blue Hour',
       startDate: '2028-01-26',
       endDate: '2028-01-29',
-      organizerIds: [ownerId],
     });
     expect(next.status).toBe(200);
 
@@ -135,7 +135,7 @@ describe('creating trips', () => {
     expect(both.current?.name).toBe('Golden Hour');
     expect(both.upcoming.map((u: TripSummary) => u.name)).toEqual(['Blue Hour']);
     expect(both.past).toEqual([]);
-    expect(both.canCreateTrip).toBe(true);
+    expect(both.canCreateTrip).toBe(false);
 
     // Once Golden Hour ends, Blue Hour becomes current and Golden Hour moves to past.
     t.clock.t = Date.UTC(2027, 0, 31, 9); // Jan 31, 2027, 1 AM at camp
@@ -143,7 +143,6 @@ describe('creating trips', () => {
     expect(afterFirst.current?.name).toBe('Blue Hour');
     expect(afterFirst.upcoming).toEqual([]);
     expect(afterFirst.past.map((p: TripSummary) => p.name)).toEqual(['Golden Hour']);
-    // Mari isn't organizing the new current trip, so the next one isn't theirs to create.
     expect(afterFirst.canCreateTrip).toBe(false);
   });
 });
@@ -181,7 +180,7 @@ describe('editing a trip', () => {
     trip = (await createTrip(owner)).body.trip;
   });
 
-  it('is for its organizers and admins, logs every change, and tells attendees', async () => {
+  it('is for admins, logs every change, and tells attendees', async () => {
     expect((await mari.patch(`/api/trips/${trip.id}`, { name: 'Nope' })).status).toBe(403);
     expect((await mari.get(`/api/trips/${trip.id}/setup`)).status).toBe(403);
     await mari.put(`/api/trips/${trip.id}/rsvp`, { status: 'going' });
@@ -190,14 +189,13 @@ describe('editing a trip', () => {
       startDate: '2027-01-28',
       endDate: '2027-01-31',
       description: 'Same spot. Even more firewood.',
-      organizerIds: [ownerId, mariId],
     });
     expect(res.status).toBe(200);
     expect(res.body.trip).toMatchObject({ startDate: '2027-01-28', endDate: '2027-01-31' });
 
     const setup = await owner.get<TripSetupData>(`/api/trips/${trip.id}/setup`);
     const changes = setup.body.edits[0]!.changes.map((c) => c.field);
-    expect(changes).toEqual(['Dates', 'Description', 'Organizers']);
+    expect(changes).toEqual(['Dates', 'Description']);
     expect(setup.body.edits[0]!.changes[0]).toMatchObject({
       from: 'Wed, Jan 27 – Sat, Jan 30, 2027',
       to: 'Thu, Jan 28 – Sun, Jan 31, 2027',
@@ -206,7 +204,10 @@ describe('editing a trip', () => {
 
     const changed = (await alerts(mari)).find((n) => n.type === 'trip_changed');
     expect(changed?.data).toMatchObject({ what: ['dates'] });
-    // Now an organizer, Mari can edit it too.
+    // Once made an admin, Mari can edit it too.
+    expect((await owner.put(`/api/admin/members/${mariId}/admin`, { isAdmin: true })).status).toBe(
+      200,
+    );
     expect((await mari.patch(`/api/trips/${trip.id}`, { name: 'Golden Hour II' })).status).toBe(
       200,
     );
@@ -234,7 +235,7 @@ describe('editing a trip', () => {
 });
 
 describe('RSVP', () => {
-  it('is going or not going, until the trip ends; organizers can fix answers', async () => {
+  it('is going or not going, until the trip ends; admins can fix answers', async () => {
     const { trip } = (await createTrip(owner)).body;
     const a = await mari.put<{ trip: Trip }>(`/api/trips/${trip.id}/rsvp`, { status: 'going' });
     expect(a.body.trip.rsvp.mine).toBe('going');
@@ -244,7 +245,7 @@ describe('RSVP', () => {
     expect(rsvp.notGoing.map((p) => p.nickname)).toEqual(['Dustin']);
     expect(rsvp.noAnswer).toEqual([]);
     expect((await mari.put(`/api/trips/${trip.id}/rsvp`, { status: 'maybe' })).status).toBe(400);
-    // Only organizers and admins answer for someone else.
+    // Only admins answer for someone else.
     expect(
       (await mari.put(`/api/trips/${trip.id}/rsvp`, { status: 'going', userId: ownerId })).status,
     ).toBe(403);
@@ -328,13 +329,6 @@ describe('guests', () => {
     expect((await mari.post(`/api/trips/${blue.id}/guests`, { userId: me.id })).status).toBe(403);
     expect((await owner.post(`/api/trips/${blue.id}/guests`, { userId: me.id })).status).toBe(200);
     expect((await home(jess)).current?.name).toBe('Blue Hour');
-  });
-
-  it('can’t be organizers', async () => {
-    const golden = (await createTrip(owner)).body.trip;
-    const { me } = await joinAsGuest(golden.id);
-    const res = await owner.patch(`/api/trips/${golden.id}`, { organizerIds: [me.id] });
-    expect(res.status).toBe(400);
   });
 });
 

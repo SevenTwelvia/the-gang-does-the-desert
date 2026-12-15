@@ -90,7 +90,7 @@ test('a trip that closed with no nominees says there’s no ceremony, everywhere
   await expect(
     page.getByRole('heading', { name: 'No nominees this time, so no ceremony' }),
   ).toBeVisible();
-  await expect(page.getByText(/An organizer starts it once voting closes/)).toHaveCount(0);
+  await expect(page.getByText(/An admin starts it once voting closes/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Start ceremony' })).toHaveCount(0);
   await page.goto(`/games/present?trip=${tripId}`);
   await expect(

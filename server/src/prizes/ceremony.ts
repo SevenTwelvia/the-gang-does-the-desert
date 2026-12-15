@@ -19,7 +19,7 @@ import {
   prizeCan,
   prizeTrip,
   prizeViewer,
-  requireOrganizer,
+  requirePrizeAdmin,
   tripFor,
   type PrizeTrip,
   type PrizeViewer,
@@ -29,8 +29,8 @@ import { postClosed } from './jobs';
 import { markSent, notifyPrize } from './notify';
 import { ballotCount, categoriesOf, loadNominees, loadResults, prizesView } from './repo';
 
-// The ceremony (requirements §9; design/briefs/PRIZES-BUILD.md "The ceremony"). An organizer or
-// admin starts it once voting has closed and hosts it; another may take over. Awards are the
+// The ceremony (requirements §9; design/briefs/PRIZES-BUILD.md "The ceremony"). An admin
+// starts it once voting has closed and hosts it; another may take over. Awards are the
 // categories with at least one nominee, in list order, each in three steps: the drumroll (the
 // nominees and how many ballots), the winner, and the ballots. What's revealed lives in
 // prize_ceremonies.revealed, written before anything about a category is built (loadResults
@@ -91,7 +91,7 @@ export function ceremonyView(
     status: pt.status,
     closesAt: pt.closesAt,
     host: host ? toLite(host) : null,
-    isHost: live && !!v && !!can?.organizer && c?.host_id === v.user.id,
+    isHost: live && !!v && !!can?.admin && c?.host_id === v.user.id,
     canHost: !!can?.runCeremony,
     award: pt.status === 'done' ? awards.length : 0,
     awards: awards.length,
@@ -340,11 +340,11 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
     }
   };
 
-  /** The trip, its state, and the viewer as an organizer (organizers and admins only). */
-  const organizer = (v: PrizeViewer, req: FastifyRequest) => {
+  /** The trip, its state, and the viewer as an admin. */
+  const admin = (v: PrizeViewer, req: FastifyRequest) => {
     const trip = tripFor(s, v, idParam(req));
     const pt = prizeTrip(s, trip, v.now);
-    requireOrganizer(prizeCan(s, v, pt));
+    requirePrizeAdmin(prizeCan(s, v, pt));
     return { trip, pt };
   };
 
@@ -359,7 +359,7 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
 
   app.post('/api/prizes/trips/:id/ceremony/start', async (req): Promise<CeremonyView> => {
     const v = viewer(req);
-    const { trip, pt } = organizer(v, req);
+    const { trip, pt } = admin(v, req);
     const refusal = startRefusal(s, pt);
     if (refusal) throw conflict(refusal);
     limit(v);
@@ -385,8 +385,8 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
 
   app.post('/api/prizes/trips/:id/ceremony/step', async (req): Promise<CeremonyView> => {
     const v = viewer(req);
-    // Organizers and admins only: a host who stops being one can't keep revealing.
-    const { trip } = organizer(v, req);
+    // Admins only: a host who stops being an admin can't keep revealing.
+    const { trip } = admin(v, req);
     const { action } = parse(ceremonyStepSchema, req.body);
     const c = getCeremony(s.db, trip.id);
     if (!c || c.status !== 'live') throw conflict('The ceremony isn’t running.');
@@ -402,7 +402,7 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
 
   app.post('/api/prizes/trips/:id/ceremony/host', async (req): Promise<CeremonyView> => {
     const v = viewer(req);
-    const { trip } = organizer(v, req);
+    const { trip } = admin(v, req);
     limit(v);
     const changed = tx(s.db, () => {
       const c = getCeremony(s.db, trip.id);
@@ -421,7 +421,7 @@ export function registerCeremonyRoutes(app: FastifyInstance, s: Services): void 
   // ceremony.
   app.post('/api/prizes/trips/:id/reveal', async (req): Promise<PrizesView> => {
     const v = viewer(req);
-    const { trip, pt } = organizer(v, req);
+    const { trip, pt } = admin(v, req);
     if (pt.phase !== 'closed' && pt.phase !== 'live') {
       throw conflict(
         pt.status === 'done' ? 'Everything is already revealed.' : 'Voting hasn’t closed yet.',

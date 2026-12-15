@@ -192,7 +192,7 @@ export interface PoolComment {
 }
 
 export interface PoolPermissions {
-  /** Creator, collector, the trip's organizers and admins: edit, mark bought, hand off, delete. */
+  /** Creator, collector and admins: edit, mark bought, hand off, delete. */
   manage: boolean;
   /** People going can pledge (pledge pools) or opt in (opt-in pools) until it's bought. */
   join: boolean;
@@ -825,14 +825,52 @@ export interface PayLink {
   prefilled: boolean;
 }
 
+/** True for an email address (text on both sides of '@' and a dot in the domain). */
+function isEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+/**
+ * Strips leading symbols and pasted profile URLs from a payment handle so links and display stay
+ * accurate even when someone pastes a full Venmo, Cash App or PayPal.Me link (or a PayPal @handle).
+ */
+export function normalizePayHandle(app: PayApp, raw: string): string {
+  let v = raw.trim();
+  if (!v) return '';
+  if (app === 'venmo') {
+    v = v.replace(/^https?:\/\/(?:www\.|account\.)?venmo\.com\/(?:u\/)?/i, '');
+    v = v.replace(/^(?:www\.|account\.)?venmo\.com\/(?:u\/)?/i, '');
+    v = v.split(/[/?#]/)[0] ?? '';
+    return v.replace(/^@+/, '').trim();
+  }
+  if (app === 'cashapp') {
+    v = v.replace(/^https?:\/\/(?:www\.)?cash\.app\//i, '');
+    v = v.replace(/^(?:www\.)?cash\.app\//i, '');
+    v = v.split(/[/?#]/)[0] ?? '';
+    return v.replace(/^\$+/, '').trim();
+  }
+  if (app === 'paypal') {
+    if (isEmail(v)) return v;
+    v = v.replace(/^https?:\/\/(?:www\.)?(?:paypal\.me|paypal\.com\/paypalme)\//i, '');
+    v = v.replace(/^(?:www\.)?(?:paypal\.me|paypal\.com\/paypalme)\//i, '');
+    v = v.split(/[/?#]/)[0] ?? '';
+    return v.replace(/^@+/, '').trim();
+  }
+  return v;
+}
+
 /** Zelle and Apple Cash handles are phone numbers or emails: shown partly hidden. */
 export function maskHandle(app: PayApp, value: string): string {
-  if (app === 'venmo') return `@${value}`;
-  if (app === 'cashapp') return `$${value}`;
-  if (app === 'paypal') return value.includes('@') ? maskEmail(value) : `paypal.me/${value}`;
-  if (value.includes('@')) return maskEmail(value);
-  const digits = value.replace(/\D/g, '');
+  const h = normalizePayHandle(app, value);
+  if (app === 'venmo') return `@${h}`;
+  if (app === 'cashapp') return `$${h}`;
+  if (app === 'paypal') return isEmail(h) ? maskEmail(h) : `paypal.me/${h}`;
+  if (isEmail(h) || h.includes('@')) return maskEmail(h);
+  const digits = h.replace(/\D/g, '');
   if (digits.length === 10) return `(${digits.slice(0, 3)}) •••-${digits.slice(-4)}`;
+  if (digits.length === 11 && digits.startsWith('1')) {
+    return `(${digits.slice(1, 4)}) •••-${digits.slice(-4)}`;
+  }
   return digits.length >= 4 ? `•••-${digits.slice(-4)}` : '•••';
 }
 
@@ -845,20 +883,22 @@ const PAY_LINK_ORDER: readonly PayApp[] = ['venmo', 'cashapp', 'paypal', 'zelle'
 
 /**
  * Pay buttons for the apps the collector has set up (requirements §6): Venmo, Cash App and
- * PayPal open with the amount filled in; Zelle and Apple Cash are copy-only.
+ * PayPal.Me open with the amount filled in; PayPal emails, Zelle and Apple Cash are copy-only.
  */
 export function payLinks(handles: PayHandles, cents: number, note: string): PayLink[] {
   const amount = (cents / 100).toFixed(2);
   const out: PayLink[] = [];
   for (const app of PAY_LINK_ORDER) {
-    const h = handles[app]?.trim();
+    const raw = handles[app];
+    if (!raw) continue;
+    const h = normalizePayHandle(app, raw);
     if (!h) continue;
     let url: string | null = null;
     if (app === 'venmo') {
       url = `https://venmo.com/${encodeURIComponent(h)}?txn=pay&amount=${amount}&note=${encodeURIComponent(note)}`;
     } else if (app === 'cashapp') {
       url = `https://cash.app/$${encodeURIComponent(h)}/${amount}`;
-    } else if (app === 'paypal' && !h.includes('@')) {
+    } else if (app === 'paypal' && !isEmail(h)) {
       url = `https://paypal.me/${encodeURIComponent(h)}/${amount}USD`;
     }
     out.push({

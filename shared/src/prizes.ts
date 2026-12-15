@@ -35,7 +35,7 @@ export const EVIDENCE_BATCH_MAX = 20;
 
 /** Voting closes at this time (minutes after midnight, camp time) the night before the trip ends. */
 export const VOTING_CLOSE_MINUTES = 22 * 60;
-/** Organizers can move the close time no later than this many days after the trip ends. */
+/** Admins can move the close time no later than this many days after the trip ends. */
 export const VOTING_CLOSE_MAX_DAYS_AFTER = 7;
 /** TV codes: 6 characters from CODE_ALPHABET, valid this long (or until the ceremony ends + 1 h). */
 export const TV_CODE_LENGTH = 6;
@@ -53,13 +53,13 @@ export type NomineeKind = 'person' | 'team' | 'writein' | 'media' | 'message';
 
 /**
  * Where a trip's Desert Olympics are:
- * - none: no categories on the list (organizers add some);
+ * - none: no categories on the list (admins add some);
  * - setup: before voting opens (suggestions until the list is finalized; the list locks when
  *   voting opens);
  * - voting: from the trip's first day until the close time;
  * - closed: voting has closed; results are secret until the ceremony;
  * - live: the ceremony is running;
- * - done: the ceremony finished (or an organizer revealed all): the Hall of Fame shows it.
+ * - done: the ceremony finished (or an admin revealed all): the Hall of Fame shows it.
  */
 export type PrizePhase = 'none' | 'setup' | 'voting' | 'closed' | 'live' | 'done';
 
@@ -81,7 +81,7 @@ export function defaultVotingClose(t: {
   return zonedTime(night, VOTING_CLOSE_MINUTES, t.timeZone);
 }
 
-/** The latest close organizers may pick: the end of the 7th day after the trip, camp time. */
+/** The latest close admins may pick: the end of the 7th day after the trip, camp time. */
 export function latestVotingClose(t: { endDate: string; timeZone: string }): number {
   return zonedTime(addDays(t.endDate, VOTING_CLOSE_MAX_DAYS_AFTER + 1), 0, t.timeZone) - 60_000;
 }
@@ -210,7 +210,7 @@ export interface PrizeEvidence {
   message: PrizeMessageRef | null;
   by: PersonLite;
   createdAt: number;
-  /** Whoever added it, the trip's organizers and admins, until voting closes. */
+  /** Whoever added it and admins, until voting closes. */
   canRemove: boolean;
 }
 
@@ -283,7 +283,7 @@ export interface PrizeSuggestion {
   /** The viewer +1'd it. */
   plussed: boolean;
   createdAt: number;
-  /** Its writer, organizers and admins, while suggestions are open. */
+  /** Its writer and admins, while suggestions are open. */
   canRemove: boolean;
 }
 
@@ -301,7 +301,7 @@ export interface PrizesView {
   phase: PrizePhase;
   opensAt: number;
   closesAt: number;
-  /** An organizer or admin moved the close time. */
+  /** An admin moved the close time. */
   closeMoved: boolean;
   /** The list was finalized (suggestions closed); it locks when voting opens anyway. */
   finalized: boolean;
@@ -326,18 +326,18 @@ export interface PrizesView {
     nominate: boolean;
     /** Members and people going, before the list is final. */
     suggest: boolean;
-    /** Organizers and admins: add, edit, remove and reorder categories, before voting opens. */
+    /** Admins: add, edit, remove and reorder categories, before voting opens. */
     editList: boolean;
     /**
-     * Organizers and admins, while the list is empty and an earlier trip has one: copy it
+     * Admins, while the list is empty and an earlier trip has one: copy it
      * ("Copy last trip's categories").
      */
     copyCategories: boolean;
-    /** Organizers and admins: finalize (or reopen) suggestions, before voting opens. */
+    /** Admins: finalize (or reopen) suggestions, before voting opens. */
     finalize: boolean;
-    /** Organizers and admins: move the close time, until the ceremony starts. */
+    /** Admins: move the close time, until the ceremony starts. */
     moveClose: boolean;
-    /** Organizers and admins, once voting has closed (until done). */
+    /** Admins, once voting has closed (until done). */
     runCeremony: boolean;
   };
 }
@@ -382,10 +382,10 @@ export interface PrizeResult {
 export interface CeremonyView {
   trip: { id: string; name: string; year: number };
   status: 'none' | 'live' | 'done';
-  /** When voting closes: a screen open before then refetches, so organizers get Start ceremony. */
+  /** When voting closes: a screen open before then refetches, so admins get Start ceremony. */
   closesAt: number;
   host: PersonLite | null;
-  /** The viewer is the host (drives it), or could take over (organizers and admins). */
+  /** The viewer is the host (drives it), or could take over (admins). */
   isHost: boolean;
   canHost: boolean;
   /** 1-based award number and how many awards (categories with nominees). */

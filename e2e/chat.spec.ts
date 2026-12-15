@@ -498,8 +498,9 @@ test('muting: for an hour, mentions only and unmute; Settings shows it', async (
     page.getByRole('button', { name: 'Mute and notifications, muted', exact: true }),
   ).toBeVisible();
 
-  // Settings' row says so, and opens the same sheet.
+  // Settings' Notifications screen shows it, and opens the same sheet.
   await page.goto('/settings');
+  await page.getByRole('link', { name: /^Notifications/ }).click();
   const row = page.getByRole('button', { name: /^Chat mute/ });
   await expect(row).toContainText(/Muted until (tomorrow, )?\d{1,2}:\d{2} [AP]M/);
   await row.click();
@@ -524,7 +525,7 @@ test('muting: for an hour, mentions only and unmute; Settings shows it', async (
   await only.uncheck();
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(bell).toHaveAccessibleName('Mute and notifications');
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await expect(page.getByRole('button', { name: /^Chat mute/ })).toContainText('Not muted');
 });
 

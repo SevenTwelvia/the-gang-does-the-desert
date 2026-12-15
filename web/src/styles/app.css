@@ -1490,6 +1490,13 @@ dialog.sheet::backdrop {
   text-align: center;
 }
 
+.person-name {
+  margin: -2px 0 0;
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
 .disclosure {
   display: flex;
   align-items: center;
@@ -3007,13 +3014,13 @@ a.past-card {
 }
 
 /* Trip setup. */
-.organizer-picker {
+.member-picker {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.organizer-picker label.row {
+.member-picker label.row {
   cursor: pointer;
 }
 

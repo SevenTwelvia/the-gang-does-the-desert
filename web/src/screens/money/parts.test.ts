@@ -303,19 +303,19 @@ describe('the collector tools note', () => {
   const sandy = { id: 'sandy', nickname: 'Sandy' };
   it('names who sees the tools, with "you" for the viewer', () => {
     expect(toolsNote({ createdBy: mike, collector: mike }, 'dusty')).toBe(
-      'Only Big Mike, organizers and admins see this',
+      'Only Big Mike and admins see this',
     );
     expect(toolsNote({ createdBy: sandy, collector: mike }, 'dusty')).toBe(
-      'Only Sandy, Big Mike, organizers and admins see this',
+      'Only Sandy, Big Mike and admins see this',
     );
     expect(toolsNote({ createdBy: mike, collector: dusty }, 'mike')).toBe(
-      'Only you, Dusty, organizers and admins see this',
+      'Only you, Dusty and admins see this',
     );
     expect(toolsNote({ createdBy: sandy, collector: mike }, 'mike')).toBe(
-      'Only you, Sandy, organizers and admins see this',
+      'Only you, Sandy and admins see this',
     );
     expect(toolsNote({ createdBy: mike, collector: mike }, 'mike')).toBe(
-      'Only you, organizers and admins see this',
+      'Only you and admins see this',
     );
   });
 });

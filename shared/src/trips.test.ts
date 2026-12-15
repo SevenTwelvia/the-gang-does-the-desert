@@ -169,20 +169,15 @@ describe('trip details', () => {
     expect(accentFrom('#ffe066').adjusted).toBe(true);
   });
 
-  it('checks a new trip’s dates and organizers', () => {
+  it('checks a new trip’s dates', () => {
     const base = {
       name: '  Golden   Hour ',
       startDate: '2028-01-27',
       endDate: '2028-01-30',
-      organizerIds: ['a'],
     };
     expect(createTripSchema.parse(base).name).toBe('Golden Hour');
     expect(createTripSchema.safeParse({ ...base, endDate: '2028-01-26' }).success).toBe(false);
     expect(createTripSchema.safeParse({ ...base, endDate: '2028-03-01' }).success).toBe(false);
-    expect(createTripSchema.safeParse({ ...base, organizerIds: [] }).success).toBe(false);
-    expect(
-      createTripSchema.safeParse({ ...base, organizerIds: ['a', 'b', 'c', 'd'] }).success,
-    ).toBe(false);
     expect(createTripSchema.safeParse({ ...base, startDate: '2028-02-30' }).success).toBe(false);
   });
 

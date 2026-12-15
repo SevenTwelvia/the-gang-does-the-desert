@@ -1050,4 +1050,13 @@ export const migrations: Migration[] = [
       UPDATE prize_categories SET kinds = 'any';
     `,
   },
+  {
+    version: 14,
+    name: 'remove-trip-organizers',
+    sql: /* sql */ `
+      -- Admins manage the app and trips; the separate per-trip organizer role is gone.
+      DROP TABLE IF EXISTS trip_organizers;
+      DELETE FROM notifications WHERE type = 'trip_organizer';
+    `,
+  },
 ];

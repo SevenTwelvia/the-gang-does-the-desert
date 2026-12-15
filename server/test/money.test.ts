@@ -498,10 +498,10 @@ describe('starting pools', () => {
 });
 
 describe('managing pools', () => {
-  it('is for the creator, the collector, the trip’s organizers and admins', async () => {
+  it('is for the creator, the collector and admins', async () => {
     await going(t, g.trip.id, owner, mari, theo);
     const kai = await addMember(t, owner, KAI);
-    // Mari starts it and Theo collects; Dustin is an admin and organizes the trip.
+    // Mari starts it and Theo collects; Dustin is an admin.
     const fw = await newPool(mari, { collectorId: g.id.theo });
     for (const c of [mari, theo, owner]) expect((await pool(c, fw.id)).can.manage).toBe(true);
     const k = kai.client;
@@ -523,8 +523,8 @@ describe('managing pools', () => {
       expect(res.status).toBe(403);
       expect(res.text).toContain('Only the pool’s creator, its collector');
     }
-    // Organizers can, admin or not.
-    await owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [g.id.owner, kai.me.id] });
+    // Admins can manage any pool.
+    await owner.put(`/api/admin/members/${kai.me.id}/admin`, { isAdmin: true });
     expect((await pool(k, fw.id)).can.manage).toBe(true);
     expect((await k.patch(`/api/pools/${fw.id}`, { notes: 'Oak only.' })).status).toBe(200);
   });
@@ -626,8 +626,8 @@ describe('managing pools', () => {
       'Kitchen now costs $90',
     ]);
     expect(alerts(t, g.id.owner, 'money_bought')).toEqual([]);
-    // Theo changing it tells Dustin.
-    await owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [g.id.owner, g.id.theo] });
+    // Theo changing it (as an admin) tells Dustin.
+    await owner.put(`/api/admin/members/${g.id.theo}/admin`, { isAdmin: true });
     await act(theo.post(`/api/pools/${kitchen.id}/bought`, { finalCents: 12_000 }));
     expect(alerts(t, g.id.owner, 'money_bought').map((a) => a.data.title)).toEqual([
       'Kitchen now costs $120',

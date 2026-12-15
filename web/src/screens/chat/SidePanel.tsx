@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { ChatMessage, GuestWindow, PersonLite, ThreadListItem } from '@dg/shared/client';
 import { ChevronLeft, ChevronRight, Megaphone, MessageSquareText } from 'lucide-react';
 import { useChatMembers, useChatState, useOnlineUsers, useThreads } from '../../api/chat';
-import { useHome, usePeople } from '../../api/queries';
+import { usePeople } from '../../api/queries';
 import { Avatar } from '../../components/art';
 import { Sheet } from '../../components/Sheet';
 import { Segmented, Spinner } from '../../components/ui';
@@ -188,20 +188,13 @@ export function MembersList({ mobile = false }: { mobile?: boolean }) {
   const me = useMe();
   const list = useChatMembers();
   const people = usePeople();
-  const home = useHome();
   const state = useChatState();
   const liveOnline = useOnlineUsers();
   if (!list.data) return <Spinner label="Loading members" />;
 
   const online = state.data?.canPost === false ? EMPTY_ONLINE : liveOnline;
   const admins = new Set((people.data ?? []).filter((p) => p.isAdmin).map((p) => p.id));
-  const trip = home.data?.current ?? null;
-  const organizers = new Set(trip?.organizers.map((p) => p.id) ?? []);
-  const organizerTag = trip ? `Organizer ${trip.startDate.slice(0, 4)}` : 'Organizer';
-  const tagsFor = (id: string) =>
-    [admins.has(id) ? 'Admin' : null, organizers.has(id) ? organizerTag : null].filter(
-      (t): t is string => t !== null,
-    );
+  const tagsFor = (id: string) => (admins.has(id) ? ['Admin'] : []);
 
   const guests = new Map<string, { person: PersonLite; windows: GuestWindow[] }>();
   for (const w of list.data.guests) {

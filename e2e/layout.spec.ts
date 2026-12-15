@@ -320,6 +320,7 @@ test('signed-in screens fit a phone at the largest text size', async () => {
   for (const path of [
     '/',
     '/settings',
+    '/settings/notifications',
     '/settings/passkeys',
     '/settings/password',
     '/settings/install',

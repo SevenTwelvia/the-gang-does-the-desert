@@ -27,7 +27,7 @@ import type { UserRow } from '../users/repo';
  * - Vote, nominate, add evidence: people going (RSVP going, still in the group), guests too,
  *   while voting is open.
  * - Suggest and +1: members and people going, before voting opens, until the list is finalized.
- * - Organizer tools (the list, finalizing, the close time, the ceremony): the trip's organizers
+ * - Admin tools (the list, finalizing, the close time, the ceremony): admins only.
  *   and admins (canEditTrip).
  * The viewer is the chat's (it has guests' windows, which decide which messages they can pick,
  * and their trips, which Media's checks read).
@@ -152,7 +152,7 @@ export function isGoing(db: DB, tripId: string, userId: string): boolean {
 /** What the viewer may do on this trip's Desert Olympics now. */
 export interface PrizeCan {
   going: boolean;
-  organizer: boolean;
+  admin: boolean;
   vote: boolean;
   nominate: boolean;
   suggest: boolean;
@@ -165,21 +165,21 @@ export interface PrizeCan {
 export function prizeCan(s: Pick<Services, 'db'>, v: PrizeViewer, pt: PrizeTrip): PrizeCan {
   const active = v.user.status === 'active';
   const going = active && isGoing(s.db, pt.row.id, v.user.id);
-  const organizer = active && canEditTrip(s.db, v.user, pt.row);
+  const admin = active && canEditTrip(s.db, v.user, pt.row);
   const open = votingOpen(pt);
   const before = beforeVoting(pt);
   return {
     going,
-    organizer,
+    admin,
     vote: going && open,
     nominate: going && open,
     suggest: before && !pt.finalized && ((active && v.member) || going),
-    editList: organizer && before,
-    finalize: organizer && before,
-    moveClose: organizer && pt.status === 'none',
+    editList: admin && before,
+    finalize: admin && before,
+    moveClose: admin && pt.status === 'none',
     // A trip that closed with nobody nominated has nothing to reveal: no ceremony to run.
     runCeremony:
-      organizer && (pt.phase === 'live' || (pt.phase === 'closed' && hasNominees(s.db, pt.row.id))),
+      admin && (pt.phase === 'live' || (pt.phase === 'closed' && hasNominees(s.db, pt.row.id))),
   };
 }
 
@@ -223,9 +223,9 @@ export function tripFor(s: Services, v: PrizeViewer, tripId: string | undefined)
   return trip;
 }
 
-export function requireOrganizer(can: PrizeCan): void {
-  if (!can.organizer) {
-    throw forbidden('Only this trip’s organizers and admins can do that.');
+export function requirePrizeAdmin(can: PrizeCan): void {
+  if (!can.admin) {
+    throw forbidden('Only admins can do that.');
   }
 }
 
