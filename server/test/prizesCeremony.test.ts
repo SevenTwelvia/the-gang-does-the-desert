@@ -104,15 +104,13 @@ function prizePosts() {
   ).map((r) => (JSON.parse(r.data) as { system: Record<string, unknown> }).system);
 }
 
-/** Theo becomes one of Golden Hour's organizers (not an admin, not going). */
-function makeTheoOrganizer() {
-  g.t.db
-    .prepare('INSERT INTO trip_organizers (trip_id, user_id, added_at) VALUES (?, ?, ?)')
-    .run(g.trip.id, g.id.theo, g.t.clock.now());
+/** Theo becomes an admin (not going). */
+function makeTheoAdmin() {
+  g.t.db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(g.id.theo);
 }
 
 describe('starting and hosting', () => {
-  it('starts only once voting has closed, and only for organizers and admins', async () => {
+  it('starts only once voting has closed, and only for admins', async () => {
     await voted();
     setClock(g.t, CLOSES - 60_000);
     expect((await start(g.owner)).status).toBe(409);
@@ -154,7 +152,7 @@ describe('starting and hosting', () => {
     let v = await ok(follow(g.owner));
     // No Start ceremony yet: the screen refetches at closesAt.
     expect(v).toMatchObject({ status: 'none', closesAt: CLOSES, canHost: false });
-    // An organizer moves the close: the ceremony screen follows it.
+    // An admin moves the close: the ceremony screen follows it.
     await ok(g.owner.put(`${base()}/close`, { closesAt: CLOSES + 30 * 60_000 }));
     v = await ok(follow(g.mari));
     expect(v).toMatchObject({ status: 'none', closesAt: CLOSES + 30 * 60_000 });
@@ -164,9 +162,9 @@ describe('starting and hosting', () => {
     expect(await ok(follow(g.owner))).toMatchObject({ status: 'none', canHost: true });
   });
 
-  it('lets only the host step, and another organizer take over', async () => {
+  it('lets only the host step, and another admin take over', async () => {
     await voted();
-    makeTheoOrganizer();
+    makeTheoAdmin();
     await ok(start(g.owner));
     expect((await step(g.mari)).status).toBe(403);
     const refused = await step(g.theo);
@@ -186,14 +184,12 @@ describe('starting and hosting', () => {
     expect((await ok(step(g.owner))).stage).toBe('ballots');
   });
 
-  it('stops a host who’s no longer an organizer; another takes over', async () => {
+  it('stops a host who’s no longer an admin; another takes over', async () => {
     await voted();
-    makeTheoOrganizer();
+    makeTheoAdmin();
     await ok(start(g.theo));
     expect((await ok(follow(g.theo))).isHost).toBe(true);
-    g.t.db
-      .prepare('DELETE FROM trip_organizers WHERE trip_id = ? AND user_id = ?')
-      .run(g.trip.id, g.id.theo);
+    g.t.db.prepare('UPDATE users SET is_admin = 0 WHERE id = ?').run(g.id.theo);
     const v = await ok(follow(g.theo));
     expect(v).toMatchObject({ isHost: false, canHost: false, host: { nickname: 'Theo' } });
     for (const action of ['next', 'back', 'finish'] as const) {
@@ -523,7 +519,7 @@ describe('after the ceremony', () => {
     }
     expect(prizeAlerts(g.t, g.id.owner, 'prize_ceremony')).toEqual([]);
     // Taking over or stepping doesn't announce again.
-    makeTheoOrganizer();
+    makeTheoAdmin();
     await ok(takeOver(g.theo));
     await ok(step(g.theo, 'finish'));
     await g.owner.post(`${base()}/reveal`);

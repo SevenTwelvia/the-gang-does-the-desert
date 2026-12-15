@@ -70,18 +70,3 @@ export function announceChange(s: Services, trip: TripRow, by: UserRow, what: st
     { except: by.id },
   );
 }
-
-export function announceOrganizer(s: Services, trip: TripRow, by: UserRow, user: UserRow): void {
-  if (user.id === by.id) return;
-  s.notifier.notify(
-    user.id,
-    'trip_organizer',
-    { tripId: trip.id, name: trip.name, by: by.nickname },
-    {
-      title: `You’re organizing ${trip.name}`,
-      body: `${by.nickname} made you an organizer. You can edit the trip from Home.`,
-      url: `/trips/${trip.id}/setup`,
-    },
-    { category: 'trip' },
-  );
-}

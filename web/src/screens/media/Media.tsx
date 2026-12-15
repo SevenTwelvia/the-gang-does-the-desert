@@ -14,7 +14,6 @@ import {
   Expand,
   ImagePlus,
   Images,
-  Plus,
   Search,
   Star,
   Trash2,
@@ -593,8 +592,9 @@ export function MediaScreen() {
         <span className="media-head-end">
           {selectButton}
           {tl.canUpload ? (
-            <Link className="media-round-add" to={uploadTo} aria-label="Upload photos and videos">
-              <Plus size={24} aria-hidden="true" />
+            <Link className="media-upload-btn" to={uploadTo} aria-label="Upload photos and videos">
+              <Upload size={16} aria-hidden="true" />
+              Upload
             </Link>
           ) : null}
         </span>

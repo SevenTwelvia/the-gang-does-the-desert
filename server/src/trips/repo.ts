@@ -95,12 +95,6 @@ export function currentTrip(db: DB, now = Date.now()): TripRow | undefined {
   return pickCurrentTrip(allTrips(db), now);
 }
 
-export function isOrganizer(db: DB, tripId: string, userId: string): boolean {
-  return !!db
-    .prepare('SELECT 1 FROM trip_organizers WHERE trip_id = ? AND user_id = ?')
-    .get(tripId, userId);
-}
-
 export function isTripGuest(db: DB, tripId: string, userId: string): boolean {
   return !!db
     .prepare('SELECT 1 FROM trip_guests WHERE trip_id = ? AND user_id = ?')
@@ -129,18 +123,14 @@ export function visibleTrips(db: DB, user: UserRow, now: number): TripRow[] {
   return allTrips(db).filter((t) => canSeeTrip(db, user, t, now));
 }
 
-/** That trip's organizers and admins edit it (past trips too, with changes logged). */
-export function canEditTrip(db: DB, user: UserRow, trip: TripRow): boolean {
-  if (user.kind !== 'member' || user.status !== 'active') return false;
-  return user.is_admin === 1 || isOrganizer(db, trip.id, user.id);
+/** Admins edit trips (past trips too, with changes logged). */
+export function canEditTrip(_db: DB, user: UserRow, _trip: TripRow): boolean {
+  return user.kind === 'member' && user.status === 'active' && user.is_admin === 1;
 }
 
-/** Admins and the current trip's organizers create new trips (anyone admin if none yet). */
-export function canCreateTrip(db: DB, user: UserRow, now = Date.now()): boolean {
-  if (user.kind !== 'member' || user.status !== 'active') return false;
-  if (user.is_admin === 1) return true;
-  const current = currentTrip(db, now);
-  return !!current && isOrganizer(db, current.id, user.id);
+/** Admins create new trips. */
+export function canCreateTrip(_db: DB, user: UserRow, _now = Date.now()): boolean {
+  return user.kind === 'member' && user.status === 'active' && user.is_admin === 1;
 }
 
 /** Members and this trip's guests answer, until the trip is over. */
@@ -164,16 +154,6 @@ export function toLite(row: UserRow): PersonLite {
 
 const byNickname = (a: PersonLite, b: PersonLite) =>
   a.nickname.localeCompare(b.nickname, 'en', { sensitivity: 'base' });
-
-export function organizers(db: DB, tripId: string): PersonLite[] {
-  const rows = db
-    .prepare(
-      `SELECT u.* FROM trip_organizers o JOIN users u ON u.id = o.user_id
-       WHERE o.trip_id = ? ORDER BY o.added_at, u.nickname`,
-    )
-    .all(tripId) as UserRow[];
-  return rows.map(toLite);
-}
 
 export function tripGuests(db: DB, tripId: string): UserRow[] {
   return db
@@ -375,7 +355,6 @@ export function toTrip(db: DB, row: TripRow, viewer: UserRow, now: number): Trip
       row.offramp_name !== null && row.offramp_lat !== null && row.offramp_lon !== null
         ? { name: row.offramp_name, lat: row.offramp_lat, lon: row.offramp_lon }
         : null,
-    organizers: organizers(db, row.id),
     rsvp: rsvps(db, row, viewer, now),
     canEdit: canEditTrip(db, viewer, row),
     canRsvp: canRsvp(db, viewer, row, now),

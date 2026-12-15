@@ -6,7 +6,7 @@ import {
   PAY_APP_LABELS,
   fullName,
   checkNickname,
-  type PayApp,
+  maskHandle,
   type PersonProfile,
 } from '@dg/shared/client';
 import { ChevronRight, Copy, Crown } from 'lucide-react';
@@ -23,19 +23,6 @@ import { NotFound } from './NotFound';
 import { trophyText } from './prizes/elsewhere';
 import { withTrip } from './prizes/parts';
 import { roleLine } from './shared';
-
-/** Zelle and Apple Cash handles are phone numbers or emails: shown partly hidden. */
-export function maskHandle(app: PayApp, value: string): string {
-  if (app !== 'zelle' && app !== 'applecash') {
-    if (app === 'venmo') return `@${value}`;
-    if (app === 'cashapp') return `$${value}`;
-    return value;
-  }
-  const at = value.indexOf('@');
-  if (at > 0) return `${value[0]}•••${value.slice(at)}`;
-  const digits = value.replace(/\D/g, '');
-  return digits.length >= 4 ? `•••-${digits.slice(-4)}` : '•••';
-}
 
 /** The automatic chat post a nickname change makes (as the chat words it). */
 export function nicknamePostText(
@@ -121,7 +108,6 @@ export function PersonScreen() {
   const now = useNow();
   const toast = useToast();
   const query = usePerson(id);
-  const [revealed, setRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
 
   if (query.isPending) {
@@ -146,6 +132,7 @@ export function PersonScreen() {
       <div className="person-head">
         <Avatar person={p} size={96} />
         <h1 className="large-title">{p.nickname}</h1>
+        <p className="person-name">{fullName(p)}</p>
         {p.reigning.length ? (
           <div className="pzx-flair-wrap">
             {p.reigning.map((r) => (
@@ -158,24 +145,9 @@ export function PersonScreen() {
             <span className="footnote muted">{p.reigning[0]?.until}</span>
           </div>
         ) : null}
-        <p className="muted">
+        <p className="footnote muted">
           {roleLine(p)} · joined {formatDate(p.joinedAt, now)}
         </p>
-      </div>
-
-      <div className="list">
-        <Row
-          title="Real name"
-          trailing={
-            isMe || revealed ? (
-              <span className="row-value">{fullName(p)}</span>
-            ) : (
-              <button type="button" className="reveal" onClick={() => setRevealed(true)}>
-                Tap to show
-              </button>
-            )
-          }
-        />
       </div>
 
       <dl className="stat-row" aria-label="Stats across all trips in the app">

@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   COVER_MAX_PX,
-  ORGANIZERS_MAX,
   TRIP_DESCRIPTION_MAX,
   accentFrom,
   addDays,
@@ -11,7 +10,6 @@ import {
   formatCoordinates,
   parseCoordinates,
   tripDates,
-  type PersonLite,
   type Trip,
   type TripSetupData,
 } from '@dg/shared/client';
@@ -28,7 +26,7 @@ import {
 import { api, errorMessage, isApiError } from '../api/client';
 import { mediaApi, mediaChanged, useMediaTimeline } from '../api/media';
 import { prizesApi, viewChanged } from '../api/prizes';
-import { keys, tripsChanged, useHome, usePeople, useTripSetup } from '../api/queries';
+import { keys, tripsChanged, useHome, useTripSetup } from '../api/queries';
 import { Avatar } from '../components/art';
 import { Sheet } from '../components/Sheet';
 import {
@@ -43,7 +41,7 @@ import {
   Spinner,
 } from '../components/ui';
 import { preparePhoto } from '../lib/accent';
-import { formatDateTime, listNames } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { useOfflineSince } from '../lib/saved';
 import { useMe, useNow } from '../session';
 import {
@@ -67,10 +65,9 @@ interface Draft {
   description: string;
   offRampName: string;
   coordinates: string;
-  organizerIds: string[];
 }
 
-function draftFrom(trip: Trip | null, meId: string): Draft {
+function draftFrom(trip: Trip | null): Draft {
   return {
     name: trip?.name ?? '',
     startDate: trip?.startDate ?? '',
@@ -78,7 +75,6 @@ function draftFrom(trip: Trip | null, meId: string): Draft {
     description: trip?.description ?? '',
     offRampName: trip?.offRamp?.name ?? '',
     coordinates: trip?.offRamp ? `${trip.offRamp.lat}, ${trip.offRamp.lon}` : '',
-    organizerIds: trip ? trip.organizers.map((o) => o.id) : [meId],
   };
 }
 
@@ -139,66 +135,9 @@ function TextArea({
   );
 }
 
-/** 1 to 3 organizers, picked from the members. */
-function OrganizerPicker({
-  candidates,
-  value,
-  onChange,
-}: {
-  candidates: PersonLite[];
-  value: string[];
-  onChange: (ids: string[]) => void;
-}) {
-  const me = useMe();
-  const full = value.length >= ORGANIZERS_MAX;
-  return (
-    <fieldset className="stack-sm organizer-picker">
-      <legend className="label">Organizers</legend>
-      <div className="list">
-        {candidates.map((p) => {
-          const checked = value.includes(p.id);
-          return (
-            <label key={p.id} className="row">
-              <Avatar person={p} size={32} />
-              <span className="row-main">
-                <span className="row-title">
-                  {p.nickname}
-                  {p.id === me.id ? ' (you)' : ''}
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                className="check"
-                checked={checked}
-                disabled={!checked && full}
-                onChange={(e) =>
-                  onChange(e.target.checked ? [...value, p.id] : value.filter((x) => x !== p.id))
-                }
-              />
-            </label>
-          );
-        })}
-      </div>
-      <p className="hint">
-        1 to 3 per trip. {full ? 'No spots left.' : `${ORGANIZERS_MAX - value.length} left.`} They
-        edit the trip and, later, run its Desert Olympics and manage its pools.
-      </p>
-    </fieldset>
-  );
-}
-
-function TripForm({
-  trip,
-  candidates,
-  onSaved,
-}: {
-  trip: Trip | null;
-  candidates: PersonLite[];
-  onSaved: (t: Trip) => void;
-}) {
-  const me = useMe();
+function TripForm({ trip, onSaved }: { trip: Trip | null; onSaved: (t: Trip) => void }) {
   const offline = useOfflineSince() !== null;
-  const [d, setD] = useState<Draft>(() => draftFrom(trip, me.id));
+  const [d, setD] = useState<Draft>(() => draftFrom(trip));
   const [saved, setSaved] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setSaved(false);
@@ -208,7 +147,6 @@ function TripForm({
   const save = useMutation({
     mutationFn: async () => {
       if (typeof offRamp === 'string') throw new Error(offRamp);
-      if (!d.organizerIds.length) throw new Error('Pick at least one organizer.');
       if (!trip) {
         return (
           await api.post<{ trip: Trip }>('/api/trips', {
@@ -216,12 +154,11 @@ function TripForm({
             startDate: d.startDate,
             endDate: d.endDate,
             description: d.description,
-            organizerIds: d.organizerIds,
             ...(offRamp ? { offRamp } : {}),
           })
         ).trip;
       }
-      const before = draftFrom(trip, me.id);
+      const before = draftFrom(trip);
       const body: Record<string, unknown> = {};
       if (d.name !== before.name) body.name = d.name;
       if (d.startDate !== before.startDate) body.startDate = d.startDate;
@@ -230,7 +167,6 @@ function TripForm({
       if (d.offRampName !== before.offRampName || d.coordinates !== before.coordinates) {
         body.offRamp = offRamp;
       }
-      if (d.organizerIds.join() !== before.organizerIds.join()) body.organizerIds = d.organizerIds;
       return (await api.patch<{ trip: Trip }>(`/api/trips/${trip.id}`, body)).trip;
     },
     onSuccess: (t) => {
@@ -344,12 +280,6 @@ function TripForm({
           ) : null}
         </div>
       </Section>
-
-      <OrganizerPicker
-        candidates={candidates}
-        value={d.organizerIds}
-        onChange={(ids) => set('organizerIds', ids)}
-      />
 
       <FormError message={generalError} />
       <Button type="submit" busy={save.isPending}>
@@ -843,9 +773,7 @@ function VotingSection({ data }: { data: TripSetupData }) {
       <FormError message={save.error ? errorMessage(save.error) : null} />
       {!v.canMove ? (
         <p className="section-foot">
-          {closesAt <= now
-            ? 'Voting has closed.'
-            : 'Organizers and admins can move the close time.'}
+          {closesAt <= now ? 'Voting has closed.' : 'Admins can move the close time.'}
         </p>
       ) : null}
     </Section>
@@ -930,7 +858,7 @@ function DeleteTrip({ trip, mediaCount }: { trip: Trip; mediaCount: number }) {
   );
 }
 
-/** Edit a trip: organizers and admins. Edits to past trips are logged too. */
+/** Edit a trip: admins only. Edits to past trips are logged too. */
 export function TripSetup() {
   const { id } = useParams();
   const client = useQueryClient();
@@ -953,15 +881,13 @@ export function TripSetup() {
             <p className="footnote muted">{tripYear(data.trip)} trip</p>
             <h1 className="large-title">{data.trip.name}</h1>
             <p className="callout muted">
-              Organized by {listNames(data.trip.organizers.map((o) => o.nickname))}. Organizers and
-              admins edit this trip.
-              {data.trip.guestChat ? ' Admins set the guest chat window.' : ''}
+              Admins manage this trip.
+              {data.trip.guestChat ? ' Admins also set the guest chat window.' : ''}
             </p>
           </div>
           <TripForm
             key={data.trip.id}
             trip={data.trip}
-            candidates={data.candidates}
             onSaved={(t) => {
               client.setQueryData<TripSetupData>(keys.tripSetup(t.id), (s) =>
                 s ? { ...s, trip: t } : s,
@@ -991,24 +917,20 @@ export function TripSetup() {
   );
 }
 
-/** Create the next trip: admins, and the current trip's organizers. */
+/** Create a trip: admins only. */
 export function NewTrip() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const home = useHome();
-  const people = usePeople();
-  const candidates = (people.data ?? [])
-    .filter((p) => p.status === 'active' && p.kind === 'member')
-    .map((p) => p as PersonLite);
   const allowed = home.data?.canCreateTrip;
   return (
     <div className="page">
       <NavBar back={{ to: '/', label: 'Home' }} title="New trip" />
-      {!home.data || people.isPending ? (
+      {!home.data ? (
         <Spinner />
       ) : !allowed ? (
         <Banner tone="info" title="Admins create trips">
-          Admins and the current trip’s organizers create the next trip.
+          Only admins can create trips.
         </Banner>
       ) : (
         <>
@@ -1018,7 +940,6 @@ export function NewTrip() {
           </p>
           <TripForm
             trip={null}
-            candidates={candidates}
             onSaved={(t) => {
               tripsChanged(client);
               void navigate(`/trips/${t.id}/setup`, { replace: true });

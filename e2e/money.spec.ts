@@ -144,7 +144,7 @@ test('a member starts a pledge pool; someone pledges, changes it and withdraws i
   await expect(summary).toContainText(`Buys ${dayLabel(buyOn)}`);
   // She started it, so she has the collector tools too, and they say who else does.
   await expect(page.getByRole('region', { name: 'Collector tools' })).toContainText(
-    'Only you, Dusty, organizers and admins see this',
+    'Only you, Dusty and admins see this',
   );
 
   // Sandy pledges $30, changes it to $45, withdraws it, then pledges $30 again.

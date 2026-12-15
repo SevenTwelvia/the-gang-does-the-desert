@@ -237,7 +237,7 @@ export function toolsNote(
     named.add(p.id);
     names.push(p.nickname);
   }
-  return `Only ${[...names, 'organizers and admins'].join(', ')} see this`;
+  return `Only ${names.length ? `${names.join(', ')} and admins` : 'admins'} see this`;
 }
 
 /**

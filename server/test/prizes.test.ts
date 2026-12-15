@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CeremonyView, HomeData, PrizesBadge, PrizesView, TripSetupData } from '@dg/shared';
 import { connect } from './chatKit';
+import { GOOD_PASSWORD } from './helpers';
 import { createTrip } from './moneyKit';
 import {
   CLOSES,
@@ -197,13 +198,12 @@ describe('who sees and edits the list', () => {
     expect((await g.owner.del(`/api/prizes/categories/${a}`)).status).toBe(409);
   });
 
-  it('tells open apps when an RSVP or the organizers change', async () => {
+  it('tells open apps when an RSVP or admin role changes', async () => {
     g = await prizeGang();
     await addCategory(g.owner, g.trip.id);
     openVoting(g);
     const theo = await connect(g.t, g.theo);
     const mari = await connect(g.t, g.mari);
-    const changed = (c: typeof mari) => c.events.filter((e) => e.type === 'prizes-changed');
     // Theo says he's going: now he votes, and turnout counts him.
     expect((await view(g.theo, g.trip.id)).can.vote).toBe(false);
     await ok(g.theo.put(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
@@ -214,16 +214,12 @@ describe('who sees and edits the list', () => {
     expect((await view(g.theo, g.trip.id)).can.vote).toBe(true);
     await mari.next('prizes-changed');
 
-    // Marisol becomes an organizer: she gets the organizer tools.
+    // Marisol becomes an admin: she gets the admin tools.
     expect((await view(g.mari, g.trip.id)).can.moveClose).toBe(false);
-    const before = changed(mari).length;
-    await ok(g.owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [g.id.owner, g.id.mari] }));
-    await mari.next('prizes-changed');
-    expect(changed(mari).length).toBe(before + 1);
+    await ok(g.owner.post('/api/auth/reauth/password', { password: GOOD_PASSWORD }));
+    await ok(g.owner.put(`/api/admin/members/${g.id.mari}/admin`, { isAdmin: true }));
+    expect(await mari.next('me-changed')).toEqual({ type: 'me-changed' });
     expect((await view(g.mari, g.trip.id)).can.moveClose).toBe(true);
-    // The same list again changes nothing, and says nothing.
-    await ok(g.owner.patch(`/api/trips/${g.trip.id}`, { organizerIds: [g.id.owner, g.id.mari] }));
-    expect(changed(mari).length).toBe(before + 1);
     theo.close();
     mari.close();
   });

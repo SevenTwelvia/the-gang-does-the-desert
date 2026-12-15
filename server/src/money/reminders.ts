@@ -376,11 +376,13 @@ function remindStuck(s: Services, now: number): void {
 /**
  * Pools whose collector can't open the trip anymore (they left the group, or a guest whose trip
  * is over without them) while money is still owed on them either way: nobody can pay them or be
- * refunded by them. The pool's creator and the trip's organizers (or, with none of them left,
- * the admins) are told once per pool and collector each time they lose access, so they hand off
- * collecting.
+ * refunded by them. Whoever can hand off collecting (the pool's creator and admins) is told once
+ * per pool and collector each time they lose access, so they hand off collecting.
  */
 function collectorsAway(s: Services, state: MoneyState, now: number): void {
+  const admins = [...state.users.values()]
+    .filter((u) => u.is_admin === 1 && reachable(s, state, u.id, now))
+    .map((u) => u.id);
   for (const ps of state.pools) {
     const r = ps.row;
     if (collecting(s, state, r, now)) continue;
@@ -390,19 +392,9 @@ function collectorsAway(s: Services, state: MoneyState, now: number): void {
     // Each time they lose access: removed (or leaving) has its moment; a guest whose trip ended
     // without them can't get it back.
     const lost = collector.status === 'active' ? 'trip' : String(collector.status_changed_at ?? '');
-    const organizers = (
-      s.db.prepare('SELECT user_id FROM trip_organizers WHERE trip_id = ?').all(r.trip_id) as {
-        user_id: string;
-      }[]
-    ).map((o) => o.user_id);
-    let who = [...new Set([r.created_by, ...organizers])].filter(
+    const who = [...new Set([r.created_by, ...admins])].filter(
       (id) => id !== r.collector_id && reachable(s, state, id, now),
     );
-    if (!who.length) {
-      who = [...state.users.values()]
-        .filter((u) => u.is_admin === 1 && reachable(s, state, u.id, now))
-        .map((u) => u.id);
-    }
     for (const id of who) {
       if (once(s, `collector-away:${r.id}:${r.collector_id}:${lost}`, id)) {
         tellCollectorAway(s, r, collector, id);

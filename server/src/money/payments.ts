@@ -247,7 +247,7 @@ export function registerPaymentRoutes(app: FastifyInstance, s: Services): void {
       const away = !canTapGotIt(s.db, to, trip, now);
       if (away && input.kind !== 'refund') {
         throw conflict(
-          `${to.nickname} can’t take payments for this trip anymore. Ask an organizer to hand off collecting.`,
+          `${to.nickname} can’t take payments for this trip anymore. Ask an admin to hand off collecting.`,
         );
       }
       let forUser: UserRow;

@@ -6,7 +6,6 @@ import { errorMessage } from '../api/client';
 import { useBestOf } from '../api/media';
 import { usePrizes } from '../api/prizes';
 import { useMoney, useTrip, useWeather } from '../api/queries';
-import { Avatar } from '../components/art';
 import { Banner, NavBar, Row, RowLink, Section, Segmented, Spinner } from '../components/ui';
 import { deg, listNames, plural } from '../lib/format';
 import { tripDays, tripPhase } from '../lib/weatherWords';
@@ -366,14 +365,6 @@ function TripPage({ trip }: { trip: Trip }) {
           <p className="footnote muted center">
             Desert Wrapped shows here once that part of the app arrives.
           </p>
-        ) : null}
-        {trip.organizers.length ? (
-          <div className="cluster footnote muted">
-            {trip.organizers.map((o) => (
-              <Avatar key={o.id} person={o} size={24} />
-            ))}
-            <span>Organized by {listNames(trip.organizers.map((o) => o.nickname))}</span>
-          </div>
         ) : null}
       </div>
     </>

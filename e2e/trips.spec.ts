@@ -62,14 +62,12 @@ test('an admin creates the trip, with its off-ramp, and lands in Trip setup', as
   await page.getByLabel('Off-ramp name').fill(OFF_RAMP.name);
   await page.getByLabel('Coordinates').fill('34.8461° N, 116.3209° W');
   await expect(page.getByText('34.8461° N, 116.3209° W')).toBeVisible();
-  // The owner is the organizer to start with.
-  await expect(page.getByRole('checkbox', { name: /Dusty \(you\)/ })).toBeChecked();
   await page.getByRole('button', { name: 'Create trip' }).click();
 
   await expect(page).toHaveURL(/\/trips\/[^/]+\/setup$/);
   tripId = page.url().split('/').at(-2)!;
   await expect(page.getByRole('heading', { name: 'Golden Hour' })).toBeVisible();
-  await expect(page.getByText(/Created Golden Hour, organized by Dusty/)).toBeVisible();
+  await expect(page.getByText(/Created Golden Hour/)).toBeVisible();
 });
 
 test('Home counts down, with the forecast, the way there and the warning', async () => {
@@ -77,7 +75,6 @@ test('Home counts down, with the forecast, the way there and the warning', async
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Golden Hour' })).toBeVisible();
   await expect(page.getByText('10 days to go')).toBeVisible();
-  await expect(page.getByText(/organized by Dusty/)).toBeVisible();
   const forecast = page.getByRole('region', { name: 'Trip forecast' });
   await expect(forecast).toBeVisible();
   // A deep-linked tile for each of the trip's days (not the travel days).
@@ -92,7 +89,7 @@ test('Home counts down, with the forecast, the way there and the warning', async
   expect(app.fake.count('nws')).toBeGreaterThan(0);
 });
 
-test('a member answers going, and an organizer can fix anyone’s answer', async () => {
+test('a member answers going, and an admin can fix anyone’s answer', async () => {
   const { page } = mari;
   await page.goto('/');
   await expect(page.getByText('Are you going? Tap to answer.')).toBeVisible();
@@ -100,7 +97,7 @@ test('a member answers going, and an organizer can fix anyone’s answer', async
   await expect(page.getByText('Are you going? Tap to answer.')).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Your RSVP' })).toContainText('1 going');
 
-  // The owner (the organizer) sees it live and marks themselves going from the RSVP list.
+  // The owner (an admin) sees it live and marks themselves going from the RSVP list.
   await owner.page.goto('/');
   await expect(owner.page.getByRole('group', { name: 'Your RSVP' })).toContainText('1 going');
   await owner.page.getByRole('button', { name: /1 going/ }).click();
@@ -185,17 +182,15 @@ test('Directions: the maps apps', async () => {
   );
 });
 
-test('organizers edit the trip; the cover photo colours the app; edits are logged', async () => {
+test('admins edit the trip; the cover photo colours the app; edits are logged', async () => {
   const { page } = owner;
   await page.goto('/');
   await page.getByRole('link', { name: 'Edit trip' }).click();
   await expect(page).toHaveURL(at(`/trips/${tripId}/setup`));
   await page.getByLabel('Name or theme').fill('Golden Hour 2');
-  await page.getByRole('checkbox', { name: 'Marisol' }).check();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Saved and logged')).toBeVisible();
   await expect(page.getByText('Name: Golden Hour 2')).toBeVisible();
-  await expect(page.getByText('Organizers: Dusty, Marisol')).toBeVisible();
 
   // A cover photo: a deep blue picture, made on the spot.
   const png = await page.evaluate(async () => {
@@ -231,7 +226,9 @@ test('organizers edit the trip; the cover photo colours the app; edits are logge
   // Bluer than it is red: it came from the photo, not the app's own orange.
   expect(parseInt(accent.slice(5, 7), 16)).toBeGreaterThan(parseInt(accent.slice(1, 3), 16));
 
-  // Mari is an organizer now and sees "Edit trip" too.
+  // Promote Mari to admin so she sees "Edit trip" too.
+  const mariId = await myId(mari.page);
+  await callApi(owner.page, 'PUT', `/api/admin/members/${mariId}/admin`, { isAdmin: true });
   await mari.page.goto('/');
   await expect(mari.page.getByRole('heading', { name: 'Golden Hour 2' })).toBeVisible();
   await expect(mari.page.getByRole('link', { name: 'Edit trip' })).toBeVisible();

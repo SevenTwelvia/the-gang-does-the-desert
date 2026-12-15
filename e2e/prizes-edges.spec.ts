@@ -83,7 +83,7 @@ test('a trip that started with no categories says so: no countdown, no organizer
   await expect(page.getByText(/Voting opens/)).toHaveCount(0);
   await expect(page.getByText(/The list locks when voting opens/)).toHaveCount(0);
   await expect(page.getByText('Plenty of time to start a rivalry.')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Organizer tools' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Admin tools' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Suggest/ })).toHaveCount(0);
 });
 

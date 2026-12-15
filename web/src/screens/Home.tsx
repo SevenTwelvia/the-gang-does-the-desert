@@ -22,7 +22,6 @@ import {
   ChevronRight,
   CloudUpload,
   Pencil,
-  ShieldCheck,
   SquarePlus,
   UserPlus,
   X,
@@ -40,7 +39,7 @@ import { LinkAlertCard } from '../components/AlertCard';
 import { Avatar } from '../components/art';
 import { Banner, Button, ButtonLink, RowLink, Section, Spinner, cx } from '../components/ui';
 import { alertText, isAccountAlert, moneyAlertCards } from '../lib/alerts';
-import { listNames, plural } from '../lib/format';
+import { plural } from '../lib/format';
 import { useMediaQueue } from '../lib/mediaQueue';
 import { tripDays } from '../lib/weatherWords';
 import { isIOS, isPhoneOrTablet, isStandalone } from '../lib/platform';
@@ -103,11 +102,6 @@ function AlertCard({ n, now, onDone }: { n: AppNotification; now: number; onDone
       {body}
     </Banner>
   );
-}
-
-function organizedBy(trip: Trip): string {
-  const names = trip.organizers.map((o) => o.nickname);
-  return names.length ? `organized by ${listNames(names).replace(' and ', ' & ')}` : '';
 }
 
 /** The headline over the cover photo, by mode. */
@@ -184,10 +178,7 @@ function CoverText({ home, now }: { home: HomeData; now: number }) {
       <p className="title">
         {days === 1 ? 'Tomorrow' : days === 0 ? 'Today' : `${days} days to go`}
       </p>
-      <p className="footnote">
-        {tripDates(trip.startDate, trip.endDate)}
-        {organizedBy(trip) ? ` · ${organizedBy(trip)}` : ''}
-      </p>
+      <p className="footnote">{tripDates(trip.startDate, trip.endDate)}</p>
       {trip.canEdit || home.canCreateTrip ? (
         <div className="cover-actions">
           {trip.canEdit ? (
@@ -244,7 +235,7 @@ function TripForecast({ trip }: { trip: Trip }) {
       <div className="card stack-sm">
         <strong>Trip forecast</strong>
         <p className="callout muted">
-          Weather shows here once the organizers add the off-ramp location.
+          Weather shows here once an admin adds the off-ramp location.
         </p>
       </div>
     );
@@ -358,12 +349,10 @@ function NextTrip({ home }: { home: HomeData }) {
           <ButtonLink to="/trips/new" icon={<CalendarPlus size={20} aria-hidden="true" />}>
             Create the {year} trip
           </ButtonLink>
-          <p className="footnote muted">
-            {trip ? `Admins and ${tripYear(trip)} organizers see this.` : 'Admins see this.'}
-          </p>
+          <p className="footnote muted">Admins see this.</p>
         </>
       ) : (
-        <p className="footnote muted">An admin or this trip’s organizers create it.</p>
+        <p className="footnote muted">An admin creates it.</p>
       )}
     </div>
   );
@@ -763,11 +752,6 @@ export function Home() {
             </Section>
           </div>
         </div>
-
-        <p className="footnote center home-note">
-          <ShieldCheck size={14} aria-hidden="true" className="inline-icon" /> Private to the gang.
-          Nothing here is shared outside the group.
-        </p>
       </div>
     </>
   );

@@ -218,7 +218,6 @@ export interface AppNotification {
     | 'account_change'
     | 'trip_created'
     | 'trip_changed'
-    | 'trip_organizer'
     | 'rsvp_nudge'
     | 'trip_reminder'
     | 'weather_alert'

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   PAY_APPS,
@@ -8,26 +8,25 @@ import {
   checkNickname,
   fullName,
   type Appearance,
-  type LockScreenPreview,
+  type AppNotification,
   type Me,
-  type NotifyCategory,
   type PayHandles,
 } from '@dg/shared/client';
 import {
-  BellOff,
   BellRing,
   CalendarPlus,
   DoorOpen,
   KeyRound,
   LogOut,
   Printer,
+  ShieldAlert,
   SquarePlus,
   Tent,
   UserCog,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { signOut } from '../api/actions';
-import { useChatState } from '../api/chat';
 import { api } from '../api/client';
 import { keys, setMe, signedOut, useAccountAlerts, useBootstrap, useHome } from '../api/queries';
 import { Avatar } from '../components/art';
@@ -43,27 +42,16 @@ import {
   RowLink,
   Section,
   Segmented,
-  SwitchRow,
 } from '../components/ui';
-import { problemWith } from '../lib/hooks';
 import { alertText, isAccountAlert } from '../lib/alerts';
+import { plural } from '../lib/format';
+import { problemWith } from '../lib/hooks';
 import { clearMediaQueue } from '../lib/mediaQueue';
 import { clearOutbox } from '../lib/outbox';
 import { isStandalone, thisDevice } from '../lib/platform';
 import { shownError, useMe, useNow, useRecentAuth, useToast } from '../session';
-import { muteRowText } from './chat/mute';
-import { PushTestButton, usePushControls } from './pushControls';
-import {
-  LockScreenSample,
-  NOTIFY_ROWS,
-  PREVIEW_OPTIONS,
-  PayHandlesFields,
-  cleanHandles,
-  roleLine,
-} from './shared';
-
-// The chat's mute sheet comes with the chat screens' code, when first opened.
-const MuteSheet = lazy(() => import('./chat/MuteSheet').then((m) => ({ default: m.MuteSheet })));
+import { usePushControls } from './pushControls';
+import { NOTIFY_ROWS, PayHandlesFields, cleanHandles, roleLine } from './shared';
 
 const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'Match phone' },
@@ -71,18 +59,13 @@ const APPEARANCE_OPTIONS = [
   { value: 'dark', label: 'Dark' },
 ] as const;
 
-/** Saves part of "me" right away, showing the change before the server answers. */
-function usePatchMe() {
+/** Saves appearance right away, showing the change before the server answers. */
+function usePatchAppearance() {
   const client = useQueryClient();
   const me = useMe();
   return useMutation({
-    mutationFn: (
-      patch: Partial<Pick<Me, 'appearance' | 'lockScreenPreview'>> & {
-        notify?: Partial<Me['notify']>;
-      },
-    ) => api.patch<{ me: Me }>('/api/me', patch),
-    onMutate: (patch) =>
-      setMe(client, { ...me, ...patch, notify: { ...me.notify, ...patch.notify } } as Me),
+    mutationFn: (appearance: Appearance) => api.patch<{ me: Me }>('/api/me', { appearance }),
+    onMutate: (appearance) => setMe(client, { ...me, appearance }),
     onSuccess: (r) => setMe(client, r.me),
     onError: () => setMe(client, me),
   });
@@ -137,7 +120,7 @@ function EditProfileSheet({ open, onClose }: { open: boolean; onClose: () => voi
           value={lastName}
           onChange={(e) => setLastName(e.target.value)}
           autoComplete="family-name"
-          hint="People see your nickname first and tap it for your real name."
+          hint="People see your nickname first; your real name shows on your profile."
         />
         <FormError message={problem ?? shownError(save.error)} />
         <Button type="submit" busy={save.isPending}>
@@ -179,6 +162,30 @@ function HandlesSheet({ open, onClose }: { open: boolean; onClose: () => void })
   );
 }
 
+function AccountAlertsSheet({
+  open,
+  onClose,
+  alerts,
+  now,
+}: {
+  open: boolean;
+  onClose: () => void;
+  alerts: AppNotification[];
+  now: number;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Account alerts" closeLabel="Done">
+      <div className="list">
+        {alerts.map((n) => {
+          const { title, body } = alertText(n, now);
+          return <Row key={n.id} title={title} sub={body} />;
+        })}
+      </div>
+      <p className="footnote muted">Only you see alerts about your account.</p>
+    </Sheet>
+  );
+}
+
 function LeaveSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const client = useQueryClient();
   const withRecentAuth = useRecentAuth();
@@ -210,19 +217,27 @@ export function Settings() {
   const client = useQueryClient();
   const boot = useBootstrap().data;
   const now = useNow();
-  const patch = usePatchMe();
+  const patchAppearance = usePatchAppearance();
   const push = usePushControls();
   const accountAlerts = useAccountAlerts();
   const home = useHome();
   const editable = home.data?.current?.canEdit ? home.data.current : null;
-  const chatState = useChatState();
-  const [muteOpen, setMuteOpen] = useState(false);
-  const [sheet, setSheet] = useState<'profile' | 'handles' | 'leave' | null>(null);
+  const [sheet, setSheet] = useState<'profile' | 'handles' | 'alerts' | 'leave' | null>(null);
   const out = useMutation({ mutationFn: () => signOut(client) });
 
   const handles = PAY_APPS.filter((app) => me.payHandles[app]);
-  const missing = PAY_APPS.filter((app) => !me.payHandles[app]).map((app) => PAY_APP_LABELS[app]);
   const device = thisDevice();
+  const enabledCount = NOTIFY_ROWS.filter(({ category }) => me.notify[category]).length;
+  const pushSummary =
+    push.state === 'on'
+      ? `On for ${device}`
+      : push.state === 'off'
+        ? `Off for ${device}`
+        : push.state === 'needs-install'
+          ? 'Add to Home Screen first'
+          : push.state === 'blocked'
+            ? 'Blocked on this device'
+            : 'In-app alerts only';
   const signInSummary =
     me.passkeyCount && me.hasPassword
       ? 'Passkey + password'
@@ -230,6 +245,7 @@ export function Settings() {
         ? 'Passkey'
         : 'Password';
   const recentAlerts = (accountAlerts.data ?? []).filter(isAccountAlert).slice(0, 5);
+  const latestAlert = recentAlerts[0] ? alertText(recentAlerts[0], now).title : '';
   const closeSheet = () => setSheet(null);
 
   return (
@@ -248,99 +264,25 @@ export function Settings() {
         </Button>
       </div>
 
-      <Section
-        title="Payment handles"
-        aside={<span className="footnote">{handles.map((a) => PAY_APP_LABELS[a]).join(', ')}</span>}
-        foot="People paying you see these on the Pay screen."
-      >
+      <Section title="Preferences">
         <div className="list">
-          {handles.map((app) => (
-            <RowButton
-              key={app}
-              title={PAY_APP_LABELS[app]}
-              value={me.payHandles[app]}
-              onClick={() => setSheet('handles')}
-              chevron
-            />
-          ))}
-          {missing.length ? (
-            <RowButton
-              title={handles.length ? `Add ${listOr(missing)}` : 'Add a payment handle'}
-              sub={handles.length ? undefined : 'Venmo, Cash App, PayPal, Zelle, Apple Cash'}
-              onClick={() => setSheet('handles')}
-              chevron
-            />
-          ) : null}
-        </div>
-      </Section>
-
-      <Section title="Notifications">
-        <div className="list">
-          {push.state === 'on' || push.state === 'off' ? (
-            <SwitchRow
-              icon={<BellRing size={18} aria-hidden="true" />}
-              title={`On for ${device}`}
-              sub={push.state === 'on' ? 'Alerts pop up here' : 'Off: alerts show inside the app'}
-              checked={push.state === 'on'}
-              disabled={push.busy || push.loading}
-              onChange={(on) => (on ? push.turnOn() : push.turnOff())}
-            />
-          ) : push.state === 'needs-install' ? (
-            <RowLink
-              to="/settings/install"
-              icon={<BellRing size={18} aria-hidden="true" />}
-              title="Add to Home Screen first"
-              sub="On iPhone, notifications need the Home Screen app"
-            />
-          ) : (
-            <Row
-              icon={<BellRing size={18} aria-hidden="true" />}
-              title={push.state === 'blocked' ? 'Blocked on this device' : 'Not available here'}
-              sub={
-                push.state === 'blocked'
-                  ? 'Allow notifications for this app in your phone or browser settings'
-                  : 'This browser can’t show notifications; alerts show in the app'
-              }
-            />
-          )}
-          {NOTIFY_ROWS.map(({ category, title, sub, icon: Icon }) => (
-            <SwitchRow
-              key={category}
-              icon={<Icon size={18} aria-hidden="true" />}
-              title={title}
-              sub={sub}
-              checked={me.notify[category]}
-              onChange={(on) =>
-                patch.mutate({ notify: { [category]: on } as Record<NotifyCategory, boolean> })
-              }
-            />
-          ))}
-        </div>
-        {chatState.data ? (
-          <div className="list">
-            <RowButton
-              icon={<BellOff size={18} aria-hidden="true" />}
-              title="Chat mute"
-              value={muteRowText(chatState.data.mute, now)}
-              onClick={() => setMuteOpen(true)}
-              chevron
-            />
-          </div>
-        ) : null}
-        <p className="section-foot">New-sign-in alerts always come through.</p>
-        {push.error ? <FormError message={push.error} /> : null}
-      </Section>
-
-      <Section title="Lock-screen previews" foot="Encrypted, so Apple and Google can’t read them.">
-        <div className="card stack">
-          <LockScreenSample preview={me.lockScreenPreview} />
-          <Segmented<LockScreenPreview>
-            label="Lock-screen previews"
-            value={me.lockScreenPreview}
-            options={PREVIEW_OPTIONS}
-            onChange={(p) => patch.mutate({ lockScreenPreview: p })}
+          <RowButton
+            icon={<Wallet size={18} aria-hidden="true" />}
+            title="Payment handles"
+            sub={
+              handles.length
+                ? handles.map((a) => PAY_APP_LABELS[a]).join(', ')
+                : 'Add Venmo, Cash App, PayPal, Zelle or Apple Cash'
+            }
+            onClick={() => setSheet('handles')}
+            chevron
           />
-          {push.state === 'on' ? <PushTestButton controls={push} /> : null}
+          <RowLink
+            to="/settings/notifications"
+            icon={<BellRing size={18} aria-hidden="true" />}
+            title="Notifications"
+            sub={`${pushSummary} · ${enabledCount} of ${NOTIFY_ROWS.length} alerts`}
+          />
         </div>
       </Section>
 
@@ -349,11 +291,11 @@ export function Settings() {
           label="Appearance"
           value={me.appearance}
           options={APPEARANCE_OPTIONS}
-          onChange={(a) => patch.mutate({ appearance: a })}
+          onChange={(a) => patchAppearance.mutate(a)}
         />
       </Section>
 
-      <Section title="Sign-in" aside={<span className="footnote">{signInSummary}</span>}>
+      <Section title="Account & sign-in" aside={<span className="footnote">{signInSummary}</span>}>
         <div className="list">
           <RowLink
             to="/settings/passkeys"
@@ -371,6 +313,15 @@ export function Settings() {
             title="Username & password"
             sub={`${me.username}${me.hasPassword ? '' : ' · no password'}`}
           />
+          {recentAlerts.length ? (
+            <RowButton
+              icon={<ShieldAlert size={18} aria-hidden="true" />}
+              title="Account alerts"
+              sub={`${plural(recentAlerts.length, 'recent alert')} · ${latestAlert}`}
+              onClick={() => setSheet('alerts')}
+              chevron
+            />
+          ) : null}
           {!isStandalone() ? (
             <RowLink
               to="/settings/install"
@@ -381,17 +332,6 @@ export function Settings() {
           ) : null}
         </div>
       </Section>
-
-      {recentAlerts.length ? (
-        <Section title="Account alerts" foot="Only you see alerts about your account.">
-          <div className="list">
-            {recentAlerts.map((n) => {
-              const { title, body } = alertText(n, now);
-              return <Row key={n.id} title={title} sub={body} />;
-            })}
-          </div>
-        </Section>
-      ) : null}
 
       {home.data?.canCreateTrip || editable ? (
         <Section title="Trips">
@@ -409,7 +349,7 @@ export function Settings() {
                 to={`/trips/${editable.id}/setup`}
                 icon={<Tent size={18} aria-hidden="true" />}
                 title={`Edit ${editable.name}`}
-                sub="Current trip · details, organizers, cover, guests"
+                sub="Current trip · details, cover, guests"
               />
             ) : null}
             {me.isAdmin
@@ -419,7 +359,7 @@ export function Settings() {
                     to={`/trips/${t.id}/setup`}
                     icon={<Tent size={18} aria-hidden="true" />}
                     title={`Edit ${t.name}`}
-                    sub={`Upcoming · ${t.startDate.slice(0, 4)} · details, organizers, cover, guests`}
+                    sub={`Upcoming · ${t.startDate.slice(0, 4)} · details, cover, guests`}
                   />
                 ))
               : null}
@@ -476,17 +416,10 @@ export function Settings() {
 
       {sheet === 'profile' ? <EditProfileSheet open onClose={closeSheet} /> : null}
       {sheet === 'handles' ? <HandlesSheet open onClose={closeSheet} /> : null}
-      {sheet === 'leave' ? <LeaveSheet open onClose={closeSheet} /> : null}
-      {muteOpen ? (
-        <Suspense fallback={null}>
-          <MuteSheet open onClose={() => setMuteOpen(false)} />
-        </Suspense>
+      {sheet === 'alerts' ? (
+        <AccountAlertsSheet open onClose={closeSheet} alerts={recentAlerts} now={now} />
       ) : null}
+      {sheet === 'leave' ? <LeaveSheet open onClose={closeSheet} /> : null}
     </div>
   );
-}
-
-function listOr(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
 }

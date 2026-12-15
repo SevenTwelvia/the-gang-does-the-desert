@@ -101,7 +101,7 @@ export function Categories({
   const ids = view.categories.map((c) => c.id);
   const move = (c: PrizeCategorySummary, by: -1 | 1) =>
     run(() => prizesApi.reorder(view.trip.id, moveId(ids, c.id, by)));
-  const organizer = view.can.editList || view.can.finalize || view.can.moveClose;
+  const admin = view.can.editList || view.can.finalize || view.can.moveClose;
   const count = view.categories.length;
 
   return (
@@ -244,7 +244,7 @@ export function Categories({
               <p className="pz-none">
                 {missed
                   ? 'No prizes were set up for this trip.'
-                  : 'No categories yet. Organizers set them up.'}
+                  : 'No categories yet. Admins set them up.'}
               </p>
             )}
           </section>
@@ -259,10 +259,10 @@ export function Categories({
             />
           ) : null}
 
-          {organizer && before ? (
+          {admin && before ? (
             <Fold
-              title="Organizer tools"
-              sub="Only organizers and admins see this"
+              title="Admin tools"
+              sub="Only admins see this"
               icon={<Wrench size={18} aria-hidden="true" />}
               startOpen
             >
@@ -809,7 +809,7 @@ function SuggestForm({
         void save();
       }}
     >
-      <p className="pz-sheet-sub">Organizers pick from the suggestions with the most +1s.</p>
+      <p className="pz-sheet-sub">Admins pick from the suggestions with the most +1s.</p>
       <CategoryFields
         name={name}
         setName={setName}

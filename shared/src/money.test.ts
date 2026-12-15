@@ -270,19 +270,77 @@ describe('allocatePayment', () => {
 describe('pay buttons', () => {
   it('fills in the amount where the app allows, copy-only otherwise', () => {
     const links = payLinks(
-      { venmo: 'bigmike-alvarez', cashapp: 'BigMikeA', zelle: '5555550142', paypal: 'a@b.co' },
+      {
+        venmo: 'bigmike-alvarez',
+        cashapp: 'BigMikeA',
+        zelle: '5555550142',
+        paypal: 'a@b.co',
+        applecash: '+1 (555) 555-0199',
+      },
       3831,
-      'Firewood',
+      'Firewood + Kitchen',
     );
-    expect(links.map((l) => l.app)).toEqual(['venmo', 'cashapp', 'paypal', 'zelle']);
+    expect(links.map((l) => l.app)).toEqual(['venmo', 'cashapp', 'paypal', 'zelle', 'applecash']);
     expect(links[0]).toMatchObject({
       shown: '@bigmike-alvarez',
       copy: '@bigmike-alvarez',
-      url: 'https://venmo.com/bigmike-alvarez?txn=pay&amount=38.31&note=Firewood',
+      url: 'https://venmo.com/bigmike-alvarez?txn=pay&amount=38.31&note=Firewood%20%2B%20Kitchen',
+      prefilled: true,
     });
-    expect(links[1]!.url).toBe('https://cash.app/$BigMikeA/38.31');
-    expect(links[2]).toMatchObject({ url: null, shown: 'a•••@b.co' });
-    expect(links[3]).toMatchObject({ url: null, shown: '(555) •••-0142', copy: '5555550142' });
+    expect(links[1]).toMatchObject({
+      shown: '$BigMikeA',
+      copy: '$BigMikeA',
+      url: 'https://cash.app/$BigMikeA/38.31',
+      prefilled: true,
+    });
+    expect(links[2]).toMatchObject({ url: null, prefilled: false, shown: 'a•••@b.co' });
+    expect(links[3]).toMatchObject({
+      url: null,
+      prefilled: false,
+      shown: '(555) •••-0142',
+      copy: '5555550142',
+    });
+    expect(links[4]).toMatchObject({
+      url: null,
+      prefilled: false,
+      shown: '(555) •••-0199',
+      copy: '+1 (555) 555-0199',
+    });
+  });
+
+  it('normalizes pasted profile URLs and PayPal @handles into working links', () => {
+    const links = payLinks(
+      {
+        venmo: 'https://venmo.com/u/bigmike-alvarez/',
+        cashapp: 'https://cash.app/$BigMikeA/25',
+        paypal: '@BigMike',
+      },
+      2500,
+      'Camp gear',
+    );
+    expect(links[0]).toMatchObject({
+      shown: '@bigmike-alvarez',
+      copy: '@bigmike-alvarez',
+      url: 'https://venmo.com/bigmike-alvarez?txn=pay&amount=25.00&note=Camp%20gear',
+    });
+    expect(links[1]).toMatchObject({
+      shown: '$BigMikeA',
+      copy: '$BigMikeA',
+      url: 'https://cash.app/$BigMikeA/25.00',
+    });
+    expect(links[2]).toMatchObject({
+      shown: 'paypal.me/BigMike',
+      copy: 'BigMike',
+      url: 'https://paypal.me/BigMike/25.00USD',
+      prefilled: true,
+    });
+
+    const paypalFromUrl = payLinks({ paypal: 'https://www.paypal.me/BigMike/10USD' }, 1250, 'Ice');
+    expect(paypalFromUrl[0]).toMatchObject({
+      shown: 'paypal.me/BigMike',
+      copy: 'BigMike',
+      url: 'https://paypal.me/BigMike/12.50USD',
+    });
   });
 });
 

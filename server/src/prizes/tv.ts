@@ -17,11 +17,18 @@ import { addressKey } from '../security/addresses';
 import type { Services } from '../services';
 import { getTrip } from '../trips/repo';
 import { hmac, randomFrom, randomToken } from '../util/crypto';
-import { getCeremony, prizeCan, prizeTrip, prizeViewer, requireOrganizer, tripFor } from './access';
+import {
+  getCeremony,
+  prizeCan,
+  prizeTrip,
+  prizeViewer,
+  requirePrizeAdmin,
+  tripFor,
+} from './access';
 import { ceremonyView } from './ceremony';
 
 // The TV (owner, Dec 6): the host shows the ceremony on a TV, or anything with a browser,
-// without an account there. Organizers and admins get a 6-character code; entering it at /tv
+// without an account there. Admins get a 6-character code; entering it at /tv
 // gives that browser its own read-only TV sign-in (an HttpOnly cookie, separate from accounts)
 // for that trip's ceremony only, until the code would expire. Codes and TV sign-ins are stored
 // as HMACs with the app's token key, like invite links, so a copy of the database can't be
@@ -33,7 +40,7 @@ const HOUR = 60 * MINUTE;
 export const TV_WRONG_TRIES = 5;
 const WRONG_WINDOW = 15 * MINUTE;
 const LOCK_MS = 15 * MINUTE;
-/** Codes made per organizer per hour (each is a fresh way in). */
+/** Codes made per admin per hour (each is a fresh way in). */
 const CODES_PER_HOUR = 30;
 /**
  * TV sign-ins made per hour from one address (a few TVs and their reloads), and per code (a
@@ -164,14 +171,14 @@ export function purgeTvSessions(s: Services): void {
 }
 
 export function registerTvRoutes(app: FastifyInstance, s: Services): void {
-  // ---- Organizers and admins ----
+  // ---- Admins ----
 
   app.post('/api/prizes/trips/:id/tv-code', async (req) => {
     const v = prizeViewer(s, requireAuth(req).user);
     const trip = tripFor(s, v, (req.params as { id: string }).id);
     const pt = prizeTrip(s, trip, v.now);
     const can = prizeCan(s, v, pt);
-    requireOrganizer(can);
+    requirePrizeAdmin(can);
     if (!can.runCeremony) {
       throw conflict(
         pt.status === 'done' ? 'The ceremony is over.' : 'Present on TV once voting has closed.',
@@ -202,7 +209,7 @@ export function registerTvRoutes(app: FastifyInstance, s: Services): void {
   app.delete('/api/prizes/trips/:id/tv', async (req, reply) => {
     const v = prizeViewer(s, requireAuth(req).user);
     const trip = tripFor(s, v, (req.params as { id: string }).id);
-    requireOrganizer(prizeCan(s, v, prizeTrip(s, trip, v.now)));
+    requirePrizeAdmin(prizeCan(s, v, prizeTrip(s, trip, v.now)));
     s.db.prepare('DELETE FROM prize_tv_codes WHERE trip_id = ?').run(trip.id);
     s.db.prepare('DELETE FROM prize_tv_sessions WHERE trip_id = ?').run(trip.id);
     return reply.code(204).send();

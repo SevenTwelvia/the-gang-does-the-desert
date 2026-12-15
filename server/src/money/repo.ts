@@ -39,7 +39,6 @@ import {
   canSeeTrip,
   currentTrip,
   dates,
-  isOrganizer,
   pickCurrentTrip,
   toLite,
   toSummary,
@@ -179,20 +178,18 @@ export const fileOf = (id: string): PoolFile => ({ id, url: `/api/files/${id}` }
 // ---- Who may do what ----
 
 /**
- * The pool's creator, its collector (who may be a guest), the trip's organizers and admins edit
+ * The pool's creator, its collector (who may be a guest) and admins edit
  * it, mark it bought, hand off collecting, add a receipt or photos, delete and restore it.
  */
 export function canManagePool(
-  db: DB,
+  _db: DB,
   user: UserRow,
   pool: Pick<PoolRow, 'collector_id' | 'created_by' | 'trip_id'>,
 ): boolean {
   if (user.status !== 'active') return false;
   if (pool.collector_id === user.id) return true;
   if (user.kind !== 'member') return false;
-  return (
-    pool.created_by === user.id || user.is_admin === 1 || isOrganizer(db, pool.trip_id, user.id)
-  );
+  return pool.created_by === user.id || user.is_admin === 1;
 }
 
 /** Members start pools on the current trip (the one on Home) and on any trip that isn't over. */

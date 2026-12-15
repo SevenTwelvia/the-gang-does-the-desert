@@ -224,7 +224,7 @@ export interface MediaItem extends MediaTile {
     requestTakedown: boolean;
     /** Post it in the chat (the viewer can post there now). */
     share: boolean;
-    /** Set it as the trip's cover (organizers and admins; photos only). */
+    /** Set it as the trip's cover (admins; photos only). */
     setCover: boolean;
   };
 }

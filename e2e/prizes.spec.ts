@@ -73,6 +73,7 @@ test.beforeAll(async ({ browser }) => {
     endDate: addDays(today, 2),
     organizerIds: [ids.dusty!, ids.mari!],
   });
+  await callApi(dusty.page, 'PUT', `/api/admin/members/${ids.mari!}/admin`, { isAdmin: true });
   jess = await joinWithInvite(cast, await guestInvite(dusty.page, tripId), {
     first: 'Jess',
     last: 'Park',
@@ -132,7 +133,7 @@ function listNames(page: Page) {
 test('before voting: organizers make the list, members suggest and +1, then it’s final', async () => {
   // An empty list: organizers add categories, everyone else waits.
   await openPrizes(sandy.page, tripId);
-  await expect(sandy.page.getByText('No categories yet. Organizers set them up.')).toBeVisible();
+  await expect(sandy.page.getByText('No categories yet. Admins set them up.')).toBeVisible();
 
   const { page } = dusty;
   await openPrizes(page, tripId);
@@ -198,8 +199,8 @@ test('before voting: organizers make the list, members suggest and +1, then it�
   await expect(page.getByText('Loser award', { exact: true })).toHaveCount(1);
   await expect(page.getByText('No suggestions yet. Got a category in mind?')).toBeVisible();
 
-  // Finalized: suggestions close. The organizer tools are open with a list in place.
-  const fold = page.getByRole('region', { name: 'Organizer tools' });
+  // Finalized: suggestions close. The admin tools are open with a list in place.
+  const fold = page.getByRole('region', { name: 'Admin tools' });
   await fold.getByRole('button', { name: /^Finalize list/ }).click();
   await expect(toast(page, 'List finalized')).toBeAttached();
   await expect(fold.getByRole('button', { name: /^Reopen suggestions/ })).toBeVisible();
@@ -637,8 +638,8 @@ test('the guest votes; a member who isn’t going sees it read-only', async () =
 test('an organizer closes voting; picks are final and still secret', async () => {
   const { page } = dusty;
   await openPrizes(page, tripId);
-  // The organizer tools start open.
-  const fold = page.getByRole('region', { name: 'Organizer tools' });
+  // The admin tools start open.
+  const fold = page.getByRole('region', { name: 'Admin tools' });
   await expect(fold).toContainText('4 of 4 have voted');
   await fold.getByRole('button', { name: /^Move close time/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Move close time' });
@@ -682,9 +683,9 @@ async function shows(
 test('the ceremony: the host reveals Camp Chef’s tie while two phones follow along', async () => {
   const { page } = dusty;
   await openPrizes(page, tripId);
-  // Voting is closed: the organizer tools are open, Start ceremony is right there.
-  const fold = page.getByRole('region', { name: 'Organizer tools' });
-  await expect(fold.getByRole('button', { name: /^Organizer tools/ })).toHaveAttribute(
+  // Voting is closed: the admin tools are open, Start ceremony is right there.
+  const fold = page.getByRole('region', { name: 'Admin tools' });
+  await expect(fold.getByRole('button', { name: /^Admin tools/ })).toHaveAttribute(
     'aria-expanded',
     'true',
   );

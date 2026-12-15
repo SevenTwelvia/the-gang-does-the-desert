@@ -297,7 +297,7 @@ describe('paying someone who can’t see the trip', () => {
     const res = await send(mari, { to: g.id.theo, cents: 3000 });
     expect(res.status).toBe(409);
     expect(res.text).toContain(
-      'Theo can’t take payments for this trip anymore. Ask an organizer to hand off collecting.',
+      'Theo can’t take payments for this trip anymore. Ask an admin to hand off collecting.',
     );
     // My to-do, Home and the pool say so. It's still owed ($45 each for Dustin and Marisol now),
     // but not on her to-do count: it waits for someone else to collect.

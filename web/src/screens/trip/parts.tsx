@@ -279,7 +279,7 @@ export function RsvpCard({ trip, compact = false }: { trip: Trip; compact?: bool
   );
 }
 
-/** Everyone's answer. Organizers and admins can fix anyone's (even after the trip). */
+/** Everyone's answer. Admins can fix anyone's (even after the trip). */
 export function RsvpListSheet({
   trip,
   open,
@@ -303,9 +303,7 @@ export function RsvpListSheet({
     <Sheet open={open} onClose={onClose} title="RSVP list" closeLabel="Done">
       <div className="stack">
         {trip.canEdit ? (
-          <p className="footnote muted">
-            As {me.isAdmin ? 'an admin' : 'an organizer'} you can fix anyone’s answer.
-          </p>
+          <p className="footnote muted">As an admin you can fix anyone’s answer.</p>
         ) : null}
         {groups.map(([title, people]) =>
           people.length ? (

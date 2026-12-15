@@ -184,7 +184,7 @@ export function CreateAccount({ mode }: { mode: 'setup' | 'invite' }) {
               ) : null}
             </span>
           }
-          hint="People see your nickname first and tap it for your real name. Your username is for signing in with a password."
+          hint="People see your nickname first; your real name shows on your profile. Your username is for signing in with a password."
         />
 
         {canPasskey ? (

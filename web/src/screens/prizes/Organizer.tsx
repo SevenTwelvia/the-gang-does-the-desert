@@ -60,11 +60,11 @@ export function OrganizerTools({ view, asked }: { view: PrizesView; asked?: stri
   const none = noCeremony(view);
   return (
     <Fold
-      title="Organizer tools"
-      label="Organizer tools"
+      title="Admin tools"
+      label="Admin tools"
       icon={<Wrench size={18} aria-hidden="true" />}
       startOpen
-      sub={`Organizers and admins · ${view.turnout.voted} of ${view.turnout.going} have voted`}
+      sub={`Admins · ${view.turnout.voted} of ${view.turnout.going} have voted`}
     >
       <ul className="pz-tools">
         {view.can.moveClose ? (

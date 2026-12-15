@@ -96,5 +96,6 @@ test('“Turn on notifications?” closes for good; Settings still offers the sw
   await expect(page.getByRole('heading', { name: 'The gang' })).toBeVisible();
   await expect(prompt).toHaveCount(0);
   await page.goto('/settings');
+  await page.getByRole('link', { name: /^Notifications/ }).click();
   await expect(page.getByRole('switch', { name: /^On for / })).toBeVisible();
 });

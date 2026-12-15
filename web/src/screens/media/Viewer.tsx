@@ -162,7 +162,7 @@ function Stage({ item, className }: { item: MediaItem; className?: string }) {
   );
 }
 
-/** The ⋯ menu (phone): the uploader's, organizers' and everyone else's actions. */
+/** The ⋯ menu (phone): the uploader's, admins' and everyone else's actions. */
 export function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemControls }) {
   const [open, setOpen] = useState(false);
   // The menu's buttons go when it closes: focus goes back to "More options" first, so it isn't
@@ -172,7 +172,7 @@ export function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemCo
     trigger.current?.focus();
     setOpen(false);
   };
-  const { own, others, organizers } = manageEntries(item, controls);
+  const { own, others, admins } = manageEntries(item, controls);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -183,10 +183,10 @@ export function MoreMenu({ item, controls }: { item: MediaItem; controls: ItemCo
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
-  if (!own.length && !others.length && !organizers.length) return <span />;
+  if (!own.length && !others.length && !admins.length) return <span />;
   const groups = [
     { id: 'own', title: `${item.uploader.nickname} (uploader) or an admin`, entries: own },
-    { id: 'org', title: 'Organizers and admins', entries: organizers },
+    { id: 'admin', title: 'Admins', entries: admins },
     { id: 'else', title: 'Everyone else · sent privately', entries: others },
   ].filter((g) => g.entries.length);
   return (

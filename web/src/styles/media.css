@@ -248,19 +248,22 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
-.media-round-add {
-  width: 44px;
-  height: 44px;
+.media-upload-btn {
+  min-height: 44px;
   flex-shrink: 0;
-  border-radius: 22px;
-  display: flex;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--t-callout);
+  font-weight: 600;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: var(--surface);
-  color: var(--accent);
+  gap: 6px;
+  text-decoration: none;
 }
 
 .media-select {
@@ -280,13 +283,18 @@
   color: var(--accent-ink);
 }
 
-/* Phone header: Select is a plain text button, and the trip chip gives way before anything wraps. */
+/* Phone header: Select is a secondary text button beside the primary Upload button, and the trip
+   chip gives way before anything wraps. */
 .media-screen:not(.is-wide) .media-head .media-select {
   padding: 0 6px;
   border: 0;
   background: none;
+  color: var(--text-2);
+  font-size: var(--t-callout);
+}
+
+.media-screen:not(.is-wide) .media-head .media-select.is-on {
   color: var(--accent-ink);
-  font-size: var(--t-body);
 }
 
 .media-screen:not(.is-wide) .media-head > .media-chip-hit {
@@ -883,18 +891,7 @@
   }
 
   .media-upload-btn {
-    height: 44px;
-    flex-shrink: 0;
     padding: 0 14px;
-    border-radius: 12px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: var(--t-callout);
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    text-decoration: none;
   }
 
   .media-filters.is-wide {

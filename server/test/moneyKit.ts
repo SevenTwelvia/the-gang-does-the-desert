@@ -75,7 +75,7 @@ export async function gang(): Promise<Gang> {
 
 export async function createTrip(
   by: Client,
-  organizerIds: string[],
+  _organizerIds: string[],
   body: Record<string, unknown> = {},
 ): Promise<Trip> {
   const res = await by.post<{ trip: Trip }>('/api/trips', {
@@ -83,7 +83,6 @@ export async function createTrip(
     startDate: '2027-01-27',
     endDate: '2027-01-30',
     offRamp: OFFRAMP,
-    organizerIds,
     ...body,
   });
   if (res.status !== 200) throw new Error(`trip failed: ${res.text}`);

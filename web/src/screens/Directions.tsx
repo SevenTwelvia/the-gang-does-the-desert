@@ -38,12 +38,6 @@ function DirectionsBody({ trip }: { trip: Trip }) {
           ))}
         </div>
       </section>
-
-      <Banner tone="info" title="Directions end at the off-ramp">
-        The last stretch to camp isn’t on any map: ask in the group if you’re unsure. Lose signal on
-        the drive? {offRamp.name} is saved on this phone. Start directions, or save an offline area
-        in your maps app, before you leave.
-      </Banner>
     </>
   );
 }
@@ -66,7 +60,7 @@ export function Directions() {
           <DirectionsBody trip={t} />
         ) : (
           <Banner tone="info" title="No off-ramp yet">
-            Directions show once the organizers add the off-ramp location.
+            Directions show once an admin adds the off-ramp location.
           </Banner>
         )
       ) : trip.isPending ? (

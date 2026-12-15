@@ -138,7 +138,7 @@ const str = (v: unknown, fallback: string) => (typeof v === 'string' && v ? v : 
 export function alertText(n: AppNotification, now: number): { title: string; body: string } {
   const at = typeof n.data.at === 'number' ? formatDateTime(n.data.at, now) : '';
   const trip = str(n.data.name, 'The trip');
-  const by = str(n.data.by, 'An organizer');
+  const by = str(n.data.by, 'An admin');
   const start = typeof n.data.startDate === 'string' ? dayLabel(n.data.startDate) : '';
   switch (n.type) {
     case 'new_device':
@@ -160,11 +160,6 @@ export function alertText(n: AppNotification, now: number): { title: string; bod
       const what = Array.isArray(n.data.what) ? n.data.what.map(String).join(' and ') : 'details';
       return { title: `${trip}: details changed`, body: `${by} changed the ${what}.` };
     }
-    case 'trip_organizer':
-      return {
-        title: `You’re organizing ${trip}`,
-        body: `${by} made you an organizer. Edit the trip from Home.`,
-      };
     case 'rsvp_nudge':
       return {
         title: `${trip}: are you going?`,

@@ -14,7 +14,6 @@ import {
   Film,
   Image as ImageIcon,
   Info,
-  Pause,
   Smartphone,
   Upload as UploadIcon,
   Video,
@@ -264,29 +263,16 @@ export function QueueList({ queue, tripId }: { queue: MediaQueue; tripId: string
   );
 }
 
-/** The hints under the queue (the iPhone one only on iPhones and iPads). */
+/** The iPhone hint under the queue (only shown on iPhones and iPads). */
 export function UploadNotes() {
+  if (!isIOS()) return null;
   return (
     <div className="upload-notes">
-      {isIOS() ? (
-        <p role="note" className="upload-ios-note">
-          <Smartphone size={16} aria-hidden="true" />
-          <span>
-            <strong>iPhone:</strong> keep the app open while uploading.
-          </span>
-        </p>
-      ) : null}
-      <p>
-        <Pause size={14} aria-hidden="true" />
-        Lose signal? Uploads pick up where they left off.
-      </p>
-      <p>
-        <Info size={14} aria-hidden="true" />
-        Up to about 10 GB per file, no limit per person.
-      </p>
-      <p>
-        <Film size={14} aria-hidden="true" />
-        Camera and drone video work too. No RAW files.
+      <p role="note" className="upload-ios-note">
+        <Smartphone size={16} aria-hidden="true" />
+        <span>
+          <strong>iPhone:</strong> keep the app open while uploading.
+        </span>
       </p>
     </div>
   );

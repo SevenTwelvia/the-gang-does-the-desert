@@ -65,9 +65,8 @@ export interface TripRsvps {
 export interface Trip extends TripSummary {
   description: string;
   offRamp: OffRamp | null;
-  organizers: PersonLite[];
   rsvp: TripRsvps;
-  /** Organizers of this trip and admins. */
+  /** Admins only. */
   canEdit: boolean;
   /** Members and this trip's guests, until it ends. */
   canRsvp: boolean;
@@ -107,15 +106,13 @@ export interface TripSetupData {
   edits: TripEdit[];
   /** This trip's guests (from guest invites, or added by an admin). */
   guests: PersonLite[];
-  /** Members who can be made organizers. */
-  candidates: PersonLite[];
   /** Guests from other trips an admin can add to this one. */
   otherGuests: PersonLite[];
   /** Photos and videos in the trip's Media (deleting the trip erases them; the confirmation says how many). */
   mediaCount: number;
   /**
    * Desert Olympics voting (requirements §9): opens on the start date; closes at closesAt
-   * (moved: an organizer or admin changed it). canMove until the ceremony starts.
+   * (moved: an admin changed it). canMove until the ceremony starts.
    */
   voting: { opensAt: number; closesAt: number; moved: boolean; latest: number; canMove: boolean };
 }
@@ -130,7 +127,7 @@ export interface HomeData {
   upcoming: TripSummary[];
   /** Past trips (excluding `current` when `mode === 'after'`), newest first. */
   past: TripSummary[];
-  /** Admins, and organizers of the current trip. */
+  /** Admins only. */
   canCreateTrip: boolean;
   /** NWS alerts for camp that this person hasn't hidden. */
   alerts: WeatherAlert[];
@@ -148,8 +145,6 @@ export const TRIP_NAME_MAX = 60;
 export const TRIP_DESCRIPTION_MAX = 5000;
 export const OFFRAMP_NAME_MAX = 80;
 export const TRIP_DAYS_MAX = 21;
-export const ORGANIZERS_MIN = 1;
-export const ORGANIZERS_MAX = 3;
 /** Covers are resized on the phone to this many pixels on the long side. */
 export const COVER_MAX_PX = 2000;
 export const COVER_MAX_BYTES = 4 * 1024 * 1024;
