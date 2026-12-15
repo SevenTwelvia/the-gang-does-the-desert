@@ -587,14 +587,14 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
     const vis = visibleSql(v, 'm');
     const summaryRows = s.db
       .prepare(
-        `SELECT m.thread_id AS id, max(m.written_at) AS last_at
+        `SELECT m.thread_id AS id, max(m.written_at) AS last_at, max(m.seq) AS last_seq
          FROM messages m
          WHERE m.thread_id IS NOT NULL AND m.deleted IS NULL AND ${vis.sql}
          GROUP BY m.thread_id
-         ORDER BY last_at DESC
+         ORDER BY last_at DESC, last_seq DESC
          LIMIT 100`,
       )
-      .all(...vis.params) as { id: string; last_at: number }[];
+      .all(...vis.params) as { id: string; last_at: number; last_seq: number }[];
     if (!summaryRows.length) return { threads: [] };
     const ids = summaryRows.map((r) => r.id);
     const rootRows = s.db
