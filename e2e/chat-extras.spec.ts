@@ -603,7 +603,9 @@ test('Search finds chat, pools and people; tabs filter; a chat result opens at t
   await openChat(page);
   await page.getByRole('link', { name: 'Search' }).click();
   await expect(page).toHaveURL(at('/search'));
-  await expect(page.getByText('Searches chat (including voice-note transcripts')).toBeVisible();
+  await expect(
+    page.getByText('Searches chat (including thread, pin and bookmark titles'),
+  ).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search the whole app' }).fill('mesquite');
 
   const chat = page.getByRole('region', { name: /^Chat/ });
