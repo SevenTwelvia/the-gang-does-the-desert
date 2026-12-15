@@ -74,6 +74,36 @@
   color: var(--text-2);
 }
 
+.chat-sub-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  max-width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+}
+
+.chat-online-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.online-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--success);
+}
+
 .chat-header.is-wide {
   justify-content: flex-start;
   gap: 12px;
@@ -87,6 +117,10 @@
 
 .chat-members-chip {
   min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   padding: 4px 10px;
   border: 0;
   border-radius: 999px;
@@ -216,6 +250,7 @@
 .chat-log {
   display: flex;
   flex-direction: column;
+  --presence-ring: var(--bg);
 }
 
 .log-edge {
@@ -385,6 +420,7 @@
   margin: 0 -6px;
   padding: 6px;
   background: var(--fill);
+  --presence-ring: var(--fill);
 }
 
 .msg.is-pending .bubble {
@@ -1882,6 +1918,10 @@
   min-height: 0;
 }
 
+.chat-panel .chat-log {
+  --presence-ring: var(--surface);
+}
+
 .chat-panel .chat-log .bubble {
   max-width: 100%;
 }
@@ -1929,6 +1969,14 @@
   color: var(--text-2);
   font-size: var(--t-caption);
   font-weight: 600;
+}
+
+.member-tag.is-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 /* ---- Wave 2: attachments, voice notes, GIFs, stickers, polls, live location ---- */

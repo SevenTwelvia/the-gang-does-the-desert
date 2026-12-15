@@ -3,9 +3,10 @@
 
 import { useState } from 'react';
 import type { ChatMessage, GuestWindow, PersonLite } from '@dg/shared/client';
-import { useChatMembers, useChatState } from '../../api/chat';
+import { useChatMembers, useChatState, useOnlineUsers } from '../../api/chat';
 import { useHome, usePeople } from '../../api/queries';
 import { Avatar } from '../../components/art';
+import { Sheet } from '../../components/Sheet';
 import { Segmented, Spinner } from '../../components/ui';
 import { useMe } from '../../session';
 import { memberCountText, windowDates } from './layout';
@@ -14,7 +15,19 @@ import { ThreadPane } from './Thread';
 
 export type PanelTab = 'thread' | 'pins' | 'members';
 
-function MemberRow({ person, tags, you }: { person: PersonLite; tags: string[]; you: boolean }) {
+const EMPTY_ONLINE: ReadonlySet<string> = new Set();
+
+function MemberRow({
+  person,
+  tags,
+  you,
+  online,
+}: {
+  person: PersonLite;
+  tags: string[];
+  you: boolean;
+  online: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const real = `${person.firstName} ${person.lastName}`.trim();
   return (
@@ -26,7 +39,7 @@ function MemberRow({ person, tags, you }: { person: PersonLite; tags: string[]; 
         title={real}
         onClick={() => setOpen((o) => !o)}
       >
-        <Avatar person={person} size={32} />
+        <Avatar person={person} size={32} online={online} />
         <span className="row-main">
           <span className="row-title">
             {person.nickname}
@@ -34,8 +47,14 @@ function MemberRow({ person, tags, you }: { person: PersonLite; tags: string[]; 
           </span>
           {open ? <span className="row-sub">{real}</span> : null}
         </span>
-        {tags.length ? (
+        {online || tags.length ? (
           <span className="member-tags">
+            {online ? (
+              <span className="member-tag is-online">
+                <span className="online-dot" aria-hidden="true" />
+                Online
+              </span>
+            ) : null}
             {tags.map((t) => (
               <span key={t} className="member-tag">
                 {t}
@@ -55,14 +74,16 @@ function guestTag(windows: GuestWindow[]): string {
   return `Guest · chat ${[...new Set(going.map(windowDates))].join(', ')}`;
 }
 
-function MembersList() {
+export function MembersList({ mobile = false }: { mobile?: boolean }) {
   const me = useMe();
   const list = useChatMembers();
   const people = usePeople();
   const home = useHome();
   const state = useChatState();
+  const liveOnline = useOnlineUsers();
   if (!list.data) return <Spinner label="Loading members" />;
 
+  const online = state.data?.canPost === false ? EMPTY_ONLINE : liveOnline;
   const admins = new Set((people.data ?? []).filter((p) => p.isAdmin).map((p) => p.id));
   const trip = home.data?.current ?? null;
   const organizers = new Set(trip?.organizers.map((p) => p.id) ?? []);
@@ -78,31 +99,61 @@ function MembersList() {
     g.windows.push(w);
     guests.set(w.person.id, g);
   }
-  // The viewer first, then everyone by nickname.
+  // The viewer first, then online members by nickname, then offline members by nickname.
   const members = [...list.data.members].sort(
     (a, b) =>
-      Number(b.id === me.id) - Number(a.id === me.id) || a.nickname.localeCompare(b.nickname),
+      Number(b.id === me.id) - Number(a.id === me.id) ||
+      Number(online.has(b.id)) - Number(online.has(a.id)) ||
+      a.nickname.localeCompare(b.nickname),
   );
+  const guestRows = [...guests.values()].sort(
+    (a, b) =>
+      Number(b.person.id === me.id) - Number(a.person.id === me.id) ||
+      Number(online.has(b.person.id)) - Number(online.has(a.person.id)) ||
+      a.person.nickname.localeCompare(b.person.nickname),
+  );
+  const onlineCount =
+    members.filter((p) => online.has(p.id)).length +
+    guestRows.filter((g) => online.has(g.person.id)).length;
 
   return (
     <div className="members-panel">
       <p className="pins-intro muted">
-        {state.data ? `${memberCountText(state.data)} · ` : ''}hover or click for the real name
+        {state.data ? `${memberCountText(state.data)} · ` : ''}
+        {onlineCount > 0 ? `${onlineCount} online · ` : ''}
+        {mobile ? 'tap for the real name' : 'hover or click for the real name'}
       </p>
       <ul className="list member-list" aria-label="Members">
         {members.map((p) => (
-          <MemberRow key={p.id} person={p} tags={tagsFor(p.id)} you={p.id === me.id} />
+          <MemberRow
+            key={p.id}
+            person={p}
+            tags={tagsFor(p.id)}
+            you={p.id === me.id}
+            online={online.has(p.id)}
+          />
         ))}
-        {[...guests.values()].map((g) => (
+        {guestRows.map((g) => (
           <MemberRow
             key={g.person.id}
             person={g.person}
             tags={[guestTag(g.windows)]}
             you={g.person.id === me.id}
+            online={online.has(g.person.id)}
           />
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Mobile member list sheet opened from the chat header. */
+export function MembersSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null;
+  return (
+    <Sheet open onClose={onClose} title="Members" closeLabel="Close">
+      <MembersList mobile />
+    </Sheet>
   );
 }
 

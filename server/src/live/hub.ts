@@ -2,7 +2,8 @@ import type { WebSocket } from 'ws';
 
 /** Events the server pushes over the live channel. */
 export type LiveEvent =
-  | { type: 'hello'; userId: string; serverTime: number }
+  | { type: 'hello'; userId: string; serverTime: number; online: string[] }
+  | { type: 'presence'; userId: string; online: boolean }
   | { type: 'notification'; id: string }
   | { type: 'signed-out' }
   | { type: 'me-changed' }
@@ -49,17 +50,27 @@ export interface LiveConnection {
 /** Keeps each signed-in person's open live connections (phones, laptops, the TV). */
 export class LiveHub {
   private readonly sockets = new Map<string, Set<LiveConnection>>();
+  private closed = false;
 
-  add(userId: string, sessionId: string, ws: WebSocket): LiveConnection {
+  add(
+    userId: string,
+    sessionId: string,
+    ws: WebSocket,
+    onOffline?: () => void,
+  ): { conn: LiveConnection; becameOnline: boolean } {
     let set = this.sockets.get(userId);
+    const becameOnline = !set || set.size === 0;
     if (!set) this.sockets.set(userId, (set = new Set()));
     const entry: LiveConnection = { ws, sessionId, viewing: false };
     set.add(entry);
     ws.on('close', () => {
       set.delete(entry);
-      if (!set.size) this.sockets.delete(userId);
+      if (!set.size) {
+        this.sockets.delete(userId);
+        if (!this.closed) onOffline?.();
+      }
     });
-    return entry;
+    return { conn: entry, becameOnline };
   }
 
   send(userId: string, event: LiveEvent): void {
@@ -85,7 +96,24 @@ export class LiveHub {
 
   /** People with at least one open app. */
   connectedUsers(): string[] {
-    return [...this.sockets.keys()];
+    const out: string[] = [];
+    for (const [userId, set] of this.sockets) {
+      for (const { ws } of set) {
+        if (ws.readyState === ws.OPEN) {
+          out.push(userId);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Whether this person has at least one open app right now. */
+  isOnline(userId: string): boolean {
+    for (const { ws } of this.sockets.get(userId) ?? []) {
+      if (ws.readyState === ws.OPEN) return true;
+    }
+    return false;
   }
 
   /** Whether the chat is on one of this person's screens now (so a chat push isn't needed). */
@@ -113,8 +141,9 @@ export class LiveHub {
   }
 
   closeAll(): void {
-    for (const set of this.sockets.values())
-      for (const { ws } of set) ws.close(1001, 'server stopping');
+    this.closed = true;
+    const all = [...this.sockets.values()];
     this.sockets.clear();
+    for (const set of all) for (const { ws } of set) ws.close(1001, 'server stopping');
   }
 }

@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
+import { renderHook } from '@testing-library/react';
+import { chatKeys, resetChatSession, useOnlineUsers } from '../api/chat';
 import { mediaKeys } from '../api/media';
 import { prizeKeys } from '../api/prizes';
 import { handle, refreshAfterReconnect } from './live';
 
 afterEach(() => {
+  resetChatSession();
   vi.unstubAllGlobals();
 });
 
@@ -31,10 +34,32 @@ describe('live events that change who may do what in Prizes', () => {
   };
 
   it('refetches Prizes after an RSVP or organizer change (trips-changed)', () => {
-    expect(invalidated('trips-changed')).toContain(prizes);
+    const keys = invalidated('trips-changed');
+    expect(keys).toContain(prizes);
+    expect(keys).toContain(JSON.stringify(chatKeys.members));
   });
 
   it('refetches Prizes after a role change (people-changed)', () => {
     expect(invalidated('people-changed')).toContain(prizes);
+  });
+});
+
+describe('online presence over the live channel', () => {
+  it('seeds online users on hello and updates them on presence events', () => {
+    const client = new QueryClient();
+    const { result, rerender } = renderHook(() => useOnlineUsers());
+    expect([...result.current]).toEqual([]);
+
+    handle(client, { type: 'hello', userId: 'me', serverTime: 1, online: ['me', 'u2'] }, 'me');
+    rerender();
+    expect([...result.current].sort()).toEqual(['me', 'u2']);
+
+    handle(client, { type: 'presence', userId: 'u3', online: true }, 'me');
+    rerender();
+    expect([...result.current].sort()).toEqual(['me', 'u2', 'u3']);
+
+    handle(client, { type: 'presence', userId: 'u2', online: false }, 'me');
+    rerender();
+    expect([...result.current].sort()).toEqual(['me', 'u3']);
   });
 });

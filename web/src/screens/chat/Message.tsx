@@ -477,7 +477,7 @@ export const MessageItem = memo(function MessageItem({
     >
       {!mine ? (
         head && m.author ? (
-          <Avatar person={m.author} size={28} />
+          <Avatar person={m.author} size={28} online={ui.onlineIds.has(m.author.id)} />
         ) : (
           <span className="msg-gutter" aria-hidden="true" />
         )

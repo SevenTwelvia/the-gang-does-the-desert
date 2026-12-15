@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ChatAttachment, ChatMessage, PersonLite, Reaction } from '@dg/shared/client';
-import { chatOutbox, useChatState, useEmojiMap } from '../../api/chat';
+import { chatOutbox, useChatState, useEmojiMap, useOnlineUsers } from '../../api/chat';
 import { useHome } from '../../api/queries';
 import { useMe } from '../../session';
 import { ActionsSheet, MediaViewer, ReactorsSheet, SeenSheet } from './Actions';
@@ -14,6 +14,8 @@ import { TargetSheet, type TargetMode } from '../prizes/TargetSheet';
 import { EmojiPicker } from './EmojiPicker';
 import type { ChatExtras } from './extras';
 import { useMessageActions, useOnline, useUndoable, useWide, type ChatUi } from './ui';
+
+const EMPTY_ONLINE: ReadonlySet<string> = new Set();
 
 type OpenSheet =
   | { kind: 'actions'; m: ChatMessage }
@@ -46,6 +48,8 @@ export function useChatController(b: ScreenBehaviour): {
   const actions = useMessageActions();
   const wide = useWide();
   const online = useOnline();
+  const liveOnline = useOnlineUsers();
+  const onlineIds = state.data?.canPost === false ? EMPTY_ONLINE : liveOnline;
   const [undoable, markUndoable] = useUndoable();
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const close = useCallback(() => setSheet(null), []);
@@ -92,6 +96,7 @@ export function useChatController(b: ScreenBehaviour): {
       retry: (clientId) => chatOutbox(client, me.id).retry(clientId),
       discard: (clientId) => chatOutbox(client, me.id).remove(clientId),
       online,
+      onlineIds,
     }),
     [
       me.id,
@@ -111,6 +116,7 @@ export function useChatController(b: ScreenBehaviour): {
       markUndoable,
       client,
       online,
+      onlineIds,
     ],
   );
 
