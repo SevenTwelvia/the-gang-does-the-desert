@@ -120,7 +120,7 @@ export function PasswordSettings() {
 
   return (
     <div className="page">
-      <NavBar back={{ to: '/settings', label: 'You' }} title="Username & password" />
+      <NavBar back={{ to: '/settings/account', label: 'Account' }} title="Username & password" />
       <Section title="Username" foot="Only you and the admins see your username.">
         <div className="list">
           <Row

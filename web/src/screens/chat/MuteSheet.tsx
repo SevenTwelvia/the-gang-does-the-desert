@@ -151,7 +151,7 @@ function MuteForm({ current, onClose }: { current: ChatMute; onClose: () => void
           <RowLink
             to="/settings"
             title="Lock-screen previews"
-            sub={`${previews} · change in You & settings`}
+            sub={`${previews} · change in Settings`}
           />
         </div>
         <FormError message={error} />

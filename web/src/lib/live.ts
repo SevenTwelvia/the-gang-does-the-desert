@@ -11,7 +11,7 @@ import {
   setOnlineUsers,
   typingStarted,
 } from '../api/chat';
-import { mediaChanged } from '../api/media';
+import { mediaChanged, mediaKeys } from '../api/media';
 import { prizeKeys, prizesChanged } from '../api/prizes';
 import { keys, moneyChanged, signedOut, tripsChanged } from '../api/queries';
 
@@ -55,6 +55,25 @@ export function setViewing(on: boolean): void {
   sendLive({ type: 'viewing', chat: on });
 }
 
+/** Refreshes cached screens that display people's names, roles or profile photos. */
+export function peopleChanged(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: keys.people });
+  void client.invalidateQueries({ queryKey: keys.admin });
+  void client.invalidateQueries({ queryKey: keys.bootstrap });
+  void client.invalidateQueries({ queryKey: keys.home });
+  void client.invalidateQueries({ queryKey: keys.trips });
+  void client.invalidateQueries({ queryKey: keys.moneyAll });
+  void client.invalidateQueries({ queryKey: chatKeys.members });
+  void client.invalidateQueries({ queryKey: chatKeys.window });
+  void client.invalidateQueries({ queryKey: chatKeys.threads });
+  void client.invalidateQueries({ queryKey: chatKeys.threadList });
+  void client.invalidateQueries({ queryKey: chatKeys.pins });
+  void client.invalidateQueries({ queryKey: chatKeys.bookmarks });
+  void client.invalidateQueries({ queryKey: mediaKeys.all });
+  // An admin runs every trip's Prizes like an organizer, so a role change changes those tools.
+  void client.invalidateQueries({ queryKey: prizeKeys.all });
+}
+
 export function handle(client: QueryClient, event: LiveEvent, meId: string): void {
   switch (event.type) {
     case 'hello':
@@ -70,13 +89,8 @@ export function handle(client: QueryClient, event: LiveEvent, meId: string): voi
       void client.invalidateQueries({ queryKey: keys.bootstrap });
       break;
     case 'people-changed':
-      // Someone's nickname or role changed (maybe yours).
-      void client.invalidateQueries({ queryKey: keys.people });
-      void client.invalidateQueries({ queryKey: keys.admin });
-      void client.invalidateQueries({ queryKey: keys.bootstrap });
-      void client.invalidateQueries({ queryKey: chatKeys.members });
-      // An admin runs every trip's Prizes like an organizer, so a role change changes those tools.
-      void client.invalidateQueries({ queryKey: prizeKeys.all });
+      // Someone's nickname, photo or role changed (maybe yours).
+      peopleChanged(client);
       break;
     case 'trips-changed':
       tripsChanged(client);

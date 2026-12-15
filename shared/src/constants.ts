@@ -48,6 +48,10 @@ export const AVATAR_COLORS = [
   '#6D28D9',
 ] as const;
 
+/** Profile photos are cropped square and resized on the phone before upload. */
+export const AVATAR_MAX_PX = 512;
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
 export const PAY_APPS = ['venmo', 'cashapp', 'paypal', 'zelle', 'applecash'] as const;
 export type PayApp = (typeof PAY_APPS)[number];
 

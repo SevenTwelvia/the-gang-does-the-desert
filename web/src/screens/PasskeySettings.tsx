@@ -118,7 +118,7 @@ export function PasskeySettings() {
 
   return (
     <div className="page">
-      <NavBar back={{ to: '/settings', label: 'You' }} title="Passkeys" />
+      <NavBar back={{ to: '/settings/account', label: 'Account' }} title="Passkeys" />
       <p className="lede">
         Sign in with Face ID, your fingerprint or your screen lock. Synced passkeys (iCloud
         Keychain, Google Password Manager) follow you to a new phone.

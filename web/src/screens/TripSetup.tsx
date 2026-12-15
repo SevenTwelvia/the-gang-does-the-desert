@@ -1,5 +1,5 @@
 import { Suspense, lazy, useId, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   COVER_MAX_PX,
@@ -32,6 +32,7 @@ import {
 } from '../components/ui';
 import { preparePhoto } from '../lib/accent';
 import { formatDateTime } from '../lib/format';
+import { cameFrom } from '../lib/previousPath';
 import { useOfflineSince } from '../lib/saved';
 import { useNow } from '../session';
 import { tileLabel } from './media/Tile';
@@ -679,15 +680,22 @@ function DeleteTrip({ trip, mediaCount }: { trip: Trip; mediaCount: number }) {
   );
 }
 
+function tripSetupBack(pathname: string): { to: string; label: string } {
+  return cameFrom(pathname) === '/settings/trips'
+    ? { to: '/settings/trips', label: 'Trips' }
+    : { to: '/', label: 'Home' };
+}
+
 /** Edit a trip: admins only. Edits to past trips are logged too. */
 export function TripSetup() {
   const { id } = useParams();
+  const { pathname } = useLocation();
   const client = useQueryClient();
   const setup = useTripSetup(id);
   const data = setup.data;
   return (
     <div className="page">
-      <NavBar back={{ to: '/', label: 'Home' }} title="Trip setup" heading={false} />
+      <NavBar back={tripSetupBack(pathname)} title="Trip setup" heading={false} />
       {!data ? (
         setup.isPending ? (
           <Spinner label="Loading the trip" />
@@ -728,12 +736,13 @@ export function TripSetup() {
 /** Create a trip: admins only. */
 export function NewTrip() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const client = useQueryClient();
   const home = useHome();
   const allowed = home.data?.canCreateTrip;
   return (
     <div className="page">
-      <NavBar back={{ to: '/', label: 'Home' }} title="New trip" />
+      <NavBar back={tripSetupBack(pathname)} title="New trip" />
       {!home.data ? (
         <Spinner />
       ) : !allowed ? (

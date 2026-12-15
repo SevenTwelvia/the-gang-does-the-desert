@@ -270,9 +270,7 @@ function MemberSheet({ member, onClose }: { member: AdminMember; onClose: () => 
         </div>
       ) : null}
 
-      {isMe ? (
-        <p className="footnote">This is you. Change your own details in You &amp; settings.</p>
-      ) : null}
+      {isMe ? <p className="footnote">This is you. Change your own details in Settings.</p> : null}
       {member.isOwner && !isMe ? (
         <p className="footnote">The owner can’t be removed or made a regular member.</p>
       ) : null}
@@ -418,7 +416,7 @@ function MembersAdmin() {
 
   return (
     <div className="page">
-      <NavBar back={{ to: '/settings', label: 'You' }} title="Members & invites" />
+      <NavBar back={{ to: '/settings/admin', label: 'Admin' }} title="Members & invites" />
       <p className="footnote">Admins only · {listNames(admins)}</p>
       <Section title="Invite someone">
         <InviteCard />

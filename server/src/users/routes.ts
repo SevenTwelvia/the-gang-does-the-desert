@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import {
+  AVATAR_MAX_BYTES,
   fullName,
   nicknameChangeSchema,
   renamePasskeySchema,
@@ -29,6 +30,7 @@ import { endUserLocations } from '../chat/repo';
 import { uploadsBy } from '../media/routes';
 import { reindexPerson } from '../media/search';
 import { tx } from '../db';
+import { sniffImage } from '../files/store';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../http/errors';
 import { requestOrigin } from '../http/origin';
 import { logSecurityEvent } from '../security/events';
@@ -102,6 +104,56 @@ export function registerUserRoutes(app: FastifyInstance, s: Services): void {
     if (input.firstName !== undefined || input.lastName !== undefined)
       s.hub.broadcast({ type: 'people-changed' });
     return { me: toMe(s.db, reload(s, auth.user.id), auth.session, s.recentAuthMs) };
+  });
+
+  // ---- Profile photo: cropped square and resized on the phone, encrypted here ----
+
+  void app.register(async (avatars) => {
+    for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+      avatars.addContentTypeParser(
+        type,
+        { parseAs: 'buffer', bodyLimit: AVATAR_MAX_BYTES },
+        (_req, body, done) => done(null, body),
+      );
+    }
+    avatars.put('/api/me/avatar', { bodyLimit: AVATAR_MAX_BYTES }, async (req) => {
+      const auth = requireAuth(req);
+      const bytes = req.body;
+      if (!Buffer.isBuffer(bytes) || bytes.length === 0) throw badRequest('Choose a photo.');
+      const mime = sniffImage(bytes);
+      if (!mime) throw badRequest('Profile photos must be JPEG, PNG or WebP images.');
+      const now = s.now();
+      const fileId = s.files.put({ kind: 'avatar', mime, bytes, createdBy: auth.user.id }, now);
+      const prev = auth.user.avatar_file_id;
+      s.db.prepare('UPDATE users SET avatar_file_id = ? WHERE id = ?').run(fileId, auth.user.id);
+      if (prev) s.files.remove(prev);
+      s.hub.broadcast({ type: 'people-changed' });
+      return { me: toMe(s.db, reload(s, auth.user.id), auth.session, s.recentAuthMs) };
+    });
+  });
+
+  app.delete('/api/me/avatar', async (req) => {
+    const auth = requireAuth(req);
+    const prev = auth.user.avatar_file_id;
+    if (prev) {
+      s.db.prepare('UPDATE users SET avatar_file_id = NULL WHERE id = ?').run(auth.user.id);
+      s.files.remove(prev);
+      s.hub.broadcast({ type: 'people-changed' });
+    }
+    return { me: toMe(s.db, reload(s, auth.user.id), auth.session, s.recentAuthMs) };
+  });
+
+  app.get('/api/avatars/:id', async (req, reply) => {
+    requireAuth(req);
+    const { id } = req.params as { id: string };
+    const owner = s.db.prepare('SELECT 1 FROM users WHERE avatar_file_id = ?').get(id);
+    if (!owner) throw notFound();
+    const file = s.files.read(id);
+    if (!file) throw notFound();
+    // Each uploaded photo gets a new file id, so a given id never changes.
+    reply.header('cache-control', 'private, max-age=31536000, immutable');
+    reply.type(file.row.mime);
+    return reply.send(file.bytes);
   });
 
   // ---- Username (only you and admins see it; it's for password sign-in) ----

@@ -185,3 +185,59 @@ describe('leaving and removal', () => {
     expect((await mari.get('/api/admin/recovery-sheet')).status).toBe(403);
   });
 });
+
+describe('profile photos', () => {
+  const JPEG = Buffer.from(
+    '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+    'base64',
+  );
+
+  it('uploads, serves to signed-in members, replaces cleanly and removes back to initials', async () => {
+    const put = (c: Client, body: Buffer, type = 'image/jpeg') =>
+      t.app.inject({
+        method: 'PUT',
+        url: '/api/me/avatar',
+        payload: body,
+        headers: { ...c.headers(), 'content-type': type },
+      });
+
+    // Rejects non-image payloads.
+    expect((await put(mari, Buffer.from('not an image'))).statusCode).toBe(400);
+
+    // Uploads a JPEG and sets avatarUrl on me, /api/people and /api/people/:id.
+    const up = await put(mari, JPEG);
+    expect(up.statusCode).toBe(200);
+    const firstUrl = (JSON.parse(up.body) as { me: Me }).me.avatarUrl;
+    expect(firstUrl).toMatch(/^\/api\/avatars\/[A-Za-z0-9_-]+$/);
+
+    const fetched = await owner.get(firstUrl!);
+    expect(fetched.status).toBe(200);
+    expect(fetched.headers['content-type']).toBe('image/jpeg');
+    expect(fetched.headers['cache-control']).toBe('private, max-age=31536000, immutable');
+
+    // Signed-out requests can't read member photos.
+    const anon = new Client(t);
+    expect((await anon.get(firstUrl!)).status).toBe(401);
+
+    const people = await owner.get<{ people: Person[] }>('/api/people');
+    expect(people.body.people.find((p) => p.id === mariId)?.avatarUrl).toBe(firstUrl);
+
+    // Replacing removes the previous avatar file.
+    const firstId = firstUrl!.split('/').pop()!;
+    const up2 = await put(mari, JPEG);
+    expect(up2.statusCode).toBe(200);
+    const secondUrl = (JSON.parse(up2.body) as { me: Me }).me.avatarUrl;
+    expect(secondUrl).not.toBe(firstUrl);
+    expect(t.s.files.read(firstId)).toBeNull();
+    expect((await owner.get(firstUrl!)).status).toBe(404);
+    expect((await owner.get(secondUrl!)).status).toBe(200);
+
+    // Removing clears avatarUrl and deletes the file.
+    const secondId = secondUrl!.split('/').pop()!;
+    const del = await mari.del<{ me: Me }>('/api/me/avatar');
+    expect(del.status).toBe(200);
+    expect(del.body.me.avatarUrl).toBeNull();
+    expect(t.s.files.read(secondId)).toBeNull();
+    expect((await owner.get(secondUrl!)).status).toBe(404);
+  });
+});

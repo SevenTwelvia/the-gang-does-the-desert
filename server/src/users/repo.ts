@@ -186,7 +186,8 @@ export function nicknameHistory(db: DB, userId: string, limit = 20): NicknameCha
     .prepare(
       `SELECT c.id, c.old_nickname, c.new_nickname, c.created_at,
               u.id AS by_id, u.nickname AS by_nickname, u.color AS by_color,
-              u.first_name AS by_first, u.last_name AS by_last
+              u.first_name AS by_first, u.last_name AS by_last,
+              u.avatar_file_id AS by_avatar
        FROM nickname_changes c LEFT JOIN users u ON u.id = c.changed_by
        WHERE c.user_id = ? ORDER BY c.created_at DESC, c.rowid DESC LIMIT ?`,
     )
@@ -200,6 +201,7 @@ export function nicknameHistory(db: DB, userId: string, limit = 20): NicknameCha
     by_color: string | null;
     by_first: string | null;
     by_last: string | null;
+    by_avatar: string | null;
   }[];
   return rows.map((r) => ({
     id: r.id,
@@ -213,6 +215,7 @@ export function nicknameHistory(db: DB, userId: string, limit = 20): NicknameCha
           color: r.by_color!,
           firstName: r.by_first!,
           lastName: r.by_last!,
+          avatarUrl: avatarUrl({ avatar_file_id: r.by_avatar }),
         }
       : null,
   }));

@@ -149,7 +149,7 @@ export function alertText(n: AppNotification, now: number): { title: string; bod
     case 'recovery_used':
       return {
         title: 'Recovery code used',
-        body: `Your account was opened with a recovery code${at ? ` (${at})` : ''}. Other devices were signed out. If a phone was lost, remove its passkey: You & settings, then Passkeys.`,
+        body: `Your account was opened with a recovery code${at ? ` (${at})` : ''}. Other devices were signed out. If a phone was lost, remove its passkey: Settings, then Account, then Passkeys.`,
       };
     case 'trip_created':
       return {

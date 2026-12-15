@@ -225,32 +225,28 @@ describe('the chat screen', () => {
     expect(screen.getByText('6').tagName).toBe('STRONG');
   });
 
-  it('shows online indicators in the header, on message avatars and in the member sheet', async () => {
+  it('shows green/red online dots only in the Members list, not in the header or on messages', async () => {
     setOnlineUsers([DUSTY.id, SANDY.id]);
     renderAt('/chat');
     const sandyMsg = await screen.findByRole('article', { name: /^Sandy, / });
     const mikeMsg = screen.getByRole('article', { name: /^Big Mike, / });
-    expect(screen.getByText('2 online')).toBeTruthy();
-    // Sandy is online so her message avatar shows a presence dot; Big Mike is offline.
-    expect(sandyMsg.querySelector('.presence-dot')).not.toBeNull();
-    expect(mikeMsg.querySelector('.presence-dot')).toBeNull();
+    expect(screen.queryByText('2 online')).toBeNull();
+    // Message avatars do not show online dots.
+    expect(sandyMsg.querySelector('.online-dot, .presence-dot')).toBeNull();
+    expect(mikeMsg.querySelector('.online-dot, .presence-dot')).toBeNull();
 
     // Tapping the header member count opens the Members sheet with online members sorted first.
     fireEvent.click(
       screen.getByRole('button', {
-        name: '16 members. Show the member list, 2 online',
+        name: '16 members. Show the member list',
       }),
     );
     const list = await screen.findByRole('list', { name: 'Members' });
     const buttons = Array.from(list.querySelectorAll('button'));
-    expect(buttons.map((b) => b.textContent)).toEqual([
-      'DTDusty (you)Online',
-      'STSandyOnline',
-      'BTBig Mike',
-    ]);
-    expect(buttons[0]!.querySelector('.presence-dot')).not.toBeNull();
-    expect(buttons[1]!.querySelector('.presence-dot')).not.toBeNull();
-    expect(buttons[2]!.querySelector('.presence-dot')).toBeNull();
+    expect(buttons.map((b) => b.textContent)).toEqual(['DTDusty (you)', 'STSandy', 'BTBig Mike']);
+    expect(buttons[0]!.querySelector('.online-dot.is-online')).not.toBeNull();
+    expect(buttons[1]!.querySelector('.online-dot.is-online')).not.toBeNull();
+    expect(buttons[2]!.querySelector('.online-dot.is-offline')).not.toBeNull();
   });
 
   it('shows a sent message at once and sends it with a clientId and the tap time', async () => {

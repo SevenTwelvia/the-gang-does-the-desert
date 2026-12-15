@@ -29,7 +29,10 @@ export interface NicknameChange {
   id: string;
   oldNickname: string | null;
   newNickname: string;
-  changedBy: Pick<Person, 'id' | 'nickname' | 'color' | 'firstName' | 'lastName'> | null;
+  changedBy: Pick<
+    Person,
+    'id' | 'nickname' | 'color' | 'firstName' | 'lastName' | 'avatarUrl'
+  > | null;
   createdAt: number;
 }
 

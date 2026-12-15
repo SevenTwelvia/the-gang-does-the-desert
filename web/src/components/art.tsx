@@ -5,17 +5,9 @@ type AvatarPerson = Pick<Person, 'firstName' | 'lastName' | 'color'> & {
   avatarUrl?: string | null;
 };
 
-/** Initials in white on the person's colour (photos come with Media). */
-export function Avatar({
-  person,
-  size = 40,
-  online,
-}: {
-  person: AvatarPerson;
-  size?: number;
-  online?: boolean;
-}) {
-  const circle = (
+/** Photo when the person uploaded one; otherwise initials in white on their colour. */
+export function Avatar({ person, size = 40 }: { person: AvatarPerson; size?: number }) {
+  return (
     <span
       className="avatar"
       aria-hidden="true"
@@ -31,13 +23,6 @@ export function Avatar({
       ) : (
         initials(person.firstName, person.lastName)
       )}
-    </span>
-  );
-  if (!online) return circle;
-  return (
-    <span className="avatar-presence" aria-hidden="true">
-      {circle}
-      <span className="presence-dot" />
     </span>
   );
 }

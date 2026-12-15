@@ -137,7 +137,7 @@ export function TripCover({
           ) : (
             <span className="cover-name">{APP_NAME}</span>
           )}
-          <Link to="/settings" className="cover-me" aria-label="You and settings">
+          <Link to="/settings" className="cover-me" aria-label="Settings">
             <Avatar person={me} size={40} />
           </Link>
         </div>

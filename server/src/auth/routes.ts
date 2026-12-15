@@ -21,14 +21,7 @@ import { findInviteByToken, inviteStatus, type InviteRow } from '../invites/serv
 import { addressKey } from '../security/addresses';
 import { logSecurityEvent } from '../security/events';
 import type { Services } from '../services';
-import {
-  getUser,
-  getUserByUsername,
-  insertUser,
-  toMe,
-  toPerson,
-  usernameTaken,
-} from '../users/repo';
+import { getUser, getUserByUsername, insertUser, toMe, usernameTaken } from '../users/repo';
 import { hmac, newId, safeEqual } from '../util/crypto';
 import { requireAuth } from './guards';
 import { burnPasswordCheck, hashPassword, passwordProblem, verifyPassword } from './passwords';
@@ -260,7 +253,8 @@ export function registerAuthRoutes(app: FastifyInstance, s: Services): void {
               firstName: by.first_name,
               lastName: by.last_name,
               color: by.color,
-              avatarUrl: toPerson(by).avatarUrl,
+              // Invite previews are unauthenticated; member photos stay behind sign-in.
+              avatarUrl: null,
             },
           }
         : {}),
