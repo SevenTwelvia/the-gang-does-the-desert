@@ -124,6 +124,8 @@ export interface ChatUi {
   retry: (clientId: string) => void;
   discard: (clientId: string) => void;
   online: boolean;
+  /** User IDs currently online in chat. */
+  onlineIds: ReadonlySet<string>;
 }
 
 const ChatUiContext = createContext<ChatUi | null>(null);

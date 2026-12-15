@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import type { ChatState, Me, MessagePage } from '@dg/shared/client';
-import { chatKeys } from '../../api/chat';
+import { chatKeys, resetChatSession, setOnlineUsers } from '../../api/chat';
 import { measureClock } from '../../lib/clock';
 import { clearOutbox } from '../../lib/outbox';
 import { MeProvider, ToastProvider } from '../../session';
@@ -115,6 +115,11 @@ function answer(path: string, init?: RequestInit): unknown {
       };
     case '/api/chat/read':
       return { lastReadSeq: 2, unread: 0 };
+    case '/api/chat/members':
+      return {
+        members: [DUSTY, MIKE, SANDY],
+        guests: [],
+      };
     case '/api/people':
       return { people: [] };
     case '/api/home':
@@ -161,6 +166,7 @@ describe('the chat screen', () => {
     pages = [];
     // Each test starts with an empty outbox (an earlier test's send never finishes).
     clearOutbox();
+    resetChatSession();
     vi.stubGlobal(
       'fetch',
       vi.fn(async (path: string, init?: RequestInit) => {
@@ -177,10 +183,17 @@ describe('the chat screen', () => {
       })),
     );
     Element.prototype.scrollIntoView = vi.fn();
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open');
+    };
   });
 
   afterEach(() => {
     cleanup();
+    resetChatSession();
     vi.unstubAllGlobals();
   });
 
@@ -196,6 +209,34 @@ describe('the chat screen', () => {
     expect(screen.getByRole('log', { name: 'Messages in The Gang' })).toBeTruthy();
     // *6* is bold, never raw markup.
     expect(screen.getByText('6').tagName).toBe('STRONG');
+  });
+
+  it('shows online indicators in the header, on message avatars and in the member sheet', async () => {
+    setOnlineUsers([DUSTY.id, SANDY.id]);
+    renderAt('/chat');
+    const sandyMsg = await screen.findByRole('article', { name: /^Sandy, / });
+    const mikeMsg = screen.getByRole('article', { name: /^Big Mike, / });
+    expect(screen.getByText('2 online')).toBeTruthy();
+    // Sandy is online so her message avatar shows a presence dot; Big Mike is offline.
+    expect(sandyMsg.querySelector('.presence-dot')).not.toBeNull();
+    expect(mikeMsg.querySelector('.presence-dot')).toBeNull();
+
+    // Tapping the header member count opens the Members sheet with online members sorted first.
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '16 members + 1 guest. Show the member list, 2 online',
+      }),
+    );
+    const list = await screen.findByRole('list', { name: 'Members' });
+    const buttons = Array.from(list.querySelectorAll('button'));
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'DTDusty (you)Online',
+      'STSandyOnline',
+      'BTBig Mike',
+    ]);
+    expect(buttons[0]!.querySelector('.presence-dot')).not.toBeNull();
+    expect(buttons[1]!.querySelector('.presence-dot')).not.toBeNull();
+    expect(buttons[2]!.querySelector('.presence-dot')).toBeNull();
   });
 
   it('shows a sent message at once and sends it with a clientId and the tap time', async () => {

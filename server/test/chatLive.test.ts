@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
 import type { Trip } from '@dg/shared';
 import { HOUR, MIN, type Client, type TestApp } from './helpers';
 import { joinAsGuest, settle, subscribePush } from './moneyKit';
@@ -256,5 +257,151 @@ describe('the live channel', () => {
     });
     guestLive.close();
     b.close();
+  });
+
+  it('tracks online members across multiple connections without echoing to self', async () => {
+    const base = await t.app.listen({ port: 0, host: '127.0.0.1' });
+    const openReal = (c: Client) =>
+      new Promise<{
+        ws: WebSocket;
+        events: Record<string, unknown>[];
+        next: (type?: string) => Promise<Record<string, unknown>>;
+        close: () => void;
+      }>((resolve, reject) => {
+        const events: Record<string, unknown>[] = [];
+        let seen = 0;
+        const ws = new WebSocket(`${base.replace('http', 'ws')}/api/live`, {
+          headers: c.headers(),
+        });
+        ws.on('message', (data: Buffer) => {
+          events.push(JSON.parse(data.toString()) as Record<string, unknown>);
+        });
+        ws.once('error', reject);
+        ws.once('open', () => {
+          const next = async (type?: string) => {
+            for (let i = 0; i < 100; i++) {
+              while (seen < events.length) {
+                const e = events[seen++]!;
+                if (!type || e.type === type) return e;
+              }
+              await new Promise((r) => setTimeout(r, 10));
+            }
+            throw new Error(`no ${type ?? ''} event came`);
+          };
+          resolve({ ws, events, next, close: () => ws.close(1000) });
+        });
+      });
+
+    const a1 = await openReal(mari);
+    const helloA1 = await a1.next('hello');
+    expect(helloA1.online).toEqual([g.id.mari]);
+    expect(a1.events.filter((e) => e.type === 'presence')).toEqual([]);
+
+    const b = await openReal(theo);
+    const helloB = await b.next('hello');
+    expect((helloB.online as string[]).sort()).toEqual([g.id.mari, g.id.theo].sort());
+    expect(await a1.next('presence')).toEqual({
+      type: 'presence',
+      userId: g.id.theo,
+      online: true,
+    });
+    // Opening a second connection for Marisol doesn't send a duplicate online event.
+    const a2 = await openReal(mari);
+    await a2.next('hello');
+    await settle();
+    expect(b.events.filter((e) => e.type === 'presence')).toEqual([]);
+
+    // GET /api/chat and GET /api/chat/members include visible online user IDs.
+    const state = await chatState(theo);
+    expect([...(state.online ?? [])].sort()).toEqual([g.id.mari, g.id.theo].sort());
+    const members = await ok<{ online: string[] }>(theo.get('/api/chat/members'));
+    expect([...members.online].sort()).toEqual([g.id.mari, g.id.theo].sort());
+
+    // Closing one of Marisol's two connections keeps her online.
+    a1.close();
+    await settle();
+    expect(b.events.filter((e) => e.type === 'presence')).toEqual([]);
+
+    // Closing her last connection marks her offline.
+    a2.close();
+    expect(await b.next('presence')).toEqual({
+      type: 'presence',
+      userId: g.id.mari,
+      online: false,
+    });
+    b.close();
+  });
+
+  it('keeps guest online presence inside open chat windows and hides guests from each other', async () => {
+    const jess = await joinAsGuest(t, owner, g.trip.id);
+    const sam = await joinAsGuest(t, owner, g.trip.id, {
+      firstName: 'Sam',
+      lastName: 'Park',
+      username: 'sam',
+    });
+
+    const m = await connect(t, mari);
+    await m.next('hello');
+
+    // Jess hasn't RSVP'd going yet: she sees no online users, and members aren't told she connected.
+    const jessLive = await connect(t, jess.client);
+    const helloClosed = await jessLive.next('hello');
+    expect(helloClosed.online).toEqual([]);
+    await settle();
+    expect(m.events.filter((e) => e.type === 'presence')).toEqual([]);
+
+    // Theo connects: Marisol sees it, Jess (outside her window) does not.
+    const b = await connect(t, theo);
+    await b.next('hello');
+    expect(await m.next('presence')).toEqual({
+      type: 'presence',
+      userId: g.id.theo,
+      online: true,
+    });
+    await settle();
+    expect(jessLive.events.filter((e) => e.type === 'presence')).toEqual([]);
+
+    // Jess RSVPs going while connected: members immediately see her come online.
+    await ok(jess.client.put<{ trip: Trip }>(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
+    expect(await m.next('presence')).toEqual({
+      type: 'presence',
+      userId: jess.me.id,
+      online: true,
+    });
+    // Now Jess sees members + herself in /api/chat.
+    const jessState = await chatState(jess.client);
+    expect([...(jessState.online ?? [])].sort()).toEqual([g.id.mari, g.id.theo, jess.me.id].sort());
+
+    // Sam RSVPs going and connects: members see Sam, but Jess never sees Sam.
+    await ok(sam.client.put<{ trip: Trip }>(`/api/trips/${g.trip.id}/rsvp`, { status: 'going' }));
+    const samLive = await connect(t, sam.client);
+    const samHello = await samLive.next('hello');
+    expect([...(samHello.online as string[])].sort()).toEqual(
+      [g.id.mari, g.id.theo, sam.me.id].sort(),
+    );
+    expect(await m.next('presence')).toEqual({
+      type: 'presence',
+      userId: sam.me.id,
+      online: true,
+    });
+    await settle();
+    expect(jessLive.events.filter((e) => e.type === 'presence' && e.userId === sam.me.id)).toEqual(
+      [],
+    );
+
+    // Jess changes RSVP to not going while connected: members see her leave online status.
+    await ok(
+      jess.client.put<{ trip: Trip }>(`/api/trips/${g.trip.id}/rsvp`, { status: 'not_going' }),
+    );
+    expect(await m.next('presence')).toEqual({
+      type: 'presence',
+      userId: jess.me.id,
+      online: false,
+    });
+
+    samLive.close();
+    jessLive.close();
+    b.close();
+    m.close();
   });
 });

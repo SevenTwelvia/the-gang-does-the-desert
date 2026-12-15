@@ -27,6 +27,7 @@ import { requireAdmin, requireAuth } from '../auth/guards';
 import { chatFileAllowed, sendRanged } from '../chat/files';
 import { postSystemSafely } from '../chat/posts';
 import { canPost, viewerFor } from '../chat/access';
+import { announcePresence } from '../chat/presence';
 import { currentRev, endUserLocations } from '../chat/repo';
 import { tx } from '../db';
 import { sniffImage } from '../files/store';
@@ -567,6 +568,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     } else if (!canRsvp(s.db, user, trip, now)) {
       throw new HttpError(409, 'conflict', 'This trip is over, so answers are final.');
     }
+    const targetUser = getUser(s.db, targetId);
+    const wasOpen = targetUser?.kind === 'guest' && canPost(viewerFor(s.db, targetUser, now));
     // going_at starts a guest's chat window (requirements §12): kept while they stay going,
     // cleared by "not going", so going again opens a new window from then.
     s.db
@@ -587,6 +590,12 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
         user.id,
         input.status === 'going' ? now : null,
       );
+    if (targetUser?.kind === 'guest' && s.hub.isOnline(targetId)) {
+      const isOpen = canPost(viewerFor(s.db, targetUser, now));
+      if (isOpen !== wasOpen) {
+        announcePresence(s, targetId, isOpen, { forceGuestOffline: !isOpen });
+      }
+    }
     changed();
     // Even splits follow who's going, and only people going pledge or opt in.
     moneyChanged(s, trip);
@@ -711,6 +720,8 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     if (hasMoney) {
       throw new HttpError(409, 'conflict', `${name} has money on this trip. Settle up first.`);
     }
+    const guestBefore = getUser(s.db, userId);
+    const wasOpen = guestBefore?.kind === 'guest' && canPost(viewerFor(s.db, guestBefore, now));
     tx(s.db, () => {
       s.db
         .prepare('DELETE FROM trip_guests WHERE trip_id = ? AND user_id = ?')
@@ -719,7 +730,12 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
     });
     // A guest without a window can't see (or stop) a share they started in it.
     const guest = getUser(s.db, userId);
-    if (guest && !canPost(viewerFor(s.db, guest, now))) endUserLocations(s, userId, now);
+    if (guest && !canPost(viewerFor(s.db, guest, now))) {
+      endUserLocations(s, userId, now);
+      if (wasOpen && s.hub.isOnline(userId)) {
+        announcePresence(s, userId, false, { forceGuestOffline: true });
+      }
+    }
     changed();
     // They drop out of its splits (the guest themself hears through trips-changed).
     moneyChanged(s, trip);

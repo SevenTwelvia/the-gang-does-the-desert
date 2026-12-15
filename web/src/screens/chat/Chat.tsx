@@ -36,7 +36,7 @@ import { MessageList, scrollToMessage } from './MessageList';
 import { isMuted } from './mute';
 import { MuteSheet } from './MuteSheet';
 import { messagePath, type PinsTab } from './Pins';
-import { SidePanel, type PanelTab } from './SidePanel';
+import { MembersSheet, SidePanel, type PanelTab } from './SidePanel';
 import { ChatUiProvider, useViewingChat } from './ui';
 
 const CHAT_NAME = 'The Gang';
@@ -172,6 +172,7 @@ export function Chat() {
   const [reply, setReply] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [muteOpen, setMuteOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const [panel, setPanel] = useState<{
     tab: PanelTab;
     threadId: string | null;
@@ -275,6 +276,7 @@ export function Chat() {
   const drop = useDropZone(ui.wide ? extras.onDropFiles : null);
 
   const s = state.data;
+  const onlineCount = ui.onlineIds.size;
   const banner = s ? s.pins.slice(0, PIN_BANNER_COUNT) : [];
   const openPinned = (m: ChatMessage) => {
     if (m.threadId && !m.alsoInChat) openThread(m.threadId, m.id);
@@ -288,13 +290,19 @@ export function Chat() {
         <button
           type="button"
           className="chat-members-chip"
-          aria-label={`${memberCountText(s)}. Show the member list`}
+          aria-label={`${memberCountText(s)}. Show the member list${onlineCount ? `, ${onlineCount} online` : ''}`}
           onClick={() => {
             setPanel((p) => ({ ...p, tab: 'members' }));
             setPanelHidden(false);
           }}
         >
-          {memberCountText(s)}
+          <span>{memberCountText(s)}</span>
+          {onlineCount ? (
+            <span className="chat-online-pill">
+              <span className="online-dot" aria-hidden="true" />
+              {onlineCount} online
+            </span>
+          ) : null}
         </button>
       ) : null}
       <span className="chat-header-end">
@@ -325,7 +333,23 @@ export function Chat() {
       </Link>
       <div className="chat-header-title">
         <h1 className="chat-title">{CHAT_NAME}</h1>
-        {s ? <span className="chat-sub">{memberCountText(s)}</span> : null}
+        {s ? (
+          <button
+            type="button"
+            className="chat-sub chat-sub-button"
+            aria-label={`${memberCountText(s)}. Show the member list${onlineCount ? `, ${onlineCount} online` : ''}`}
+            onClick={() => setMembersOpen(true)}
+          >
+            <span>{memberCountText(s)}</span>
+            {onlineCount ? (
+              <span className="chat-online-pill">
+                <span aria-hidden="true">·</span>
+                <span className="online-dot" aria-hidden="true" />
+                {onlineCount} online
+              </span>
+            ) : null}
+          </button>
+        ) : null}
       </div>
       <MuteButton state={s} onClick={() => setMuteOpen(true)} wide={false} />
     </header>
@@ -391,6 +415,7 @@ export function Chat() {
         ) : null}
       </div>
       <MuteSheet open={muteOpen} onClose={() => setMuteOpen(false)} />
+      <MembersSheet open={membersOpen} onClose={() => setMembersOpen(false)} />
       {sheets}
     </ChatUiProvider>
   );

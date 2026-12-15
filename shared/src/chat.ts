@@ -408,6 +408,14 @@ export interface ChatState {
   rev: number;
   /** Crown wearers from the last ceremony: their emoji shows after their name (requirements §3). */
   reigning: Reign[];
+  /** Currently online user IDs visible to this viewer in chat. */
+  online?: string[];
+}
+
+export interface ChatMembers {
+  members: PersonLite[];
+  guests: GuestWindow[];
+  online?: string[];
 }
 
 export interface MessagePage {

@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { viewerFor } from '../chat/access';
+import { announcePresence, visibleOnlineIds } from '../chat/presence';
 import { onClientMessage, parseClientMessage } from '../chat/typing';
 import { requestOrigin } from '../http/origin';
 import type { Services } from '../services';
@@ -18,8 +20,13 @@ export function registerLiveRoutes(app: FastifyInstance, s: Services): void {
       socket.close(4003, 'forbidden');
       return;
     }
-    const conn = s.hub.add(auth.user.id, auth.session.id, socket);
-    socket.send(JSON.stringify({ type: 'hello', userId: auth.user.id, serverTime: s.now() }));
+    const { conn, becameOnline } = s.hub.add(auth.user.id, auth.session.id, socket, () => {
+      announcePresence(s, auth.user.id, false);
+    });
+    const now = s.now();
+    const online = visibleOnlineIds(s, viewerFor(s.db, auth.user, now));
+    socket.send(JSON.stringify({ type: 'hello', userId: auth.user.id, serverTime: now, online }));
+    if (becameOnline) announcePresence(s, auth.user.id, true);
     let alive = true;
     socket.on('pong', () => (alive = true));
     const timer = setInterval(() => {

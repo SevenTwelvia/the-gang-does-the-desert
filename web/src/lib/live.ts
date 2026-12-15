@@ -1,13 +1,23 @@
 import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { LiveClientMessage } from '@dg/shared/client';
-import { catchUp, chatChanged, chatKeys, chatRead, typingStarted } from '../api/chat';
+import {
+  catchUp,
+  chatChanged,
+  chatKeys,
+  chatRead,
+  clearOnlineUsers,
+  presenceChanged,
+  setOnlineUsers,
+  typingStarted,
+} from '../api/chat';
 import { mediaChanged } from '../api/media';
 import { prizeKeys, prizesChanged } from '../api/prizes';
 import { keys, moneyChanged, signedOut, tripsChanged } from '../api/queries';
 
 type LiveEvent =
-  | { type: 'hello'; userId: string; serverTime: number }
+  | { type: 'hello'; userId: string; serverTime: number; online?: string[] }
+  | { type: 'presence'; userId: string; online: boolean }
   | { type: 'notification'; id: string }
   | { type: 'signed-out' }
   | { type: 'me-changed' }
@@ -47,6 +57,12 @@ export function setViewing(on: boolean): void {
 
 export function handle(client: QueryClient, event: LiveEvent, meId: string): void {
   switch (event.type) {
+    case 'hello':
+      if (event.online) setOnlineUsers(event.online);
+      break;
+    case 'presence':
+      presenceChanged(event.userId, event.online);
+      break;
     case 'notification':
       void client.invalidateQueries({ queryKey: keys.notifications });
       break;
@@ -58,11 +74,14 @@ export function handle(client: QueryClient, event: LiveEvent, meId: string): voi
       void client.invalidateQueries({ queryKey: keys.people });
       void client.invalidateQueries({ queryKey: keys.admin });
       void client.invalidateQueries({ queryKey: keys.bootstrap });
+      void client.invalidateQueries({ queryKey: chatKeys.members });
       // An admin runs every trip's Prizes like an organizer, so a role change changes those tools.
       void client.invalidateQueries({ queryKey: prizeKeys.all });
       break;
     case 'trips-changed':
       tripsChanged(client);
+      void client.invalidateQueries({ queryKey: chatKeys.state });
+      void client.invalidateQueries({ queryKey: chatKeys.members });
       break;
     case 'money-changed':
       // A pledge, payment or edit on some trip: money screens and Home's card catch up.
@@ -149,7 +168,10 @@ export function useLiveUpdates(userId: string): void {
       };
       ws.onclose = (ev) => {
         socket = null;
-        if (openSocket === ws) openSocket = null;
+        if (openSocket === ws) {
+          openSocket = null;
+          clearOnlineUsers();
+        }
         if (stopped) return;
         // 4001: signed out; 4003: not allowed. Check who we are instead of retrying.
         if (ev.code === 4001 || ev.code === 4003) {

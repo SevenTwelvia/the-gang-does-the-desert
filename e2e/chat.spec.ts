@@ -740,3 +740,37 @@ test('a nickname change is posted in the chat', async () => {
     }),
   ).toBeVisible();
 });
+
+test('online indicators update live in the header, on avatars, and in the member list', async () => {
+  // Dusty, Marisol, Sandy and Jess all have the app open right now.
+  await openChatAtLatest(sandy.page);
+  await send(sandy.page, 'Checking online dot');
+  await openChatAtLatest(owner.page);
+  const headerBtn = owner.page.getByRole('button', {
+    name: /^3 members \+ 1 guest\. Show the member list, 4 online$/,
+  });
+  await expect(headerBtn).toBeVisible();
+  // Online sender's message avatar carries the presence dot.
+  const sandyMsg = message(owner.page, 'Checking online dot');
+  await expect(sandyMsg.locator('.presence-dot')).toHaveCount(1);
+
+  // Tapping the mobile header opens the Members sheet with live Online indicators.
+  await headerBtn.click();
+  const sheet = owner.page.getByRole('dialog', { name: 'Members' });
+  await expect(sheet).toBeVisible();
+  const members = sheet.getByRole('list', { name: 'Members' });
+  await expect(members.getByRole('button', { name: /^Dusty \(you\)/ })).toContainText('Online');
+  await expect(members.getByRole('button', { name: /^Sandy/ })).toContainText('Online');
+  await expect(members.getByRole('button', { name: /^Jess/ })).toContainText('Online');
+
+  // Sandy goes offline (closes her app): the sheet, count and avatar dot update without a reload.
+  await sandy.context.close();
+  await expect(members.getByRole('button', { name: /^Sandy/ })).not.toContainText('Online');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(
+    owner.page.getByRole('button', {
+      name: /^3 members \+ 1 guest\. Show the member list, 3 online$/,
+    }),
+  ).toBeVisible();
+  await expect(sandyMsg.locator('.presence-dot')).toHaveCount(0);
+});

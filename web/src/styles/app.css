@@ -842,6 +842,23 @@ button.row:active {
   object-fit: cover;
 }
 
+.avatar-presence {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.presence-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--success);
+  border: 2px solid var(--presence-ring, var(--surface));
+}
+
 /* App art */
 .app-art {
   display: block;

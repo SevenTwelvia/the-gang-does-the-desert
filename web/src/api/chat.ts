@@ -12,10 +12,10 @@ import {
   type ChatAssets,
   type ChatBadge,
   type ChatChanges,
+  type ChatMembers,
   type ChatMessage,
   type ChatMute,
   type ChatState,
-  type GuestWindow,
   type MessagePage,
   type PersonLite,
   type SeenBy,
@@ -43,7 +43,12 @@ const enc = encodeURIComponent;
 
 // ---- Reads ----
 
-export const fetchChatState = () => api.get<ChatState>('/api/chat');
+export const fetchChatState = async (): Promise<ChatState> => {
+  const v = presenceVersion;
+  const s = await api.get<ChatState>('/api/chat');
+  if (s.online && v === presenceVersion) setOnlineUsers(s.online);
+  return s;
+};
 
 export function useChatState() {
   return useQuery({ queryKey: chatKeys.state, queryFn: fetchChatState });
@@ -93,7 +98,12 @@ export function useChatMembers(enabled = true) {
   return useQuery({
     queryKey: chatKeys.members,
     enabled,
-    queryFn: () => api.get<{ members: PersonLite[]; guests: GuestWindow[] }>('/api/chat/members'),
+    queryFn: async () => {
+      const v = presenceVersion;
+      const res = await api.get<ChatMembers>('/api/chat/members');
+      if (res.online && v === presenceVersion) setOnlineUsers(res.online);
+      return res;
+    },
   });
 }
 
@@ -524,7 +534,7 @@ export function markRead(client: QueryClient, seq: number): void {
 let seenTimer: number | undefined;
 
 /**
- * Someone signed out: forget the read point and typing state kept for them in this tab, so
+ * Someone signed out: forget the read point, typing and online state kept for them in this tab, so
  * the next person to sign in here starts from their own (sign-in doesn't reload the page).
  */
 export function resetChatSession(): void {
@@ -539,6 +549,7 @@ export function resetChatSession(): void {
   window.clearTimeout(typingTimer);
   typingTimer = undefined;
   typingListeners.forEach((l) => l());
+  clearOnlineUsers();
 }
 
 /**
@@ -607,6 +618,56 @@ export function chatStateChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: chatKeys.state });
   void client.invalidateQueries({ queryKey: chatKeys.pins });
   void client.invalidateQueries({ queryKey: chatKeys.bookmarks });
+}
+
+// ---- Online presence ----
+
+const EMPTY_ONLINE: ReadonlySet<string> = new Set();
+let onlineUsers: ReadonlySet<string> = EMPTY_ONLINE;
+let presenceVersion = 0;
+const onlineListeners = new Set<() => void>();
+
+function notifyOnline(): void {
+  onlineListeners.forEach((l) => l());
+}
+
+/** Replaces the set of currently online user IDs (from live `hello` or chat fetches). */
+export function setOnlineUsers(ids: readonly string[]): void {
+  presenceVersion++;
+  const next = ids.length ? new Set(ids) : EMPTY_ONLINE;
+  if (next.size === onlineUsers.size && [...next].every((id) => onlineUsers.has(id))) return;
+  onlineUsers = next;
+  notifyOnline();
+}
+
+/** A live `presence` event: someone came online or went offline. */
+export function presenceChanged(userId: string, online: boolean): void {
+  presenceVersion++;
+  if (online === onlineUsers.has(userId)) return;
+  const next = new Set(onlineUsers);
+  if (online) next.add(userId);
+  else next.delete(userId);
+  onlineUsers = next.size ? next : EMPTY_ONLINE;
+  notifyOnline();
+}
+
+/** Clears online presence (on sign-out or when the live channel drops). */
+export function clearOnlineUsers(): void {
+  presenceVersion++;
+  if (!onlineUsers.size) return;
+  onlineUsers = EMPTY_ONLINE;
+  notifyOnline();
+}
+
+/** User IDs currently online in chat (kept live over /api/live). */
+export function useOnlineUsers(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    (l) => {
+      onlineListeners.add(l);
+      return () => onlineListeners.delete(l);
+    },
+    () => onlineUsers,
+  );
 }
 
 // ---- Typing ----

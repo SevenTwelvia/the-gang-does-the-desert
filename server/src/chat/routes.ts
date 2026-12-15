@@ -45,6 +45,7 @@ import {
 } from './access';
 import { registerLocationRoutes, liveShares } from './locations';
 import { isMuted } from './notify';
+import { visibleOnlineIds } from './presence';
 import { MESSAGE_IN_USE, TRANSCRIPT_IN_USE, messagesInPrizes } from '../prizes/access';
 import { prizeItemsChanged } from '../prizes/events';
 import { reigning } from '../prizes/repo';
@@ -234,6 +235,7 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
       rev: currentRev(s.db),
       // Crown wearers from the latest revealed ceremony (on a trip this person can see).
       reigning: reigning(s, v),
+      online: visibleOnlineIds(s, v),
     };
   });
 
@@ -656,9 +658,13 @@ export function registerChatRoutes(app: FastifyInstance, s: Services): void {
 
   app.get(
     '/api/chat/members',
-    async (req): Promise<{ members: PersonLite[]; guests: GuestWindow[] }> => {
+    async (req): Promise<{ members: PersonLite[]; guests: GuestWindow[]; online: string[] }> => {
       const v = viewer(req);
-      return { members: memberList(s), guests: windowsFor(s, v) };
+      return {
+        members: memberList(s),
+        guests: windowsFor(s, v),
+        online: visibleOnlineIds(s, v),
+      };
     },
   );
 
