@@ -218,6 +218,7 @@ test('a member sees all trips and uploads to their trip’s Media', async () => 
   await chooseFiles(page, page.getByRole('button', { name: 'Choose photos & videos' }), [
     await png(page, 'jess-camp.png', '#2a9d8f'),
   ]);
+  await page.getByRole('button', { name: 'Upload 1 photo' }).click();
   await expect(page.getByRole('heading', { name: 'All uploaded' })).toBeVisible({
     timeout: 30_000,
   });
@@ -241,12 +242,9 @@ test('a member sees all trips and uploads to their trip’s Media', async () => 
   await expect(mari.page.getByRole('img', { name: /Last year’s sunset/ }).first()).toBeVisible();
 });
 
-/** The Upload screen's queue heading ("3 waiting to upload", "All uploaded"). */
+/** The Upload screen's queue heading ("Waiting to upload", "All uploaded"). */
 function queueHeading(page: Page) {
-  return page
-    .getByRole('region')
-    .filter({ hasText: 'Photos first, then videos' })
-    .getByRole('heading');
+  return page.locator('.upload-queue').getByRole('heading');
 }
 
 /** How many ready items Dusty has in a trip, as Dusty sees them. */
@@ -274,6 +272,7 @@ test('the upload queue waits with no signal, survives a reload, and finishes whe
   await uploadTile.click();
   await expect(page).toHaveURL(new RegExp(`/media/upload\\?trip=${tripId}`));
   await expect(page.getByRole('button', { name: 'Choose photos & videos' })).toBeVisible();
+  await expect(queueHeading(page)).toHaveCount(0);
   await swReady(page);
 
   const files = [
@@ -284,7 +283,8 @@ test('the upload queue waits with no signal, survives a reload, and finishes whe
   await context.setOffline(true);
   try {
     await chooseFiles(page, page.getByRole('button', { name: 'Choose photos & videos' }), files);
-    await expect(queueHeading(page)).toHaveText('3 waiting to upload');
+    await page.getByRole('button', { name: 'Upload 3 photos & videos' }).click();
+    await expect(queueHeading(page)).toHaveText('Waiting to upload');
     await expect(page.getByText('Waiting for signal')).toHaveCount(3);
     // The copies are kept on the phone, so they can go after the app is closed.
     await expect.poll(() => keptFiles(page)).toBe(3);
@@ -303,10 +303,10 @@ test('the upload queue waits with no signal, survives a reload, and finishes whe
     await expect(page.getByRole('link', { name: 'Upload · 3 waiting to upload' })).toBeVisible();
     await page.getByRole('link', { name: 'Upload · 3 waiting to upload' }).click();
     await expect(page.getByText('No signal right now', { exact: true })).toBeVisible();
-    await expect(queueHeading(page)).toHaveText('3 waiting to upload');
+    await expect(queueHeading(page)).toHaveText('Waiting to upload');
     await page.reload();
     await expect(page.getByText('No signal right now', { exact: true })).toBeVisible();
-    await expect(queueHeading(page)).toHaveText('3 waiting to upload');
+    await expect(queueHeading(page)).toHaveText('Waiting to upload');
     await expect(page.getByText('Waiting for signal')).toHaveCount(3);
   } finally {
     await context.setOffline(false);
@@ -317,7 +317,7 @@ test('the upload queue waits with no signal, survives a reload, and finishes whe
   await expect.poll(() => readyOf(tripId), { timeout: 60_000 }).toBe(before + 3);
   expect(await keptFiles(page)).toBe(0);
   await page.getByRole('button', { name: 'Clear finished' }).click();
-  await expect(queueHeading(page)).toHaveText('Nothing waiting to upload');
+  await expect(queueHeading(page)).toHaveCount(0);
   expect(offlineProblems(cast.takeProblems())).toEqual([]);
 });
 
@@ -341,6 +341,7 @@ test('a reload in the middle of an upload carries on where it stopped', async ()
   const big = noisePng('panorama.png');
   expect(big.buffer.length).toBeGreaterThan(8 * 1024 * 1024);
   await chooseFiles(page, page.getByRole('button', { name: 'Choose photos & videos' }), [big]);
+  await page.getByRole('button', { name: 'Upload 1 photo' }).click();
   await expect(page.getByText(/^Uploading [1-9]\d%$/)).toBeVisible({ timeout: 40_000 });
   await expect.poll(() => keptFiles(page)).toBe(1);
   const started: string[] = [];
@@ -379,7 +380,8 @@ test('a file the phone couldn’t keep asks to be picked again after a restart, 
   await context.setOffline(true);
   try {
     await chooseFiles(page, page.getByRole('button', { name: 'Choose photos & videos' }), [late]);
-    await expect(queueHeading(page)).toHaveText('1 waiting to upload');
+    await page.getByRole('button', { name: 'Upload 1 photo' }).click();
+    await expect(queueHeading(page)).toHaveText('Waiting to upload');
     await expect.poll(() => forgetKeptFiles(page)).toBe(1);
     await page.reload();
     await expect(page.getByText('Pick late-arrival.png again to finish')).toBeVisible();
@@ -389,7 +391,7 @@ test('a file the phone couldn’t keep asks to be picked again after a restart, 
   // Signal alone doesn't help: the file is needed.
   await page.reload();
   await expect(page.getByText('Pick late-arrival.png again to finish')).toBeVisible();
-  await expect(queueHeading(page)).toHaveText('1 waiting to upload');
+  await expect(queueHeading(page)).toHaveText('Waiting to upload');
   // Another file is refused…
   await chooseFiles(page, page.getByRole('button', { name: 'Pick late-arrival.png again' }), [
     await png(page, 'something-else.png', '#000000'),
@@ -423,7 +425,7 @@ test('on a computer: drag files onto Media, change their trip, and drop more on 
   await expect(page.getByLabel('Search media by caption, person or hashtag')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Upload', exact: true })).toBeVisible();
   await expect(
-    page.getByText('Drag photos and videos here to upload · full quality · location removed'),
+    page.getByText('Drag photos and videos here to upload', { exact: true }),
   ).toBeVisible();
 
   const target = page.getByRole('heading', { name: 'Media', level: 1 });
@@ -439,30 +441,29 @@ test('on a computer: drag files onto Media, change their trip, and drop more on 
   await dragFiles(target, dropped, { drop: false });
   await expect(overlay).toBeVisible();
   await expect(overlay).toContainText(GOLDEN);
-  await expect(
-    page.getByText('Full quality · location removed · you can change the trip after dropping'),
-  ).toBeVisible();
+  await expect(page.getByText('Add details or change the trip before uploading')).toBeVisible();
   await dragLeave(target);
   await expect(overlay).toHaveCount(0);
-  // A RAW photo is refused.
+  // A RAW photo is refused and stays on Media.
   await dragFiles(target, [
     { name: 'IMG_7781.CR2', mimeType: 'image/x-canon-cr2', buffer: Buffer.from('not really raw') },
   ]);
-  const note = page.locator('.drop-note');
-  await expect(note).toHaveText('RAW photos aren’t supported. Export them as JPEG or HEIC first.');
-  await expect(note.getByRole('button', { name: 'Change trip' })).toHaveCount(0);
-  await note.getByRole('button', { name: 'Close' }).click();
-  await expect(note).toHaveCount(0);
-  // Dropped: they wait a few seconds, so Change trip can still send them elsewhere.
-  await dragFiles(target, dropped);
-  await expect(note).toContainText(`2 added to the upload queue for ${GOLDEN}`);
   await expect(
-    page.getByRole('link', { name: '2 waiting to upload. Keeps going while the app is open' }),
+    page
+      .getByRole('status')
+      .filter({ hasText: 'RAW photos aren’t supported. Export them as JPEG or HEIC first.' }),
   ).toBeVisible();
-  await note.getByRole('button', { name: 'Change trip' }).click();
-  const trips = page.getByRole('dialog', { name: 'Upload these to' });
+  await expect(page).toHaveURL(new RegExp(`/media\\?trip=${tripId}`));
+  // Dropped: opens Upload with those files staged, so Change trip moves them before uploading.
+  await dragFiles(target, dropped);
+  await expect(page).toHaveURL(new RegExp(`/media/upload\\?trip=${tripId}`));
+  await expect(page.getByRole('heading', { name: '2 ready to upload' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change trip' }).click();
+  const trips = page.getByRole('dialog', { name: 'Upload to' });
   await trips.getByRole('button', { name: /^Mirage/ }).click();
-  await expect(note).toContainText(`2 added to the upload queue for ${MIRAGE}`);
+  await expect(page.getByText('Uploading to')).toContainText(MIRAGE);
+  await expect(page.getByRole('heading', { name: '2 ready to upload' })).toBeVisible();
+  await page.getByRole('button', { name: 'Upload 2 photos' }).click();
   await expect.poll(() => readyOf(pastId), { timeout: 60_000 }).toBe(pastBefore + 2);
   expect(await readyOf(tripId)).toBe(tripBefore);
 
@@ -472,11 +473,12 @@ test('on a computer: drag files onto Media, change their trip, and drop more on 
   await expect(page.getByText(/^Drag photos and videos here to upload/)).toHaveCount(0);
   await page.goto(`/media/upload?trip=${pastId}`);
   await expect(page.getByText('Uploading to')).toContainText(MIRAGE);
-  // More dropped on the Upload screen join the queue too.
+  // More dropped on the Upload screen are staged too.
   await dragFiles(page.getByRole('heading', { name: 'Upload', level: 1 }), [
     await png(page, 'upload-drop.png', '#023047'),
   ]);
-  await expect(note).toContainText(`1 added to the upload queue for ${MIRAGE}`);
+  await expect(page.getByRole('heading', { name: '1 ready to upload' })).toBeVisible();
+  await page.getByRole('button', { name: 'Upload 1 photo' }).click();
   // A file dropped beside the drop zones (on the sidebar) doesn't open in the tab.
   expect(await strayDrop(page.getByRole('navigation', { name: 'Main' }))).toBe(true);
   await expect(queueHeading(page)).toHaveText('All uploaded', { timeout: 60_000 });

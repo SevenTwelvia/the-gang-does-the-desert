@@ -6,6 +6,7 @@ import {
   duplicatesNote,
   fileSize,
   fileTime,
+  itemDetailsSummary,
   queueHeading,
   statusLine,
 } from './uploadText';
@@ -54,7 +55,7 @@ describe('upload words', () => {
   });
 
   it('heads the queue', () => {
-    expect(queueHeading([entry({})], 3)).toBe('3 waiting to upload');
+    expect(queueHeading([entry({})], 3)).toBe('Waiting to upload');
     expect(queueHeading([entry({ status: 'failed' })], 0)).toBe('1 didn’t upload');
     expect(queueHeading([entry({ status: 'done' })], 0)).toBe('All uploaded');
   });
@@ -69,18 +70,24 @@ describe('upload words', () => {
     ).toBe('Already uploaded by Sandy and Chef');
   });
 
-  it('sums up the details for all', () => {
+  it('sums up details for an item and a batch', () => {
     const names = (id: string) => (id === 'me' ? 'You' : 'Rattler');
+    expect(itemDetailsSummary({ caption: '', tags: [], hashtags: [] }, names)).toBeNull();
+    expect(
+      itemDetailsSummary({ caption: 'Campfire', tags: ['me'], hashtags: ['dust'] }, names),
+    ).toBe('“Campfire” · You · #dust');
     expect(detailsSummary({ caption: '', tags: ['me', 'r'], hashtags: ['dust'] }, names, 5)).toBe(
-      'No caption yet · You, Rattler · #dust',
+      'You, Rattler · #dust',
     );
     expect(detailsSummary({ caption: '', tags: [], hashtags: [] }, names, 5)).toBe(
       'Caption, people and hashtags for all 5',
     );
     expect(detailsSummary({ caption: '', tags: [], hashtags: [] }, names, 1)).toBe(
-      'Caption, people and hashtags for the one waiting',
+      'Caption, people and hashtags',
     );
-    expect(copiedNote(5)).toBe('Copied to each of the 5. Edit any one later.');
+    expect(copiedNote(5)).toBe(
+      'Applies to all 5 in this upload. You can also edit any item below.',
+    );
   });
 });
 

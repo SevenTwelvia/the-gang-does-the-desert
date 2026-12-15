@@ -463,10 +463,7 @@ export function MediaScreen() {
         );
       })}
       {empty}
-      {tl.items.length ? (
-        <p className="media-sorted">Sorted by time taken · location is removed on upload</p>
-      ) : null}
-      {tl.items.length && tl.totals.originalBytes > 0 && !selecting ? (
+      {me.isAdmin && tl.items.length && tl.totals.originalBytes > 0 && !selecting ? (
         <WholeTripDownload tripId={tl.trip.id} bytes={tl.totals.originalBytes} />
       ) : null}
       {tl.trashCount > 0 && !selecting ? (
@@ -562,9 +559,7 @@ export function MediaScreen() {
               (tl.canUpload ? (
                 <p className="media-drop-hint">
                   <CloudUpload size={18} aria-hidden="true" className="accent" />
-                  <span>
-                    Drag photos and videos here to upload · full quality · location removed
-                  </span>
+                  <span>Drag photos and videos here to upload</span>
                 </p>
               ) : null)}
           </div>

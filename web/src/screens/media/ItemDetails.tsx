@@ -606,9 +606,7 @@ function Comments({
             ) : (
               <li key={c.id} className="media-comment">
                 <p>
-                  <span className="media-comment-author">
-                    {c.author.id === me.id ? 'You' : c.author.nickname}
-                  </span>{' '}
+                  <span className="media-comment-author">{c.author.nickname}:</span>{' '}
                   <span className="pre-line">{c.body}</span>
                 </p>
                 {c.canDelete ? (

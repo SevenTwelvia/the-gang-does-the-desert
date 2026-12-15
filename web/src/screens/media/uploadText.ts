@@ -67,12 +67,12 @@ export function statusLine(
   }
 }
 
-/** The queue's heading: "3 waiting to upload", "1 didn’t upload", "All uploaded". */
+/** The queue's heading: "Waiting to upload", "1 didn’t upload", "All uploaded". */
 export function queueHeading(entries: readonly QueueEntry[], waiting: number): string {
-  if (waiting) return `${waiting} waiting to upload`;
+  if (waiting) return 'Waiting to upload';
   const failed = entries.filter((e) => e.status === 'failed').length;
   if (failed) return `${failed} didn’t upload`;
-  return entries.length ? 'All uploaded' : 'Nothing waiting to upload';
+  return 'All uploaded';
 }
 
 /** "Skipped 2 duplicates" with "Already uploaded by Sandy and Chef". */
@@ -84,28 +84,32 @@ export function duplicatesNote(dups: readonly QueueEntry[]): { title: string; su
   return { title: `Skipped ${plural(dups.length, 'duplicate')}`, sub };
 }
 
+/** Compact summary of one item's details, or null when nothing is set. */
+export function itemDetailsSummary(d: BatchDetails, names: (id: string) => string): string | null {
+  const parts: string[] = [];
+  if (d.caption.trim()) parts.push(`“${d.caption.trim()}”`);
+  if (d.tags.length) parts.push(d.tags.map(names).join(', '));
+  if (d.hashtags.length) parts.push(d.hashtags.map((h) => `#${h}`).join(' '));
+  return parts.length ? parts.join(' · ') : null;
+}
+
 /**
- * Under "Add details to all": "No caption yet · You, Rattler · #dust", or what it's for when
- * nothing is set.
+ * Under "Add details to all": "“Sunset” · You, Rattler · #dust", or what it's for when nothing is
+ * set.
  */
 export function detailsSummary(
   d: BatchDetails,
   names: (id: string) => string,
   count: number,
 ): string {
-  const parts: string[] = [d.caption.trim() ? `“${d.caption.trim()}”` : 'No caption yet'];
-  if (d.tags.length) parts.push(d.tags.map(names).join(', '));
-  if (d.hashtags.length) parts.push(d.hashtags.map((h) => `#${h}`).join(' '));
-  if (parts.length > 1 || d.caption.trim()) return parts.join(' · ');
+  const summary = itemDetailsSummary(d, names);
+  if (summary) return summary;
   if (count > 1) return `Caption, people and hashtags for all ${count}`;
-  return count
-    ? 'Caption, people and hashtags for the one waiting'
-    : 'Caption, people and hashtags';
+  return 'Caption, people and hashtags';
 }
 
-/** "Copied to each of the 5. Edit any one later." */
+/** "Applies to all 5 in this upload. You can also edit any item below." */
 export function copiedNote(count: number): string {
-  if (count === 1) return 'Copied to the one waiting. Edit it later.';
-  if (count > 1) return `Copied to each of the ${count}. Edit any one later.`;
-  return 'Copied to each photo and video you add next. Edit any one later.';
+  if (count > 1) return `Applies to all ${count} in this upload. You can also edit any item below.`;
+  return 'Applies to this upload. You can also edit it later.';
 }
