@@ -309,6 +309,7 @@ export function sendMessage(
         );
     }
     indexMessage(s.db, id);
+    if (threadId) indexMessage(s.db, threadId);
     touchRelated(s.db, id, rev);
     return rev;
   });

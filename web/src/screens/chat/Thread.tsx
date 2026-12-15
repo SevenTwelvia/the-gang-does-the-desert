@@ -4,7 +4,7 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { MessageSquareText } from 'lucide-react';
+import { MessageSquareText, Pencil } from 'lucide-react';
 import type { ChatMessage } from '@dg/shared/client';
 import {
   pendingFor,
@@ -23,6 +23,7 @@ import { useChatExtras } from './extras';
 import { buildRows, dayKey, seenTarget, type Row } from './layout';
 import { MessageItem, messageDomId } from './Message';
 import { TypingLine, flash, scrollToMessage } from './MessageList';
+import { TitleSheet } from './TitleSheet';
 import { ChatUiProvider, useChatOverscrollLock, useViewingChat } from './ui';
 import { plural } from '../../lib/format';
 
@@ -229,20 +230,51 @@ export function Thread() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const screenRef = useRef<HTMLDivElement>(null);
+  const thread = useThread(id);
+  const state = useChatState();
+  const [renaming, setRenaming] = useState(false);
   useViewingChat();
   useChatOverscrollLock(screenRef);
   const onJumpOut = useCallback(
     (to: string) => void navigate(`/chat?m=${encodeURIComponent(to)}`),
     [navigate],
   );
+  const view = thread.data;
+  const title = view && !view.rootHidden ? view.root.title : null;
+  const canRename = Boolean(
+    state.data?.canPost &&
+    view &&
+    !view.rootHidden &&
+    (view.replies.length > 0 || view.root.pinned !== null),
+  );
   return (
     <div ref={screenRef} className="chat-screen thread-screen">
-      <NavBar back={{ to: '/chat', label: 'Chat' }} title="Thread" />
+      <NavBar
+        back={{ to: '/chat', label: 'Chat' }}
+        title={title || 'Thread'}
+        action={
+          canRename ? (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={title ? 'Edit thread title' : 'Name thread'}
+              title={title ? 'Edit thread title' : 'Name thread'}
+              onClick={() => setRenaming(true)}
+            >
+              <Pencil size={19} aria-hidden="true" />
+            </button>
+          ) : undefined
+        }
+      />
       <p className="thread-where">
         <MessageSquareText size={14} aria-hidden="true" />
         in The Gang
       </p>
       <ThreadPane key={id} id={id} focusId={params.get('m')} onJumpOut={onJumpOut} />
+      <TitleSheet
+        target={renaming && view ? { m: view.root, kind: 'shared' } : null}
+        onClose={() => setRenaming(false)}
+      />
     </div>
   );
 }

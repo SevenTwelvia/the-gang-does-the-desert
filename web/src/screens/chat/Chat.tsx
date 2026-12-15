@@ -58,12 +58,13 @@ function PinBanner({
   const i = index % pins.length;
   const m = pins[i]!;
   const summary = messageSummary(m, me.id);
+  const spoken = m.title ? `${m.title}: ${summary}` : summary;
   return (
     <div className="pin-banner">
       <button
         type="button"
         className="pin-banner-main"
-        aria-label={`Pinned message ${i + 1} of ${pins.length}: ${summary}. Tap for the next pin.`}
+        aria-label={`Pinned message ${i + 1} of ${pins.length}: ${spoken}. Tap for the next pin.`}
         onClick={() => {
           onGo(m);
           setIndex(i + 1);
@@ -74,7 +75,17 @@ function PinBanner({
           <span className="pin-banner-count">
             Pinned · {i + 1} of {pins.length}
           </span>
-          <span className="pin-banner-summary">{summary}</span>
+          <span className="pin-banner-summary">
+            {m.title ? (
+              <>
+                <strong className="pin-banner-name">{m.title}</strong>
+                <span aria-hidden="true"> · </span>
+                {summary}
+              </>
+            ) : (
+              summary
+            )}
+          </span>
         </span>
       </button>
       <Link

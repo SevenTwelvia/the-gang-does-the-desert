@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   AVATAR_COLORS,
+  TITLE_MAX,
+  checkTitle,
   contrastRatio,
   formatCode,
   initials,
@@ -9,6 +11,7 @@ import {
   passwordSchema,
   payHandlesSchema,
   recoveryCodeSchema,
+  setTitleSchema,
   usernameSchema,
 } from './index';
 
@@ -66,5 +69,19 @@ describe('people', () => {
       venmo: 'bigmike-alvarez',
       cashapp: 'BigMikeA',
     });
+  });
+});
+
+describe('chat titles', () => {
+  it('cleans whitespace, clears blank titles to null, and rejects overly long or forbidden ones', () => {
+    expect(checkTitle('  Friday\n  tacos  ')).toEqual({ ok: true, value: 'Friday tacos' });
+    expect(checkTitle('   ')).toEqual({ ok: true, value: null });
+    expect(checkTitle(null)).toEqual({ ok: true, value: null });
+    expect(checkTitle('x'.repeat(TITLE_MAX))).toEqual({ ok: true, value: 'x'.repeat(TITLE_MAX) });
+    expect(checkTitle('x'.repeat(TITLE_MAX + 1)).ok).toBe(false);
+    expect(checkTitle('Bad\u202etitle').ok).toBe(false);
+    expect(setTitleSchema.parse({ title: '  Camp  gate  ' })).toEqual({ title: 'Camp gate' });
+    expect(setTitleSchema.parse({ title: '' })).toEqual({ title: null });
+    expect(setTitleSchema.safeParse({ title: 'x'.repeat(TITLE_MAX + 1) }).success).toBe(false);
   });
 });

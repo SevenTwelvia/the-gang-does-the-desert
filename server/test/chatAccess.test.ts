@@ -220,6 +220,8 @@ describe('guest windows', () => {
     const old = await say(mari, 'Old news');
     const oldReply = await say(mari, { text: 'Still old', threadId: old.id });
     const root = await say(mari, 'Firewood plan');
+    await ok(mari.put(`/api/chat/messages/${root.id}/pin`));
+    await ok(mari.put(`/api/chat/messages/${root.id}/title`, { title: 'Secret pre-window plan' }));
     t.clock.advance(HOUR);
     await rsvp(jess, 'going');
     t.clock.advance(MIN);
@@ -228,31 +230,75 @@ describe('guest windows', () => {
     // Search finds the reply, and opening it works: the first message is only a stand-in.
     const found = await ok(jess.get<SearchResults>('/api/search?q=firewood&kind=chat'));
     expect(found.chat.map((r) => r.message.id)).toEqual([reply.id]);
+    // The hidden root's shared title does not leak in search, thread view, or threads list.
+    const secretHit = await ok(jess.get<SearchResults>('/api/search?q=Secret&kind=chat'));
+    expect(secretHit.chat).toEqual([]);
+    const list = await ok(
+      jess.get<{ threads: Array<{ root: ChatMessage; rootHidden?: boolean }> }>(
+        '/api/chat/threads',
+      ),
+    );
+    expect(list.threads[0]).toMatchObject({ rootHidden: true });
+    expect(list.threads[0]!.root.title).toBeNull();
     for (const id of [root.id, reply.id]) {
       const thread = await ok(jess.get<ThreadView>(`/api/chat/threads/${id}`));
       expect(thread.rootHidden).toBe(true);
-      expect(thread.root).toMatchObject({ id: root.id, author: null, text: '', reactions: [] });
+      expect(thread.root).toMatchObject({
+        id: root.id,
+        author: null,
+        text: '',
+        title: null,
+        reactions: [],
+      });
       expect(thread.replies.map((r) => r.text)).toEqual(['Bringing firewood logs']);
     }
-    // The first message itself stays out of reach.
+    // The first message itself stays out of reach (including renaming).
     expect((await jess.get(`/api/chat/messages?around=${root.id}`)).status).toBe(404);
     expect(
       (await jess.put(`/api/chat/messages/${root.id}/reactions`, { emoji: '👍', on: true })).status,
+    ).toBe(404);
+    expect(
+      (await jess.put(`/api/chat/messages/${root.id}/title`, { title: 'Attempt' })).status,
     ).toBe(404);
     // She can reply in it, by the thread or by the reply.
     const mine = await say(jess, { text: 'I have an axe', threadId: root.id });
     expect(mine.threadId).toBe(root.id);
     expect((await say(jess, { text: 'And gloves', threadId: reply.id })).threadId).toBe(root.id);
-    // Members see the whole thing.
+    // Members see the whole thing, including the shared title.
     const full = await ok(mari.get<ThreadView>(`/api/chat/threads/${root.id}`));
     expect(full.rootHidden).toBeUndefined();
     expect(full.root.text).toBe('Firewood plan');
+    expect(full.root.title).toBe('Secret pre-window plan');
     expect(full.replies).toHaveLength(3);
 
     // A thread with nothing in her window is still a 404, by either message.
     expect((await jess.get(`/api/chat/threads/${old.id}`)).status).toBe(404);
     expect((await jess.get(`/api/chat/threads/${oldReply.id}`)).status).toBe(404);
     expect((await post(jess, { text: 'Hi', threadId: old.id })).status).toBe(404);
+  });
+
+  it('lets active guests name visible pins/threads and keeps bookmark titles editable after window closes', async () => {
+    await rsvp(jess, 'going');
+    t.clock.t = at(2027, 2, 6, 20);
+    const m = await say(mari, 'Meet at the off-ramp at 9');
+    await ok(jess.put(`/api/chat/messages/${m.id}/pin`));
+    const titled = await ok(
+      jess.put<ChatMessage>(`/api/chat/messages/${m.id}/title`, { title: 'Meetup time' }),
+    );
+    expect(titled.title).toBe('Meetup time');
+    await ok(jess.put(`/api/chat/messages/${m.id}/bookmark`));
+
+    // After the window closes, she cannot edit shared titles, but can still name her own bookmark.
+    t.clock.t = at(2027, 2, 7, 9);
+    expect((await jess.put(`/api/chat/messages/${m.id}/title`, { title: 'New name' })).status).toBe(
+      403,
+    );
+    const bm = await ok(
+      jess.put<ChatMessage>(`/api/chat/messages/${m.id}/bookmark/title`, {
+        title: 'My ride reminder',
+      }),
+    );
+    expect(bm.bookmarkTitle).toBe('My ride reminder');
   });
   it('puts a custom guest chat end back to a week after when the trip moves past it', async () => {
     await rsvp(jess, 'going');

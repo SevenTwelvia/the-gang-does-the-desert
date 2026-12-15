@@ -5,12 +5,14 @@
 import type { PersonLite } from './trips';
 import type { ChatMediaRef, MediaSearchHit } from './media';
 import type { PrizeSearchHit, Reign } from './prizes';
-import { FORBIDDEN_CHARS, charCount } from './text';
+import { FORBIDDEN_CHARS, charCount, cleanLine } from './text';
 
 // ---- Limits ----
 
 /** Characters in one message (emoji count once). */
 export const MESSAGE_MAX = 4000;
+/** Characters in a thread, pin, or bookmark title. */
+export const TITLE_MAX = 80;
 /** Photos and videos in one message. */
 export const ATTACHMENTS_MAX = 10;
 /** Chat photos are resized on the phone to this many pixels on the long side. */
@@ -343,7 +345,11 @@ export interface ChatMessage {
   /** A Media item shared with "Share to chat" (text, if any, is the message's text). */
   media: ChatMediaRef | null;
   pinned: { by: PersonLite | null; at: number } | null;
+  /** Optional shared title when pinned or a thread root. */
+  title: string | null;
   bookmarked: boolean;
+  /** Optional private title for the viewer's own bookmark. */
+  bookmarkTitle: string | null;
   /** On the viewer's own messages: how many others have read this far. */
   seenCount: number | null;
   /** The writer edits and unsends; admins remove; the sender or an admin restores. */
@@ -771,6 +777,22 @@ export function checkMessageText(
   // Line breaks and tabs are fine; other control characters and direction overrides aren't.
   if (FORBIDDEN_CHARS.test(value.replace(/[\n\t]/g, ''))) {
     return { ok: false, error: 'The message has characters we can’t use.' };
+  }
+  return { ok: true, value };
+}
+
+/** Checks a thread, pin, or bookmark title: one line, trimmed; empty clears it (null). */
+export function checkTitle(
+  input: string | null,
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (input === null) return { ok: true, value: null };
+  const value = cleanLine(input);
+  if (!value) return { ok: true, value: null };
+  if (charCount(value) > TITLE_MAX) {
+    return { ok: false, error: `Keep titles under ${TITLE_MAX + 1} characters.` };
+  }
+  if (FORBIDDEN_CHARS.test(value)) {
+    return { ok: false, error: 'That title has characters we can’t use.' };
   }
   return { ok: true, value };
 }

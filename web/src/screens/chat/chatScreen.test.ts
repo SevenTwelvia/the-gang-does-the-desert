@@ -76,6 +76,8 @@ const state: ChatState = {
 let posted: Array<Record<string, unknown>> = [];
 /** The message-page requests made, as their query strings. */
 let pages: string[] = [];
+/** Mutable titles updated by PUT /api/chat/messages/:id/title during a test. */
+let sharedTitles: Record<string, string | null> = {};
 
 const taco = msg({
   id: 'r1',
@@ -86,6 +88,9 @@ const taco = msg({
   writtenAt: NOON - 40_000,
 });
 
+const withTitle = <T extends typeof pinned>(m: T): T =>
+  m.id in sharedTitles ? { ...m, title: sharedTitles[m.id] ?? null } : m;
+
 function answer(path: string, init?: RequestInit): unknown {
   const url = new URL(path, 'http://app.test');
   if (init?.method === 'POST' && url.pathname === '/api/chat/messages') {
@@ -94,24 +99,36 @@ function answer(path: string, init?: RequestInit): unknown {
     // The server is slow: the message stays "Sending…" for the test to see.
     return new Promise(() => undefined);
   }
+  const titleMatch = /^\/api\/chat\/messages\/([^/]+)\/title$/.exec(url.pathname);
+  if (init?.method === 'PUT' && titleMatch) {
+    const id = decodeURIComponent(titleMatch[1]!);
+    const body = JSON.parse(String(init.body)) as { title: string | null };
+    sharedTitles[id] = body.title;
+    const base = id === pinned.id ? pinned : tacos;
+    return withTitle(base);
+  }
   switch (url.pathname) {
     case '/api/chat':
-      return state;
+      return { ...state, pins: [withTitle(pinned)] };
     case '/api/chat/messages':
       pages.push(url.search);
       // ?around=r1, a reply only in its thread, gets the page around its thread's first message.
-      return { messages: [pinned, tacos], hasBefore: false, hasAfter: false } satisfies MessagePage;
+      return {
+        messages: [withTitle(pinned), withTitle(tacos)],
+        hasBefore: false,
+        hasAfter: false,
+      } satisfies MessagePage;
     case '/api/chat/assets':
       return { emoji: [], stickers: [], gifs: [] };
     case '/api/chat/pins':
-      return { messages: [pinned] };
+      return { messages: [withTitle(pinned)] };
     case '/api/chat/bookmarks':
       return { messages: [] };
     case '/api/chat/threads':
       return {
         threads: [
           {
-            root: tacos,
+            root: withTitle(tacos),
             count: 1,
             lastAt: taco.writtenAt,
             people: [MIKE],
@@ -121,7 +138,7 @@ function answer(path: string, init?: RequestInit): unknown {
     case '/api/chat/threads/m2':
     case '/api/chat/threads/r1':
       return {
-        root: tacos,
+        root: withTitle(tacos),
         replies: [taco],
       };
     case '/api/chat/read':
@@ -176,6 +193,7 @@ describe('the chat screen', () => {
   beforeEach(() => {
     posted = [];
     pages = [];
+    sharedTitles = {};
     // Each test starts with an empty outbox (an earlier test's send never finishes).
     clearOutbox();
     resetChatSession();
@@ -323,5 +341,52 @@ describe('the chat screen', () => {
     fireEvent.click(threadsBtn);
     expect(await screen.findByRole('list', { name: 'Threads' })).toBeTruthy();
     expect(screen.getByText('1 reply', { exact: false })).toBeTruthy();
+  });
+
+  it('lets users name a thread from the Threads list and displays the title in the Thread header and chat', async () => {
+    renderAt('/chat');
+    fireEvent.click(await screen.findByRole('button', { name: /^Threads/ }));
+    expect(await screen.findByRole('list', { name: 'Threads' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Name thread:/ }));
+    const input = await screen.findByLabelText('Title');
+    fireEvent.change(input, { target: { value: 'Dinner tacos' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(sharedTitles.m2).toBe('Dinner tacos'));
+    expect((await screen.findAllByText('Dinner tacos')).length).toBeGreaterThan(0);
+  });
+
+  it('shows the thread title in the mobile Thread header and allows renaming it', async () => {
+    sharedTitles.m2 = 'Taco night';
+    renderAt('/chat/thread/m2');
+    expect(await screen.findByRole('heading', { name: 'Taco night' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit thread title' }));
+    const input = await screen.findByLabelText('Title');
+    fireEvent.change(input, { target: { value: 'Friday tacos' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(sharedTitles.m2).toBe('Friday tacos'));
+    expect(await screen.findByRole('heading', { name: 'Friday tacos' })).toBeTruthy();
+  });
+
+  it('lets users name and filter pins in Pins & bookmarks', async () => {
+    renderAt('/chat/pins');
+    expect(await screen.findByText('In the chat banner · the newest')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Name pin:/ }));
+    const input = await screen.findByLabelText('Title');
+    fireEvent.change(input, { target: { value: 'Gas station meetup' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(sharedTitles.m1).toBe('Gas station meetup'));
+    expect(await screen.findByText('Gas station meetup')).toBeTruthy();
+
+    const filter = screen.getByRole('searchbox', { name: 'Filter pins' });
+    fireEvent.change(filter, { target: { value: 'meetup' } });
+    expect(screen.getByText('Gas station meetup')).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 'zzzzz' } });
+    expect(screen.getByText('No pins match “zzzzz”.')).toBeTruthy();
   });
 });

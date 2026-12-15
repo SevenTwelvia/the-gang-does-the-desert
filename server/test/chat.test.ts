@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CHAT_TRASH_DAYS,
   LATE_MS,
+  TITLE_MAX,
   messageCursor,
   type ChatMessage,
+  type SearchResults,
   type SeenBy,
+  type ThreadListItem,
   type ThreadView,
 } from '@dg/shared';
 import { DAY, HOUR, MIN, addMember, type Client, type TestApp } from './helpers';
@@ -503,5 +506,130 @@ describe('read receipts and unread', () => {
     expect((await chatState(mari)).addToMediaDefault).toBe(true);
     const members = await ok(mari.get<{ members: { nickname: string }[] }>('/api/chat/members'));
     expect(members.members.map((m) => m.nickname)).toEqual(['Dustin', 'Marisol', 'Theo']);
+  });
+});
+
+describe('thread, pin and bookmark titles', () => {
+  it('names pins and threads, shares the public title, and clears non-thread pin titles on unpin', async () => {
+    const plain = await say(mari, 'Just checking in');
+    // Cannot name a message until it is pinned or has a thread reply.
+    expect(
+      (await mari.put(`/api/chat/messages/${plain.id}/title`, { title: 'Too early' })).status,
+    ).toBe(409);
+
+    // Pin a message, name it, and search by its pin title.
+    await ok(theo.put(`/api/chat/messages/${plain.id}/pin`));
+    const namedPin = await ok(
+      mari.put<ChatMessage>(`/api/chat/messages/${plain.id}/title`, {
+        title: '  Gate\n  code  ',
+      }),
+    );
+    expect(namedPin.title).toBe('Gate code');
+    expect((await chatState(theo)).pins[0]!.title).toBe('Gate code');
+    const pinSearch = await ok(theo.get<SearchResults>('/api/search?q=Gate+code&kind=chat'));
+    expect(pinSearch.chat).toEqual([
+      expect.objectContaining({
+        matchedIn: 'pin_title',
+        message: expect.objectContaining({ id: plain.id, title: 'Gate code' }),
+      }),
+    ]);
+
+    // Unpinning a non-thread message clears the shared title and removes it from search.
+    const unpinned = await ok(theo.del<ChatMessage>(`/api/chat/messages/${plain.id}/pin`));
+    expect(unpinned.pinned).toBeNull();
+    expect(unpinned.title).toBeNull();
+    const afterUnpin = await ok(theo.get<SearchResults>('/api/search?q=Gate+code&kind=chat'));
+    expect(afterUnpin.chat).toEqual([]);
+
+    // Start a thread, pin it too, share one title, and keep it when unpinned.
+    const root = await say(mari, 'Who is bringing firewood?');
+    await say(theo, { text: 'I have 3 bundles', threadId: root.id });
+    await ok(theo.put(`/api/chat/messages/${root.id}/pin`));
+    await ok(
+      theo.put<ChatMessage>(`/api/chat/messages/${root.id}/title`, { title: 'Firewood plan' }),
+    );
+
+    const threadList = await ok(mari.get<{ threads: ThreadListItem[] }>('/api/chat/threads'));
+    expect(threadList.threads[0]!.root.title).toBe('Firewood plan');
+    const threadView = await ok(mari.get<ThreadView>(`/api/chat/threads/${root.id}`));
+    expect(threadView.root.title).toBe('Firewood plan');
+    const pinsList = await ok(mari.get<{ messages: ChatMessage[] }>('/api/chat/pins'));
+    expect(pinsList.messages[0]!.title).toBe('Firewood plan');
+
+    // Thread title match takes priority in search.
+    const threadSearch = await ok(mari.get<SearchResults>('/api/search?q=Firewood+plan&kind=chat'));
+    expect(threadSearch.chat).toEqual([
+      expect.objectContaining({
+        matchedIn: 'thread_title',
+        message: expect.objectContaining({ id: root.id, title: 'Firewood plan' }),
+      }),
+    ]);
+
+    // Unpinning a thread root preserves the thread title.
+    const stillTitled = await ok(mari.del<ChatMessage>(`/api/chat/messages/${root.id}/pin`));
+    expect(stillTitled.pinned).toBeNull();
+    expect(stillTitled.title).toBe('Firewood plan');
+    const stillFound = await ok(mari.get<SearchResults>('/api/search?q=Firewood+plan&kind=chat'));
+    expect(stillFound.chat).toHaveLength(1);
+
+    // Clearing the title with blank text removes it.
+    const cleared = await ok(
+      mari.put<ChatMessage>(`/api/chat/messages/${root.id}/title`, { title: '   ' }),
+    );
+    expect(cleared.title).toBeNull();
+
+    // Rejects titles over TITLE_MAX.
+    expect(
+      (
+        await mari.put(`/api/chat/messages/${root.id}/title`, {
+          title: 'x'.repeat(TITLE_MAX + 1),
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('keeps bookmark titles private to the owner in lists, changes, and search', async () => {
+    const m = await say(mari, 'Pack extra batteries');
+    // Must bookmark before naming the bookmark.
+    expect(
+      (await theo.put(`/api/chat/messages/${m.id}/bookmark/title`, { title: 'Packing' })).status,
+    ).toBe(409);
+
+    await ok(theo.put(`/api/chat/messages/${m.id}/bookmark`));
+    const mariRev = (await chatState(mari)).rev;
+    const named = await ok(
+      theo.put<ChatMessage>(`/api/chat/messages/${m.id}/bookmark/title`, {
+        title: 'Secret packing checklist',
+      }),
+    );
+    expect(named.bookmarked).toBe(true);
+    expect(named.bookmarkTitle).toBe('Secret packing checklist');
+    expect(named.title).toBeNull();
+
+    // Visible in Theo's bookmarks list and search, invisible to Mari.
+    const theoMarks = await ok(theo.get<{ messages: ChatMessage[] }>('/api/chat/bookmarks'));
+    expect(theoMarks.messages[0]!.bookmarkTitle).toBe('Secret packing checklist');
+    const theoSearch = await ok(theo.get<SearchResults>('/api/search?q=Secret+packing&kind=chat'));
+    expect(theoSearch.chat).toEqual([
+      expect.objectContaining({
+        matchedIn: 'bookmark_title',
+        message: expect.objectContaining({ id: m.id, bookmarkTitle: 'Secret packing checklist' }),
+      }),
+    ]);
+
+    const mariSearch = await ok(mari.get<SearchResults>('/api/search?q=Secret+packing&kind=chat'));
+    expect(mariSearch.chat).toEqual([]);
+    const mariChanges = await changes(mari, mariRev);
+    expect(mariChanges.messages.every((x) => x.bookmarkTitle === null)).toBe(true);
+
+    // Clearing and removing the bookmark.
+    const cleared = await ok(
+      theo.put<ChatMessage>(`/api/chat/messages/${m.id}/bookmark/title`, { title: null }),
+    );
+    expect(cleared.bookmarkTitle).toBeNull();
+    await ok(theo.del(`/api/chat/messages/${m.id}/bookmark`));
+    expect(
+      (await ok(theo.get<{ messages: ChatMessage[] }>('/api/chat/bookmarks'))).messages,
+    ).toEqual([]);
   });
 });

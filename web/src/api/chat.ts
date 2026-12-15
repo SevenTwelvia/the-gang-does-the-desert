@@ -228,11 +228,15 @@ export function applyToThread(view: ThreadView, incoming: readonly ChatMessage[]
   let root = view.root;
   const replies: ChatMessage[] = [];
   for (const m of incoming) {
-    if (m.id === root.id) root = m;
+    if (m.id === root.id && !view.rootHidden) root = m;
     else if (m.threadId === root.id) replies.push(m);
   }
   if (root === view.root && !replies.length) return view;
-  return { root, replies: mergeMessages(view.replies, replies) };
+  return {
+    root,
+    replies: mergeMessages(view.replies, replies),
+    ...(view.rootHidden ? { rootHidden: true } : {}),
+  };
 }
 
 /** A message on screen: one from the server, or one still in the outbox. */
@@ -273,7 +277,9 @@ export function pendingMessage(item: OutboxItem, me: PersonLite): ChatMessage {
     preview: null,
     system: null,
     pinned: null,
+    title: null,
     bookmarked: false,
+    bookmarkTitle: null,
     seenCount: null,
     canEdit: false,
     canUnsend: false,
@@ -619,20 +625,25 @@ export const chatApi = {
   closePoll: (id: string) => api.post<ChatMessage>(msgPath(id, '/close-poll')),
   pin: (id: string, on: boolean) =>
     on ? api.put<ChatMessage>(msgPath(id, '/pin')) : api.del<ChatMessage>(msgPath(id, '/pin')),
+  setTitle: (id: string, title: string | null) =>
+    api.put<ChatMessage>(msgPath(id, '/title'), { title }),
   bookmark: (id: string, on: boolean) =>
     on
       ? api.put<ChatMessage>(msgPath(id, '/bookmark'))
       : api.del<ChatMessage>(msgPath(id, '/bookmark')),
+  setBookmarkTitle: (id: string, title: string | null) =>
+    api.put<ChatMessage>(msgPath(id, '/bookmark/title'), { title }),
   deleteTranscript: (id: string) => api.del<ChatMessage>(msgPath(id, '/transcript')),
   stopLocation: (id: string) => api.post<ChatMessage>(`/api/chat/locations/${enc(id)}/stop`),
   mute: (mute: ChatMute) => api.put<ChatMute>('/api/chat/mute', mute),
 };
 
-/** After a pin or mute change: the banner, the counts and the lists catch up. */
+/** After a pin, title or mute change: the banner, the counts and the lists catch up. */
 export function chatStateChanged(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: chatKeys.state });
   void client.invalidateQueries({ queryKey: chatKeys.pins });
   void client.invalidateQueries({ queryKey: chatKeys.bookmarks });
+  void client.invalidateQueries({ queryKey: chatKeys.threadList });
 }
 
 // ---- Online presence ----

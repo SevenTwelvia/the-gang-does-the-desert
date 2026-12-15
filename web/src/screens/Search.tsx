@@ -27,10 +27,10 @@ import { useDebounced } from '../lib/hooks';
 import { backTo } from '../lib/previousPath';
 import { useMe, useNow } from '../session';
 import { messageSummary } from './chat/layout';
-import { messagePath } from './chat/Pins';
 import {
   addRecent,
   chatResultLine,
+  chatResultPath,
   excerpt,
   highlight,
   loadRecent,
@@ -103,6 +103,18 @@ function Group({
       <ul className="list search-list">{children}</ul>
     </section>
   );
+}
+
+/** A chat result's matched title (if it matched a thread, pin, or bookmark title). */
+function chatMatchedTitle(hit: SearchResults['chat'][number]): string | null {
+  const m = hit.message;
+  if ((hit.matchedIn === 'thread_title' || hit.matchedIn === 'pin_title') && m.title) {
+    return m.title;
+  }
+  if (hit.matchedIn === 'bookmark_title' && m.bookmarkTitle) {
+    return m.bookmarkTitle;
+  }
+  return null;
 }
 
 /** A chat result's main line: the words that matched (a transcript's excerpt), or the message. */
@@ -222,8 +234,8 @@ export function Search() {
 
       {!typed ? (
         <p className="search-hint">
-          Searches chat (including voice-note transcripts and GIF titles), photo captions and tags,
-          pools, prize evidence and people, across all trips.
+          Searches chat (including thread, pin and bookmark titles, voice-note transcripts and GIF
+          titles), photo captions and tags, pools, prize evidence and people, across all trips.
         </p>
       ) : results.isError && !data ? (
         <Banner tone="warning">{errorMessage(results.error)}</Banner>
@@ -248,14 +260,16 @@ export function Search() {
             >
               {chat.shown.map((hit) => {
                 const m = hit.message;
+                const to = chatResultPath(hit);
+                const title = chatMatchedTitle(hit);
                 return (
                   <li key={m.id}>
                     <Link
                       className="row search-row"
-                      to={messagePath(m)}
+                      to={to}
                       onClick={(e) => {
                         e.preventDefault();
-                        open(messagePath(m));
+                        open(to);
                       }}
                     >
                       {m.author ? (
@@ -266,9 +280,20 @@ export function Search() {
                         </span>
                       )}
                       <span className="row-main">
-                        <span className="row-title search-row-text">
-                          <Marked text={chatText(hit, me.id, words)} words={words} />
-                        </span>
+                        {title ? (
+                          <>
+                            <span className="row-title search-row-strong">
+                              <Marked text={title} words={words} />
+                            </span>
+                            <span className="row-sub search-row-quote">
+                              {messageSummary(m, me.id)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="row-title search-row-text">
+                            <Marked text={chatText(hit, me.id, words)} words={words} />
+                          </span>
+                        )}
                         <span className="row-sub">{chatResultLine(hit, me.id, now)}</span>
                       </span>
                     </Link>

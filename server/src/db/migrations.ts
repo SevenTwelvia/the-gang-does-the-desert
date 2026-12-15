@@ -1059,4 +1059,14 @@ export const migrations: Migration[] = [
       DELETE FROM notifications WHERE type = 'trip_organizer';
     `,
   },
+  {
+    version: 15,
+    name: 'chat-titles',
+    sql: /* sql */ `
+      -- Optional shared title for a pinned message or thread root, and private per-user titles
+      -- for bookmarks, to make browsing and searching easier.
+      ALTER TABLE messages ADD COLUMN title TEXT;
+      ALTER TABLE message_bookmarks ADD COLUMN title TEXT;
+    `,
+  },
 ];

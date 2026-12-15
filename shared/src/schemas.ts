@@ -32,6 +32,7 @@ import {
   VOICE_MAX_MS,
   VOICE_PEAKS,
   checkMessageText,
+  checkTitle,
 } from './chat';
 import { daysBetween, isDate } from './dates';
 import {
@@ -527,6 +528,18 @@ export const sendMessageSchema = z
 export const editMessageSchema = z.object({
   text: messageText.refine((s) => s.length > 0, { message: 'Write something.' }),
   mentions: z.array(id).max(50).default([]),
+});
+
+export const setTitleSchema = z.object({
+  title: z
+    .string()
+    .nullable()
+    .transform((input, ctx) => {
+      const r = checkTitle(input);
+      if (r.ok) return r.value;
+      ctx.addIssue({ code: 'custom', message: r.error, input });
+      return z.NEVER;
+    }),
 });
 
 export const reactSchema = z.object({ emoji: reaction, on: z.boolean() });
