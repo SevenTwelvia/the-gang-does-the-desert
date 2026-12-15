@@ -422,10 +422,10 @@ export async function jumpTo(
   return 'moved';
 }
 
-/** Jump to latest: loads the newest page if it isn't loaded already. */
-export async function jumpToLatest(client: QueryClient): Promise<void> {
+/** Jump to latest: loads the newest page if it isn't loaded already. Returns whether it loaded. */
+export async function jumpToLatest(client: QueryClient): Promise<boolean> {
   const win = client.getQueryData<ChatWindow>(chatKeys.window);
-  if (!win?.hasAfter) return;
+  if (!win?.hasAfter) return false;
   const page = await api.get<MessagePage>(pagePath({}));
   client.setQueryData<ChatWindow>(chatKeys.window, (w) =>
     w
@@ -440,6 +440,7 @@ export async function jumpToLatest(client: QueryClient): Promise<void> {
         }
       : w,
   );
+  return true;
 }
 
 // ---- Catching up with changes ----
