@@ -78,9 +78,9 @@ test('Home counts down, with the forecast, the way there and the warning', async
   await expect(page.getByRole('heading', { name: 'Golden Hour' })).toBeVisible();
   await expect(page.getByText('10 days to go')).toBeVisible();
   await expect(page.getByText(/organized by Dusty/)).toBeVisible();
-  const forecast = page.getByRole('link', { name: /^Trip forecast/ });
+  const forecast = page.getByRole('region', { name: 'Trip forecast' });
   await expect(forecast).toBeVisible();
-  // A tile for each of the trip's days (not the travel days).
+  // A deep-linked tile for each of the trip's days (not the travel days).
   await expect(forecast.locator('.forecast-day')).toHaveCount(4);
   await expect(page.getByRole('link', { name: 'Getting there' })).toContainText(OFF_RAMP.name);
 
@@ -149,13 +149,17 @@ test('Weather shows what stands out, every day with the travel days, and other y
   await expect(days).toHaveCount(6);
   await expect(days.first()).toContainText('Day before');
   await expect(days.last()).toContainText('Day after');
-  // Tap a day for its hours, sunrise and sunset, and the stars.
+  // The first trip day starts expanded so hourly, sun, and star details are immediately visible.
   const first = days.nth(1);
-  await first.getByRole('button').click();
   await expect(first.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
   await expect(first.getByRole('list', { name: 'Through the day' })).toBeVisible();
   await expect(first.getByText(/^Sunrise .* · sunset /)).toBeVisible();
   await expect(first.getByText(/^Stars from|moon/)).toBeVisible();
+  // Tapping another day switches the expanded drawer to it.
+  const second = days.nth(2);
+  await second.getByRole('button').click();
+  await expect(second.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  await expect(first.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
   // The same dates in other years; no picking other dates.
   await expect(page.getByRole('region', { name: /^Other years/ })).toContainText('Usual high');
   await expect(page.getByRole('button', { name: 'Check other dates' })).toHaveCount(0);

@@ -27,7 +27,7 @@ describe('the day list', () => {
     const rows = list(
       [
         day('2028-01-26', { gust: 40 }),
-        day('2028-01-27', { gust: 34 }),
+        day('2028-01-27', { gust: 34, rainChance: 0, low: 31 }),
         day('2028-01-28', { rainChance: 40 }),
         averaged('2028-01-29'),
         averaged('2028-01-30'),
@@ -41,8 +41,12 @@ describe('the day list', () => {
     expect(before!.classList.contains('is-quiet')).toBe(true);
     expect(before!.textContent).toContain('Day before');
     expect(before!.querySelector('.wx-flag')).toBeNull();
-    expect(thu!.querySelector('.wx-gust.wx-flag')?.textContent).toBe('34');
-    expect(fri!.querySelector('.wx-rain.wx-flag')?.textContent).toBe('40%');
+    // Semantic flag tones: wind is amber, cold & rain are cool blue, 0% rain dims to a dash.
+    expect(thu!.querySelector('.wx-gust.wx-flag.wx-flag-wind')?.textContent).toBe('34');
+    expect(thu!.querySelector('.wx-low.wx-flag.wx-flag-cool')?.textContent).toBe('31°');
+    expect(thu!.querySelector('.wx-rain.is-zero')?.textContent).toBe('–');
+    expect(thu!.querySelector('.wx-chevron')).toBeTruthy();
+    expect(fri!.querySelector('.wx-rain.wx-flag.wx-flag-cool')?.textContent).toBe('40%');
     expect(sat!.classList.contains('is-average')).toBe(true);
     expect(sat!.textContent).toContain(AVERAGES_LINE);
     expect(screen.getAllByText(AVERAGES_LINE)).toHaveLength(1);

@@ -60,11 +60,11 @@ async function expectOrder(page: Page) {
   expect(ys).toEqual([...ys].sort((a, b) => a - b));
 }
 
-test('Home goes cover, description, who’s going, weather, getting there', async () => {
+test('Home goes cover, description, who’s going, weather, getting there (and weather-first during)', async () => {
   const { page } = dusty;
   await page.goto('/');
   await expectOrder(page);
-  // During the trip too.
+  // During the trip, live camp weather leads ahead of RSVP.
   await callApi(page, 'PATCH', `/api/trips/${tripId}`, {
     startDate: addDays(today, -1),
     endDate: addDays(today, 2),
@@ -74,8 +74,8 @@ test('Home goes cover, description, who’s going, weather, getting there', asyn
   const ys = await tops([
     page.getByRole('heading', { name: 'Day 2 of 4' }),
     page.getByLabel('About this trip'),
-    page.getByRole('group', { name: 'Your RSVP' }),
     page.getByRole('link', { name: /Right now at camp/ }),
+    page.getByRole('group', { name: 'Your RSVP' }),
     page.getByRole('link', { name: 'Getting there' }),
   ]);
   expect(ys).toEqual([...ys].sort((a, b) => a - b));
