@@ -23,7 +23,7 @@ import { useChatExtras } from './extras';
 import { buildRows, dayKey, seenTarget, type Row } from './layout';
 import { MessageItem, messageDomId } from './Message';
 import { TypingLine, flash, scrollToMessage } from './MessageList';
-import { ChatUiProvider, useViewingChat } from './ui';
+import { ChatUiProvider, useChatOverscrollLock, useViewingChat } from './ui';
 import { plural } from '../../lib/format';
 
 /** "Replies notify Chef and people in this thread" (the switch's line on computers). */
@@ -228,13 +228,15 @@ export function Thread() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const screenRef = useRef<HTMLDivElement>(null);
   useViewingChat();
+  useChatOverscrollLock(screenRef);
   const onJumpOut = useCallback(
     (to: string) => void navigate(`/chat?m=${encodeURIComponent(to)}`),
     [navigate],
   );
   return (
-    <div className="chat-screen thread-screen">
+    <div ref={screenRef} className="chat-screen thread-screen">
       <NavBar back={{ to: '/chat', label: 'Chat' }} title="Thread" />
       <p className="thread-where">
         <MessageSquareText size={14} aria-hidden="true" />

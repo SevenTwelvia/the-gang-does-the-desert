@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { attachServiceWorkerUpdates, getUpdateReadyForTest } from './updates';
+import { attachServiceWorkerUpdates, checkForUpdate, getUpdateReadyForTest } from './updates';
 
 function fakeSW(initialReg?: Partial<ServiceWorkerRegistration>, controller = true) {
   const listeners = new Map<string, Set<EventListener>>();
@@ -155,6 +155,33 @@ describe('attachServiceWorkerUpdates', () => {
     fire('controllerchange');
 
     expect(reload).not.toHaveBeenCalled();
+    handle.cleanup();
+  });
+
+  it('checkForUpdate asks the registration to update and surfaces a waiting worker', async () => {
+    const waiting = { state: 'installed', postMessage: vi.fn() } as unknown as ServiceWorker;
+    const { sw, setReg } = fakeSW({ waiting: null });
+    const update = vi.fn(async () => {
+      setReg({ waiting });
+    });
+
+    const handle = attachServiceWorkerUpdates({
+      sw,
+      register: async () => ({ waiting: null }) as ServiceWorkerRegistration,
+      update,
+      onWaiting: () => undefined,
+      reload: vi.fn(),
+    });
+    await handle.sync();
+    expect(getUpdateReadyForTest()).toBeNull();
+
+    checkForUpdate();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(getUpdateReadyForTest()).toBeTypeOf('function');
     handle.cleanup();
   });
 });

@@ -40,7 +40,7 @@ import { notePath } from './lib/previousPath';
 import { syncPush } from './lib/push';
 import { applyTripAccent } from './lib/accent';
 import { applyAppearance } from './lib/theme';
-import { useUpdateReady } from './lib/updates';
+import { checkForUpdate, useUpdateReady } from './lib/updates';
 import { redirectFor } from './routing';
 import { MeProvider, ReauthProvider, useMe } from './session';
 import { Tour, TOUR_STEPS, useTour } from './screens/Tour';
@@ -135,6 +135,41 @@ function Offline({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
       <Button onClick={onRetry} busy={busy} icon={<RefreshCw size={20} aria-hidden="true" />}>
         Try again
       </Button>
+    </main>
+  );
+}
+
+/** Shown if a screen throws (e.g. a cached app shell talking to a newer server). */
+export function RouteError() {
+  const apply = useUpdateReady();
+  useEffect(() => {
+    checkForUpdate();
+  }, []);
+  const reload = () => {
+    if (apply) apply();
+    else window.location.reload();
+  };
+  return (
+    <main className="screen">
+      <div className="screen-hero">
+        <AppIcon size={72} />
+        <h1 className="h1">{apply ? 'Update ready' : 'Something went wrong'}</h1>
+        <p className="lede">
+          {apply
+            ? 'A newer version of the app is ready. Reload to open it.'
+            : 'Reloading usually fixes this.'}
+        </p>
+      </div>
+      <div className="stack-sm">
+        <Button onClick={reload} icon={<RefreshCw size={20} aria-hidden="true" />}>
+          {apply ? 'Update & reload' : 'Reload'}
+        </Button>
+        {window.location.pathname !== '/' ? (
+          <Button variant="secondary" onClick={() => window.location.assign('/')}>
+            Go home
+          </Button>
+        ) : null}
+      </div>
     </main>
   );
 }
@@ -422,6 +457,7 @@ function AppLayout() {
 const routes: RouteObject[] = [
   {
     element: <Root />,
+    errorElement: <RouteError />,
     children: [
       { path: '/setup', element: <SetupCode /> },
       { path: '/setup/account', element: <CreateAccount mode="setup" /> },

@@ -293,6 +293,7 @@ export function registerTripRoutes(app: FastifyInstance, s: Services): void {
       trip: toTrip(s.db, trip, user, s.now()),
       edits: tripEdits(s.db, trip.id),
       guests: guests.map(toLite),
+      candidates: [],
       otherGuests,
       // Deleting the trip erases these too (the confirmation says how many).
       mediaCount: (

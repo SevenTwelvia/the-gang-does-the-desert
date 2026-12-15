@@ -355,6 +355,8 @@ export function toTrip(db: DB, row: TripRow, viewer: UserRow, now: number): Trip
       row.offramp_name !== null && row.offramp_lat !== null && row.offramp_lon !== null
         ? { name: row.offramp_name, lat: row.offramp_lat, lon: row.offramp_lon }
         : null,
+    // Always empty; kept so older cached PWA shells reading trip.organizers.map(...) don't crash.
+    organizers: [],
     rsvp: rsvps(db, row, viewer, now),
     canEdit: canEditTrip(db, viewer, row),
     canRsvp: canRsvp(db, viewer, row, now),

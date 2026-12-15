@@ -38,7 +38,7 @@ import { isMuted } from './mute';
 import { MuteSheet } from './MuteSheet';
 import { messagePath, type PinsTab } from './Pins';
 import { MembersSheet, SidePanel, ThreadsSheet, type PanelTab } from './SidePanel';
-import { ChatUiProvider, useViewingChat } from './ui';
+import { ChatUiProvider, useChatOverscrollLock, useViewingChat } from './ui';
 
 const CHAT_NAME = 'The Gang';
 
@@ -188,7 +188,9 @@ export function Chat() {
     pins: 'pins',
   });
   const [panelHidden, setPanelHidden] = useState(false);
+  const screenRef = useRef<HTMLDivElement>(null);
   useViewingChat();
+  useChatOverscrollLock(screenRef);
 
   const clearReply = useCallback(() => setReply(null), []);
   const extras = useChatExtras({
@@ -375,6 +377,7 @@ export function Chat() {
   return (
     <ChatUiProvider value={ui}>
       <div
+        ref={screenRef}
         className={cx('chat-screen', ui.wide && 'is-wide', ui.wide && !panelHidden && 'has-panel')}
       >
         <section className="chat-main" aria-label={CHAT_NAME} {...drop.handlers}>
